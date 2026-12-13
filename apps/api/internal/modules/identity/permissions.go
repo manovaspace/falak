@@ -201,6 +201,7 @@ const (
 	PermUsersAdminsManage = authorization.Permission("users.admins.manage")
 	PermUsersStaffManage  = PermIAMAssignmentsManage
 	PermSystemManage      = authorization.Permission("system.manage")
+	PermTenantDataManage  = authorization.Permission("system.tenant_data.manage")
 	PermReportsRead       = authorization.Permission("reports.read")
 	// People holds payroll and KPI records, so reading and changing them are
 	// separated: people.payroll.read reveals salary/payslip/payroll amounts and
@@ -344,6 +345,17 @@ var identityPermissionSpecs = []PermissionSpec{
 		TitleEN:       "Manage system settings",
 		DescriptionFA: "مدیریت تنظیمات سیستم",
 		DescriptionEN: "Manage system settings",
+		Risk:          RiskCritical,
+		Scopes:        []ScopeType{ScopeOrg},
+		Privileged:    true,
+	},
+	{
+		Key:           PermTenantDataManage,
+		Module:        "system",
+		TitleFA:       "بازنشانی و دادهٔ نمونه",
+		TitleEN:       "Reset and seed tenant data",
+		DescriptionFA: "پاک‌سازی داده‌های سازمان و بارگذاری دادهٔ نمونه",
+		DescriptionEN: "Factory-reset tenant data and load sample seed data",
 		Risk:          RiskCritical,
 		Scopes:        []ScopeType{ScopeOrg},
 		Privileged:    true,
@@ -523,21 +535,24 @@ var systemRoleDefs = []authorization.RoleDef{
 		Permissions: withPermission(
 			withPermission(
 				withPermission(
-					withPermission(adminRolePermissions, PermUsersAdminsManage),
-					PermSystemManage,
+					withPermission(
+						withPermission(adminRolePermissions, PermUsersAdminsManage),
+						PermSystemManage,
+					),
+					PermSettingsModulesManage,
 				),
-				PermSettingsModulesManage,
+				PermMovementsReadOwn,
 			),
-			PermMovementsReadOwn,
+			PermTenantDataManage,
 		),
 	},
 	{
 		Key:    string(RoleOwner),
 		System: true,
 		// Owner is Admin plus users.admins.manage, which grants and revokes the
-		// Admin role, and settings.modules.manage, which changes the modules the
-		// organization runs and pays for (ADR-061).
-		Permissions: withPermission(withPermission(adminRolePermissions, PermUsersAdminsManage), PermSettingsModulesManage),
+		// Admin role, settings.modules.manage, which changes the modules the
+		// organization runs and pays for (ADR-061), and system.tenant_data.manage.
+		Permissions: withPermission(withPermission(withPermission(adminRolePermissions, PermUsersAdminsManage), PermSettingsModulesManage), PermTenantDataManage),
 	},
 	{
 		Key:         string(RoleAdmin),

@@ -112,6 +112,7 @@ func TestOwnerRoleIsAdminSuperset(t *testing.T) {
 	ownerOnly := map[authorization.Permission]bool{
 		PermUsersAdminsManage:     true,
 		PermSettingsModulesManage: true,
+		PermTenantDataManage:      true,
 	}
 	for permission := range ownerOnly {
 		if _, ok := ownerPermissions[permission]; !ok {

@@ -19,8 +19,8 @@ const (
 	DemoSiteSalmanName = "سلمان"
 )
 
-func demoSiteID(key string) uuid.UUID {
-	sum := sha256.Sum256([]byte("falak-demo:site:" + key))
+func demoSiteID(org uuid.UUID, key string) uuid.UUID {
+	sum := sha256.Sum256([]byte("falak-demo:" + org.String() + ":site:" + key))
 	var raw [16]byte
 	copy(raw[:], sum[:16])
 	raw[6] = (raw[6] & 0x0f) | 0x40
@@ -32,17 +32,34 @@ func demoSiteID(key string) uuid.UUID {
 		hex.EncodeToString(raw[10:16]))
 }
 
-// DemoSites holds the two demo sites created for Fryto.
+// SeedOptions configures demo site names for generic seeding.
+type SeedOptions struct {
+	PrimarySiteName   string
+	SecondarySiteName string
+}
+
+// DemoSites holds the two demo sites created for a tenant.
 type DemoSites struct {
 	QarenID  uuid.UUID
 	SalmanID uuid.UUID
 }
 
-// SeedDemoSites idempotently ensures Fryto has the two demo sites (قارن and سلمان).
-// When the organization still holds only the single initial «مرکز اصلی» site
-// created at migration/provisioning, it is renamed to «قارن» so existing
-// seeded locations stay attached to it without crossing module SQL boundaries.
+// SeedDemoSites idempotently ensures the org has the two demo sites (قارن and سلمان).
 func SeedDemoSites(ctx context.Context, db *sql.DB) (DemoSites, error) {
+	return SeedDemoSitesWithOptions(ctx, db, SeedOptions{})
+}
+
+// SeedDemoSitesWithOptions idempotently ensures the org has two demo sites,
+// using custom names when provided or falling back to قارن and سلمان.
+func SeedDemoSitesWithOptions(ctx context.Context, db *sql.DB, opts SeedOptions) (DemoSites, error) {
+	primaryName := opts.PrimarySiteName
+	if primaryName == "" {
+		primaryName = DemoSiteQarenName
+	}
+	secondaryName := opts.SecondarySiteName
+	if secondaryName == "" {
+		secondaryName = DemoSiteSalmanName
+	}
 	org := tenancy.MustOrg(ctx)
 	tx, err := database.BeginTx(ctx, db, nil)
 	if err != nil {
@@ -76,9 +93,9 @@ func SeedDemoSites(ctx context.Context, db *sql.DB) (DemoSites, error) {
 	var defaultSiteID uuid.UUID
 	for _, row := range existing {
 		switch row.name {
-		case DemoSiteQarenName:
+		case primaryName:
 			result.QarenID = row.id
-		case DemoSiteSalmanName:
+		case secondaryName:
 			result.SalmanID = row.id
 		case DefaultSiteName:
 			defaultSiteID = row.id
@@ -90,30 +107,30 @@ func SeedDemoSites(ctx context.Context, db *sql.DB) (DemoSites, error) {
 			if _, err := tx.ExecContext(ctx, `
 				UPDATE structure.sites SET name = $3, type = $4, active = TRUE, updated_at = now()
 				WHERE id = $1 AND org_id = $2`,
-				defaultSiteID, org, DemoSiteQarenName, string(SiteBranch)); err != nil {
-				return DemoSites{}, fmt.Errorf("rename default site to qaren: %w", err)
+				defaultSiteID, org, primaryName, string(SiteBranch)); err != nil {
+				return DemoSites{}, fmt.Errorf("rename default site: %w", err)
 			}
 			result.QarenID = defaultSiteID
 		} else {
-			result.QarenID = demoSiteID("qaren")
+			result.QarenID = demoSiteID(org, "qaren")
 			if _, err := tx.ExecContext(ctx, `
 				INSERT INTO structure.sites (id, org_id, name, type, active)
 				VALUES ($1, $2, $3, $4, TRUE)
 				ON CONFLICT (id) DO NOTHING`,
-				result.QarenID, org, DemoSiteQarenName, string(SiteBranch)); err != nil {
-				return DemoSites{}, fmt.Errorf("insert qaren site: %w", err)
+				result.QarenID, org, primaryName, string(SiteBranch)); err != nil {
+				return DemoSites{}, fmt.Errorf("insert primary demo site: %w", err)
 			}
 		}
 	}
 
 	if result.SalmanID == uuid.Nil {
-		result.SalmanID = demoSiteID("salman")
+		result.SalmanID = demoSiteID(org, "salman")
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO structure.sites (id, org_id, name, type, active)
 			VALUES ($1, $2, $3, $4, TRUE)
 			ON CONFLICT (id) DO NOTHING`,
-			result.SalmanID, org, DemoSiteSalmanName, string(SiteBranch)); err != nil {
-			return DemoSites{}, fmt.Errorf("insert salman site: %w", err)
+			result.SalmanID, org, secondaryName, string(SiteBranch)); err != nil {
+			return DemoSites{}, fmt.Errorf("insert secondary demo site: %w", err)
 		}
 	}
 

@@ -25,7 +25,7 @@ func StaffAuth(auth *StaffAuthenticator) fiber.Handler {
 			return middleware.RespondError(c, fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "staff authentication unavailable")
 		}
 
-		staffActor, err := auth.Authenticate(tokenString)
+		staffActor, claims, err := auth.AuthenticateWithClaims(tokenString)
 		if err != nil {
 			switch {
 			case errors.Is(err, ErrStaffRoleMissing):
@@ -43,7 +43,9 @@ func StaffAuth(auth *StaffAuthenticator) fiber.Handler {
 			}
 		}
 
-		c.SetContext(WithStaffSubject(c.Context(), staffActor))
+		ctx := WithStaffSubject(c.Context(), staffActor)
+		ctx = WithStaffMFA(ctx, claims != nil && claims.HasMFA())
+		c.SetContext(ctx)
 		return c.Next()
 	}
 }

@@ -13,6 +13,7 @@ import { RetryDomainDialog } from "./RetryDomainDialog";
 import { SuspendTenantDialog } from "./SuspendTenantDialog";
 import { TenantAuditSection } from "./TenantAuditSection";
 import { TenantBrandingSection } from "./TenantBrandingSection";
+import { TenantDataSection } from "./TenantDataSection";
 import { TenantLimitsSection } from "./TenantLimitsSection";
 import { TenantModulesSection } from "./TenantModulesSection";
 import { TenantOwnersSection } from "./TenantOwnersSection";
@@ -271,6 +272,9 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
 
           {/* 4b. Owners and admins, pending owner invitations */}
           <TenantOwnersSection orgID={orgID} />
+
+          {/* 4c. Factory Reset & Time-Relative Seeding */}
+          <TenantDataSection orgID={orgID} />
 
           {/* 5. Open Upgrade Requests for this Tenant */}
           {tenant.open_requests && tenant.open_requests.length > 0 && (

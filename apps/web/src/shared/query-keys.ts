@@ -13,6 +13,7 @@ export const queryRoots = {
   members: ["members"],
   modules: ["modules"],
   planStatus: ["plan-status"],
+  tenantData: ["tenant-data"],
   // me
   auth: ["auth"],
   capabilities: ["capabilities"],

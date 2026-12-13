@@ -53,6 +53,12 @@ type DemoSeedDeps struct {
 	RateRead  ValuationRateReader
 }
 
+// DemoSeedOptions configures time-relative and org-scoped demo seeding.
+type DemoSeedOptions struct {
+	OrgID      uuid.UUID
+	AnchorDate time.Time
+}
+
 // SeedDemoExpenses idempotently seeds the shared Fryto M1 fixture across Qaren
 // and Salman sites. Categories, money accounts, entries, transfers, drafts,
 // attachments, payments, allocations, and valuation snapshots are written through
@@ -63,10 +69,22 @@ func SeedDemoExpenses(ctx context.Context, db *sql.DB, deps DemoSeedDeps) error 
 
 // SeedDemoExpensesAt idempotently seeds the Fryto fixture anchored to referenceDate.
 func SeedDemoExpensesAt(ctx context.Context, db *sql.DB, deps DemoSeedDeps, referenceDate time.Time) error {
+	return SeedDemoExpensesWithOptions(ctx, db, deps, DemoSeedOptions{
+		AnchorDate: referenceDate,
+	})
+}
+
+// SeedDemoExpensesWithOptions seeds the demo expenses fixture scoped to opts.OrgID
+// and shifted to anchor on opts.AnchorDate.
+func SeedDemoExpensesWithOptions(ctx context.Context, db *sql.DB, deps DemoSeedDeps, opts DemoSeedOptions) error {
 	if deps.Sites.QarenID == uuid.Nil || deps.Sites.SalmanID == uuid.Nil {
 		return errors.New("seed demo expenses: both Qaren and Salman site IDs are required")
 	}
-	fixture := BuildFrytoFixtureAt(deps.Sites, referenceDate)
+	anchor := opts.AnchorDate
+	if anchor.IsZero() {
+		anchor = DemoReferenceDate
+	}
+	fixture := BuildFrytoFixtureWithOptions(opts.OrgID, deps.Sites, anchor)
 
 	if deps.Subjects != nil {
 		for _, subj := range fixture.Subjects {

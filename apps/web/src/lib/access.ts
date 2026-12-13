@@ -60,6 +60,7 @@ export const ACCESS_PERMISSIONS = [
   "iam.members.suspend",
   "iam.assignments.manage",
   "settings.branding.manage",
+  "system.tenant_data.manage",
 ] as const satisfies readonly SessionPermission[];
 
 export type Permission = (typeof ACCESS_PERMISSIONS)[number];

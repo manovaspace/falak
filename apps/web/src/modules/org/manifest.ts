@@ -62,6 +62,13 @@ const org: ModuleManifest = {
       icon: "tag",
       permission: null,
     },
+    {
+      key: "data",
+      path: "/org/data",
+      labelKey: "sectionTenantData",
+      icon: "settings",
+      permission: "system.tenant_data.manage",
+    },
   ],
 };
 

@@ -555,6 +555,11 @@ func splitList(value string) []string {
 	return result
 }
 
+// DeploymentEnvironment returns the normalized DEPLOYMENT_ENVIRONMENT value.
+func DeploymentEnvironment() string {
+	return deploymentEnvironment()
+}
+
 func deploymentEnvironment() string {
 	return strings.ToLower(strings.TrimSpace(os.Getenv("DEPLOYMENT_ENVIRONMENT")))
 }

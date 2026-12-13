@@ -205,7 +205,7 @@ func seedDemoLocations(ctx context.Context, tx *sql.Tx, org uuid.UUID, siteList 
 			}
 			continue
 		}
-		ref := demoLocationRef{id: demoID("location", loc.code), path: strings.ToLower(strings.ReplaceAll(loc.code, "-", "_"))}
+		ref := demoLocationRef{id: demoOrgID(org, "location", loc.code), path: strings.ToLower(strings.ReplaceAll(loc.code, "-", "_"))}
 		var parentID *uuid.UUID
 		if loc.parent != "" {
 			parent, ok := refs[loc.parent]
@@ -250,7 +250,7 @@ func seedDemoItems(ctx context.Context, tx *sql.Tx, org uuid.UUID) (map[string]u
 			ON CONFLICT (org_id, sku) DO UPDATE SET
 				category_id = CASE WHEN inventory.items.category_id = ANY($14::uuid[]) THEN EXCLUDED.category_id ELSE inventory.items.category_id END,
 				name_en = CASE WHEN inventory.items.name_en = inventory.items.name_fa THEN EXCLUDED.name_en ELSE inventory.items.name_en END`,
-			demoID("item", item.sku), categoryID, item.sku, item.nameFA, item.englishName(), item.unit,
+			demoOrgID(org, "item", item.sku), categoryID, item.sku, item.nameFA, item.englishName(), item.unit,
 			item.min, item.warn, item.target, item.storage, demoColors[item.category], nullString(item.logo), org, legacy); err != nil {
 			return nil, fmt.Errorf("item %s: %w", item.sku, err)
 		}
@@ -268,7 +268,7 @@ func seedDemoReasons(ctx context.Context, tx *sql.Tx, org uuid.UUID) error {
 			VALUES ($1,$2,$3,$4,$5,$6,TRUE,now(),$7)
 			ON CONFLICT (org_id, slug) DO UPDATE SET name_en = EXCLUDED.name_en
 			WHERE inventory.reasons.org_id = EXCLUDED.org_id AND inventory.reasons.name_en = inventory.reasons.name_fa`,
-			demoID("reason", reason.slug), reason.slug, reason.nameFA, reason.nameEN, reason.typ, reason.isOther, org); err != nil {
+			demoOrgID(org, "reason", reason.slug), reason.slug, reason.nameFA, reason.nameEN, reason.typ, reason.isOther, org); err != nil {
 			return fmt.Errorf("reason %s: %w", reason.slug, err)
 		}
 	}
@@ -280,7 +280,7 @@ func seedDemoPars(ctx context.Context, tx *sql.Tx, org uuid.UUID, items map[stri
 		for _, par := range demoPlanPars(item) {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO inventory.item_location_settings (id,item_id,location_id,min_threshold,warn_threshold,target_stock,org_id)
 				VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (org_id, item_id, location_id) DO NOTHING`,
-				demoID("par", par.sku, par.location), items[par.sku], locations[par.location].id, par.min, par.warn, par.target, org); err != nil {
+				demoOrgID(org, "par", par.sku, par.location), items[par.sku], locations[par.location].id, par.min, par.warn, par.target, org); err != nil {
 				return fmt.Errorf("par %s at %s: %w", par.sku, par.location, err)
 			}
 		}
@@ -290,7 +290,7 @@ func seedDemoPars(ctx context.Context, tx *sql.Tx, org uuid.UUID, items map[stri
 
 func seedDemoMovements(ctx context.Context, tx *sql.Tx, org uuid.UUID, items map[string]uuid.UUID, locations map[string]demoLocationRef, batches []demoBatch) error {
 	for _, batch := range batches {
-		batchID := demoID("batch", batch.key)
+		batchID := demoOrgID(org, "batch", batch.key)
 		digest := sha256.Sum256([]byte(batch.key))
 		res, err := tx.ExecContext(ctx, `INSERT INTO inventory.inventory_movement_batches (id,request_id,request_hash,action,operator_id,created_at,org_id)
 			VALUES ($1,$1,$2,$3,$4,$5,$6) ON CONFLICT (id) DO NOTHING`,
@@ -316,7 +316,7 @@ func seedDemoMovements(ctx context.Context, tx *sql.Tx, org uuid.UUID, items map
 			}
 			if _, err := tx.ExecContext(ctx, `INSERT INTO inventory.stock_movements (id,item_id,location_id,movement_type,quantity,reference_id,batch_id,operator_id,operator_name,notes,reason_code,created_at,org_id)
 				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (id) DO NOTHING`,
-				demoID("movement", batch.key, strconv.Itoa(i)), itemID, location.id, m.kind, m.quantity, batchID.String(), batchID,
+				demoOrgID(org, "movement", batch.key, strconv.Itoa(i)), itemID, location.id, m.kind, m.quantity, batchID.String(), batchID,
 				batch.operator.id, batch.operator.name, nullString(m.notes), nullString(m.reason), batch.at, org); err != nil {
 				return fmt.Errorf("movement %s: %w", batch.key, err)
 			}
@@ -655,6 +655,11 @@ func DemoItemID(sku string) uuid.UUID {
 	return demoID("item", sku)
 }
 
+// DemoItemIDForOrg returns the deterministic org-scoped item UUID used by the demo seed for sku.
+func DemoItemIDForOrg(org uuid.UUID, sku string) uuid.UUID {
+	return demoOrgID(org, "item", sku)
+}
+
 // DemoReceiveBatchID returns the deterministic receive batch UUID for a given
 // warehouse location and day offset relative to today.
 func DemoReceiveBatchID(today time.Time, offset int, warehouseCode string) uuid.UUID {
@@ -665,6 +670,11 @@ func DemoReceiveBatchID(today time.Time, offset int, warehouseCode string) uuid.
 // demoID derives a stable UUID from the parts that identify a row.
 func demoID(parts ...string) uuid.UUID {
 	return uuid.NewSHA1(demoNamespace, []byte(strings.Join(parts, "|")))
+}
+
+// demoOrgID derives a stable org-scoped UUID from the parts that identify a demo row.
+func demoOrgID(org uuid.UUID, parts ...string) uuid.UUID {
+	return uuid.NewSHA1(org, []byte(strings.Join(parts, "|")))
 }
 
 func nullString(v string) sql.NullString {
