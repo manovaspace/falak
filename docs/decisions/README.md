@@ -21,4 +21,5 @@ Decisions that apply only to Falak. Platform decisions live in the Manova handbo
 | 087 | Assets module | accepted | [087-assets-module.md](087-assets-module.md) |
 | 088 | Ledger | accepted | [088-ledger.md](088-ledger.md) |
 | 089 | IAM | accepted | [089-iam.md](089-iam.md) |
+| 091 | MCP server and unified authorization layer | proposed | [091-mcp-unified-authorization.md](091-mcp-unified-authorization.md) |
 | 045, 054 | Falak parts of handbook ADR-045 and ADR-054 (notes, not an ADR) | n/a | [045-054-falak-tenancy-notes.md](045-054-falak-tenancy-notes.md) |
