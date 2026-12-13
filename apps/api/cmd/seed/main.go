@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"os"
 	"strings"
 	"time"
 
@@ -155,19 +156,20 @@ func runSeed(ctx context.Context, db *sql.DB, opts seedOptions) error {
 }
 
 func uploadSeedAttachmentPlaceholders(ctx context.Context, db *sql.DB) error {
-	cfg, err := config.Load()
-	if err != nil {
-		return fmt.Errorf("load config for attachment placeholders: %w", err)
-	}
-	if strings.TrimSpace(cfg.S3Endpoint) == "" || strings.TrimSpace(cfg.S3Bucket) == "" {
-		return errors.New("s3 config is required when -upload-attachments is set")
+	s3Endpoint := strings.TrimRight(strings.TrimSpace(os.Getenv("S3_ENDPOINT")), "/")
+	s3Region := strings.TrimSpace(os.Getenv("S3_REGION"))
+	s3Bucket := strings.TrimSpace(os.Getenv("S3_BUCKET"))
+	s3AccessKeyID := strings.TrimSpace(os.Getenv("S3_ACCESS_KEY_ID"))
+	s3SecretAccessKey := strings.TrimSpace(os.Getenv("S3_SECRET_ACCESS_KEY"))
+	if s3Endpoint == "" || s3Bucket == "" || s3AccessKeyID == "" || s3SecretAccessKey == "" {
+		return errors.New("S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, and S3_SECRET_ACCESS_KEY are required when -upload-attachments is set")
 	}
 	objStore, err := storage.NewS3Store(ctx, storage.S3Config{
-		Endpoint:        cfg.S3Endpoint,
-		Region:          cfg.S3Region,
-		Bucket:          cfg.S3Bucket,
-		AccessKeyID:     cfg.S3AccessKeyID,
-		SecretAccessKey: cfg.S3SecretAccessKey,
+		Endpoint:        s3Endpoint,
+		Region:          s3Region,
+		Bucket:          s3Bucket,
+		AccessKeyID:     s3AccessKeyID,
+		SecretAccessKey: s3SecretAccessKey,
 	})
 	if err != nil {
 		return fmt.Errorf("open s3 store: %w", err)
