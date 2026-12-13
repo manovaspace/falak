@@ -2,7 +2,7 @@
 export const orgMembers = {
   fa: {
     profileNamePlaceholder: "نام و نام خانوادگی",
-    accountsHint: "نام هر حساب توی خریدها، گردش‌ها و سوابق نشون داده میشه.",
+    accountsHint: "نام هر حساب توی تراکنش‌ها، گردش‌ها و سوابق نشون داده میشه.",
     accountAwaitingRole: "منتظر نقش",
     accountAwaitingRoleHint: "بدون نقش، این حساب در حالت «منتظر نقش» می‌ماند.",
     accountRoles: "نقش‌ها",
@@ -152,7 +152,7 @@ export const orgMembers = {
   en: {
     profileNamePlaceholder: "Full name",
     accountsHint:
-      "Each account's name appears on expenses, movements and history.",
+      "Each account's name appears on transactions, movements and history.",
     accountAwaitingRole: "Awaiting role",
     accountAwaitingRoleHint:
       "Without a role, this account stays in the awaiting-role state.",

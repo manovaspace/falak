@@ -1,16 +1,16 @@
 // Copy for the finance-categories area: the keys its screens and helpers use. fa and en stay in step.
 export const financeCategories = {
   fa: {
-    expenseCategoryHint: "دسته‌بندی متناسب با هزینه این خرید را انتخاب نمایید:",
+    expenseCategoryHint: "دسته‌بندی متناسب با این تراکنش را انتخاب نمایید:",
     addExpenseCategory: "افزودن دسته‌بندی",
     editExpenseCategory: "ویرایش دسته‌بندی",
-    expensesInCategory: "خریدهای این دسته",
+    expensesInCategory: "تراکنش‌های این دسته",
     expenseCategoryNameFA: "نام فارسی",
     expenseCategoryNameEN: "نام انگلیسی",
     deactivateCategory: "غیرفعال کردن",
     activateCategory: "فعال کردن",
     deactivateCategoryBody:
-      "دسته‌های غیرفعال توی ثبت و فیلترهای جدید نمیان. خریدهای قبلی دست نمی‌خورن.",
+      "دسته‌های غیرفعال توی ثبت و فیلترهای جدید نمیان. تراکنش‌های قبلی دست نمی‌خورن.",
     categoryNature: "ماهیت",
     allNatures: "همه ماهیت‌ها",
     categoryNatureHint:
@@ -98,16 +98,17 @@ export const financeCategories = {
     stdCat_tips: "انعام",
   },
   en: {
-    expenseCategoryHint: "Select the category that best matches this expense:",
+    expenseCategoryHint:
+      "Select the category that best matches this transaction:",
     addExpenseCategory: "Add Category",
     editExpenseCategory: "Edit Category",
-    expensesInCategory: "Expenses in this category",
+    expensesInCategory: "Transactions in this category",
     expenseCategoryNameFA: "Persian Name",
     expenseCategoryNameEN: "English Name",
     deactivateCategory: "Deactivate",
     activateCategory: "Activate",
     deactivateCategoryBody:
-      "Inactive categories do not appear when you pick a category for a new expense. Earlier expenses are not changed.",
+      "Inactive categories do not appear when you pick a category for a new transaction. Earlier transactions are not changed.",
     categoryNature: "Nature",
     allNatures: "All natures",
     categoryNatureHint:

@@ -29,8 +29,9 @@ const PRE_SPLIT_KEY_COUNT = 1528;
 // Re-pinned 2026-12-07 for the deliberate accountRoleForbidden copy change (#1103): the
 // developer role is set only by Manova staff. The previous digest reproduces with the old text.
 // Re-pinned 2026-12-10 for #1249: removed duplicate expenseStatusPaid/Partial/Unpaid keys.
+// Re-pinned 2026-12-13: updated leftover "expense" UI copy to transaction terminology.
 const PRE_SPLIT_SHA256 =
-  "d49647cf02924ef2e1ccdf190af3f63ca7949ecf4b5681758b835d25652c41be";
+  "8b5d93f79860b7e86c2faf0ae862b4e4b4adbd859a92a41abf7cff7d5c5615cf";
 
 // Keys added after the split (the OpenWorkspaceForm strings and audit-210). They are not part of the pre-split hash.
 const ADDED_AFTER_SPLIT = [

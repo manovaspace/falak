@@ -2,7 +2,7 @@
 export const me = {
   fa: {
     profileNameHint:
-      "این نام توی پروفایل و سوابق انبار و خریدها نشون داده میشه.",
+      "این نام توی پروفایل و سوابق انبار و تراکنش‌ها نشون داده میشه.",
     profileNameSaveFailed: "ذخیره نشد؛ یه دفه دیگه امتحان کن.",
     profileNameMissing: "نام تنظیم نشده",
     profileNameSaved: "نام ذخیره شد",
@@ -46,7 +46,7 @@ export const me = {
   },
   en: {
     profileNameHint:
-      "Shown on your profile and in inventory and expense history.",
+      "Shown on your profile and in inventory and transaction history.",
     profileNameSaveFailed: "Could not save. Try again.",
     profileNameMissing: "Name not set",
     profileNameSaved: "Name saved",

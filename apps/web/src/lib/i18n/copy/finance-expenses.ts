@@ -260,7 +260,7 @@ export const financeExpenses = {
   en: {
     uploadedBy: "Uploaded by",
     expensePhotoOptional:
-      "The expense photo is optional. You can continue without one.",
+      "The receipt photo is optional. You can continue without one.",
     expenseNoPhoto: "No photo attached.",
     continueWithoutImage: "Continue without image",
     stepReceipt: "Receipt",
@@ -273,7 +273,7 @@ export const financeExpenses = {
     expenseFileTooLarge: "File size exceeds 10MB limit.",
     expenseFileType: "Only JPEG, PNG or PDF files are accepted.",
     expenseAttached:
-      "Expense photo attached successfully. Tap photo to inspect details.",
+      "Receipt photo attached successfully. Tap photo to inspect details.",
     cameraTake: "Take photo directly",
     uploadFile: "Choose from gallery / files",
     sortAmountHigh: "Highest amount",
@@ -449,8 +449,8 @@ export const financeExpenses = {
     expenseFiltersLabel: "Transaction filters",
     amountPlaceholder: "Amount in Toman",
     expenseDate: "Transaction Date",
-    expenseImage: "Expense Image / Invoice Photo",
-    uploadExpenseHint: "Drag expense photo here or click to browse files",
+    expenseImage: "Receipt / Invoice Photo",
+    uploadExpenseHint: "Drag receipt photo here or click to browse files",
     uploadFormatHint: "Supports JPG, PNG or PDF up to 10MB",
     cameraCapture: "Camera or file upload",
     changeImage: "Change photo",
