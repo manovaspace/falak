@@ -25,7 +25,9 @@ import (
 // fields like category_id, entered_amount, and purchase_at may be null while
 // the draft is incomplete, and it never affects balances, reports, or exports.
 type ExpenseDraft struct {
-	ID string `json:"id"`
+	ID            string       `json:"id"`
+	WizardState   *WizardState `json:"wizard_state,omitempty"`
+	DraftRevision int64        `json:"draft_revision"`
 	// Type is out for a bill draft and in for an asset-sale draft (manovaspace/falak#624).
 	Type              string         `json:"type"`
 	RecordStatus      string         `json:"record_status"`
@@ -679,6 +681,9 @@ func (h Handler) deleteObjectBestEffort(ctx context.Context, key *string) {
 }
 
 func (h Handler) createDraft(c fiber.Ctx) error {
+	if !isMultipartRequest(c) && bytes.Contains(c.Body(), []byte(`"wizard_state"`)) {
+		return h.createWizardDraft(c)
+	}
 	patch, err := h.parseDraftPatch(c)
 	if err != nil {
 		return err
@@ -767,6 +772,9 @@ func (h Handler) createDraft(c fiber.Ctx) error {
 }
 
 func (h Handler) listDrafts(c fiber.Ctx) error {
+	if c.Query("wizard") == "true" {
+		return h.listWizardDrafts(c)
+	}
 	page, err := pagination.Parse(c.Query("page"), c.Query("page_size"))
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
@@ -835,6 +843,12 @@ func (h Handler) findDraftWith(c fiber.Ctx, load func(context.Context, string) (
 }
 
 func (h Handler) getDraft(c fiber.Ctx) error {
+	if record, ok, err := h.maybeWizard(c); ok || err != nil {
+		if err != nil {
+			return err
+		}
+		return h.respondWizard(c, record)
+	}
 	draft, _, err := h.findDecisionDraft(c)
 	if err != nil {
 		return err
@@ -846,6 +860,12 @@ func (h Handler) getDraft(c fiber.Ctx) error {
 }
 
 func (h Handler) downloadDraftFile(c fiber.Ctx) error {
+	if _, ok, err := h.maybeWizard(c); ok || err != nil {
+		if err != nil {
+			return err
+		}
+		return apierr.New(400, apierr.InvalidBody, "use the attachment file route for wizard drafts")
+	}
 	draft, key, err := h.findDraft(c)
 	if err != nil {
 		return err
@@ -870,6 +890,12 @@ func (h Handler) downloadDraftFile(c fiber.Ctx) error {
 }
 
 func (h Handler) updateDraft(c fiber.Ctx) error {
+	if record, ok, err := h.maybeWizard(c); ok || err != nil {
+		if err != nil {
+			return err
+		}
+		return h.updateWizardDraft(c, record)
+	}
 	id, err := uuid.Parse(c.Params("id"))
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid draft ID")
@@ -1023,6 +1049,12 @@ func (h Handler) updateDraft(c fiber.Ctx) error {
 }
 
 func (h Handler) postDraft(c fiber.Ctx) error {
+	if record, ok, err := h.maybeWizard(c); ok || err != nil {
+		if err != nil {
+			return err
+		}
+		return h.postWizardDraft(c, record)
+	}
 	id, err := uuid.Parse(c.Params("id"))
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid draft ID")
@@ -1388,6 +1420,12 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 }
 
 func (h Handler) deleteDraft(c fiber.Ctx) error {
+	if record, ok, err := h.maybeWizard(c); ok || err != nil {
+		if err != nil {
+			return err
+		}
+		return h.deleteWizardDraft(c, record)
+	}
 	id, err := uuid.Parse(c.Params("id"))
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid draft ID")

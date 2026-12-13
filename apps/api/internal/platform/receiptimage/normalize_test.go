@@ -346,7 +346,6 @@ func TestResizeAllocationBound(t *testing.T) {
 			}
 			// Transparent pixels exercise PNG encoding and the larger source buffers.
 			input := pngBytes(t, img)
-			img = nil
 			runtime.GC()
 			var before, after runtime.MemStats
 			runtime.ReadMemStats(&before)

@@ -36,12 +36,6 @@ export const RAW_ELEMENT = {
     reason: "adjust operation card with subtitle and chevron",
     issue: "https://github.com/manovaspace/design-system/issues/142",
   },
-  "features/finance/expenses/ExpenseWizardFieldsStep.tsx": {
-    count: 1,
-    reason:
-      "receipt image tile in the attached-expense banner; kit has no image tile",
-    issue: "https://github.com/manovaspace/design-system/issues/142",
-  },
 };
 export const KIT_CLASH = {
   "components/Sheet.tsx": {

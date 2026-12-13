@@ -49,7 +49,7 @@ func TestFinanceNormalizationChecksIncomingChecksum(t *testing.T) {
 	res := env.uploadMultipart(t, "admin", http.MethodPost, "/api/v1/expenses/drafts/"+draft.ID+"/attachments", map[string]string{"sha256": sha256Hex(raw)}, "file", "camera.png", raw)
 	if res.StatusCode != http.StatusCreated {
 		b, _ := io.ReadAll(res.Body)
-		res.Body.Close()
+		_ = res.Body.Close()
 		t.Fatalf("upload=%d %s", res.StatusCode, b)
 	}
 	att := decodeAttResponse[attJSON](t, res)
@@ -61,7 +61,7 @@ func TestFinanceNormalizationChecksIncomingChecksum(t *testing.T) {
 		t.Fatalf("stored metadata=%+v", att)
 	}
 	res = env.uploadMultipart(t, "admin", http.MethodPost, "/api/v1/expenses/drafts/"+draft.ID+"/attachments", map[string]string{"sha256": strings.Repeat("0", 64)}, "file", "camera.png", raw)
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode != http.StatusBadRequest {
 		t.Fatalf("invalid checksum status=%d", res.StatusCode)
 	}
@@ -76,7 +76,7 @@ func TestFinanceLifecycleRetainsAndRetiresDraftObjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := lifecycle.InitializeTx(ctx, tx, 1); err != nil {
-		tx.Rollback()
+		_ = tx.Rollback()
 		t.Fatal(err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -124,7 +124,7 @@ func requireFinanceStatus(t *testing.T, res *http.Response, want int) {
 	t.Helper()
 	if res.StatusCode != want {
 		body, _ := io.ReadAll(res.Body)
-		res.Body.Close()
+		_ = res.Body.Close()
 		t.Fatalf("status=%d want=%d body=%s", res.StatusCode, want, body)
 	}
 }
@@ -222,7 +222,7 @@ func initializeFinanceLifecycle(t *testing.T, env *attachmentTestEnv) *storageob
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if err := lifecycle.InitializeTx(ctx, tx, 1); err != nil {
 		t.Fatal(err)
 	}
@@ -254,14 +254,14 @@ func TestFinanceDraftPostRetainsEvidenceWithoutCharge(t *testing.T) {
 	}
 	post := env.reqJSON(t, "admin", http.MethodPost, "/api/v1/expenses/drafts/"+draft.ID+"/post", nil)
 	requireFinanceStatus(t, post, http.StatusOK)
-	post.Body.Close()
+	_ = post.Body.Close()
 	after, err := storageobjects.Usage(ctx, env.db, testOrgID())
 	if err != nil || after != before {
 		t.Fatalf("post usage=%d want=%d err=%v", after, before, err)
 	}
 	removed := env.req(t, "admin", http.MethodDelete, "/api/v1/entries/"+draft.ID+"/attachments/"+draft.Attachments[0].ID, "", "")
 	requireFinanceStatus(t, removed, http.StatusNoContent)
-	removed.Body.Close()
+	_ = removed.Body.Close()
 	lifecycle := env.store.lifecycle.(*storageobjects.Service)
 	if n, err := lifecycle.ProcessDeletes(ctx, 10); err != nil || n != 0 {
 		t.Fatalf("posted evidence deletions=%d err=%v", n, err)
@@ -304,7 +304,7 @@ func TestFinanceDraftReplacementAndDeletionRetireObjects(t *testing.T) {
 				wantStatus = http.StatusNoContent
 			}
 			requireFinanceStatus(t, changed, wantStatus)
-			changed.Body.Close()
+			_ = changed.Body.Close()
 			lifecycle := env.store.lifecycle.(*storageobjects.Service)
 			if n, err := lifecycle.ProcessDeletes(ctx, 10); err != nil || n != 1 {
 				t.Fatalf("deletions=%d err=%v", n, err)
@@ -328,7 +328,7 @@ func TestFinanceManagedUploadFailureReturnsUnavailable(t *testing.T) {
 			env.objects.failPut = true
 			res := env.uploadMultipart(t, "admin", http.MethodPost, path, map[string]string{"type": "out", "category_id": "c1111111-1111-1111-1111-111111111111", "amount": "12000"}, "file", "proof.pdf", []byte("%PDF-1.7\nproof"))
 			requireFinanceStatus(t, res, http.StatusServiceUnavailable)
-			res.Body.Close()
+			_ = res.Body.Close()
 			ctx := tenancy.WithOrg(context.Background(), testOrgID())
 			objects, err := env.store.lifecycle.(*storageobjects.Service).ListObjects(ctx, uuid.Nil, 10)
 			if err != nil || len(objects) != 1 || objects[0].Ticket.State != "quarantined" {
@@ -558,7 +558,7 @@ func TestFinanceAttachmentStableReplayAtQuota(t *testing.T) {
 	fields["caption"] = "changed metadata"
 	res = env.uploadMultipart(t, "admin", http.MethodPost, path, fields, "file", "proof.pdf", raw)
 	requireFinanceStatus(t, res, http.StatusConflict)
-	res.Body.Close()
+	_ = res.Body.Close()
 	if n, err := env.store.lifecycle.(*storageobjects.Service).ProcessDeletes(ctx, 10); err != nil || n != 0 || len(env.objects.objects) != 1 {
 		t.Fatalf("replay cleanup deleted evidence: count=%d err=%v", n, err)
 	}

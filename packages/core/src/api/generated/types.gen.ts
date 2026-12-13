@@ -1502,9 +1502,11 @@ export type ExpenseRevisionPage = {
 export type ExpenseDraft = {
     id: string;
     /**
-     * out is a bill draft; in is an asset-sale draft.
+     * The intended transaction type for a wizard draft.
      */
-    type: 'out' | 'in';
+    type: 'out' | 'in' | 'transfer';
+    wizard_state?: WizardState;
+    draft_revision?: number;
     record_status: 'draft';
     title?: string | null;
     category_id: string | null;
@@ -1525,7 +1527,7 @@ export type ExpenseDraft = {
     payment_method?: 'cash' | 'card' | 'transfer' | 'cheque' | 'other' | null;
     paid_at?: string | null;
     paid_all: boolean;
-    step: 0 | 1;
+    step: 0 | 1 | 2;
     quantity?: string | null;
     quantity_unit?: 'kg' | 'g' | 'l' | 'ml' | 'count' | 'pack' | null;
     notes?: string | null;
@@ -1557,7 +1559,70 @@ export type ExpenseDraftPage = {
     total: number;
 };
 
+export type WizardState = {
+    version: 1;
+    entryType: 'in' | 'out' | 'transfer';
+    step: 0 | 1 | 2;
+    form: {
+        amount: string;
+        categoryId: string;
+        title: string;
+        purchaseAt: string;
+        accountId: string;
+        toMoneyAccountId: string;
+        providerId: string;
+        personPartyId: string;
+        periodFrom: string;
+        periodTo: string;
+        siteId: string;
+        paidAmount: string;
+        paidAll: boolean;
+        paymentMethod: string;
+        paidAt: string;
+        dueOn: string;
+        referenceNo: string;
+        notes: string;
+    };
+    itemLines: Array<{
+        id: string;
+        itemId: string;
+        description: string;
+        quantity: string;
+        unitPrice: string;
+        supplierUnit?: string;
+        receiveAllocations: Array<{
+            id: string;
+            locationId: string;
+            quantity: string;
+        }>;
+    }>;
+    installmentsEnabled: boolean;
+    installments: Array<{
+        id: string;
+        dueOn: string;
+        amount: string;
+    }>;
+    defaults: {
+        kind: 'receipt' | 'other';
+        caption: string;
+    };
+    attachments: Array<{
+        id: string;
+        kindOverride?: 'receipt' | 'other';
+        captionOverride?: string;
+    }>;
+    paymentMethodManual: boolean;
+    paidAtManual: boolean;
+};
+
 export type ExpenseDraftInput = {
+    /**
+     * Stable client identity for wizard creation.
+     */
+    draft_id?: string;
+    wizard_state?: WizardState;
+    expected_revision?: number;
+    operation_id?: string;
     title?: string | null;
     category_id?: string | null;
     amount?: string | null;
@@ -1614,6 +1679,7 @@ export type Attachment = {
     owner_id: string;
     kind: 'receipt' | 'other';
     caption: string | null;
+    draft_revision?: number;
     original_filename: string;
     media_type: string;
     size_bytes: number;
@@ -1627,12 +1693,17 @@ export type Attachment = {
 };
 
 export type AttachmentUpdateInput = {
+    expected_revision?: number;
+    operation_id?: string;
     caption?: string | null;
     kind?: 'receipt' | 'other';
     position?: number;
 };
 
 export type AttachmentMultipartInput = {
+    attachment_id?: string;
+    expected_revision?: number;
+    operation_id?: string;
     file: Blob | File;
     caption?: string;
     kind?: 'receipt' | 'other';
@@ -1652,6 +1723,7 @@ export type ChequeAttachment = {
     owner_id: string;
     kind: 'receipt' | 'other' | 'non_payment_certificate' | 'front_photo' | 'back_photo' | 'sayad_screenshot';
     caption: string | null;
+    draft_revision?: number;
     original_filename: string;
     media_type: string;
     size_bytes: number;
@@ -1683,6 +1755,8 @@ export type ChequeAttachmentMultipartInput = {
 
 export type ExpenseDraftPostInput = ExpenseDraftInput & {
     idempotency_key?: string | null;
+    posting_key?: string;
+    attachment_ids?: Array<string>;
 };
 
 export type IamPermissionGroup = {
@@ -3370,6 +3444,84 @@ export type AssetAcquisition = 'purchase' | 'opening' | 'owner_contribution' | '
 
 export type AssetDisposalKind = 'sale' | 'scrap' | 'donation' | 'return_to_supplier' | 'write_off';
 
+export type SupplierUnitConversionInput = {
+    supplier_party_id: string;
+    item_id: string;
+    /**
+     * Trimmed billing unit with at most 32 UTF-8 bytes.
+     */
+    supplier_unit: string;
+    /**
+     * Trimmed stock unit with at most 32 UTF-8 bytes.
+     */
+    stock_unit: string;
+    /**
+     * Positive conversion factor accepted by the server numeric parser.
+     */
+    factor: string;
+};
+
+export type SupplierUnitConversion = {
+    id: string;
+    org_id: string;
+    supplier_party_id: string;
+    item_id: string;
+    supplier_unit: string;
+    stock_unit: string;
+    /**
+     * Stored conversion factor with six decimal places.
+     */
+    factor: string;
+    created_at: string;
+    updated_at: string;
+};
+
+export type StaffUpdateReportSourceRequest = {
+    report_source: 'entries' | 'ledger';
+    /**
+     * Optional audit reason. The server trims surrounding whitespace.
+     */
+    reason?: string;
+};
+
+export type StaffReportSourceResponse = {
+    org_id: string;
+    report_source: 'entries' | 'ledger';
+};
+
+export type BankStatementImportInput = ({
+    content: string;
+} | {
+    csv: string;
+}) & {
+    /**
+     * Optional replay key. Blank values select a generated key.
+     */
+    idempotency_key?: string;
+    account_id: string;
+    period_start: string;
+    /**
+     * Must be on or after period_start.
+     */
+    period_end: string;
+    /**
+     * CSV or TSV statement text. Takes precedence when nonempty after trimming.
+     */
+    content?: string;
+    /**
+     * Statement text used when content is absent or blank.
+     */
+    csv?: string;
+    /**
+     * The value toman multiplies input amounts by 10. Comparison ignores case and surrounding whitespace. Every other value uses rial amounts.
+     */
+    amount_unit?: string;
+    /**
+     * Only account scope is accepted. Omit this field or send null.
+     */
+    site_id?: null;
+};
+
 export type ImportBatchInput = {
     idempotency_key: string;
     scope_kind: 'site' | 'account';
@@ -4997,9 +5149,11 @@ export type EntryWritable = {
 export type ExpenseDraftWritable = {
     id: string;
     /**
-     * out is a bill draft; in is an asset-sale draft.
+     * The intended transaction type for a wizard draft.
      */
-    type: 'out' | 'in';
+    type: 'out' | 'in' | 'transfer';
+    wizard_state?: WizardState;
+    draft_revision?: number;
     record_status: 'draft';
     title?: string | null;
     category_id: string | null;
@@ -5020,7 +5174,7 @@ export type ExpenseDraftWritable = {
     payment_method?: 'cash' | 'card' | 'transfer' | 'cheque' | 'other' | null;
     paid_at?: string | null;
     paid_all: boolean;
-    step: 0 | 1;
+    step: 0 | 1 | 2;
     quantity?: string | null;
     quantity_unit?: 'kg' | 'g' | 'l' | 'ml' | 'count' | 'pack' | null;
     notes?: string | null;
@@ -10315,6 +10469,11 @@ export type ListExpenseDraftsData = {
          */
         page_size?: number;
         /**
+         * Return the caller's complete wizard drafts.
+         */
+        wizard?: boolean;
+        entry_type?: 'in' | 'out' | 'transfer';
+        /**
          * When true, return only the caller's own open drafts.
          */
         mine?: boolean;
@@ -10402,7 +10561,10 @@ export type DeleteExpenseDraftData = {
     path: {
         id: string;
     };
-    query?: never;
+    query?: {
+        expected_revision?: number;
+        operation_id?: string;
+    };
     url: '/api/v1/expenses/drafts/{id}';
 };
 
@@ -10598,7 +10760,10 @@ export type DeleteExpenseDraftAttachmentData = {
         id: string;
         attachmentId: string;
     };
-    query?: never;
+    query?: {
+        expected_revision?: number;
+        operation_id?: string;
+    };
     url: '/api/v1/expenses/drafts/{id}/attachments/{attachmentId}';
 };
 
@@ -16870,6 +17035,252 @@ export type ListSalesPaymentMethodsResponses = {
 };
 
 export type ListSalesPaymentMethodsResponse = ListSalesPaymentMethodsResponses[keyof ListSalesPaymentMethodsResponses];
+
+export type ListSupplierUnitConversionsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        supplier_party_id?: string;
+        item_id?: string;
+    };
+    url: '/api/v1/discrepancies/unit-conversions';
+};
+
+export type ListSupplierUnitConversionsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    500: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListSupplierUnitConversionsError = ListSupplierUnitConversionsErrors[keyof ListSupplierUnitConversionsErrors];
+
+export type ListSupplierUnitConversionsResponses = {
+    /**
+     * Supplier unit conversions for the organization.
+     */
+    200: {
+        items: Array<SupplierUnitConversion>;
+    };
+};
+
+export type ListSupplierUnitConversionsResponse = ListSupplierUnitConversionsResponses[keyof ListSupplierUnitConversionsResponses];
+
+export type UpsertSupplierUnitConversionData = {
+    body: SupplierUnitConversionInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/discrepancies/unit-conversions';
+};
+
+export type UpsertSupplierUnitConversionErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    500: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpsertSupplierUnitConversionError = UpsertSupplierUnitConversionErrors[keyof UpsertSupplierUnitConversionErrors];
+
+export type UpsertSupplierUnitConversionResponses = {
+    /**
+     * Created or updated supplier unit conversion.
+     */
+    200: SupplierUnitConversion;
+};
+
+export type UpsertSupplierUnitConversionResponse = UpsertSupplierUnitConversionResponses[keyof UpsertSupplierUnitConversionResponses];
+
+export type DeleteSupplierUnitConversionData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/discrepancies/unit-conversions/{id}';
+};
+
+export type DeleteSupplierUnitConversionErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    500: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type DeleteSupplierUnitConversionError = DeleteSupplierUnitConversionErrors[keyof DeleteSupplierUnitConversionErrors];
+
+export type DeleteSupplierUnitConversionResponses = {
+    /**
+     * Conversion deleted.
+     */
+    204: void;
+};
+
+export type DeleteSupplierUnitConversionResponse = DeleteSupplierUnitConversionResponses[keyof DeleteSupplierUnitConversionResponses];
+
+export type UpdateStaffTenantReportSourceData = {
+    body: StaffUpdateReportSourceRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/staff/tenants/{id}/ledger/report-source';
+};
+
+export type UpdateStaffTenantReportSourceErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    500: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateStaffTenantReportSourceError = UpdateStaffTenantReportSourceErrors[keyof UpdateStaffTenantReportSourceErrors];
+
+export type UpdateStaffTenantReportSourceResponses = {
+    /**
+     * Updated report source for the tenant.
+     */
+    200: StaffReportSourceResponse;
+};
+
+export type UpdateStaffTenantReportSourceResponse = UpdateStaffTenantReportSourceResponses[keyof UpdateStaffTenantReportSourceResponses];
+
+export type ImportBankStatementData = {
+    body: BankStatementImportInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/imports/bank-statements';
+};
+
+export type ImportBankStatementErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    500: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ImportBankStatementError = ImportBankStatementErrors[keyof ImportBankStatementErrors];
+
+export type ImportBankStatementResponses = {
+    /**
+     * Existing batch returned with replayed true.
+     */
+    200: ImportBatchResult;
+    /**
+     * New bank statement batch created.
+     */
+    201: ImportBatchResult;
+};
+
+export type ImportBankStatementResponse = ImportBankStatementResponses[keyof ImportBankStatementResponses];
 
 export type ListImportBatchesData = {
     body?: never;

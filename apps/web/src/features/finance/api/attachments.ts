@@ -12,9 +12,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { opsApi } from "../../../shared/api";
 import { queryRoots } from "../../../shared/query-keys";
+import type { WizardDraftTransport } from "../expenses/wizard-draft-coordinator";
 import { expenseToUi } from "../model/mappers";
+import type { WizardDraftState } from "../model/wizard-draft-state";
 import { invalidateExpenseRecord } from "./expenses";
 import { expenseKeys } from "./keys";
+
+export type WizardApiDraft = ApiExpenseDraft & {
+  wizard_state?: WizardDraftState | null;
+  draft_revision: number;
+};
 
 /** Multi-file captioned attachment mutations on a posted entry. */
 export function useEntryAttachmentActions() {
@@ -182,6 +189,7 @@ export function useLatestExpenseDraft(enabled = true) {
     queryKey: expenseKeys.latestDraft,
     queryFn: async () => {
       const page = await opsApi.listExpenseDrafts({
+        wizard: true,
         mine: true,
         page: 1,
         page_size: 1,
@@ -194,6 +202,69 @@ export function useLatestExpenseDraft(enabled = true) {
     refetchOnMount: "always",
     retry: false,
   });
+}
+
+/** Persist complete wizard requests through the typed API client. */
+export function useWizardDraftActions() {
+  const client = useQueryClient();
+  const invalidate = () => {
+    void client.invalidateQueries({ queryKey: expenseKeys.drafts });
+  };
+  const draftRecord = (value: ApiExpenseDraft): WizardApiDraft => ({
+    ...value,
+    draft_revision: value.draft_revision ?? 0,
+    wizard_state: value.wizard_state as WizardDraftState | undefined,
+  });
+  const attachmentRecord = (value: {
+    id: string;
+    draft_revision?: number;
+  }) => ({
+    id: value.id,
+    draft_revision: value.draft_revision ?? 0,
+  });
+  const transport: WizardDraftTransport & {
+    load: (id: string) => Promise<WizardApiDraft>;
+  } = {
+    create: async (body) => {
+      const value = draftRecord(await opsApi.createExpenseDraft(body));
+      invalidate();
+      return value;
+    },
+    update: async (id, body) => {
+      const value = draftRecord(await opsApi.updateExpenseDraft(id, body));
+      invalidate();
+      return value;
+    },
+    upload: async (id, body) => {
+      const value = attachmentRecord(
+        await opsApi.addExpenseDraftAttachment(id, body),
+      );
+      invalidate();
+      return value;
+    },
+    patch: async (id, attachmentId, body) => {
+      const value = attachmentRecord(
+        await opsApi.updateExpenseDraftAttachment(id, attachmentId, body),
+      );
+      invalidate();
+      return value;
+    },
+    remove: async (id, attachmentId, operation) => {
+      await opsApi.deleteExpenseDraftAttachment(id, attachmentId, operation);
+      invalidate();
+    },
+    post: async (id, body) => {
+      const value = await opsApi.postExpenseDraft(id, body);
+      await client.invalidateQueries({ queryKey: expenseKeys.all });
+      return value;
+    },
+    discard: async (id, operation) => {
+      await opsApi.deleteExpenseDraft(id, operation);
+      invalidate();
+    },
+    load: async (id) => draftRecord(await opsApi.getExpenseDraft(id)),
+  };
+  return transport;
 }
 
 /** Object URL for a stored draft attachment, fetched with the bearer token. */

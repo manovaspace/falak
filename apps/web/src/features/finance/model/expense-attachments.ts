@@ -48,8 +48,49 @@ export type WizardAttachment = {
   kindOverride?: AttachmentKind;
   captionOverride?: string;
   status: WizardAttachmentStatus;
-  error?: string;
+  /** Display errors use catalog keys. Never render an exception message. */
+  error?: MessageKey;
+  /** Only content or metadata changes increment this revision. */
+  localRevision?: number;
+  acknowledgedRevision?: number;
+  previewStatus?: "idle" | "loading" | "ready" | "error";
 };
+
+export type AttachmentSnapshot = Pick<
+  WizardAttachment,
+  | "id"
+  | "serverId"
+  | "name"
+  | "size"
+  | "mimeType"
+  | "kindOverride"
+  | "captionOverride"
+>;
+
+export type AttachmentRemoval = {
+  id: string;
+  serverId?: string;
+  /** An upload may still commit after the user removes the card. */
+  uploadPending: boolean;
+};
+
+export type AttachmentFileLoader = (item: WizardAttachment) => Promise<Blob>;
+
+export function attachmentSnapshot(item: WizardAttachment): AttachmentSnapshot {
+  return {
+    id: item.id,
+    ...(item.serverId ? { serverId: item.serverId } : {}),
+    name: item.name,
+    size: item.size,
+    mimeType: item.mimeType,
+    ...(item.kindOverride !== undefined
+      ? { kindOverride: item.kindOverride }
+      : {}),
+    ...(item.captionOverride !== undefined
+      ? { captionOverride: item.captionOverride }
+      : {}),
+  };
+}
 
 export type AttachmentDefaults = {
   kind: AttachmentKind;

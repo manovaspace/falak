@@ -1884,6 +1884,11 @@
           "created_by_subject": {
             "type": "string"
           },
+          "draft_revision": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -1946,9 +1951,18 @@
       },
       "AttachmentMultipartInput": {
         "properties": {
+          "attachment_id": {
+            "format": "uuid",
+            "type": "string"
+          },
           "caption": {
             "maxLength": 500,
             "type": "string"
+          },
+          "expected_revision": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
           },
           "file": {
             "format": "binary",
@@ -1960,6 +1974,10 @@
               "receipt",
               "other"
             ],
+            "type": "string"
+          },
+          "operation_id": {
+            "format": "uuid",
             "type": "string"
           },
           "position": {
@@ -1986,6 +2004,11 @@
               "null"
             ]
           },
+          "expected_revision": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
           "kind": {
             "enum": [
               "receipt",
@@ -1993,10 +2016,83 @@
             ],
             "type": "string"
           },
+          "operation_id": {
+            "format": "uuid",
+            "type": "string"
+          },
           "position": {
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "BankStatementImportInput": {
+        "anyOf": [
+          {
+            "properties": {
+              "content": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "content"
+            ]
+          },
+          {
+            "properties": {
+              "csv": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "csv"
+            ]
+          }
+        ],
+        "description": "Supply nonempty statement text through content or csv. Nonempty content takes precedence over csv. The parsed statement must contain 1 to 1000 data lines. site_id must be absent or null because this is an account-scoped batch. An absent or blank idempotency_key derives from the account, period dates, and statement text.",
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "amount_unit": {
+            "description": "The value toman multiplies input amounts by 10. Comparison ignores case and surrounding whitespace. Every other value uses rial amounts.",
+            "type": "string"
+          },
+          "content": {
+            "description": "CSV or TSV statement text. Takes precedence when nonempty after trimming.",
+            "type": "string"
+          },
+          "csv": {
+            "description": "Statement text used when content is absent or blank.",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "description": "Optional replay key. Blank values select a generated key.",
+            "maxLength": 128,
+            "type": "string"
+          },
+          "period_end": {
+            "description": "Must be on or after period_start.",
+            "format": "date",
+            "type": "string"
+          },
+          "period_start": {
+            "format": "date",
+            "type": "string"
+          },
+          "site_id": {
+            "description": "Only account scope is accepted. Omit this field or send null.",
+            "type": "null"
+          }
+        },
+        "required": [
+          "account_id",
+          "period_start",
+          "period_end"
+        ],
         "type": "object"
       },
       "Branding": {
@@ -2558,6 +2654,11 @@
           },
           "created_by_subject": {
             "type": "string"
+          },
+          "draft_revision": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
           },
           "id": {
             "format": "uuid",
@@ -7440,6 +7541,11 @@
           "denomination": {
             "type": "string"
           },
+          "draft_revision": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "due_on": {
             "type": [
               "string",
@@ -7594,7 +7700,8 @@
           "step": {
             "enum": [
               0,
-              1
+              1,
+              2
             ],
             "type": "integer"
           },
@@ -7605,10 +7712,11 @@
             ]
           },
           "type": {
-            "description": "out is a bill draft; in is an asset-sale draft.",
+            "description": "The intended transaction type for a wizard draft.",
             "enum": [
               "out",
-              "in"
+              "in",
+              "transfer"
             ],
             "type": "string"
           },
@@ -7621,6 +7729,9 @@
           },
           "uploader_subject": {
             "type": "string"
+          },
+          "wizard_state": {
+            "$ref": "#/components/schemas/WizardState"
           }
         },
         "required": [
@@ -7680,11 +7791,21 @@
               "null"
             ]
           },
+          "draft_id": {
+            "description": "Stable client identity for wizard creation.",
+            "format": "uuid",
+            "type": "string"
+          },
           "due_on": {
             "type": [
               "string",
               "null"
             ]
+          },
+          "expected_revision": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
           },
           "extras": {
             "additionalProperties": true,
@@ -7702,6 +7823,10 @@
               "string",
               "null"
             ]
+          },
+          "operation_id": {
+            "format": "uuid",
+            "type": "string"
           },
           "paid_all": {
             "type": "boolean"
@@ -7798,6 +7923,9 @@
               "string",
               "null"
             ]
+          },
+          "wizard_state": {
+            "$ref": "#/components/schemas/WizardState"
           }
         },
         "type": "object"
@@ -7932,12 +8060,24 @@
           },
           {
             "properties": {
+              "attachment_ids": {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
               "idempotency_key": {
                 "maxLength": 64,
                 "type": [
                   "string",
                   "null"
                 ]
+              },
+              "posting_key": {
+                "format": "uuid",
+                "type": "string"
               }
             },
             "type": "object"
@@ -15961,6 +16101,26 @@
         ],
         "type": "object"
       },
+      "StaffReportSourceResponse": {
+        "properties": {
+          "org_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "report_source": {
+            "enum": [
+              "entries",
+              "ledger"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "org_id",
+          "report_source"
+        ],
+        "type": "object"
+      },
       "StaffResolveRequestRequest": {
         "properties": {
           "reason": {
@@ -16506,6 +16666,25 @@
         ],
         "type": "object"
       },
+      "StaffUpdateReportSourceRequest": {
+        "properties": {
+          "reason": {
+            "description": "Optional audit reason. The server trims surrounding whitespace.",
+            "type": "string"
+          },
+          "report_source": {
+            "enum": [
+              "entries",
+              "ledger"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "report_source"
+        ],
+        "type": "object"
+      },
       "StaffUpdateSubscriptionRequest": {
         "properties": {
           "ends_at": {
@@ -16969,6 +17148,92 @@
         "required": [
           "id",
           "name"
+        ],
+        "type": "object"
+      },
+      "SupplierUnitConversion": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "factor": {
+            "description": "Stored conversion factor with six decimal places.",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "org_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "stock_unit": {
+            "type": "string"
+          },
+          "supplier_party_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "supplier_unit": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "org_id",
+          "supplier_party_id",
+          "item_id",
+          "supplier_unit",
+          "stock_unit",
+          "factor",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "SupplierUnitConversionInput": {
+        "properties": {
+          "factor": {
+            "description": "Positive conversion factor accepted by the server numeric parser.",
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "stock_unit": {
+            "description": "Trimmed stock unit with at most 32 UTF-8 bytes.",
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          },
+          "supplier_party_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "supplier_unit": {
+            "description": "Trimmed billing unit with at most 32 UTF-8 bytes.",
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "supplier_party_id",
+          "item_id",
+          "supplier_unit",
+          "stock_unit",
+          "factor"
         ],
         "type": "object"
       },
@@ -17820,6 +18085,261 @@
         },
         "required": [
           "reason"
+        ],
+        "type": "object"
+      },
+      "WizardState": {
+        "properties": {
+          "attachments": {
+            "items": {
+              "properties": {
+                "captionOverride": {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "kindOverride": {
+                  "enum": [
+                    "receipt",
+                    "other"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "defaults": {
+            "properties": {
+              "caption": {
+                "maxLength": 500,
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "receipt",
+                  "other"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "caption"
+            ],
+            "type": "object"
+          },
+          "entryType": {
+            "enum": [
+              "in",
+              "out",
+              "transfer"
+            ],
+            "type": "string"
+          },
+          "form": {
+            "additionalProperties": false,
+            "properties": {
+              "accountId": {
+                "type": "string"
+              },
+              "amount": {
+                "type": "string"
+              },
+              "categoryId": {
+                "type": "string"
+              },
+              "dueOn": {
+                "type": "string"
+              },
+              "notes": {
+                "type": "string"
+              },
+              "paidAll": {
+                "type": "boolean"
+              },
+              "paidAmount": {
+                "type": "string"
+              },
+              "paidAt": {
+                "type": "string"
+              },
+              "paymentMethod": {
+                "type": "string"
+              },
+              "periodFrom": {
+                "type": "string"
+              },
+              "periodTo": {
+                "type": "string"
+              },
+              "personPartyId": {
+                "type": "string"
+              },
+              "providerId": {
+                "type": "string"
+              },
+              "purchaseAt": {
+                "type": "string"
+              },
+              "referenceNo": {
+                "type": "string"
+              },
+              "siteId": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "toMoneyAccountId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "amount",
+              "categoryId",
+              "title",
+              "purchaseAt",
+              "accountId",
+              "toMoneyAccountId",
+              "providerId",
+              "personPartyId",
+              "periodFrom",
+              "periodTo",
+              "siteId",
+              "paidAmount",
+              "paidAll",
+              "paymentMethod",
+              "paidAt",
+              "dueOn",
+              "referenceNo",
+              "notes"
+            ],
+            "type": "object"
+          },
+          "installments": {
+            "items": {
+              "properties": {
+                "amount": {
+                  "type": "string"
+                },
+                "dueOn": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "dueOn",
+                "amount"
+              ],
+              "type": "object"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "installmentsEnabled": {
+            "type": "boolean"
+          },
+          "itemLines": {
+            "items": {
+              "properties": {
+                "description": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "itemId": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "string"
+                },
+                "receiveAllocations": {
+                  "items": {
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "locationId": {
+                        "type": "string"
+                      },
+                      "quantity": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "locationId",
+                      "quantity"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 200,
+                  "type": "array"
+                },
+                "supplierUnit": {
+                  "type": "string"
+                },
+                "unitPrice": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "itemId",
+                "description",
+                "quantity",
+                "unitPrice",
+                "receiveAllocations"
+              ],
+              "type": "object"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "paidAtManual": {
+            "type": "boolean"
+          },
+          "paymentMethodManual": {
+            "type": "boolean"
+          },
+          "step": {
+            "enum": [
+              0,
+              1,
+              2
+            ],
+            "type": "integer"
+          },
+          "version": {
+            "const": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "entryType",
+          "step",
+          "form",
+          "itemLines",
+          "installmentsEnabled",
+          "installments",
+          "defaults",
+          "attachments",
+          "paymentMethodManual",
+          "paidAtManual"
         ],
         "type": "object"
       },
@@ -21804,6 +22324,179 @@
         "summary": "Summarise open discrepancies by module and site (requires discrepancies.read)"
       }
     },
+    "/api/v1/discrepancies/unit-conversions": {
+      "get": {
+        "description": "Requires discrepancies.read or inventory.catalog.read. Optional filters restrict the organization-wide list.",
+        "operationId": "listSupplierUnitConversions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "supplier_party_id",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "item_id",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/SupplierUnitConversion"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Supplier unit conversions for the organization."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Code: invalid_request for an invalid filter UUID"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Authentication required"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "500": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Unable to list conversions"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Discrepancies service unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List supplier unit conversions"
+      },
+      "put": {
+        "description": "Requires inventory.catalog.manage. The supplier, item, and supplier unit identify the conversion to update.",
+        "operationId": "upsertSupplierUnitConversion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierUnitConversionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierUnitConversion"
+                }
+              }
+            },
+            "description": "Created or updated supplier unit conversion."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Code: invalid_request for invalid JSON, identifiers, units, or factor"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Authentication required"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "500": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Unable to save the conversion"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Discrepancies service unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Create or update a supplier unit conversion"
+      }
+    },
+    "/api/v1/discrepancies/unit-conversions/{id}": {
+      "delete": {
+        "description": "Requires inventory.catalog.manage. The conversion must belong to the current organization.",
+        "operationId": "deleteSupplierUnitConversion",
+        "responses": {
+          "204": {
+            "description": "Conversion deleted."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Code: invalid_request for an invalid conversion UUID"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Authentication required"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Insufficient permission"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Code: discrepancy_not_found when the conversion does not exist in the organization"
+          },
+          "500": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Unable to delete the conversion"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Discrepancies service unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Delete a supplier unit conversion"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
     "/api/v1/discrepancies/{id}": {
       "get": {
         "operationId": "getDiscrepancy",
@@ -23823,6 +24516,26 @@
             "$ref": "#/components/parameters/PageSize"
           },
           {
+            "description": "Return the caller's complete wizard drafts.",
+            "in": "query",
+            "name": "wizard",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entry_type",
+            "schema": {
+              "enum": [
+                "in",
+                "out",
+                "transfer"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "description": "When true, return only the caller's own open drafts.",
             "in": "query",
             "name": "mine",
@@ -23931,6 +24644,25 @@
     "/api/v1/expenses/drafts/{id}": {
       "delete": {
         "operationId": "deleteExpenseDraft",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "expected_revision",
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "operation_id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "204": {
             "description": "Draft deleted and audited."
@@ -24105,6 +24837,25 @@
     "/api/v1/expenses/drafts/{id}/attachments/{attachmentId}": {
       "delete": {
         "operationId": "deleteExpenseDraftAttachment",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "expected_revision",
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "operation_id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "204": {
             "description": "Draft attachment deleted"
@@ -26428,6 +27179,68 @@
           }
         },
         "summary": "Clone a system or custom role into a new custom role"
+      }
+    },
+    "/api/v1/imports/bank-statements": {
+      "post": {
+        "description": "Requires organization-wide imports.review. Parses CSV or TSV with English or Persian column headers into an account-scoped batch. The source key is bank_statement. This operation stages lines without posting money. A repeated idempotency key returns the existing batch.",
+        "operationId": "importBankStatement",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankStatementImportInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportBatchResult"
+                }
+              }
+            },
+            "description": "Existing batch returned with replayed true."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportBatchResult"
+                }
+              }
+            },
+            "description": "New bank statement batch created."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: invalid_body, invalid_id, invalid_date, invalid_date_range"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Authentication required"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Organization-wide imports.review required or module disabled"
+          },
+          "500": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Unable to create the import batch"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Imports service unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Stage a bank statement for review"
       }
     },
     "/api/v1/imports/batches": {
@@ -34290,6 +35103,73 @@
           }
         },
         "summary": "Register the tenant host again on the hosting provider"
+      }
+    },
+    "/api/v1/staff/tenants/{id}/ledger/report-source": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "description": "Requires staff authentication. Select entries or ledger as the tenant report source. The audit record includes the optional reason.",
+        "operationId": "updateStaffTenantReportSource",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffUpdateReportSourceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffReportSourceResponse"
+                }
+              }
+            },
+            "description": "Updated report source for the tenant."
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Codes: invalid_id, invalid_body, invalid_request"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Authentication required"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Staff membership required"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Code: tenant_not_found"
+          },
+          "500": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Unable to load the tenant or update the report source"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Ledger report source is not configured"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Select the tenant ledger report source"
       }
     },
     "/api/v1/staff/tenants/{id}/limits": {

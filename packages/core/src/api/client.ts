@@ -1207,11 +1207,13 @@ export class OpsApiClient {
   deleteExpenseDraftAttachment(
     id: string,
     attachmentId: string,
+    query?: { expected_revision: number; operation_id: string },
   ): Promise<void> {
     return this.read(
       deleteExpenseDraftAttachment({
         client: this.sdkClient,
         path: { id, attachmentId },
+        query,
       }),
     );
   }
@@ -1978,9 +1980,12 @@ export class OpsApiClient {
   }
 
   /** Deletes an open draft (audited server-side). */
-  deleteExpenseDraft(id: string): Promise<void> {
+  deleteExpenseDraft(
+    id: string,
+    query?: { expected_revision: number; operation_id: string },
+  ): Promise<void> {
     return this.read(
-      deleteExpenseDraft({ client: this.sdkClient, path: { id } }),
+      deleteExpenseDraft({ client: this.sdkClient, path: { id }, query }),
     );
   }
 

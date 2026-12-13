@@ -38,6 +38,7 @@ LEFT JOIN LATERAL (
 WHERE r.org_id = sqlc.arg(org_id)
   AND r.id = sqlc.arg(id)
   AND r.record_status = 'draft'
+  AND r.wizard_discarded_at IS NULL
   AND (r.type = 'out' OR (sqlc.arg(include_asset_sale)::boolean AND r.type = 'in' AND r.source_type = 'asset_disposal'));
 
 -- name: CountDrafts :one
@@ -48,6 +49,8 @@ SELECT count(*)
 FROM expenses.expenses r
 WHERE r.org_id = sqlc.arg(org_id)
   AND r.record_status = 'draft'
+  AND r.wizard_discarded_at IS NULL
+  AND r.wizard_state IS NULL
   AND ((NOT sqlc.arg(asset_sale)::boolean AND r.type = 'out')
        OR (sqlc.arg(asset_sale)::boolean AND r.type = 'in' AND r.source_type = 'asset_disposal'))
   AND (NOT sqlc.arg(author_only)::boolean OR r.uploader_subject = sqlc.arg(author)::text)
@@ -94,6 +97,8 @@ LEFT JOIN LATERAL (
 ) first_att ON TRUE
 WHERE r.org_id = sqlc.arg(org_id)
   AND r.record_status = 'draft'
+  AND r.wizard_discarded_at IS NULL
+  AND r.wizard_state IS NULL
   AND ((NOT sqlc.arg(asset_sale)::boolean AND r.type = 'out')
        OR (sqlc.arg(asset_sale)::boolean AND r.type = 'in' AND r.source_type = 'asset_disposal'))
   AND (NOT sqlc.arg(author_only)::boolean OR r.uploader_subject = sqlc.arg(author)::text)

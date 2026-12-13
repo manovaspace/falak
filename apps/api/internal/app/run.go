@@ -22,6 +22,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/imports"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
+	"github.com/manovaspace/falak/apps/api/internal/modules/itemlogos"
 	ledgerstore "github.com/manovaspace/falak/apps/api/internal/modules/ledger/store"
 	"github.com/manovaspace/falak/apps/api/internal/modules/metering"
 	"github.com/manovaspace/falak/apps/api/internal/modules/notifications"
@@ -433,35 +434,40 @@ func Run(mode Mode) error {
 		WithParties(peoplePartyPort{store: partiesStore}).
 		WithFinance(NewPeopleFinanceLedger(expenseStore))
 	dependencies := httpapi.RouteDependencies{
-		Database:              db,
-		ExpenseStore:          expenseStore,
-		AccessStore:           accessStore,
-		InventoryStore:        inventoryStore,
-		ReceivePort:           httpapi.NewReceivePort(inventoryStore, entitlementsStore),
-		AssetPort:             httpapi.NewAssetPort(assetStore, entitlementsStore),
-		Branding:              branding.NewStore(db, objectStore).WithObjectLifecycle(objectLifecycle),
-		TenantResolver:        tenantentry.NewGatewayResolver(cfg.AuthGatewayURL, nil),
-		People:                peopleStore,
-		PeoplePayslips:        peopleStore,
-		PeopleWorkLogs:        peopleStore,
-		PeoplePaymentGate:     expenses.NewPayslipGate(expenseStore),
-		StructureStore:        structureStore,
-		PartyStore:            partiesStore,
-		SalesStore:            sales.NewPostgresStore(db),
-		AssetStore:            assetStore,
-		ImportStore:           imports.NewPostgresStore(db),
-		AssetCounts:           newAssetCountDiscrepancyPort(discrepancies.NewPort(discrepancyStore)),
-		SalesDiscrepancies:    newSalesDiscrepancyPort(discrepancies.NewPort(discrepancyStore)),
-		DiscrepancyStore:      discrepancyStore,
-		LedgerPeriods:         ledgerstore.NewPeriodStore(db),
-		LedgerReports:         ledgerstore.NewReportReader(db),
-		NotificationStore:     notificationStore,
-		Entitlements:          entitlementsStore,
-		Subscriptions:         entitlementsStore,
-		PlanUsages:            PlanUsages(),
-		ObjectStore:           objectStore,
-		ObjectLifecycle:       objectLifecycle,
-		ObjectDatabase:        db,
+		Database:           db,
+		ExpenseStore:       expenseStore,
+		AccessStore:        accessStore,
+		InventoryStore:     inventoryStore,
+		ReceivePort:        httpapi.NewReceivePort(inventoryStore, entitlementsStore),
+		AssetPort:          httpapi.NewAssetPort(assetStore, entitlementsStore),
+		Branding:           branding.NewStore(db, objectStore).WithObjectLifecycle(objectLifecycle),
+		TenantResolver:     tenantentry.NewGatewayResolver(cfg.AuthGatewayURL, nil),
+		People:             peopleStore,
+		PeoplePayslips:     peopleStore,
+		PeopleWorkLogs:     peopleStore,
+		PeoplePaymentGate:  expenses.NewPayslipGate(expenseStore),
+		StructureStore:     structureStore,
+		PartyStore:         partiesStore,
+		SalesStore:         sales.NewPostgresStore(db),
+		AssetStore:         assetStore,
+		ImportStore:        imports.NewPostgresStore(db),
+		AssetCounts:        newAssetCountDiscrepancyPort(discrepancies.NewPort(discrepancyStore)),
+		SalesDiscrepancies: newSalesDiscrepancyPort(discrepancies.NewPort(discrepancyStore)),
+		DiscrepancyStore:   discrepancyStore,
+		LedgerPeriods:      ledgerstore.NewPeriodStore(db),
+		LedgerReports:      ledgerstore.NewReportReader(db),
+		NotificationStore:  notificationStore,
+		Entitlements:       entitlementsStore,
+		Subscriptions:      entitlementsStore,
+		PlanUsages:         PlanUsages(),
+		ObjectStore:        objectStore,
+		ObjectLifecycle:    objectLifecycle,
+		ItemLogoStore: func(owners itemlogos.OwnerLookup) itemlogos.Store {
+			if objectLifecycle != nil {
+				return itemlogos.NewStore(db, objectStore, owners, objectLifecycle)
+			}
+			return itemlogos.Store{Objects: objectStore, Owners: owners}
+		},
 		ExpenseMax:            cfg.ExpenseMaxBytes,
 		AuthGateway:           cfg.AuthGatewayURL,
 		HTTPClient:            &http.Client{Timeout: 8 * time.Second},

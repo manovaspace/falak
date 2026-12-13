@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"net/http"
 	"strconv"
@@ -63,8 +62,8 @@ type RouteDependencies struct {
 	ObjectStore storage.ObjectStore
 	// ObjectLifecycle owns reservations and cleanup for every object writer.
 	ObjectLifecycle *storageobjects.Service
-	// ObjectDatabase supports the item-logo owner's mapping transactions.
-	ObjectDatabase *sql.DB
+	// ItemLogoStore builds the item-logo store with its owner lookup adapter.
+	ItemLogoStore func(itemlogos.OwnerLookup) itemlogos.Store
 	// Branding is tenant display name, palette and images. nil is kept for the
 	// route-table check; its handlers answer 503 if a request reaches them.
 	Branding *branding.Store
@@ -575,8 +574,8 @@ func RegisterItemLogos(app *fiber.App, dependencies RouteDependencies) {
 	v1 := app.Group("/api/v1")
 	owners := itemLogoOwners{store: dependencies.InventoryStore}
 	store := itemlogos.Store{Objects: dependencies.ObjectStore, Owners: owners}
-	if dependencies.ObjectLifecycle != nil {
-		store = itemlogos.NewStore(dependencies.ObjectDatabase, dependencies.ObjectStore, owners, dependencies.ObjectLifecycle)
+	if dependencies.ItemLogoStore != nil {
+		store = dependencies.ItemLogoStore(owners)
 	}
 	itemlogos.Handler{Store: store}.RegisterRoutes(v1)
 }

@@ -172,7 +172,7 @@ func newAttachmentTestEnvWithLifecycle(t *testing.T, storageLimit *int64, manage
 			t.Fatal(err)
 		}
 		if err := lifecycle.InitializeTx(orgCtx, tx, 1); err != nil {
-			tx.Rollback()
+			_ = tx.Rollback()
 			t.Fatal(err)
 		}
 		if err := tx.Commit(); err != nil {

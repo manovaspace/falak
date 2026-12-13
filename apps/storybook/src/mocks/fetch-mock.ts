@@ -73,6 +73,10 @@ import {
 } from "./fixtures";
 import { handleNotificationRequest } from "./notifications-fetch-mock";
 import { salesMockResponse } from "./sales-mock";
+import {
+  WizardDraftMock,
+  type WizardDraftMockOptions,
+} from "./wizard-draft-mock";
 
 export type MockMode = "ready" | "empty" | "error";
 
@@ -84,6 +88,7 @@ export type FalakMockOptions = {
   permissions?: string[];
   roles?: string[];
   brandingOverride?: Partial<Branding>;
+  wizardDraft?: WizardDraftMockOptions;
 };
 
 let activeConfig: FalakMockOptions = {
@@ -134,6 +139,7 @@ let idCounter = 1;
 
 const nativeFetch = globalThis.fetch.bind(globalThis);
 let installed = false;
+let wizardDraftMock = new WizardDraftMock();
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -401,6 +407,16 @@ async function handleApiRequest(
 
   if (activeConfig.mode === "error") {
     return errorResponse(500, "internal_error", "simulated error mode");
+  }
+
+  const wizardResponse = await wizardDraftMock.handle(url, init);
+  if (wizardResponse) {
+    for (const entry of wizardDraftMock.posted) {
+      if (!entriesDb.some((existing) => existing.id === entry.id)) {
+        entriesDb = [entry, ...entriesDb];
+      }
+    }
+    return wizardResponse;
   }
 
   const isEmpty = activeConfig.mode === "empty";
@@ -2160,6 +2176,13 @@ export function installFalakApiMock(options: FalakMockOptions = {}): void {
   entriesDb = structuredClone(MOCK_API_ENTRIES);
   paymentsDb = structuredClone(MOCK_FINANCE_PAYMENTS);
   expenseCategoriesDb = structuredClone(MOCK_EXPENSE_CATEGORIES);
+  if (options.wizardDraft?.requiredAttachment) {
+    expenseCategoriesDb = expenseCategoriesDb.map((category) => ({
+      ...category,
+      field_toggles: { ...category.field_toggles, attachment: "required" },
+    }));
+  }
+  wizardDraftMock = new WizardDraftMock(options.wizardDraft);
   accountsDb = structuredClone(MOCK_ACCOUNTS);
   moneyAccountsDb = structuredClone(MOCK_MONEY_ACCOUNTS);
   partiesDb = structuredClone(MOCK_PARTIES);
