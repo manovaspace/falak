@@ -3423,6 +3423,84 @@ export type AssetAcquisition = 'purchase' | 'opening' | 'owner_contribution' | '
 
 export type AssetDisposalKind = 'sale' | 'scrap' | 'donation' | 'return_to_supplier' | 'write_off';
 
+export type SupplierUnitConversionInput = {
+    supplier_party_id: string;
+    item_id: string;
+    /**
+     * Trimmed billing unit with at most 32 UTF-8 bytes.
+     */
+    supplier_unit: string;
+    /**
+     * Trimmed stock unit with at most 32 UTF-8 bytes.
+     */
+    stock_unit: string;
+    /**
+     * Positive conversion factor accepted by the server numeric parser.
+     */
+    factor: string;
+};
+
+export type SupplierUnitConversion = {
+    id: string;
+    org_id: string;
+    supplier_party_id: string;
+    item_id: string;
+    supplier_unit: string;
+    stock_unit: string;
+    /**
+     * Stored conversion factor with six decimal places.
+     */
+    factor: string;
+    created_at: string;
+    updated_at: string;
+};
+
+export type StaffUpdateReportSourceRequest = {
+    report_source: 'entries' | 'ledger';
+    /**
+     * Optional audit reason. The server trims surrounding whitespace.
+     */
+    reason?: string;
+};
+
+export type StaffReportSourceResponse = {
+    org_id: string;
+    report_source: 'entries' | 'ledger';
+};
+
+export type BankStatementImportInput = ({
+    content: string;
+} | {
+    csv: string;
+}) & {
+    /**
+     * Optional replay key. Blank values select a generated key.
+     */
+    idempotency_key?: string;
+    account_id: string;
+    period_start: string;
+    /**
+     * Must be on or after period_start.
+     */
+    period_end: string;
+    /**
+     * CSV or TSV statement text. Takes precedence when nonempty after trimming.
+     */
+    content?: string;
+    /**
+     * Statement text used when content is absent or blank.
+     */
+    csv?: string;
+    /**
+     * The value toman multiplies input amounts by 10. Comparison ignores case and surrounding whitespace. Every other value uses rial amounts.
+     */
+    amount_unit?: string;
+    /**
+     * Only account scope is accepted. Omit this field or send null.
+     */
+    site_id?: null;
+};
+
 export type ImportBatchInput = {
     idempotency_key: string;
     scope_kind: 'site' | 'account';
@@ -16936,6 +17014,252 @@ export type ListSalesPaymentMethodsResponses = {
 };
 
 export type ListSalesPaymentMethodsResponse = ListSalesPaymentMethodsResponses[keyof ListSalesPaymentMethodsResponses];
+
+export type ListSupplierUnitConversionsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        supplier_party_id?: string;
+        item_id?: string;
+    };
+    url: '/api/v1/discrepancies/unit-conversions';
+};
+
+export type ListSupplierUnitConversionsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    500: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListSupplierUnitConversionsError = ListSupplierUnitConversionsErrors[keyof ListSupplierUnitConversionsErrors];
+
+export type ListSupplierUnitConversionsResponses = {
+    /**
+     * Supplier unit conversions for the organization.
+     */
+    200: {
+        items: Array<SupplierUnitConversion>;
+    };
+};
+
+export type ListSupplierUnitConversionsResponse = ListSupplierUnitConversionsResponses[keyof ListSupplierUnitConversionsResponses];
+
+export type UpsertSupplierUnitConversionData = {
+    body: SupplierUnitConversionInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/discrepancies/unit-conversions';
+};
+
+export type UpsertSupplierUnitConversionErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    500: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpsertSupplierUnitConversionError = UpsertSupplierUnitConversionErrors[keyof UpsertSupplierUnitConversionErrors];
+
+export type UpsertSupplierUnitConversionResponses = {
+    /**
+     * Created or updated supplier unit conversion.
+     */
+    200: SupplierUnitConversion;
+};
+
+export type UpsertSupplierUnitConversionResponse = UpsertSupplierUnitConversionResponses[keyof UpsertSupplierUnitConversionResponses];
+
+export type DeleteSupplierUnitConversionData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/discrepancies/unit-conversions/{id}';
+};
+
+export type DeleteSupplierUnitConversionErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    500: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type DeleteSupplierUnitConversionError = DeleteSupplierUnitConversionErrors[keyof DeleteSupplierUnitConversionErrors];
+
+export type DeleteSupplierUnitConversionResponses = {
+    /**
+     * Conversion deleted.
+     */
+    204: void;
+};
+
+export type DeleteSupplierUnitConversionResponse = DeleteSupplierUnitConversionResponses[keyof DeleteSupplierUnitConversionResponses];
+
+export type UpdateStaffTenantReportSourceData = {
+    body: StaffUpdateReportSourceRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/staff/tenants/{id}/ledger/report-source';
+};
+
+export type UpdateStaffTenantReportSourceErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    500: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateStaffTenantReportSourceError = UpdateStaffTenantReportSourceErrors[keyof UpdateStaffTenantReportSourceErrors];
+
+export type UpdateStaffTenantReportSourceResponses = {
+    /**
+     * Updated report source for the tenant.
+     */
+    200: StaffReportSourceResponse;
+};
+
+export type UpdateStaffTenantReportSourceResponse = UpdateStaffTenantReportSourceResponses[keyof UpdateStaffTenantReportSourceResponses];
+
+export type ImportBankStatementData = {
+    body: BankStatementImportInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/imports/bank-statements';
+};
+
+export type ImportBankStatementErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    500: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ImportBankStatementError = ImportBankStatementErrors[keyof ImportBankStatementErrors];
+
+export type ImportBankStatementResponses = {
+    /**
+     * Existing batch returned with replayed true.
+     */
+    200: ImportBatchResult;
+    /**
+     * New bank statement batch created.
+     */
+    201: ImportBatchResult;
+};
+
+export type ImportBankStatementResponse = ImportBankStatementResponses[keyof ImportBankStatementResponses];
 
 export type ListImportBatchesData = {
     body?: never;
