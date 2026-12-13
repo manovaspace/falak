@@ -35,12 +35,13 @@ Run from `apps/api`:
 DEFAULT_ORG_ID=461c9ad2-afef-4f6c-810c-0a828a51c23f DATABASE_URL=... GOWORK=off go run ./cmd/seed
 ```
 
-`cmd/seed` runs in order: `structure.SeedDemoSites` (Qaren `قارن` and Salman
-`سلمان`), `inventory.PostgresStore.SeedDemoData` (demo catalog and stock
-history), and `expenses.SeedDemoExpenses` (the shared deterministic Fryto M1
-fixture built by `BuildFrytoFixture` in
-`internal/modules/expenses/demo_seed_corpus.go`, which Go integration tests also
-consume).
+Flags:
+
+- `-date YYYY-MM-DD`: `Asia/Tehran` reference date (defaults to today in `Asia/Tehran` so reports and charts load populated on the current Jalali month and week).
+- `-mode full|m1`: `full` (default) seeds all modules (`entitlements`, `branding`, `structure`, `inventory`, `expenses`, `sales`, `assets`, `people`, `discrepancies`, `imports`, `notifications`, `ledger` backfill + previous fiscal month close); `m1` seeds only the legacy M1 `structure` + `inventory` + `expenses` fixture.
+- `-upload-attachments`: when set alongside `S3_*` config, uploads minimal valid JPEG/PDF placeholder bytes for the `seed/...` attachment keys.
+
+`cmd/seed` runs in order: `entitlements` + `branding` (all 6 modules enabled, Fryto palette), `structure.SeedDemoSites` (Qaren `قارن` and Salman `سلمان`), `inventory.PostgresStore.SeedDemoDataAt` (demo catalog with English and Persian names, locations, reasons, stock history), `expenses.SeedDemoExpensesAt` (Fryto corpus anchored to `-date`), `expenses.SeedPreviewFinanceDepth` (opening balances, realistic sales & refund, multi-site split, line-item bill, revision/void history, account reconciliations, cheque books, payment cheques, and guarantee cheques), `sales` (4 channels, payment-method mappings, closed + open day closes, tip payout), `assets` (3 classes, 6 tagged assets, closed asset count with variance), `people` (org state, 4 employees, KPI categories/evaluations, work logs, paid + draft payslips), `discrepancies` (tolerances, unit conversions, open + resolved discrepancies), `imports` (bank statement batch), `notifications`, and `ledger` backfill + previous Jalali fiscal period close.
 
 | Data | Rows (fresh DB) | Notes |
 | --- | --- | --- |

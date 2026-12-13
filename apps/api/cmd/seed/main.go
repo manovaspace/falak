@@ -1,12 +1,19 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"database/sql"
 	"errors"
+	"flag"
+	"fmt"
 	"log"
+	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/httpapi"
+	"github.com/manovaspace/falak/apps/api/internal/modules/discrepancies"
 	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
@@ -15,10 +22,44 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/rates"
+	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
+var (
+	previewSeedNamespace  = uuid.MustParse("8f9b4a10-2c3d-4e5f-9a1b-7c8d9e0f1a2b")
+	expensesSeedNamespace = uuid.MustParse("6a34b7d1-9e2c-4f58-8d17-2f0c5b9e4a63")
+)
+
+type seedOptions struct {
+	Mode              string
+	ReferenceDate     time.Time
+	UploadAttachments bool
+}
+
 func main() {
+	dateFlag := flag.String("date", "", "Asia/Tehran reference date YYYY-MM-DD (default: today)")
+	modeFlag := flag.String("mode", "full", "seed mode: full (default, all modules) or m1 (legacy M1 fixture)")
+	uploadFlag := flag.Bool("upload-attachments", false, "upload placeholder attachment bytes to configured S3 storage")
+	flag.Parse()
+
+	var refDate time.Time
+	if strings.TrimSpace(*dateFlag) != "" {
+		parsed, err := time.ParseInLocation("2006-01-02", strings.TrimSpace(*dateFlag), tehranLoc())
+		if err != nil {
+			log.Fatalf("invalid -date %q (want YYYY-MM-DD): %v", *dateFlag, err)
+		}
+		refDate = parsed
+	} else {
+		now := time.Now().In(tehranLoc())
+		refDate = time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, tehranLoc())
+	}
+
+	mode := strings.ToLower(strings.TrimSpace(*modeFlag))
+	if mode != "full" && mode != "m1" {
+		log.Fatalf("invalid -mode %q (want full or m1)", *modeFlag)
+	}
+
 	databaseURL, err := config.DatabaseURLFromEnv()
 	if err != nil {
 		log.Fatal(err)
@@ -34,30 +75,151 @@ func main() {
 	}
 	// The seed has no request to inherit an organization from.
 	ctx := tenancy.WithOrg(context.Background(), orgID)
+
+	if err := runSeed(ctx, db, seedOptions{
+		Mode:              mode,
+		ReferenceDate:     refDate,
+		UploadAttachments: *uploadFlag,
+	}); err != nil {
+		log.Fatal(err)
+	}
+	log.Printf("seed completed (mode=%s, ref_date=%s); schema migration remains a separate command", mode, refDate.Format("2006-01-02"))
+}
+
+func runSeed(ctx context.Context, db *sql.DB, opts seedOptions) error {
 	identityClient := identity.NewClient(identity.NewPostgresAccessStore(db))
 	demoSites, err := structure.SeedDemoSites(ctx, db)
 	if err != nil {
-		log.Fatal(err)
+		return fmt.Errorf("seed demo sites: %w", err)
 	}
 	siteStore := structure.NewPostgresStore(db)
 	sitesAdapter := seedSiteReader{store: siteStore}
-	if err := inventory.NewPostgresStore(db, identityClient).WithSites(sitesAdapter).SeedDemoData(ctx); err != nil {
-		log.Fatal(err)
-	}
 	partyStore := parties.NewPostgresStore(db).WithSites(sitesAdapter)
 	rateStore := rates.NewPostgresStore(db)
-	if err := expenses.SeedDemoExpenses(ctx, db, expenses.DemoSeedDeps{
+
+	expDeps := expenses.DemoSeedDeps{
 		Sites:     expenses.DemoSites{QarenID: demoSites.QarenID, SalmanID: demoSites.SalmanID},
 		Subjects:  identityClient,
 		Parties:   seedPartyWriter{store: partyStore},
 		PartyRead: httpapi.NewPartyReaderPort(partyStore),
 		Rates:     seedRateWriter{store: rateStore},
 		RateRead:  httpapi.NewRatePort(rateStore),
-	}); err != nil {
-		log.Fatal(err)
 	}
-	log.Print("development structure, inventory and expense samples inserted; schema migration remains a separate command")
+
+	if opts.Mode == "m1" {
+		if err := inventory.NewPostgresStore(db, identityClient).WithSites(sitesAdapter).SeedDemoData(ctx); err != nil {
+			return err
+		}
+		return expenses.SeedDemoExpenses(ctx, db, expDeps)
+	}
+
+	if err := seedPreviewEntitlementsAndBranding(ctx, db); err != nil {
+		return err
+	}
+	if err := inventory.NewPostgresStore(db, identityClient).WithSites(sitesAdapter).SeedDemoDataAt(ctx, opts.ReferenceDate); err != nil {
+		return err
+	}
+	if err := expenses.SeedDemoExpensesAt(ctx, db, expDeps, opts.ReferenceDate); err != nil {
+		return err
+	}
+	itemRefs := expenses.PreviewInventoryItemRefs{
+		WholeChickenID: inventory.DemoItemID("PRO-CHK-WHL"),
+		ChickenThighID: inventory.DemoItemID("PRO-CHK-THG"),
+		FryingOilID:    inventory.DemoItemID("OIL-SUN-FRY"),
+	}
+	if err := expenses.SeedPreviewFinanceDepth(ctx, db, expDeps, itemRefs, opts.ReferenceDate); err != nil {
+		return err
+	}
+	if err := seedPreviewSales(ctx, db, demoSites, partyStore, rateStore, identityClient, opts.ReferenceDate); err != nil {
+		return err
+	}
+	discStore := discrepancies.NewPostgresStore(db)
+	if err := seedPreviewAssets(ctx, db, demoSites, discStore, opts.ReferenceDate); err != nil {
+		return err
+	}
+	if err := seedPreviewPeople(ctx, db, demoSites, partyStore, rateStore, identityClient, opts.ReferenceDate); err != nil {
+		return err
+	}
+	if err := seedPreviewOps(ctx, db, demoSites, discStore, identityClient, opts.ReferenceDate); err != nil {
+		return err
+	}
+	if err := seedPreviewLedgerAndFiscalPeriod(ctx, db, opts.ReferenceDate); err != nil {
+		return err
+	}
+	if opts.UploadAttachments {
+		if err := uploadSeedAttachmentPlaceholders(ctx, db); err != nil {
+			return err
+		}
+	}
+	return nil
 }
+
+func uploadSeedAttachmentPlaceholders(ctx context.Context, db *sql.DB) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return fmt.Errorf("load config for attachment placeholders: %w", err)
+	}
+	if strings.TrimSpace(cfg.S3Endpoint) == "" || strings.TrimSpace(cfg.S3Bucket) == "" {
+		return errors.New("s3 config is required when -upload-attachments is set")
+	}
+	objStore, err := storage.NewS3Store(ctx, storage.S3Config{
+		Endpoint:        cfg.S3Endpoint,
+		Region:          cfg.S3Region,
+		Bucket:          cfg.S3Bucket,
+		AccessKeyID:     cfg.S3AccessKeyID,
+		SecretAccessKey: cfg.S3SecretAccessKey,
+	})
+	if err != nil {
+		return fmt.Errorf("open s3 store: %w", err)
+	}
+	org := tenancy.MustOrg(ctx)
+	rows, err := db.QueryContext(ctx, `SELECT object_key, media_type FROM expenses.attachments WHERE org_id = $1 AND object_key LIKE 'seed/%'`, org)
+	if err != nil {
+		return fmt.Errorf("list seed attachments: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	type attRow struct{ key, mediaType string }
+	var items []attRow
+	for rows.Next() {
+		var r attRow
+		if err := rows.Scan(&r.key, &r.mediaType); err != nil {
+			return err
+		}
+		items = append(items, r)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	// Minimal valid 1x1 JPEG & minimal valid PDF placeholders.
+	minJPEG := []byte{0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 'J', 'F', 'I', 'F', 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0xff, 0xd9}
+	minPDF := []byte("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")
+
+	for _, it := range items {
+		payload := minJPEG
+		if strings.Contains(it.mediaType, "pdf") {
+			payload = minPDF
+		}
+		if err := objStore.Put(ctx, it.key, bytes.NewReader(payload), int64(len(payload)), it.mediaType); err != nil {
+			return fmt.Errorf("upload %s: %w", it.key, err)
+		}
+	}
+	return nil
+}
+
+func tehranLoc() *time.Location {
+	return time.FixedZone("Asia/Tehran", 3*3600+30*60)
+}
+
+func previewSeedID(parts ...string) uuid.UUID {
+	return uuid.NewSHA1(previewSeedNamespace, []byte(strings.Join(parts, "|")))
+}
+
+func previewExpensesSeedID(parts ...string) uuid.UUID {
+	return uuid.NewSHA1(expensesSeedNamespace, []byte(strings.Join(parts, "|")))
+}
+
+func strPtr(s string) *string { return &s }
 
 type seedSiteReader struct{ store *structure.PostgresStore }
 

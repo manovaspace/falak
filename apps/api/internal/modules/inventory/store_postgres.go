@@ -537,7 +537,13 @@ func (s *PostgresStore) HasActiveLocationsForSite(ctx context.Context, siteID uu
 
 // SeedDemoData inserts the optional development catalog without resetting data.
 func (s *PostgresStore) SeedDemoData(ctx context.Context) error {
-	if err := seedDemoCatalogWithSites(ctx, s.db, s.sites, nowUTC()); err != nil {
+	return s.SeedDemoDataAt(ctx, nowUTC())
+}
+
+// SeedDemoDataAt inserts the optional development catalog anchored to today
+// without resetting data.
+func (s *PostgresStore) SeedDemoDataAt(ctx context.Context, today time.Time) error {
+	if err := seedDemoCatalogWithSites(ctx, s.db, s.sites, today.UTC()); err != nil {
 		return fmt.Errorf("seed demo inventory: %w", err)
 	}
 	return nil

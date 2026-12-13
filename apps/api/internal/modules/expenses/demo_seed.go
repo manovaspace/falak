@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
@@ -57,10 +58,15 @@ type DemoSeedDeps struct {
 // attachments, payments, allocations, and valuation snapshots are written through
 // the expenses store's normal paths; parties and rate quotes go through ports.
 func SeedDemoExpenses(ctx context.Context, db *sql.DB, deps DemoSeedDeps) error {
+	return SeedDemoExpensesAt(ctx, db, deps, DemoReferenceDate)
+}
+
+// SeedDemoExpensesAt idempotently seeds the Fryto fixture anchored to referenceDate.
+func SeedDemoExpensesAt(ctx context.Context, db *sql.DB, deps DemoSeedDeps, referenceDate time.Time) error {
 	if deps.Sites.QarenID == uuid.Nil || deps.Sites.SalmanID == uuid.Nil {
 		return errors.New("seed demo expenses: both Qaren and Salman site IDs are required")
 	}
-	fixture := BuildFrytoFixture(deps.Sites)
+	fixture := BuildFrytoFixtureAt(deps.Sites, referenceDate)
 
 	if deps.Subjects != nil {
 		for _, subj := range fixture.Subjects {

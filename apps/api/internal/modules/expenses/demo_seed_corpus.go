@@ -223,8 +223,15 @@ type FrytoFixture struct {
 }
 
 // BuildFrytoFixture constructs the deterministic Fryto M1 fixture spanning
-// Qaren (قارن) and Salman (سلمان) sites without touching the wall clock or database.
+// Qaren (قارن) and Salman (سلمان) sites anchored to DemoReferenceDate.
 func BuildFrytoFixture(sites DemoSites) FrytoFixture {
+	return BuildFrytoFixtureAt(sites, DemoReferenceDate)
+}
+
+// BuildFrytoFixtureAt constructs the deterministic Fryto fixture anchored to
+// the provided referenceDate (normalized to Asia/Tehran calendar day).
+func BuildFrytoFixtureAt(sites DemoSites, referenceDate time.Time) FrytoFixture {
+	ref := normalizeTehranDay(referenceDate)
 	qaren := sites.QarenID
 	salman := sites.SalmanID
 
@@ -239,12 +246,12 @@ func BuildFrytoFixture(sites DemoSites) FrytoFixture {
 	for _, p := range parties {
 		partyByKey[p.Key] = p
 	}
-	rateQuotes := buildFrytoRateQuotes()
+	rateQuotes := buildFrytoRateQuotesAt(ref)
 	moneyAccounts := buildFrytoMoneyAccounts(qaren, salman, partyByKey)
-	entries, drafts, payments := buildFrytoLedger(qaren, salman, partyByKey)
+	entries, drafts, payments := buildFrytoLedgerAt(qaren, salman, partyByKey, ref)
 
 	return FrytoFixture{
-		ReferenceDate: DemoReferenceDate,
+		ReferenceDate: ref,
 		Sites:         sites,
 		Subjects:      subjects,
 		Categories:    categories,
@@ -255,6 +262,14 @@ func BuildFrytoFixture(sites DemoSites) FrytoFixture {
 		Drafts:        drafts,
 		Payments:      payments,
 	}
+}
+
+func normalizeTehranDay(t time.Time) time.Time {
+	if t.IsZero() {
+		return DemoReferenceDate
+	}
+	inTehran := t.In(demoTehranLocation)
+	return time.Date(inTehran.Year(), inTehran.Month(), inTehran.Day(), 0, 0, 0, 0, demoTehranLocation)
 }
 
 func buildFrytoCategories() []FrytoCategorySpec {
@@ -578,14 +593,14 @@ func buildFrytoParties(qaren, salman uuid.UUID) []FrytoPartySpec {
 	}
 }
 
-func buildFrytoRateQuotes() []FrytoRateQuoteSpec {
+func buildFrytoRateQuotesAt(ref time.Time) []FrytoRateQuoteSpec {
 	var quotes []FrytoRateQuoteSpec
-	// Earliest quote is 28 days before DemoReferenceDate (2026-10-04 08:00 Tehran)
-	// so entries at daysBack=30 (2026-10-02) produce a missing valuation.
+	// Earliest quote is 28 days before ref
+	// so entries at daysBack=30 produce a missing valuation.
 	// Days 27 and 26 are intentionally skipped so an entry at daysBack=26 (14:00)
-	// resolves to the 2026-10-04 quote (54h old > 24h) and is marked stale.
+	// resolves to the daysBack=28 quote (54h old > 24h) and is marked stale.
 	appendPair := func(daysBack int, usdRate, goldRate string) {
-		at := demoTehranInstant(daysBack, 7, 30)
+		at := tehranInstantAt(ref, daysBack, 7, 30)
 		quotes = append(quotes,
 			FrytoRateQuoteSpec{
 				UnitCode:  "USD",
@@ -761,7 +776,17 @@ func buildFrytoMoneyAccounts(qaren, salman uuid.UUID, partyByKey map[string]Fryt
 	}
 }
 
-func buildFrytoLedger(qaren, salman uuid.UUID, partyByKey map[string]FrytoPartySpec) ([]FrytoEntrySpec, []FrytoDraftSpec, []FrytoPaymentSpec) {
+func buildFrytoLedgerAt(qaren, salman uuid.UUID, partyByKey map[string]FrytoPartySpec, ref time.Time) ([]FrytoEntrySpec, []FrytoDraftSpec, []FrytoPaymentSpec) {
+	demoTehranInstant := func(daysBack, hour, minute int) time.Time {
+		return tehranInstantAt(ref, daysBack, hour, minute)
+	}
+	demoTehranDate := func(daysOffset int) time.Time {
+		return tehranDateAt(ref, daysOffset)
+	}
+	demoDatePtr := func(daysOffset int) *time.Time {
+		t := tehranDateAt(ref, daysOffset)
+		return &t
+	}
 	protein := partyByKey["supplier-protein"]
 	bazaar := partyByKey["supplier-bazaar"]
 	pack := partyByKey["supplier-pack"]
@@ -1677,19 +1702,14 @@ func frytoImmPay(entryKey, accountKey string, siteID *uuid.UUID, entered, method
 	}
 }
 
-func demoTehranInstant(daysBack, hour, minute int) time.Time {
-	day := DemoReferenceDate.AddDate(0, 0, -daysBack)
+func tehranInstantAt(ref time.Time, daysBack, hour, minute int) time.Time {
+	day := ref.AddDate(0, 0, -daysBack)
 	return time.Date(day.Year(), day.Month(), day.Day(), hour, minute, 0, 0, demoTehranLocation).UTC()
 }
 
-func demoTehranDate(daysOffset int) time.Time {
-	d := DemoReferenceDate.AddDate(0, 0, daysOffset)
+func tehranDateAt(ref time.Time, daysOffset int) time.Time {
+	d := ref.AddDate(0, 0, daysOffset)
 	return time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, time.UTC)
-}
-
-func demoDatePtr(daysOffset int) *time.Time {
-	t := demoTehranDate(daysOffset)
-	return &t
 }
 
 func demoStrPtr(s string) *string { return &s }
