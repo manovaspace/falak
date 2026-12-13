@@ -1,21 +1,21 @@
 // Copy for the finance-accounts area: the keys its screens and helpers use. fa and en stay in step.
 export const financeAccounts = {
   fa: {
-    expenseAccountHint: "حسابی که هزینه از اون پرداخت شده",
+    expenseAccountHint: "حسابی که تراکنش روی آن ثبت شده",
     searchFinanceAccountsCount: "جستجو در {n} حساب",
     newFinanceAccount: "حساب جدید",
     financeAccountsEmpty:
-      "هنوز حسابی ثبت نشده. اولین حساب رو اضافه کن تا موقع ثبت خرید انتخابش کنی.",
+      "هنوز حسابی ثبت نشده. اولین حساب رو اضافه کن تا موقع ثبت تراکنش انتخابش کنی.",
     financeAccountNoMatch: "حسابی با این مشخصات پیدا نشد.",
     accountHolder: "صاحب حساب",
     bankLabel: "بانک",
     accountRefLabel: "شماره حساب یا کارت",
-    viewAccountExpenses: "دیدن خریدهای این حساب",
-    noAccountExpenses: "هنوز خریدی با این حساب ثبت نشده.",
+    viewAccountExpenses: "دیدن تراکنش‌های این حساب",
+    noAccountExpenses: "هنوز تراکنشی با این حساب ثبت نشده.",
     deactivateAccount: "غیرفعال کردن حساب",
     activateAccount: "فعال کردن حساب",
     deactivateAccountBody:
-      "حساب‌های غیرفعال توی انتخاب خرید جدید نمیان. خریدهای قبلی دست نمی‌خورن.",
+      "حساب‌های غیرفعال توی انتخاب تراکنش جدید نمیان. تراکنش‌های قبلی دست نمی‌خورن.",
     accountKindCashBox: "صندوق",
     accountKindPettyCash: "تنخواه",
     accountKindBankAccount: "حساب بانکی",
@@ -61,7 +61,7 @@ export const financeAccounts = {
       "مانده حساب از گردش‌ها، پرداخت‌ها و انتقال‌های ثبت‌شده محاسبه می‌شود.",
     currentAccountsTitle: "حساب جاری اشخاص",
     currentAccountsSubtitle:
-      "مانده استخراج‌شده از هزینه‌ها و تسویه‌ها با حساب شخصی هر فرد",
+      "مانده استخراج‌شده از تراکنش‌ها و تسویه‌ها با حساب شخصی هر فرد",
     currentAccountsEmpty: "هنوز تراکنش حساب جاری برای اشخاص ثبت نشده است.",
     currentAccountsNoMatch: "حساب جاری با این جست‌وجو یا فیلتر پیدا نشد.",
     currentAccountsSearchPlaceholder: "جست‌وجوی نام شخص...",
@@ -80,21 +80,21 @@ export const financeAccounts = {
     currentAccountOpenParty: "پرونده شخص",
   },
   en: {
-    expenseAccountHint: "The account this expense was paid from",
+    expenseAccountHint: "The account for this transaction",
     searchFinanceAccountsCount: "Search {n} accounts",
     newFinanceAccount: "New account",
     financeAccountsEmpty:
-      "No accounts yet. Add one so you can pick it when you record an expense.",
+      "No accounts yet. Add one so you can pick it when you record a transaction.",
     financeAccountNoMatch: "No account matches these filters.",
     accountHolder: "Account holder",
     bankLabel: "Bank",
     accountRefLabel: "Account or card number",
-    viewAccountExpenses: "View this account's expenses",
-    noAccountExpenses: "No expenses with this account yet.",
+    viewAccountExpenses: "View this account's transactions",
+    noAccountExpenses: "No transactions with this account yet.",
     deactivateAccount: "Deactivate account",
     activateAccount: "Activate account",
     deactivateAccountBody:
-      "Inactive accounts do not appear when you pick an account for a new expense. Earlier expenses are not changed.",
+      "Inactive accounts do not appear when you pick an account for a new transaction. Earlier transactions are not changed.",
     accountKindCashBox: "Cash box",
     accountKindPettyCash: "Petty cash",
     accountKindBankAccount: "Bank account",

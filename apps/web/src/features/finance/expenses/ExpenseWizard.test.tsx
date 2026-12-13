@@ -344,7 +344,9 @@ describe("ExpenseWizard behaviour and composition", () => {
       screen.getByRole("button", { name: messages.fa.continueWithoutImage }),
     );
     fireEvent.click(screen.getByRole("button", { name: messages.fa.continue }));
-    const amountInput = screen.getByLabelText(new RegExp(messages.fa.amount));
+    const amountInput = screen.getAllByLabelText(
+      new RegExp(`^${messages.fa.amount}$`),
+    )[0]!;
     fireEvent.change(amountInput, { target: { value: "50000" } });
 
     assert.ok(screen.getByText(messages.fa.attachmentRequiredHint));
@@ -421,9 +423,12 @@ describe("ExpenseWizard behaviour and composition", () => {
 
     fireEvent.click(screen.getByRole("button", { name: messages.fa.continue }));
     fireEvent.click(screen.getByRole("button", { name: messages.fa.continue }));
-    fireEvent.change(screen.getByLabelText(new RegExp(messages.fa.amount)), {
-      target: { value: "50000" },
-    });
+    fireEvent.change(
+      screen.getAllByLabelText(new RegExp(`^${messages.fa.amount}$`))[0]!,
+      {
+        target: { value: "50000" },
+      },
+    );
 
     const submitBtn = screen.getByRole("button", {
       name: messages.fa.submit,
@@ -486,9 +491,12 @@ describe("ExpenseWizard behaviour and composition", () => {
       screen.getByRole("button", { name: messages.fa.continueWithoutImage }),
     );
     fireEvent.click(screen.getByRole("button", { name: messages.fa.continue }));
-    fireEvent.change(screen.getByLabelText(new RegExp(messages.fa.amount)), {
-      target: { value: "50000" },
-    });
+    fireEvent.change(
+      screen.getAllByLabelText(new RegExp(`^${messages.fa.amount}$`))[0]!,
+      {
+        target: { value: "50000" },
+      },
+    );
     fireEvent.change(
       screen.getByLabelText(new RegExp(messages.fa.expensePaid)),
       { target: { value: "50000" } },
@@ -562,9 +570,12 @@ describe("ExpenseWizard behaviour and composition", () => {
       screen.getByRole("button", { name: messages.fa.continueWithoutImage }),
     );
     fireEvent.click(screen.getByRole("button", { name: messages.fa.continue }));
-    fireEvent.change(screen.getByLabelText(new RegExp(messages.fa.amount)), {
-      target: { value: "80000" },
-    });
+    fireEvent.change(
+      screen.getAllByLabelText(new RegExp(`^${messages.fa.amount}$`))[0]!,
+      {
+        target: { value: "80000" },
+      },
+    );
 
     // Payment method & payment date are hidden when paid = 0
     assert.equal(
@@ -610,9 +621,12 @@ describe("ExpenseWizard behaviour and composition", () => {
       screen.getByRole("button", { name: messages.fa.continueWithoutImage }),
     );
     fireEvent.click(screen.getByRole("button", { name: messages.fa.continue }));
-    fireEvent.change(screen.getByLabelText(new RegExp(messages.fa.amount)), {
-      target: { value: "100000" },
-    });
+    fireEvent.change(
+      screen.getAllByLabelText(new RegExp(`^${messages.fa.amount}$`))[0]!,
+      {
+        target: { value: "100000" },
+      },
+    );
     fireEvent.change(screen.getByLabelText(messages.fa.referenceNo), {
       target: { value: "INV-1405-99" },
     });
@@ -818,9 +832,12 @@ describe("ExpenseWizard behaviour and composition", () => {
 
     fireEvent.click(screen.getByRole("button", { name: messages.fa.continue }));
     fireEvent.click(screen.getByRole("button", { name: messages.fa.continue }));
-    fireEvent.change(screen.getByLabelText(new RegExp(messages.fa.amount)), {
-      target: { value: "10000" },
-    });
+    fireEvent.change(
+      screen.getAllByLabelText(new RegExp(`^${messages.fa.amount}$`))[0]!,
+      {
+        target: { value: "10000" },
+      },
+    );
     fireEvent.click(screen.getByRole("button", { name: messages.fa.submit }));
 
     const retryBtn = await screen.findByRole("button", {
