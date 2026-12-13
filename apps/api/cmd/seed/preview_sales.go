@@ -39,7 +39,7 @@ func seedPreviewSales(
 			Kind:         parties.PartyKind("organization"),
 			DisplayName:  "اسنپ‌فود",
 			Description:  strPtr("پلتفرم سفارش آنلاین غذا"),
-			Roles:        []parties.RoleInput{{Role: parties.PartyRole("marketplace")}},
+			Roles:        []parties.RoleInput{{Role: parties.RoleSupplier}},
 			ActorSubject: "seed-finance",
 		}); err != nil {
 			return fmt.Errorf("create snappfood party: %w", err)
