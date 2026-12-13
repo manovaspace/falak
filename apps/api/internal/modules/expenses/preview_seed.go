@@ -591,16 +591,25 @@ func seedPreviewChequesAndGuarantees(
 		if err != nil {
 			return fmt.Errorf("create issued due cheque: %w", err)
 		}
-		if chq.Status == ChequeStatusRegistered {
+		if chq.Status == ChequeStatusDrafted {
 			if _, err := store.TransitionCheque(ctx, ChequeTransitionInput{
 				ChequeID:     chqIssuedDueID,
-				Kind:         ChequeEventDeliver,
-				OccurredAt:   tehranInstantAt(ref, 9, 15, 0),
-				PartyID:      &protein.ID,
+				Kind:         ChequeEventRegister,
+				SayadID:      sayad("1001"),
+				OccurredAt:   tehranInstantAt(ref, 10, 11, 5),
 				ActorSubject: demoFinanceSubject,
 			}); err != nil {
-				return fmt.Errorf("deliver issued due cheque: %w", err)
+				return fmt.Errorf("register issued due cheque: %w", err)
 			}
+		}
+		if _, err := store.TransitionCheque(ctx, ChequeTransitionInput{
+			ChequeID:     chqIssuedDueID,
+			Kind:         ChequeEventDeliver,
+			OccurredAt:   tehranInstantAt(ref, 9, 15, 0),
+			PartyID:      &protein.ID,
+			ActorSubject: demoFinanceSubject,
+		}); err != nil {
+			return fmt.Errorf("deliver issued due cheque: %w", err)
 		}
 	} else if err != nil {
 		return err
@@ -628,6 +637,15 @@ func seedPreviewChequesAndGuarantees(
 			ActorSubject:     demoFinanceSubject,
 		}); err != nil {
 			return fmt.Errorf("create issued cleared cheque: %w", err)
+		}
+		if _, err := store.TransitionCheque(ctx, ChequeTransitionInput{
+			ChequeID:     chqIssuedClearedID,
+			Kind:         ChequeEventRegister,
+			SayadID:      sayad("1002"),
+			OccurredAt:   tehranInstantAt(ref, 20, 10, 5),
+			ActorSubject: demoFinanceSubject,
+		}); err != nil {
+			return fmt.Errorf("register cleared cheque: %w", err)
 		}
 		if _, err := store.TransitionCheque(ctx, ChequeTransitionInput{
 			ChequeID:     chqIssuedClearedID,
@@ -673,6 +691,15 @@ func seedPreviewChequesAndGuarantees(
 			ActorSubject:     demoFinanceSubject,
 		}); err != nil {
 			return fmt.Errorf("create bounced cheque: %w", err)
+		}
+		if _, err := store.TransitionCheque(ctx, ChequeTransitionInput{
+			ChequeID:     chqBouncedID,
+			Kind:         ChequeEventRegister,
+			SayadID:      sayad("1003"),
+			OccurredAt:   tehranInstantAt(ref, 18, 11, 5),
+			ActorSubject: demoFinanceSubject,
+		}); err != nil {
+			return fmt.Errorf("register bounced cheque: %w", err)
 		}
 		if _, err := store.TransitionCheque(ctx, ChequeTransitionInput{
 			ChequeID:     chqBouncedID,
