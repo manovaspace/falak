@@ -4,7 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/google/uuid"
@@ -35,6 +37,10 @@ func seedPreviewEntitlementsAndBranding(ctx context.Context, db *sql.DB) error {
 	}
 	for _, mod := range allModules {
 		if err := entStore.Enable(ctx, org, mod, "seed:preview"); err != nil {
+			if errors.Is(err, entitlements.ErrModuleNotInPlan) {
+				log.Printf("skipping module %s (%v)", mod, err)
+				continue
+			}
 			return fmt.Errorf("enable module %s: %w", mod, err)
 		}
 	}
