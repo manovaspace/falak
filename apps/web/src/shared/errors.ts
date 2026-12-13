@@ -20,7 +20,7 @@ export function describeError(error: unknown, fallback: string): string {
  * with a plain `Error("Failed to fetch")`, so the message text is checked as
  * well.
  */
-function isTransportError(error: unknown): boolean {
+export function isTransportError(error: unknown): boolean {
   // Status 0 is the client's marker for a request that never got a response;
   // any other status means the server answered, even if only with an error.
   if (error instanceof OpsApiError) return error.status === 0;
@@ -32,6 +32,8 @@ function isTransportError(error: unknown): boolean {
   }
   if (error instanceof Error) {
     return (
+      error.name === "AbortError" ||
+      error.name === "TimeoutError" ||
       error.name === "NetworkError" ||
       /failed to fetch|networkerror|load failed/i.test(error.message)
     );
@@ -214,6 +216,8 @@ export type ApiErrorMessageKey =
   | "expenseVersionConflict"
   | "expenseRevisionNotFound"
   | "expenseAccountRequired"
+  | "expenseFileTooLarge"
+  | "expenseFileType"
   | "entryCoreFieldRequired"
   | "entryCoreFieldHidden"
   | "entryHasActivePaymentsError"
@@ -300,6 +304,8 @@ const API_ERROR_COPY: ErrorCopy<ApiErrorMessageKey> = {
     ["invalid_people_record", "advanceRefusedNotStaff"],
     ["amount_limit_exceeded", "advanceRefusedAmountLimit"],
     ["storage_mismatch", "storageMismatch"],
+    ["file_too_large", "expenseFileTooLarge"],
+    ["unsupported_file_type", "expenseFileType"],
     ["module_not_enabled", "purchaseModuleNotEnabledError"],
     ["expense_lines_disabled", "purchaseLinesDisabledError"],
     ["expense_line_invalid", "purchaseLineInvalidError"],
@@ -327,7 +333,12 @@ const API_ERROR_COPY: ErrorCopy<ApiErrorMessageKey> = {
     ["asset_count_line_invalid", "assetErrorCountLineInvalid"],
     ["asset_custodian_not_found", "assetErrorCustodianNotFound"],
   ]),
-  status: { 409: "actionConflict", 400: "actionInvalid" },
+  status: {
+    409: "actionConflict",
+    400: "actionInvalid",
+    413: "expenseFileTooLarge",
+    415: "expenseFileType",
+  },
   fallback: "actionFailedFallback",
 };
 

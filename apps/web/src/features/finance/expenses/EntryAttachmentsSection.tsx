@@ -19,10 +19,16 @@ import {
 import { useI18n } from "../../../lib/i18n";
 import { apiErrorMessageKey } from "../../../shared/errors";
 import { useEntryAttachmentActions } from "../api/attachments";
+import { classifyAttachmentUploadError } from "../model/expense-attachments";
+import { expenseFileError } from "../model/expense-wizard";
 import { AttachmentItemRow } from "./AttachmentItemRow";
 
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
-const ACCEPTED_TYPES = ["image/jpeg", "image/png", "application/pdf"];
+type PendingAttachmentUpload = {
+  file: File;
+  kind: "receipt" | "other";
+  caption: string;
+  position: number;
+};
 
 export function EntryAttachmentsSection({
   entryId,
@@ -41,18 +47,42 @@ export function EntryAttachmentsSection({
   const [uploadKind, setUploadKind] = useState<"receipt" | "other">("receipt");
   const [uploadCaption, setUploadCaption] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [failedUpload, setFailedUpload] =
+    useState<PendingAttachmentUpload | null>(null);
 
   const slotsLeft = remainingAttachmentSlots(attachments.length);
+
+  async function uploadAttempt(attempt: PendingAttachmentUpload) {
+    setError(null);
+    setFailedUpload(null);
+    try {
+      await actions.addAttachment(entryId, {
+        file: attempt.file,
+        kind: attempt.kind,
+        ...(attempt.caption ? { caption: attempt.caption } : {}),
+        position: attempt.position,
+      });
+      setUploadCaption("");
+    } catch (failure) {
+      const classified = classifyAttachmentUploadError(failure);
+      setError(t(classified.key));
+      if (classified.retryable) {
+        setFailedUpload(attempt);
+      }
+    }
+  }
 
   async function handleFilePicked(file: File | undefined) {
     if (!file) return;
     setError(null);
-    if (!ACCEPTED_TYPES.includes(file.type)) {
-      setError(t("expenseFileType"));
+    setFailedUpload(null);
+    if (file.size <= 0) {
+      setError(t("attachmentUploadRejected"));
       return;
     }
-    if (file.size > MAX_FILE_BYTES) {
-      setError(t("expenseFileTooLarge"));
+    const fileErr = expenseFileError(file);
+    if (fileErr) {
+      setError(t(fileErr));
       return;
     }
     const captionErr = validateAttachmentCaption(uploadCaption);
@@ -60,17 +90,12 @@ export function EntryAttachmentsSection({
       setError(t(captionErr));
       return;
     }
-    try {
-      await actions.addAttachment(entryId, {
-        file,
-        kind: uploadKind,
-        ...(uploadCaption.trim() ? { caption: uploadCaption.trim() } : {}),
-        position: attachments.length,
-      });
-      setUploadCaption("");
-    } catch (failure) {
-      setError(t(apiErrorMessageKey(failure)));
-    }
+    await uploadAttempt({
+      file,
+      kind: uploadKind,
+      caption: uploadCaption.trim(),
+      position: attachments.length,
+    });
   }
 
   return (
@@ -139,7 +164,22 @@ export function EntryAttachmentsSection({
 
       {error && (
         <Alert variant="destructive" role="alert">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+            <span>{error}</span>
+            {failedUpload && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={actions.pending}
+                aria-label={t("attachmentRetryUpload")}
+                onClick={() => void uploadAttempt(failedUpload)}
+              >
+                <Icon name="undo" className="size-3.5 shrink-0" />
+                <span>{t("attachmentRetryShort")}</span>
+              </Button>
+            )}
+          </AlertDescription>
         </Alert>
       )}
 
