@@ -60,7 +60,7 @@ export function ExpenseWizardAttachmentCard({
   return (
     <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs">
       {item.previewUrl ? (
-        <div className="relative w-full bg-muted/30 overflow-hidden">
+        <div className="group relative w-full bg-muted/30 overflow-hidden">
           <Button
             type="button"
             variant="ghost"
@@ -72,12 +72,16 @@ export function ExpenseWizardAttachmentCard({
               src={item.previewUrl}
               alt={item.name}
               loading="lazy"
-              className="w-full h-44 object-contain transition-opacity duration-150 hover:opacity-95"
+              className="w-full h-44 object-contain transition-opacity duration-150 group-hover:opacity-95"
             />
           </Button>
-          <span className="pointer-events-none absolute bottom-2 end-2 inline-flex items-center gap-1.5 rounded-lg bg-background/90 border border-border px-2.5 py-1 text-xs font-medium text-foreground shadow-xs">
-            <Icon name="search" className="size-3.5" />
-            <span>{t("viewFullImage")}</span>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 flex items-center justify-center"
+          >
+            <span className="inline-flex size-10 items-center justify-center rounded-full bg-background/80 backdrop-blur-sm border border-border/60 text-foreground shadow-sm transition-transform duration-150 group-hover:scale-105 group-hover:bg-background/90">
+              <Icon name="search" className="size-4" />
+            </span>
           </span>
         </div>
       ) : (
