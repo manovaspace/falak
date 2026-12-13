@@ -569,8 +569,9 @@ func seedPreviewChequesAndGuarantees(
 
 	// 2a. Issued cheque delivered, due in +2 days.
 	chqIssuedDueID := demoSeedID("cheque", "preview|issued|due-soon")
-	if _, err := store.GetCheque(ctx, chqIssuedDueID); errors.Is(err, ErrChequeNotFound) {
-		chq, err := store.CreateCheque(ctx, ChequeCreateInput{
+	chqDue, err := store.GetCheque(ctx, chqIssuedDueID)
+	if errors.Is(err, ErrChequeNotFound) {
+		chqDue, err = store.CreateCheque(ctx, ChequeCreateInput{
 			ID:               chqIssuedDueID,
 			Direction:        ChequeDirectionIssued,
 			Purpose:          ChequePurposePayment,
@@ -591,17 +592,21 @@ func seedPreviewChequesAndGuarantees(
 		if err != nil {
 			return fmt.Errorf("create issued due cheque: %w", err)
 		}
-		if chq.Status == ChequeStatusDrafted {
-			if _, err := store.TransitionCheque(ctx, ChequeTransitionInput{
-				ChequeID:     chqIssuedDueID,
-				Kind:         ChequeEventRegister,
-				SayadID:      sayad("1001"),
-				OccurredAt:   tehranInstantAt(ref, 10, 11, 5),
-				ActorSubject: demoFinanceSubject,
-			}); err != nil {
-				return fmt.Errorf("register issued due cheque: %w", err)
-			}
+	} else if err != nil {
+		return err
+	}
+	if chqDue.Status == ChequeStatusDrafted {
+		if chqDue, err = store.TransitionCheque(ctx, ChequeTransitionInput{
+			ChequeID:     chqIssuedDueID,
+			Kind:         ChequeEventRegister,
+			SayadID:      sayad("1001"),
+			OccurredAt:   tehranInstantAt(ref, 10, 11, 5),
+			ActorSubject: demoFinanceSubject,
+		}); err != nil {
+			return fmt.Errorf("register issued due cheque: %w", err)
 		}
+	}
+	if chqDue.Status == ChequeStatusRegistered {
 		if _, err := store.TransitionCheque(ctx, ChequeTransitionInput{
 			ChequeID:     chqIssuedDueID,
 			Kind:         ChequeEventDeliver,
@@ -611,8 +616,6 @@ func seedPreviewChequesAndGuarantees(
 		}); err != nil {
 			return fmt.Errorf("deliver issued due cheque: %w", err)
 		}
-	} else if err != nil {
-		return err
 	}
 
 	// 2b. Issued cheque cleared.
@@ -799,7 +802,7 @@ func seedPreviewChequesAndGuarantees(
 
 	// 3. Guarantee Cheques (1 active rent deposit + 1 overdue contract guarantee).
 	guarRentID := demoSeedID("guarantee", "preview|rent-qaren")
-	if _, err := store.GetGuarantee(ctx, guarRentID); errors.Is(err, ErrChequeNotFound) {
+	if _, err := store.GetGuarantee(ctx, guarRentID); errors.Is(err, ErrGuaranteeNotFound) || errors.Is(err, ErrChequeNotFound) {
 		if _, err := store.CreateGuarantee(ctx, GuaranteeCreateInput{
 			ID:               guarRentID,
 			Direction:        ChequeDirectionIssued,
@@ -827,7 +830,7 @@ func seedPreviewChequesAndGuarantees(
 	}
 
 	guarOverdueID := demoSeedID("guarantee", "preview|contract-overdue")
-	if _, err := store.GetGuarantee(ctx, guarOverdueID); errors.Is(err, ErrChequeNotFound) {
+	if _, err := store.GetGuarantee(ctx, guarOverdueID); errors.Is(err, ErrGuaranteeNotFound) || errors.Is(err, ErrChequeNotFound) {
 		if _, err := store.CreateGuarantee(ctx, GuaranteeCreateInput{
 			ID:               guarOverdueID,
 			Direction:        ChequeDirectionIssued,
