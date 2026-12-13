@@ -279,6 +279,8 @@ export function ExpenseWizard({ onClose, orgId }: ExpenseWizardProps) {
             draftId={draft.draftId}
             vis={vis}
             receipt={receipt}
+            onRetryAttachment={draft.retryAttachment}
+            onRetryPreview={(id) => void draft.retryPreview(id)}
           />
         )}
         {step === 1 && (

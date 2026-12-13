@@ -73,7 +73,11 @@ type CoordinatorSource = {
   removed: () => readonly string[];
   uploaded: (id: string, serverId: string, localRevision?: number) => void;
   removedAcknowledged: (id: string) => void;
-  status: (id: string, status: "uploading" | "saved" | "error") => void;
+  status: (
+    id: string,
+    status: "uploading" | "saved" | "error",
+    error?: unknown,
+  ) => void;
   saved: (record: WizardDraftRecord) => void;
 };
 
@@ -81,6 +85,7 @@ type CoordinatorSource = {
 export class WizardDraftCoordinator {
   private tail: Promise<unknown> = Promise.resolve();
   private pending: (() => Promise<void>) | null = null;
+  private pendingAttachmentId: string | null = null;
   private created = false;
   private revision = 0;
   private savedState = "";
@@ -135,10 +140,12 @@ export class WizardDraftCoordinator {
     return result;
   }
 
-  private async perform(operation: () => Promise<void>) {
+  private async perform(operation: () => Promise<void>, attachmentId?: string) {
     this.pending = operation;
+    this.pendingAttachmentId = attachmentId ?? null;
     await operation();
     this.pending = null;
+    this.pendingAttachmentId = null;
   }
 
   private accept(record: WizardDraftRecord) {
@@ -173,9 +180,17 @@ export class WizardDraftCoordinator {
     if (this.stopped || this.posted) return;
     if (this.frozenPost)
       throw new Error("Resolve the posting request before editing the draft.");
+    if (
+      this.pendingAttachmentId &&
+      !this.source.attachments().some((a) => a.id === this.pendingAttachmentId)
+    ) {
+      this.pending = null;
+      this.pendingAttachmentId = null;
+    }
     if (this.pending) {
       await this.pending();
       this.pending = null;
+      this.pendingAttachmentId = null;
     }
     let stateFingerprint: string;
     do {
@@ -223,10 +238,10 @@ export class WizardDraftCoordinator {
               this.metadata.set(result.id, fingerprint);
               this.source.uploaded(item.id, result.id, item.localRevision);
             } catch (error) {
-              this.source.status(item.id, "error");
+              this.source.status(item.id, "error", error);
               throw error;
             }
-          });
+          }, item.id);
         } else if (this.metadata.get(item.serverId) !== fingerprint) {
           const attachmentId = item.serverId;
           const body = {
@@ -247,10 +262,10 @@ export class WizardDraftCoordinator {
               this.metadata.set(attachmentId, fingerprint);
               this.source.uploaded(item.id, attachmentId, item.localRevision);
             } catch (error) {
-              this.source.status(item.id, "error");
+              this.source.status(item.id, "error", error);
               throw error;
             }
-          });
+          }, item.id);
         }
       }
       // A removal can happen while its upload waits for a response.
@@ -304,6 +319,7 @@ export class WizardDraftCoordinator {
       if (this.pending) {
         await this.pending();
         this.pending = null;
+        this.pendingAttachmentId = null;
       }
       if (this.created) {
         const operation = {
