@@ -106,7 +106,7 @@ func seedPreviewOpeningBalances(ctx context.Context, db *sql.DB, accIDs map[stri
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO expenses.expenses (
 				id, org_id, type, record_status, purchase_at, entered_amount, amount_minor_units,
-				posted_at, uploader_subject, account_id, currency_code, display_unit, title, version
+				posted_at, uploader_subject, account_id, currency_code, denomination_code, title, version
 			)
 			VALUES ($1, $2, 'opening', 'posted', $3, $4, $5, $3, $6, $7, 'IRR', 'toman', $8, 1)
 			ON CONFLICT (id) DO NOTHING`,
