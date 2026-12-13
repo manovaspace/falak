@@ -12,44 +12,42 @@
 //
 // Entries need a reason and, where required, an issue.
 
-export const INLINE_STYLE = {
-  "features/inventory/ActivityChart.tsx": {
-    count: 2,
-    reason:
-      "chart bar height and stack share are computed per bucket at runtime",
-  },
-};
-export const RAW_ELEMENT = {
-  "features/inventory/CatalogItemFields.tsx": {
-    count: 1,
-    reason:
-      "selectable colour swatch with item logo overlay; kit ColorSwatchPicker renders plain ColorSwatch",
-    issue: "https://github.com/manovaspace/design-system/issues/142",
-  },
-  "features/finance/expenses/ExpenseFile.tsx": {
-    count: 1,
-    reason: "receipt image tile that opens the lightbox; kit has no image tile",
-    issue: "https://github.com/manovaspace/design-system/issues/142",
-  },
-  "features/inventory/HomePage.tsx": {
-    count: 1,
-    reason: "adjust operation card with subtitle and chevron",
-    issue: "https://github.com/manovaspace/design-system/issues/142",
-  },
-};
-export const KIT_CLASH = {
-  "components/Sheet.tsx": {
-    count: 2,
-    reason:
-      "responsive sheet (modal/drawer/bottom/full, pinned footer, localized close, focus restore); Wave 2.5 migrates to kit ResponsiveSheet",
-    issue: "https://github.com/manovaspace/design-system/issues/138",
-  },
-  "components/Dialog.tsx": {
-    count: 1,
-    reason:
-      "promise confirm with warning tone, icon tile and focus restore the kit ConfirmDialog does not provide",
-    issue: "https://github.com/manovaspace/design-system/issues/140",
-  },
+export const ARBITRARY_PX = {};
+export const BIOME_ARBITRARY_ALLOWED = {
+  "[--entity-browser-sticky-top:4.5625rem]":
+    "kit CSS-variable hook (no prop yet); typed props requested in manovaspace/design-system#147",
+  "[--entity-browser-sticky-top:calc(3.75rem+env(safe-area-inset-top,0px))]":
+    "safe-area: notch and home-indicator inset has no Tailwind utility",
+  "[--fab-bottom-offset:0px]":
+    "kit CSS-variable hook (no prop yet); typed props requested in manovaspace/design-system#147",
+  "[--fab-bottom-offset:4rem]":
+    "kit CSS-variable hook (no prop yet); typed props requested in manovaspace/design-system#147",
+  "[--tw-enter-scale:1]":
+    "tw-animate-css hook: drops the zoom-in under motion-reduce",
+  "bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px))]":
+    "safe-area: notch and home-indicator inset has no Tailwind utility",
+  "h-[min(100dvh,52rem)]":
+    "overlay viewport cap: a fraction of the viewport height has no Tailwind scale step",
+  "max-h-[70vh]":
+    "overlay viewport cap: a fraction of the viewport height has no Tailwind scale step",
+  "max-h-[75vh]":
+    "overlay viewport cap: a fraction of the viewport height has no Tailwind scale step",
+  "max-h-[80dvh]":
+    "overlay viewport cap: a fraction of the viewport height has no Tailwind scale step",
+  "max-h-[85dvh]":
+    "overlay viewport cap: a fraction of the viewport height has no Tailwind scale step",
+  "pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))]":
+    "safe-area: notch and home-indicator inset has no Tailwind utility",
+  "pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))]":
+    "safe-area: notch and home-indicator inset has no Tailwind utility",
+  "pb-[env(safe-area-inset-bottom,0px)]":
+    "safe-area: notch and home-indicator inset has no Tailwind utility",
+  "pb-[max(0.75rem,env(safe-area-inset-bottom))]":
+    "safe-area: notch and home-indicator inset has no Tailwind utility",
+  "pt-[calc(3.75rem+env(safe-area-inset-top,0px))]":
+    "safe-area: notch and home-indicator inset has no Tailwind utility",
+  "w-[var(--radix-popover-trigger-width)]":
+    "Radix var: popover width must match its trigger, set at runtime by Radix",
 };
 export const FONT_MONO = {
   "features/org/branding/BrandFields.tsx": {
@@ -58,7 +56,6 @@ export const FONT_MONO = {
       "the user types a hex colour code here; monospace keeps its six digits readable",
   },
 };
-export const ARBITRARY_PX = {};
 export const HEX_COLOR = {
   "lib/branding/palette.ts": {
     count: 3,
@@ -71,111 +68,32 @@ export const HEX_COLOR = {
       "the example hex code shown in the invalid-colour message (fa and en)",
   },
 };
-
-// Mirror of biome.json overrides[].linter.rules.nursery.noTailwindArbitraryValue.options.allowedClasses.
-// biome.json cannot hold comments, so the reasons live here. The key sets must be identical:
-// check-ui.mjs fails when they differ. To sync: add or remove the class in biome.json and here.
-export const BIOME_ARBITRARY_ALLOWED = {
-  "bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px))]":
-    "safe-area: notch and home-indicator inset has no Tailwind utility",
-  "pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))]":
-    "safe-area: notch and home-indicator inset has no Tailwind utility",
-  "pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))]":
-    "safe-area: notch and home-indicator inset has no Tailwind utility",
-  "pb-[env(safe-area-inset-bottom,0px)]":
-    "safe-area: notch and home-indicator inset has no Tailwind utility",
-  "pb-[max(0.75rem,env(safe-area-inset-bottom))]":
-    "safe-area: notch and home-indicator inset has no Tailwind utility",
-  "pt-[calc(3.75rem+env(safe-area-inset-top,0px))]":
-    "safe-area: notch and home-indicator inset has no Tailwind utility",
-  "[--entity-browser-sticky-top:calc(3.75rem+env(safe-area-inset-top,0px))]":
-    "safe-area: notch and home-indicator inset has no Tailwind utility",
-  "w-[var(--radix-popover-trigger-width)]":
-    "Radix var: popover width must match its trigger, set at runtime by Radix",
-  "[--entity-browser-sticky-top:4.5625rem]":
-    "kit CSS-variable hook (no prop yet); typed props requested in manovaspace/design-system#147",
-  "[--fab-bottom-offset:4rem]":
-    "kit CSS-variable hook (no prop yet); typed props requested in manovaspace/design-system#147",
-  "[--fab-bottom-offset:0px]":
-    "kit CSS-variable hook (no prop yet); typed props requested in manovaspace/design-system#147",
-  "[--tw-enter-scale:1]":
-    "tw-animate-css hook: drops the zoom-in under motion-reduce",
-  "max-h-[70vh]":
-    "overlay viewport cap: a fraction of the viewport height has no Tailwind scale step",
-  "max-h-[75vh]":
-    "overlay viewport cap: a fraction of the viewport height has no Tailwind scale step",
-  "max-h-[80dvh]":
-    "overlay viewport cap: a fraction of the viewport height has no Tailwind scale step",
-  "max-h-[85dvh]":
-    "overlay viewport cap: a fraction of the viewport height has no Tailwind scale step",
-  "h-[min(100dvh,52rem)]":
-    "overlay viewport cap: a fraction of the viewport height has no Tailwind scale step",
+export const INLINE_STYLE = {
+  "features/inventory/ActivityChart.tsx": {
+    count: 2,
+    reason:
+      "chart bar height and stack share are computed per bucket at runtime",
+  },
 };
-
-export const KIT_LOOK_OVERRIDE = {
-  "shell/MeScreen.tsx": {
+export const KIT_CLASH = {
+  "components/Dialog.tsx": {
     count: 1,
-    reason: "pre-ADR-078 look classes on kit components (text-destructive)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
+    reason:
+      "promise confirm with warning tone, icon tile and focus restore the kit ConfirmDialog does not provide",
+    issue: "https://github.com/manovaspace/design-system/issues/140",
   },
-  "features/inventory/ActivityPage.tsx": {
+  "components/Sheet.tsx": {
     count: 2,
     reason:
-      "header TableRow bg-surface-sunken/40 (no kit header-row variant) and interactive body TableRow cursor-pointer (kit Table has no interactive row)",
-    issue: "https://github.com/manovaspace/design-system/issues/136",
+      "responsive sheet (modal/drawer/bottom/full, pinned footer, localized close, focus restore); Wave 2.5 migrates to kit ResponsiveSheet",
+    issue: "https://github.com/manovaspace/design-system/issues/138",
   },
-  "shell/AppDrawer.tsx": {
-    count: 3,
-    reason:
-      "logout outline Button destructive tone (text-destructive hover:bg-destructive/10 hover:text-destructive; no outline-destructive variant)",
-    issue: "https://github.com/manovaspace/falak/issues/1035",
-  },
-  "shell/AppShell.tsx": {
-    count: 8,
-    reason:
-      "Avatar trigger rounded-full (no circular icon-button shape), Avatar size-9 (no 36px size step), AvatarFallback primary tint (bg-primary/10 font-semibold text-primary; no primary-tint variant), and logout ghost Button destructive tone (text-destructive hover:bg-destructive/10 hover:text-destructive; no ghost-destructive variant)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "features/inventory/CatalogItemFields.tsx": {
-    count: 2,
-    reason:
-      "SelectContent max-h-60 (no maxHeight prop on kit SelectContent) and SearchInput search-field (4rem tall product search box, migrates in wave 1.5)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "features/inventory/CatalogTableHeader.tsx": {
-    count: 4,
-    reason:
-      "pre-ADR-078 look classes on kit components (border-b, border-border, bg-surface-sunken/40, w-28, text-center, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
+};
+export const KIT_LOOK_OVERRIDE = {
   "components/Dialog.tsx": {
     count: 12,
     reason:
       "AlertDialogContent card look (rounded-2xl, border-border, bg-card, shadow-xl) and AlertDialogAction danger/warning tone classes (no destructive/warning variant on kit AlertDialogAction)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "features/finance/expenses/ExpenseFile.tsx": {
-    count: 2,
-    reason:
-      "pre-ADR-078 look classes on kit components (falak-skeleton, size-full, rounded-none)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "features/finance/expenses/ExpenseLightbox.tsx": {
-    count: 4,
-    reason:
-      "transparent lightbox DialogContent needs border-0, bg-transparent, shadow-none, and motion-reduce:data-[state=open]:[--tw-enter-scale:1]",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "features/finance/expenses/ExpensePaymentProgress.tsx": {
-    count: 2,
-    reason:
-      "default variant uses h-2.5 and bg-muted track (kit Progress default size is h-2 and bg-primary/20)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "features/finance/expenses/ExpensePaymentsTimeline.tsx": {
-    count: 2,
-    reason:
-      "retry Button and void Button keep min-h-11 for expense-touch-targets.test.tsx classList check (Button size=touch sets h-11, not min-h-11)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/LanguageSettings.tsx": {
@@ -202,34 +120,10 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (proportional-nums, tracking-tighter)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "components/auth/login/LoginMethods.tsx": {
-    count: 4,
-    reason:
-      "pre-ADR-078 look classes on kit components (h-12, size-5), moved out of components/LoginPage.tsx",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "features/me/ProfilePage.tsx": {
-    count: 4,
-    reason:
-      "name-row ghost Button needs h-auto + min-h-11 (asserted by profile-name-edit.test.tsx and touch-targets.test.tsx), px-2, and hover:bg-muted/50",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "features/inventory/ReportsPage.tsx": {
-    count: 2,
-    reason:
-      "pre-ADR-078 look classes on kit components (h-auto, [&_button]:min-h-11)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "components/Sheet.tsx": {
     count: 4,
     reason:
       "bottom/full SheetContent height caps (h-[min(100dvh,52rem)], max-md:h-dvh, max-h-[85dvh]; kit SheetContent has no height-cap/full prop)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "shell/access-blocked.tsx": {
-    count: 3,
-    reason:
-      "logout ghost Button destructive tone (no ghost-destructive variant)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "components/auth/InvitePage.tsx": {
@@ -243,28 +137,27 @@ export const KIT_LOOK_OVERRIDE = {
     reason: "Skeleton heights in InviteChecking (h-12, h-4)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/org/branding/BrandPreview.tsx": {
+  "components/auth/login/LoginMethods.tsx": {
     count: 4,
     reason:
-      "live focus-ring preview on Button (ring-2, ring-ring, ring-offset-2, ring-offset-card)",
+      "pre-ADR-078 look classes on kit components (h-12, size-5), moved out of components/LoginPage.tsx",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/org/branding/BrandFields.tsx": {
-    count: 4,
-    reason:
-      "font-mono on hex Input and size-11 cursor-pointer p-1 on type=color Input",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "features/finance/expenses/ExpenseRevisionView.tsx": {
+  "components/loading/Skeletons.tsx": {
     count: 1,
     reason:
-      "min-h-11 touch target on restore Button asserted by expense-touch-targets.test.tsx",
+      "TableRow hover:bg-transparent (no static/loading TableRow variant, design-system#136)",
+    issue: "https://github.com/manovaspace/design-system/issues/136",
+  },
+  "components/wizards/EntityPicker.tsx": {
+    count: 1,
+    reason: "pre-ADR-078 look classes on kit components (search-field)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/finance/expenses/StatusPill.tsx": {
-    count: 2,
+  "components/wizards/WizardComponents.tsx": {
+    count: 1,
     reason:
-      "Badge sizing/typography classes moved from ExpenseRow and ExpenseDetailView (h-5.5, font-semibold)",
+      "pre-ADR-078 look class on kit SearchInput (search-field; asserted by ui.test.tsx)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/finance/PartyFactsSkeleton.tsx": {
@@ -283,6 +176,60 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (falak-skeleton, h-24, rounded-xl, min-h-24)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
+  "features/finance/expenses/ExpenseFile.tsx": {
+    count: 2,
+    reason:
+      "pre-ADR-078 look classes on kit components (falak-skeleton, size-full, rounded-none)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "features/finance/expenses/ExpenseLightbox.tsx": {
+    count: 4,
+    reason:
+      "transparent lightbox DialogContent needs border-0, bg-transparent, shadow-none, and motion-reduce:data-[state=open]:[--tw-enter-scale:1]",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "features/finance/expenses/ExpensePaymentProgress.tsx": {
+    count: 2,
+    reason:
+      "default variant uses h-2.5 and bg-muted track (kit Progress default size is h-2 and bg-primary/20)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "features/finance/expenses/ExpensePaymentsTimeline.tsx": {
+    count: 2,
+    reason:
+      "retry Button and void Button keep min-h-11 for expense-touch-targets.test.tsx classList check (Button size=touch sets h-11, not min-h-11)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "features/finance/expenses/ExpenseRevisionView.tsx": {
+    count: 1,
+    reason:
+      "min-h-11 touch target on restore Button asserted by expense-touch-targets.test.tsx",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "features/finance/expenses/StatusPill.tsx": {
+    count: 2,
+    reason:
+      "Badge sizing/typography classes moved from ExpenseRow and ExpenseDetailView (h-5.5, font-semibold)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "features/inventory/ActivityPage.tsx": {
+    count: 2,
+    reason:
+      "header TableRow bg-surface-sunken/40 (no kit header-row variant) and interactive body TableRow cursor-pointer (kit Table has no interactive row)",
+    issue: "https://github.com/manovaspace/design-system/issues/136",
+  },
+  "features/inventory/CatalogItemFields.tsx": {
+    count: 2,
+    reason:
+      "SelectContent max-h-60 (no maxHeight prop on kit SelectContent) and SearchInput search-field (4rem tall product search box, migrates in wave 1.5)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "features/inventory/CatalogTableHeader.tsx": {
+    count: 4,
+    reason:
+      "pre-ADR-078 look classes on kit components (border-b, border-border, bg-surface-sunken/40, w-28, text-center, …)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
   "features/inventory/ItemList.tsx": {
     count: 4,
     reason:
@@ -295,11 +242,11 @@ export const KIT_LOOK_OVERRIDE = {
       "header TableRow hover:bg-transparent + border-border (kit TableRow lacks border-border/static variant) and body TableRow border-border",
     issue: "https://github.com/manovaspace/design-system/issues/136",
   },
-  "components/loading/Skeletons.tsx": {
-    count: 1,
+  "features/inventory/ReportsPage.tsx": {
+    count: 2,
     reason:
-      "TableRow hover:bg-transparent (no static/loading TableRow variant, design-system#136)",
-    issue: "https://github.com/manovaspace/design-system/issues/136",
+      "pre-ADR-078 look classes on kit components (h-auto, [&_button]:min-h-11)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/me/AccountActions.tsx": {
     count: 4,
@@ -307,9 +254,27 @@ export const KIT_LOOK_OVERRIDE = {
       "Button variant='outline' text-destructive (no outline-destructive variant) and AlertDialogAction bg-destructive text-white hover:bg-destructive-hover (no destructive variant on AlertDialogAction)",
     issue: "https://github.com/manovaspace/falak/issues/1035",
   },
+  "features/me/ProfilePage.tsx": {
+    count: 4,
+    reason:
+      "name-row ghost Button needs h-auto + min-h-11 (asserted by profile-name-edit.test.tsx and touch-targets.test.tsx), px-2, and hover:bg-muted/50",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
   "features/me/SignInMethods.tsx": {
     count: 2,
     reason: "pre-ADR-078 look classes on kit components (h-11)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "features/org/branding/BrandFields.tsx": {
+    count: 4,
+    reason:
+      "font-mono on hex Input and size-11 cursor-pointer p-1 on type=color Input",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "features/org/branding/BrandPreview.tsx": {
+    count: 4,
+    reason:
+      "live focus-ring preview on Button (ring-2, ring-ring, ring-offset-2, ring-offset-card)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/members/AccountAccessSheet.tsx": {
@@ -318,9 +283,9 @@ export const KIT_LOOK_OVERRIDE = {
       "revoke Button px-3 text-xs text-destructive (no compact touch size or outline-destructive variant), and SelectContent max-h-60 (no maxHeight prop on kit SelectContent)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/org/members/ScopePicker.tsx": {
+  "features/org/members/MemberListItems.tsx": {
     count: 1,
-    reason: "pre-ADR-078 look classes on kit components (SelectContent)",
+    reason: "kit gap: TableRow sets border-b without border-border",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/members/MemberListTable.tsx": {
@@ -329,20 +294,15 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (border-b, border-border, bg-muted/30, …)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/org/members/MemberListItems.tsx": {
-    count: 1,
-    reason: "kit gap: TableRow sets border-b without border-border",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "features/org/members/PendingInvites.tsx": {
     count: 5,
     reason:
       "kit gaps: Button lacks h-10+px-3+text-xs and outline-destructive (no compact touch size or outline-destructive variant)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "shell/org-switch-list.tsx": {
+  "features/org/members/ScopePicker.tsx": {
     count: 1,
-    reason: "Spinner size-5 (no 20px size step on kit Spinner)",
+    reason: "pre-ADR-078 look classes on kit components (SelectContent)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/org/settings/AuditPage.tsx": {
@@ -366,21 +326,56 @@ export const KIT_LOOK_OVERRIDE = {
       "header TableRow bg-muted/30 (no kit header-row variant, design-system#136); mobile edit/delete Button px-2.5 and text-destructive (no compact touch size or outline-destructive variant)",
     issue: "https://github.com/manovaspace/design-system/issues/136",
   },
-  "components/wizards/EntityPicker.tsx": {
-    count: 1,
-    reason: "pre-ADR-078 look classes on kit components (search-field)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "components/wizards/WizardComponents.tsx": {
-    count: 1,
-    reason:
-      "pre-ADR-078 look class on kit SearchInput (search-field; asserted by ui.test.tsx)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "lib/list/list-results.tsx": {
     count: 1,
     reason:
       "pre-ADR-078 look class on kit Button (min-h-11 for 44px touch target with sm padding)",
     issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "shell/AppDrawer.tsx": {
+    count: 3,
+    reason:
+      "logout outline Button destructive tone (text-destructive hover:bg-destructive/10 hover:text-destructive; no outline-destructive variant)",
+    issue: "https://github.com/manovaspace/falak/issues/1035",
+  },
+  "shell/AppShell.tsx": {
+    count: 8,
+    reason:
+      "Avatar trigger rounded-full (no circular icon-button shape), Avatar size-9 (no 36px size step), AvatarFallback primary tint (bg-primary/10 font-semibold text-primary; no primary-tint variant), and logout ghost Button destructive tone (text-destructive hover:bg-destructive/10 hover:text-destructive; no ghost-destructive variant)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "shell/MeScreen.tsx": {
+    count: 1,
+    reason: "pre-ADR-078 look classes on kit components (text-destructive)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "shell/access-blocked.tsx": {
+    count: 3,
+    reason:
+      "logout ghost Button destructive tone (no ghost-destructive variant)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+  "shell/org-switch-list.tsx": {
+    count: 1,
+    reason: "Spinner size-5 (no 20px size step on kit Spinner)",
+    issue: "https://github.com/manovaspace/falak/issues/438",
+  },
+};
+export const RAW_ELEMENT = {
+  "features/finance/expenses/ExpenseFile.tsx": {
+    count: 1,
+    reason: "receipt image tile that opens the lightbox; kit has no image tile",
+    issue: "https://github.com/manovaspace/design-system/issues/142",
+  },
+  "features/inventory/CatalogItemFields.tsx": {
+    count: 1,
+    reason:
+      "selectable colour swatch with item logo overlay; kit ColorSwatchPicker renders plain ColorSwatch",
+    issue: "https://github.com/manovaspace/design-system/issues/142",
+  },
+  "features/inventory/HomePage.tsx": {
+    count: 1,
+    reason: "adjust operation card with subtitle and chevron",
+    issue: "https://github.com/manovaspace/design-system/issues/142",
   },
 };
