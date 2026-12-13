@@ -3,6 +3,12 @@ import OpsLayout from "@falak/web/app/(ops)/layout";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { ALL_MODULES, ALL_PERMISSIONS } from "../../mocks/fixtures";
+import {
+  CONTRACT_NAME,
+  mockContractFile,
+  mockReceiptFile,
+  RECEIPT_NAME,
+} from "../../mocks/wizard-draft-mock";
 
 const meta: Meta = {
   title: "Flows/Finance/ExpenseCreate",
@@ -176,6 +182,167 @@ export const ItemLinesWithoutCatalogRead: StoryObj = {
         body.queryByText(/کالای انبار|Inventory item/i),
       ).not.toBeInTheDocument();
     });
+  },
+};
+
+const renderWizard = () => (
+  <OpsLayout>
+    <ExpensesRoute />
+  </OpsLayout>
+);
+
+async function uploadMixedAttachments() {
+  const input = await waitFor(() => {
+    const fileInput = [
+      ...document.querySelectorAll<HTMLInputElement>('input[type="file"]'),
+    ].find(
+      (element) => element.multiple && element.closest("[hidden]") === null,
+    );
+    expect(fileInput).toBeDefined();
+    return fileInput!;
+  });
+  await userEvent.upload(input, [mockReceiptFile(), mockContractFile()]);
+  const body = within(document.body);
+  await body.findAllByText(CONTRACT_NAME);
+  await waitFor(() =>
+    expect(
+      body.getByRole("button", { name: /^(ادامه|Continue)$/i }),
+    ).toBeEnabled(),
+  );
+  return body;
+}
+
+async function advanceToDetails() {
+  const body = within(document.body);
+  await userEvent.click(
+    await body.findByRole("button", {
+      name: /ادامه بدون تصویر|Continue without image/i,
+    }),
+  );
+  await userEvent.click(
+    await body.findByRole("button", { name: /^(ادامه|Continue)$/i }),
+  );
+  return body;
+}
+
+export const MixedImageAndPdf: StoryObj = {
+  render: renderWizard,
+  play: async () => {
+    const body = await uploadMixedAttachments();
+    expect(body.getAllByText(RECEIPT_NAME).length).toBeGreaterThan(0);
+    expect(
+      body.getByRole("button", { name: /باز کردن سند|Open document/i }),
+    ).toBeInTheDocument();
+  },
+};
+
+export const RequiredAttachmentWarning: StoryObj = {
+  parameters: { falakMock: { wizardDraft: { requiredAttachment: true } } },
+  render: renderWizard,
+  play: async () => {
+    const body = await advanceToDetails();
+    expect(
+      await body.findByText(/برای این دسته‌بندی پیوست|At least one attachment/i),
+    ).toBeInTheDocument();
+    expect(
+      body.getByRole("button", { name: /^(ثبت|Record)$/i }),
+    ).toBeDisabled();
+  },
+};
+
+export const TransferOnlyAttachments: StoryObj = {
+  parameters: {
+    falakMock: {
+      permissions: ALL_PERMISSIONS.filter(
+        (permission) =>
+          !permission.startsWith("finance.entries.") &&
+          !permission.startsWith("finance.payments."),
+      ),
+      roles: ["transfer-recorder"],
+    },
+  },
+  render: renderWizard,
+  play: async () => {
+    const body = await uploadMixedAttachments();
+    await userEvent.click(
+      body.getByRole("button", { name: /^(ادامه|Continue)$/i }),
+    );
+    expect(
+      body.getByRole("radio", { name: /جابه‌جایی|Transfer/i }),
+    ).toBeEnabled();
+    expect(
+      body.getByRole("radio", { name: /هزینه \/ خرید|Expense \/ Out/i }),
+    ).toBeDisabled();
+  },
+};
+
+export const RestoredDefaultsAndOverrides: StoryObj = {
+  parameters: { falakMock: { wizardDraft: { restore: true } } },
+  render: renderWizard,
+  play: async () => {
+    const body = within(document.body);
+    await body.findAllByText(CONTRACT_NAME);
+    expect(body.getByDisplayValue("مدارک تحویل کالا")).toBeInTheDocument();
+    expect(
+      body.getByRole("button", { name: /باز کردن سند|Open document/i }),
+    ).toBeInTheDocument();
+    const captions = [
+      ...document.querySelectorAll<HTMLInputElement>(
+        'input[id^="att-caption-"]',
+      ),
+    ];
+    expect(captions.map((input) => input.value)).toEqual([
+      "مدارک تحویل کالا",
+      "",
+    ]);
+  },
+};
+
+export const UploadFailureAndRetry: StoryObj = {
+  parameters: { falakMock: { wizardDraft: { failUpload: 1 } } },
+  render: renderWizard,
+  play: async () => {
+    const body = await uploadMixedAttachments();
+    const retry = await body.findByRole("button", {
+      name: /تلاش دوباره برای بارگذاری|Retry upload/i,
+    });
+    await userEvent.click(retry);
+    await waitFor(() =>
+      expect(
+        body.queryByRole("button", {
+          name: /تلاش دوباره برای بارگذاری|Retry upload/i,
+        }),
+      ).not.toBeInTheDocument(),
+    );
+  },
+};
+
+export const SaveFailureAndRetry: StoryObj = {
+  parameters: { falakMock: { wizardDraft: { failSave: 1 } } },
+  render: renderWizard,
+  play: async () => {
+    const body = within(document.body);
+    const caption = await body.findByLabelText(/توضیح پیوست|Caption/i);
+    await userEvent.type(caption, "مدارک تحویل کالا");
+    const retry = await body.findByRole("button", {
+      name: /تلاش دوباره|Retry/i,
+    });
+    await userEvent.click(retry);
+    await waitFor(() =>
+      expect(
+        body.queryByRole("button", { name: /تلاش دوباره|Retry/i }),
+      ).not.toBeInTheDocument(),
+    );
+  },
+};
+
+export const LongAttachmentNames: StoryObj = {
+  parameters: { falakMock: { wizardDraft: { restore: true } } },
+  render: renderWizard,
+  play: async () => {
+    const body = within(document.body);
+    await body.findAllByText(CONTRACT_NAME);
+    expect(body.getAllByText(RECEIPT_NAME).length).toBeGreaterThan(0);
   },
 };
 

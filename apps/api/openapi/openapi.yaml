@@ -2480,6 +2480,8 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/PageSize"
+        - { name: wizard, in: query, description: Return the caller's complete wizard drafts., schema: { type: boolean } }
+        - { name: entry_type, in: query, schema: { type: string, enum: [in, out, transfer] } }
         - name: mine
           in: query
           description: When true, return only the caller's own open drafts.
@@ -2561,6 +2563,9 @@ paths:
         "404": { $ref: "#/components/responses/ApiError", description: Draft or site not found (site_not_found) }
     delete:
       operationId: deleteExpenseDraft
+      parameters:
+        - { name: expected_revision, in: query, schema: { type: integer, format: int64, minimum: 1 } }
+        - { name: operation_id, in: query, schema: { type: string, format: uuid } }
       summary: Delete an expense draft or asset-sale draft (author or manager); deletion is audited and a deleted asset-sale draft is not recreated by a replayed disposal
       responses:
         default: { $ref: "#/components/responses/ApiError" }
@@ -2630,6 +2635,9 @@ paths:
         "404": { $ref: "#/components/responses/ApiError", description: Draft or attachment not found }
     delete:
       operationId: deleteExpenseDraftAttachment
+      parameters:
+        - { name: expected_revision, in: query, schema: { type: integer, format: int64, minimum: 1 } }
+        - { name: operation_id, in: query, schema: { type: string, format: uuid } }
       summary: Hard-delete an attachment from an expense draft and best-effort delete its stored object
       responses:
         default: { $ref: "#/components/responses/ApiError" }
@@ -8481,7 +8489,9 @@ components:
       required: [id, type, record_status, category_id, category_name_fa, category_name_en, currency_code, currency_label, denomination, entered_amount, amount_minor_units, due_on, account_id, account_name, provider_id, provider_name, paid_all, step, purchase_at, uploader_subject, uploader_name, original_filename, media_type, file_size, attachments, attachment_count, has_receipt, stale, is_older_than_30_days, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
-        type: { type: string, enum: [out, in], description: "out is a bill draft; in is an asset-sale draft." }
+        type: { type: string, enum: [out, in, transfer], description: "The intended transaction type for a wizard draft." }
+        wizard_state: { $ref: "#/components/schemas/WizardState" }
+        draft_revision: { type: integer, format: int64, minimum: 0 }
         record_status: { type: string, enum: [draft] }
         title: { type: [string, "null"] }
         category_id: { type: [string, "null"], format: uuid }
@@ -8502,7 +8512,7 @@ components:
         payment_method: { type: [string, "null"], enum: [cash, card, transfer, cheque, other, null] }
         paid_at: { type: [string, "null"], format: date-time }
         paid_all: { type: boolean }
-        step: { type: integer, enum: [0, 1] }
+        step: { type: integer, enum: [0, 1, 2] }
         quantity: { type: [string, "null"] }
         quantity_unit: { type: [string, "null"], enum: [kg, g, l, ml, count, pack, null] }
         notes: { type: [string, "null"] }
@@ -8531,9 +8541,95 @@ components:
         page: { type: integer, minimum: 1 }
         page_size: { type: integer, minimum: 1, maximum: 100 }
         total: { type: integer, minimum: 0 }
+    WizardState:
+      type: object
+      required: [version, entryType, step, form, itemLines, installmentsEnabled, installments, defaults, attachments, paymentMethodManual, paidAtManual]
+      properties:
+        version: { type: integer, const: 1 }
+        entryType: { type: string, enum: [in, out, transfer] }
+        step: { type: integer, enum: [0, 1, 2] }
+        form:
+          type: object
+          additionalProperties: false
+          required: [amount, categoryId, title, purchaseAt, accountId, toMoneyAccountId, providerId, personPartyId, periodFrom, periodTo, siteId, paidAmount, paidAll, paymentMethod, paidAt, dueOn, referenceNo, notes]
+          properties:
+            amount: { type: string }
+            categoryId: { type: string }
+            title: { type: string }
+            purchaseAt: { type: string }
+            accountId: { type: string }
+            toMoneyAccountId: { type: string }
+            providerId: { type: string }
+            personPartyId: { type: string }
+            periodFrom: { type: string }
+            periodTo: { type: string }
+            siteId: { type: string }
+            paidAmount: { type: string }
+            paidAll: { type: boolean }
+            paymentMethod: { type: string }
+            paidAt: { type: string }
+            dueOn: { type: string }
+            referenceNo: { type: string }
+            notes: { type: string }
+        itemLines:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [id, itemId, description, quantity, unitPrice, receiveAllocations]
+            properties:
+              id: { type: string }
+              itemId: { type: string }
+              description: { type: string }
+              quantity: { type: string }
+              unitPrice: { type: string }
+              supplierUnit: { type: string }
+              receiveAllocations:
+                type: array
+                maxItems: 200
+                items:
+                  type: object
+                  required: [id, locationId, quantity]
+                  properties:
+                    id: { type: string }
+                    locationId: { type: string }
+                    quantity: { type: string }
+        installmentsEnabled: { type: boolean }
+        installments:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [id, dueOn, amount]
+            properties:
+              id: { type: string }
+              dueOn: { type: string }
+              amount: { type: string }
+        defaults:
+          type: object
+          required: [kind, caption]
+          properties:
+            kind: { type: string, enum: [receipt, other] }
+            caption: { type: string, maxLength: 500 }
+        attachments:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [id]
+            properties:
+              id: { type: string, format: uuid }
+              kindOverride: { type: string, enum: [receipt, other] }
+              captionOverride: { type: string, maxLength: 500 }
+        paymentMethodManual: { type: boolean }
+        paidAtManual: { type: boolean }
     ExpenseDraftInput:
       type: object
       properties:
+        draft_id: { type: string, format: uuid, description: Stable client identity for wizard creation. }
+        wizard_state: { $ref: "#/components/schemas/WizardState" }
+        expected_revision: { type: integer, format: int64, minimum: 1 }
+        operation_id: { type: string, format: uuid }
         title: { type: [string, "null"], maxLength: 200 }
         category_id: { type: [string, "null"], format: uuid }
         amount: { type: [string, "null"] }
@@ -8586,6 +8682,7 @@ components:
         owner_id: { type: string, format: uuid }
         kind: { type: string, enum: [receipt, other] }
         caption: { type: [string, "null"], maxLength: 500 }
+        draft_revision: { type: integer, format: int64, minimum: 1 }
         original_filename: { type: string }
         media_type: { type: string }
         size_bytes: { type: integer, format: int64, minimum: 1 }
@@ -8596,6 +8693,8 @@ components:
     AttachmentUpdateInput:
       type: object
       properties:
+        expected_revision: { type: integer, format: int64, minimum: 1 }
+        operation_id: { type: string, format: uuid }
         caption: { type: [string, "null"], maxLength: 500 }
         kind: { type: string, enum: [receipt, other] }
         position: { type: integer }
@@ -8603,6 +8702,9 @@ components:
       type: object
       required: [file]
       properties:
+        attachment_id: { type: string, format: uuid }
+        expected_revision: { type: integer, format: int64, minimum: 1 }
+        operation_id: { type: string, format: uuid }
         file: { type: string, format: binary }
         caption: { type: string, maxLength: 500 }
         kind: { type: string, enum: [receipt, other], default: receipt }
@@ -8617,6 +8719,7 @@ components:
         owner_id: { type: string, format: uuid }
         kind: { type: string, enum: [receipt, other, non_payment_certificate, front_photo, back_photo, sayad_screenshot] }
         caption: { type: [string, "null"], maxLength: 500 }
+        draft_revision: { type: integer, format: int64, minimum: 1 }
         original_filename: { type: string }
         media_type: { type: string }
         size_bytes: { type: integer, format: int64, minimum: 1 }
@@ -8645,6 +8748,8 @@ components:
         - type: object
           properties:
             idempotency_key: { type: [string, "null"], maxLength: 64 }
+            posting_key: { type: string, format: uuid }
+            attachment_ids: { type: array, maxItems: 20, items: { type: string, format: uuid } }
     IamPermissionGroup:
       type: object
       required: [module, permissions]

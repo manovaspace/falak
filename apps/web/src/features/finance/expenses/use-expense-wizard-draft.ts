@@ -1,364 +1,396 @@
-import {
-  type Dispatch,
-  type MutableRefObject,
-  type SetStateAction,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-import {
-  draftFromApi,
-  draftToJsonInput,
-  type ExpenseWizardDraft,
-  isEmptyExpenseDraft,
-} from "../../../lib/expense-draft";
+import { OpsApiError } from "@falak/core";
+import { useEffect, useRef, useState } from "react";
+import type { CreateEntryKind } from "../../../lib/entry-rules";
+import { useI18n } from "../../../lib/i18n";
 import { opsApi } from "../../../shared/api";
 import type {
-  useDraftAttachmentActions,
-  useExpenseDraftActions,
   useLatestExpenseDraft,
+  useWizardDraftActions,
+  WizardApiDraft,
 } from "../api/attachments";
 import {
-  type AttachmentKind,
-  attachmentFromServer,
-  effectiveAttachmentCaption,
-  effectiveAttachmentKind,
   isImageAttachment,
   type WizardAttachment,
 } from "../model/expense-attachments";
+import type { WizardInstallmentDraft } from "../model/installments";
+import type { WizardItemLineDraft } from "../model/purchase-linking";
+import {
+  hasWizardDraftInput,
+  legacyWizardDraftState,
+  type WizardDraftState,
+} from "../model/wizard-draft-state";
 import type { ExpenseWizardFields } from "./use-expense-wizard-fields";
 import type { ExpenseWizardReceipt } from "./use-expense-wizard-receipt";
+import { WizardDraftCoordinator } from "./wizard-draft-coordinator";
+import {
+  buildRestoredAttachments,
+  buildWizardDraftSnapshot,
+  mapCoordinatorAttachments,
+  pendingRemovedServerIds,
+} from "./wizard-draft-helpers";
 
-const DRAFT_WRITE_DELAY_MS = 400;
-const LEGACY_SERVER_ID = "__legacy__";
-
-/** Server draft: hydrate the latest one, autosave edits + multi-file attachments, and discard on close. */
+/** Own the complete draft snapshot and serialize acknowledged writes. */
 export function useExpenseWizardDraft({
   canWriteDrafts,
   latestDraftQuery,
-  draftActions,
-  draftAttachmentActions,
+  actions,
   step,
   setStep,
+  entryType,
+  setEntryType,
+  itemLines,
+  setItemLines,
+  installmentsEnabled,
+  setInstallmentsEnabled,
+  installments,
+  setInstallments,
   dirtyRef,
   fields,
   receipt,
 }: {
   canWriteDrafts: boolean;
   latestDraftQuery: ReturnType<typeof useLatestExpenseDraft>;
-  draftActions: ReturnType<typeof useExpenseDraftActions>;
-  draftAttachmentActions: ReturnType<typeof useDraftAttachmentActions>;
+  actions: ReturnType<typeof useWizardDraftActions>;
   step: 0 | 1 | 2;
-  setStep: Dispatch<SetStateAction<0 | 1 | 2>>;
-  dirtyRef: MutableRefObject<boolean>;
+  setStep: (value: 0 | 1 | 2) => void;
+  entryType: CreateEntryKind;
+  setEntryType: (value: CreateEntryKind) => void;
+  itemLines: WizardItemLineDraft[];
+  setItemLines: (value: WizardItemLineDraft[]) => void;
+  installmentsEnabled: boolean;
+  setInstallmentsEnabled: (value: boolean) => void;
+  installments: WizardInstallmentDraft[];
+  setInstallments: (value: WizardInstallmentDraft[]) => void;
+  dirtyRef: { current: boolean };
   fields: ExpenseWizardFields;
   receipt: ExpenseWizardReceipt;
 }) {
-  const {
-    amount,
-    categoryId,
-    title,
-    purchaseAt,
-    accountId,
-    providerId,
-    siteId,
-    paidAmount,
-    paidAll,
-    paymentMethod,
-    paidAt,
-    dueOn,
-    referenceNo,
-    notes,
-  } = fields.values;
-  const {
-    attachments,
-    attachmentsRef,
-    defaults,
-    hydrateFromServer,
-    removedServerIdsRef,
-    setAttachmentServerId,
-    setAttachmentPreviewUrl,
-    updateAttachmentStatus,
-  } = receipt;
-
+  const { t } = useI18n();
   const [draftId, setDraftId] = useState<string | null>(null);
-  const draftIdRef = useRef<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const [postingUnresolved, setPostingUnresolved] = useState(false);
+  const [posting, setPosting] = useState(false);
+  const mountedRef = useRef(true);
   const hydratedRef = useRef(false);
-  const fetchedServerIdsRef = useRef<Set<string>>(new Set());
-  const syncedMetaRef = useRef<
-    Map<string, { kind: AttachmentKind; caption: string }>
-  >(new Map());
-
-  const hasAttachments = attachments.length > 0;
-  const defaultsRef = useRef(defaults);
-  defaultsRef.current = defaults;
-
-  // One snapshot covers every field persisted to the server draft.
-  const draftSnapshot: ExpenseWizardDraft = {
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const coordinatorRef = useRef<WizardDraftCoordinator | null>(null);
+  const previewRequestsRef = useRef(new Map<string, Promise<void>>());
+  const previewGenerationRef = useRef(0);
+  const latestRef = useRef({
     step,
-    amount,
-    categoryId,
-    title,
-    purchaseAt,
-    paidAmount,
-    paidAll,
-    paymentMethod,
-    paidAt,
-    accountId,
-    providerId,
-    siteId,
-    dueOn,
-    referenceNo,
-    notes,
-    hasFile: hasAttachments,
-    fileName: attachments[0]?.name || undefined,
-    fileSize: attachments[0]?.size || undefined,
+    entryType,
+    itemLines,
+    installmentsEnabled,
+    installments,
+    fields,
+    receipt,
+    actions,
+  });
+  latestRef.current = {
+    step,
+    entryType,
+    itemLines,
+    installmentsEnabled,
+    installments,
+    fields,
+    receipt,
+    actions,
   };
-  const draftRef = useRef(draftSnapshot);
-  draftRef.current = draftSnapshot;
-  const finishedRef = useRef(false);
-  const saveChainRef = useRef<Promise<void>>(Promise.resolve());
+  const stoppedRef = useRef(false);
+  const conflictRef = useRef(false);
 
-  async function syncAttachmentsToDraft(activeDraftId: string) {
-    const removed = removedServerIdsRef.current.splice(0);
-    for (const serverId of removed) {
-      try {
-        if (serverId === LEGACY_SERVER_ID) {
-          await draftActions.updateDraft(
-            activeDraftId,
-            draftToJsonInput(draftRef.current, { removeFile: true }),
-          );
-        } else {
-          await draftAttachmentActions.deleteAttachment(
-            activeDraftId,
-            serverId,
-          );
-        }
-        syncedMetaRef.current.delete(serverId);
-      } catch {
-        removedServerIdsRef.current.push(serverId);
-      }
-    }
+  function snapshot(): WizardDraftState {
+    return buildWizardDraftSnapshot(latestRef.current);
+  }
 
-    const currentItems = attachmentsRef.current;
-    const currentDefaults = defaultsRef.current;
-    for (let idx = 0; idx < currentItems.length; idx += 1) {
-      const item = currentItems[idx];
-      if (!item) continue;
-      const kind = effectiveAttachmentKind(item, currentDefaults);
-      const caption = effectiveAttachmentCaption(item, currentDefaults).trim();
-
-      if (!item.serverId && item.file) {
-        updateAttachmentStatus(item.id, "uploading");
-        try {
-          const created = await draftAttachmentActions.addAttachment(
-            activeDraftId,
-            {
-              file: item.file,
-              kind,
-              ...(caption ? { caption } : {}),
-              position: idx,
-            },
-          );
-          syncedMetaRef.current.set(created.id, { kind, caption });
-          setAttachmentServerId(item.id, created.id);
-        } catch {
-          updateAttachmentStatus(item.id, "ready");
-        }
-      } else if (item.serverId && item.serverId !== LEGACY_SERVER_ID) {
-        const last = syncedMetaRef.current.get(item.serverId);
-        if (!last || last.kind !== kind || last.caption !== caption) {
-          try {
-            await draftAttachmentActions.updateAttachment(
-              activeDraftId,
-              item.serverId,
-              { kind, caption: caption || null },
-            );
-            syncedMetaRef.current.set(item.serverId, { kind, caption });
-          } catch {
-            // Keep dirty in syncedMetaRef so next save retries metadata sync.
+  function makeCoordinator(id: string) {
+    return new WizardDraftCoordinator(
+      id,
+      {
+        create: (body) => latestRef.current.actions.create(body),
+        update: (draftId, body) =>
+          latestRef.current.actions.update(draftId, body),
+        upload: (draftId, body) =>
+          latestRef.current.actions.upload(draftId, body),
+        patch: (draftId, attachmentId, body) =>
+          latestRef.current.actions.patch(draftId, attachmentId, body),
+        remove: (draftId, attachmentId, operation) =>
+          latestRef.current.actions.remove(draftId, attachmentId, operation),
+        post: (draftId, body) => latestRef.current.actions.post(draftId, body),
+        discard: (draftId, operation) =>
+          latestRef.current.actions.discard(draftId, operation),
+      },
+      {
+        state: snapshot,
+        attachments: () => mapCoordinatorAttachments(latestRef.current.receipt),
+        removed: () =>
+          pendingRemovedServerIds(
+            latestRef.current.receipt.removalsRef.current,
+          ),
+        removedAcknowledged: (serverId) => {
+          const current = latestRef.current.receipt;
+          for (const removal of current.removalsRef.current.values()) {
+            if (removal.serverId === serverId)
+              current.acknowledgeRemoval(removal.id);
           }
-        }
-      }
+        },
+        uploaded: (id, serverId, revision) =>
+          latestRef.current.receipt.setAttachmentServerId(
+            id,
+            serverId,
+            revision,
+          ),
+        status: (id, status) =>
+          latestRef.current.receipt.updateAttachmentStatus(id, status),
+        saved: () => {
+          if (mountedRef.current) setDraftId(id);
+        },
+      },
+    );
+  }
+
+  function ensureCoordinator() {
+    if (!coordinatorRef.current)
+      coordinatorRef.current = makeCoordinator(crypto.randomUUID());
+    return coordinatorRef.current;
+  }
+
+  function reportError(error: unknown) {
+    if (!mountedRef.current) return;
+    setFailed(true);
+    if (error instanceof OpsApiError && error.status === 409) {
+      conflictRef.current = true;
+      setConflict(true);
     }
   }
 
-  function enqueueSave(snapshot: ExpenseWizardDraft): Promise<void> {
-    if (!canWriteDrafts || finishedRef.current) return Promise.resolve();
-    const run = saveChainRef.current.then(async () => {
-      if (finishedRef.current) return;
-      try {
-        const body = draftToJsonInput(snapshot);
-        if (!draftIdRef.current) {
-          if (isEmptyExpenseDraft(snapshot)) return;
-          const created = await draftActions.createDraft(body);
-          draftIdRef.current = created.id;
-          setDraftId(created.id);
-        } else {
-          await draftActions.updateDraft(draftIdRef.current, body);
-        }
-        if (draftIdRef.current) {
-          await syncAttachmentsToDraft(draftIdRef.current);
-        }
-      } catch {
-        // Autosave errors are non-blocking; next edit or submit retries.
+  async function flush() {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    if (!canWriteDrafts || stoppedRef.current)
+      throw new Error(t("actionFailedFallback"));
+    if (conflictRef.current) throw new Error(t("actionConflict"));
+    await latestRef.current.receipt.waitForProcessing();
+    if (mountedRef.current) {
+      setSaving(true);
+      setFailed(false);
+    }
+    try {
+      await ensureCoordinator().flush();
+    } catch (error) {
+      reportError(error);
+      throw error;
+    } finally {
+      if (mountedRef.current) setSaving(false);
+    }
+  }
+
+  async function post() {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    if (conflictRef.current) throw new Error(t("actionConflict"));
+    if (mountedRef.current) {
+      setPosting(true);
+      setFailed(false);
+    }
+    try {
+      await latestRef.current.receipt.waitForProcessing();
+      const coordinator = ensureCoordinator();
+      await coordinator.post();
+      stoppedRef.current = true;
+    } catch (error) {
+      reportError(error);
+      throw error;
+    } finally {
+      if (mountedRef.current) {
+        setPosting(false);
+        setPostingUnresolved(
+          coordinatorRef.current?.postingUnresolved ?? false,
+        );
       }
-    });
-    saveChainRef.current = run.catch(() => undefined);
-    return run;
+    }
   }
 
   async function discardDraft() {
-    finishedRef.current = true;
-    await saveChainRef.current;
-    const id = draftIdRef.current;
-    draftIdRef.current = null;
-    setDraftId(null);
-    if (id && canWriteDrafts) {
-      try {
-        await draftActions.deleteDraft(id);
-      } catch {
-        // Closing the wizard should not be blocked if cleanup fails.
-      }
+    if (posting || coordinatorRef.current?.postingUnresolved) return false;
+    if (timerRef.current) clearTimeout(timerRef.current);
+    latestRef.current.receipt.cancelProcessing();
+    try {
+      await coordinatorRef.current?.discard();
+      stoppedRef.current = true;
+      return true;
+    } catch (error) {
+      reportError(error);
+      return false;
     }
   }
 
-  // Hydrate the author's latest server draft when the wizard opens.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the setters come from the fields and receipt hooks and are stable state setters.
-  useEffect(() => {
-    if (hydratedRef.current || dirtyRef.current) return;
-    if (latestDraftQuery.isPending) return;
-    hydratedRef.current = true;
-    const serverDraft = latestDraftQuery.data;
-    if (!serverDraft) return;
-    const mapped = draftFromApi(serverDraft);
-    draftIdRef.current = serverDraft.id;
+  function hydrate(serverDraft: WizardApiDraft) {
+    previewGenerationRef.current += 1;
+    const state =
+      serverDraft.wizard_state ?? legacyWizardDraftState(serverDraft);
+    fields.form.reset(state.form);
+    fields.paymentMethodManualRef.current = state.paymentMethodManual;
+    fields.paidAtManualRef.current = state.paidAtManual;
+    setEntryType(state.entryType);
+    setStep(state.step);
+    setItemLines(state.itemLines);
+    setInstallmentsEnabled(state.installmentsEnabled);
+    setInstallments(state.installments);
+    const items = buildRestoredAttachments(
+      serverDraft,
+      state,
+      t("attachmentMissingFile"),
+    );
+    receipt.hydrateFromServer(items, state.defaults);
+    const coordinator = makeCoordinator(serverDraft.id);
+    coordinator.restore(
+      { ...serverDraft, wizard_state: serverDraft.wizard_state },
+      (serverDraft.attachments ?? []).map((item) => ({
+        id: item.id,
+        kind: item.kind,
+        caption: item.caption ?? "",
+        position: item.position,
+      })),
+    );
+    coordinatorRef.current = coordinator;
     setDraftId(serverDraft.id);
-    setStep(mapped.step);
-    const current = fields.form.getValues();
-    fields.form.reset({
-      ...current,
-      amount: mapped.amount,
-      categoryId: mapped.categoryId || current.categoryId,
-      title: mapped.title,
-      purchaseAt: mapped.purchaseAt || current.purchaseAt,
-      accountId: mapped.accountId,
-      providerId: mapped.providerId,
-      siteId: mapped.siteId,
-      paidAmount: mapped.paidAmount,
-      paidAll: mapped.paidAll,
-      paymentMethod: mapped.paymentMethod ?? current.paymentMethod,
-      paidAt: mapped.paidAt || mapped.purchaseAt || current.paidAt,
-      dueOn: mapped.dueOn,
-      referenceNo: mapped.referenceNo ?? "",
-      notes: mapped.notes,
-    });
+    dirtyRef.current = false;
+  }
 
-    const hydratedItems: WizardAttachment[] = [];
-    if (serverDraft.attachments && serverDraft.attachments.length > 0) {
-      for (const att of serverDraft.attachments) {
-        const item = attachmentFromServer(att);
-        hydratedItems.push(item);
-        syncedMetaRef.current.set(att.id, {
-          kind: att.kind,
-          caption: (att.caption ?? "").trim(),
-        });
-      }
-    } else if (mapped.hasFile && serverDraft.original_filename) {
-      hydratedItems.push({
-        id: `server-${LEGACY_SERVER_ID}`,
-        serverId: LEGACY_SERVER_ID,
-        name: serverDraft.original_filename,
-        size: serverDraft.file_size ?? 0,
-        mimeType: serverDraft.media_type ?? "application/octet-stream",
-        kindOverride: "receipt",
-        captionOverride: "",
-        status: "saved",
+  async function reload() {
+    if (posting || coordinatorRef.current?.postingUnresolved) return;
+    try {
+      const record = draftId
+        ? await actions.load(draftId)
+        : (await latestDraftQuery.refetch()).data;
+      if (record) hydrate(record as WizardApiDraft);
+      conflictRef.current = false;
+      setConflict(false);
+      setFailed(false);
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  async function loadAttachmentFile(item: WizardAttachment): Promise<Blob> {
+    if (item.file) return item.file;
+    const id = coordinatorRef.current?.id ?? draftId;
+    if (!id || !item.serverId) throw new Error(t("attachmentUploadFailed"));
+    return opsApi.downloadExpenseDraftAttachmentFile(id, item.serverId);
+  }
+
+  async function loadPreview(id: string) {
+    if (previewRequestsRef.current.has(id))
+      return previewRequestsRef.current.get(id);
+    const item = receipt.attachmentsRef.current.find((item) => item.id === id);
+    if (!item || item.previewUrl || !isImageAttachment(item)) return;
+    const generation = previewGenerationRef.current;
+    receipt.setAttachmentPreviewStatus(id, "loading");
+    const request = loadAttachmentFile(item)
+      .then((blob) => {
+        if (!mountedRef.current || generation !== previewGenerationRef.current)
+          return;
+        if (
+          !receipt.attachmentsRef.current.some((current) => current.id === id)
+        )
+          return;
+        receipt.setAttachmentPreviewUrl(id, URL.createObjectURL(blob));
+      })
+      .catch(() => {
+        if (mountedRef.current && generation === previewGenerationRef.current)
+          receipt.setAttachmentPreviewStatus(id, "error");
+      })
+      .finally(() => {
+        previewRequestsRef.current.delete(id);
       });
-    }
-    if (hydratedItems.length > 0) {
-      hydrateFromServer(hydratedItems);
-    }
-  }, [latestDraftQuery.isPending, latestDraftQuery.data]);
+    previewRequestsRef.current.set(id, request);
+    return request;
+  }
 
-  // Fetch authenticated preview object URLs for hydrated server image attachments.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: setAttachmentPreviewUrl is stable.
   useEffect(() => {
-    if (!draftId) return;
-    let cancelled = false;
-    for (const item of attachments) {
-      if (
-        !item.serverId ||
-        item.previewUrl ||
-        !isImageAttachment(item) ||
-        fetchedServerIdsRef.current.has(item.serverId)
-      ) {
-        continue;
-      }
-      fetchedServerIdsRef.current.add(item.serverId);
-      const promise =
-        item.serverId === LEGACY_SERVER_ID
-          ? draftActions.downloadFile(draftId)
-          : opsApi.downloadExpenseDraftAttachmentFile(draftId, item.serverId);
-      void promise
-        .then((blob) => {
-          if (
-            cancelled ||
-            typeof URL === "undefined" ||
-            typeof URL.createObjectURL !== "function"
-          ) {
-            return;
-          }
-          const url = URL.createObjectURL(blob);
-          setAttachmentPreviewUrl(item.id, url);
-        })
-        .catch(() => {
-          fetchedServerIdsRef.current.delete(item.serverId ?? "");
-        });
-    }
+    mountedRef.current = true;
     return () => {
-      cancelled = true;
+      mountedRef.current = false;
+      previewGenerationRef.current += 1;
+      if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [draftId, attachments]);
+  }, []);
 
-  // Save after a pause in editing so the draft survives across reloads and devices.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: every field reschedules the debounced server save.
+  // Hydration runs once. Query invalidation must not replace local edits.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: hydration reads the initial resolved query only.
   useEffect(() => {
-    if (!dirtyRef.current || finishedRef.current) return;
-    if (!draftIdRef.current && isEmptyExpenseDraft(draftRef.current)) return;
-    const timer = setTimeout(() => {
-      void enqueueSave(draftRef.current);
-    }, DRAFT_WRITE_DELAY_MS);
-    return () => clearTimeout(timer);
+    if (hydratedRef.current || latestDraftQuery.isPending) return;
+    if (latestDraftQuery.isError) {
+      setFailed(true);
+      return;
+    }
+    hydratedRef.current = true;
+    if (!dirtyRef.current && latestDraftQuery.data)
+      hydrate(latestDraftQuery.data as WizardApiDraft);
   }, [
-    canWriteDrafts,
-    step,
-    amount,
-    categoryId,
-    title,
-    purchaseAt,
-    paidAmount,
-    paidAll,
-    paymentMethod,
-    paidAt,
-    accountId,
-    providerId,
-    siteId,
-    dueOn,
-    referenceNo,
-    notes,
-    attachments,
-    defaults,
+    latestDraftQuery.isPending,
+    latestDraftQuery.isError,
+    latestDraftQuery.data,
   ]);
+
+  const snapshotKey = JSON.stringify({
+    step,
+    entryType,
+    itemLines,
+    installmentsEnabled,
+    installments,
+    form: fields.values,
+    receipt: receipt.editRevision,
+  });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only user values schedule writes, never status or preview acknowledgements.
+  useEffect(() => {
+    if (
+      !dirtyRef.current ||
+      !hydratedRef.current ||
+      conflictRef.current ||
+      stoppedRef.current ||
+      postingUnresolved ||
+      posting
+    )
+      return;
+    if (!hasWizardDraftInput(snapshot()) && !coordinatorRef.current) return;
+    timerRef.current = setTimeout(() => {
+      void flush().catch(() => undefined);
+    }, 400);
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, [snapshotKey, canWriteDrafts, posting, postingUnresolved]);
+
+  // Active request lifetime is independent of attachment status renders.
+  useEffect(() => {
+    for (const item of receipt.attachments) {
+      if (
+        item.serverId &&
+        !item.previewUrl &&
+        isImageAttachment(item) &&
+        item.previewStatus !== "error"
+      )
+        void loadPreview(item.id);
+    }
+  });
 
   return {
     draftId,
-    setDraftId,
-    draftIdRef,
-    draftRef,
-    finishedRef,
-    saveChainRef,
-    hasAttachments,
+    saving,
+    failed,
+    conflict,
+    posting,
+    postingUnresolved,
+    loading: latestDraftQuery.isPending,
+    loadFailed: latestDraftQuery.isError,
+    flush,
+    post,
+    reload,
     discardDraft,
+    loadAttachmentFile,
+    retryPreview: loadPreview,
+    hasInput: () => dirtyRef.current || hasWizardDraftInput(snapshot()),
   };
 }

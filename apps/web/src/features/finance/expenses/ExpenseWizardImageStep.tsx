@@ -11,6 +11,7 @@ import {
 import { useI18n } from "../../../lib/i18n";
 import { opsApi } from "../../../shared/api";
 import {
+  type AttachmentFileLoader,
   type AttachmentKind,
   attachmentKindLabelKey,
   type WizardAttachment,
@@ -31,10 +32,16 @@ export function ExpenseWizardImageStep({
   draftId,
   vis,
   receipt,
+  loadAttachmentFile,
+  onRetryAttachment,
+  onRetryPreview,
 }: {
   draftId: string | null;
   vis: ReturnType<typeof entryFieldVisibility>;
   receipt: ExpenseWizardReceipt;
+  loadAttachmentFile?: AttachmentFileLoader;
+  onRetryAttachment?: (id: string) => void;
+  onRetryPreview?: (id: string) => void;
 }) {
   const { t, localizeDigits } = useI18n();
   const dialog = useDialog();
@@ -100,36 +107,16 @@ export function ExpenseWizardImageStep({
     removeAttachment(item.id);
   }
 
-  async function openDocument(item: WizardAttachment) {
-    if (typeof window === "undefined") return;
-    let url = item.previewUrl;
-    let shouldRevoke = false;
-    if (!url && item.file && typeof URL.createObjectURL === "function") {
-      url = URL.createObjectURL(item.file);
-      shouldRevoke = true;
-    } else if (!url && item.serverId && draftId) {
-      try {
-        const blob =
-          item.serverId === "__legacy__"
-            ? await opsApi.downloadExpenseDraftFile(draftId)
-            : await opsApi.downloadExpenseDraftAttachmentFile(
-                draftId,
-                item.serverId,
-              );
-        if (typeof URL.createObjectURL === "function") {
-          url = URL.createObjectURL(blob);
-          shouldRevoke = true;
-        }
-      } catch {
-        return;
-      }
-    }
-    if (!url) return;
-    window.open(url, "_blank", "noopener,noreferrer");
-    if (shouldRevoke) {
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    }
-  }
+  const loadFile: AttachmentFileLoader =
+    loadAttachmentFile ??
+    (async (item) => {
+      if (item.file) return item.file;
+      if (!draftId || !item.serverId)
+        throw new Error("attachment file unavailable");
+      return item.serverId === "__legacy__"
+        ? opsApi.downloadExpenseDraftFile(draftId)
+        : opsApi.downloadExpenseDraftAttachmentFile(draftId, item.serverId);
+    });
 
   const isRequired = vis.attachment === "required";
   const subtitle =
@@ -148,7 +135,6 @@ export function ExpenseWizardImageStep({
       <FilePickerTrigger
         accept="image/jpeg,image/png"
         capture="environment"
-        disabled={processingCount > 0}
         icon={<Icon name="camera" className="size-3.5" />}
         label={t("cameraTake")}
         onFilesChange={(files) => {
@@ -160,7 +146,6 @@ export function ExpenseWizardImageStep({
       <FilePickerTrigger
         accept="image/jpeg,image/png,application/pdf"
         multiple
-        disabled={processingCount > 0}
         icon={<Icon name="plus" className="size-3.5" />}
         label={addMore ? t("addAttachment") : t("uploadFile")}
         onFilesChange={(files) => {
@@ -204,9 +189,11 @@ export function ExpenseWizardImageStep({
             <Button
               type="button"
               variant="ghost"
-              size="sm"
+              size="icon-touch"
               onClick={() => setDefaultsOpen((prev) => !prev)}
+              aria-label={t("attachmentDefaultsToggle")}
               aria-expanded={defaultsOpen}
+              aria-controls="attachment-defaults-fields"
               className="shrink-0"
             >
               <Icon
@@ -221,7 +208,10 @@ export function ExpenseWizardImageStep({
           </div>
 
           {defaultsOpen && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div
+              id="attachment-defaults-fields"
+              className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+            >
               <Field
                 label={t("attachmentKindLabel")}
                 htmlFor="attachment-default-kind"
@@ -264,7 +254,13 @@ export function ExpenseWizardImageStep({
               resolvedCaption={resolveCaption(item)}
               captionError={itemCaptionErrors.get(item.id)}
               onPreview={openPreview}
-              onOpenDocument={(doc) => void openDocument(doc)}
+              loadFile={loadFile}
+              onRetryUpload={
+                onRetryAttachment ? () => onRetryAttachment(item.id) : undefined
+              }
+              onRetryPreview={
+                onRetryPreview ? () => onRetryPreview(item.id) : undefined
+              }
               onOpenKindPicker={() =>
                 setKindPickerTarget({ target: "item", id: item.id })
               }

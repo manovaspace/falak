@@ -1,0 +1,101 @@
+import type { CreateEntryKind } from "../../../lib/entry-rules";
+import type { WizardApiDraft } from "../api/attachments";
+import {
+  type AttachmentRemoval,
+  attachmentFromServer,
+  effectiveAttachmentCaption,
+  effectiveAttachmentKind,
+  type WizardAttachment,
+} from "../model/expense-attachments";
+import type { WizardInstallmentDraft } from "../model/installments";
+import type { WizardItemLineDraft } from "../model/purchase-linking";
+import type { WizardDraftState } from "../model/wizard-draft-state";
+import type { ExpenseWizardFields } from "./use-expense-wizard-fields";
+import type { ExpenseWizardReceipt } from "./use-expense-wizard-receipt";
+
+/** Build a serializable v1 wizard draft state snapshot from live hook state. */
+export function buildWizardDraftSnapshot(current: {
+  step: 0 | 1 | 2;
+  entryType: CreateEntryKind;
+  fields: ExpenseWizardFields;
+  itemLines: WizardItemLineDraft[];
+  installmentsEnabled: boolean;
+  installments: WizardInstallmentDraft[];
+  receipt: ExpenseWizardReceipt;
+}): WizardDraftState {
+  const attachmentState = current.receipt.getSerializableSnapshot();
+  return {
+    version: 1,
+    step: current.step,
+    entryType: current.entryType,
+    form: { ...current.fields.form.getValues() },
+    itemLines: structuredClone(current.itemLines),
+    installmentsEnabled: current.installmentsEnabled,
+    installments: structuredClone(current.installments),
+    defaults: { ...attachmentState.defaults },
+    attachments: attachmentState.attachments.map(
+      ({ id, kindOverride, captionOverride }) => ({
+        id,
+        kindOverride,
+        captionOverride,
+      }),
+    ),
+    paymentMethodManual: current.fields.paymentMethodManualRef.current,
+    paidAtManual: current.fields.paidAtManualRef.current,
+  };
+}
+
+/** Reconstruct local wizard attachment items from a server draft and saved state. */
+export function buildRestoredAttachments(
+  serverDraft: WizardApiDraft,
+  state: WizardDraftState,
+  missingLabel: string,
+): WizardAttachment[] {
+  const byId = new Map(
+    (serverDraft.attachments ?? []).map((item) => [item.id, item]),
+  );
+  return state.attachments.map((saved) => {
+    const stored = byId.get(saved.id);
+    return stored
+      ? {
+          ...attachmentFromServer(stored),
+          id: saved.id,
+          kindOverride: saved.kindOverride,
+          captionOverride: saved.captionOverride,
+        }
+      : {
+          id: saved.id,
+          name: missingLabel,
+          size: 0,
+          mimeType: "application/octet-stream",
+          kindOverride: saved.kindOverride,
+          captionOverride: saved.captionOverride,
+          status: "error",
+          error: "attachmentMissingFile",
+        };
+  });
+}
+
+/** Map current receipt attachments into the coordinator's upload/patch view. */
+export function mapCoordinatorAttachments(receipt: ExpenseWizardReceipt) {
+  return receipt.attachmentsRef.current.map((item) => ({
+    id: item.id,
+    serverId: item.serverId,
+    file: item.file,
+    localRevision: item.localRevision,
+    kind: effectiveAttachmentKind(item, receipt.defaultsRef.current),
+    caption: effectiveAttachmentCaption(
+      item,
+      receipt.defaultsRef.current,
+    ).trim(),
+  }));
+}
+
+/** Return server IDs of removed attachments ready to delete on the server. */
+export function pendingRemovedServerIds(
+  removals: Map<string, AttachmentRemoval>,
+) {
+  return [...removals.values()]
+    .filter((item) => item.serverId && !item.uploadPending)
+    .map((item) => item.serverId!);
+}

@@ -11,6 +11,7 @@ import { formatFileSize } from "../../../lib/file-size";
 import { type MessageKey, useI18n } from "../../../lib/i18n";
 import {
   ATTACHMENT_KIND_REGISTRY,
+  type AttachmentFileLoader,
   type AttachmentKind,
   attachmentKindLabelKey,
   hasAttachmentOverrides,
@@ -18,7 +19,9 @@ import {
   type WizardAttachment,
 } from "../model/expense-attachments";
 
-/** Full-width photo-first or PDF attachment card with type picker, description, status, and bin delete. */
+import { AttachmentDocumentAction } from "./AttachmentDocumentAction";
+
+/** Shows the attachment, editable metadata, and independent retry actions. */
 export function ExpenseWizardAttachmentCard({
   item,
   index,
@@ -26,11 +29,13 @@ export function ExpenseWizardAttachmentCard({
   resolvedCaption,
   captionError,
   onPreview,
-  onOpenDocument,
   onOpenKindPicker,
   onChangeCaption,
   onResetDefaults,
   onRequestRemove,
+  loadFile,
+  onRetryUpload,
+  onRetryPreview,
 }: {
   item: WizardAttachment;
   index: number;
@@ -43,6 +48,9 @@ export function ExpenseWizardAttachmentCard({
   onChangeCaption: (caption: string) => void;
   onResetDefaults: () => void;
   onRequestRemove: () => void;
+  loadFile?: AttachmentFileLoader;
+  onRetryUpload?: () => void;
+  onRetryPreview?: () => void;
 }) {
   const { t, locale, localizeDigits } = useI18n();
   const isPdf = isPdfAttachment(item);
@@ -92,18 +100,26 @@ export function ExpenseWizardAttachmentCard({
               </span>
             </div>
           </div>
-          {isPdf && onOpenDocument && (
+          {isPdf ? (
+            <AttachmentDocumentAction item={item} loadFile={loadFile} />
+          ) : item.previewStatus === "loading" ? (
+            <span role="status" className="text-xs text-muted-foreground">
+              {t("attachmentPreviewLoading")}
+            </span>
+          ) : onRetryPreview ? (
             <Button
               type="button"
               variant="secondary"
-              size="sm"
-              onClick={() => onOpenDocument(item)}
-              className="shrink-0"
+              size="touch"
+              onClick={onRetryPreview}
             >
-              <Icon name="search" className="size-3.5" />
-              <span>{t("attachmentOpenDocument")}</span>
+              {t(
+                item.previewStatus === "error"
+                  ? "attachmentRetryPreview"
+                  : "viewFullImage",
+              )}
             </Button>
-          )}
+          ) : null}
         </div>
       )}
 
@@ -116,8 +132,17 @@ export function ExpenseWizardAttachmentCard({
             <span className="text-xs text-muted-foreground tabular-nums shrink-0">
               {formatFileSize(item.size, locale, localizeDigits, t)}
             </span>
-            {isCustom && (
-              <Badge variant="outline">{t("attachmentOverrideBadge")}</Badge>
+            <Badge variant="outline">
+              {t(
+                isCustom
+                  ? "attachmentOverrideBadge"
+                  : "attachmentInheritedBadge",
+              )}
+            </Badge>
+            {item.status === "saved" && (
+              <span className="text-xs text-muted-foreground">
+                {t("attachmentSavedBadge")}
+              </span>
             )}
             {item.status === "uploading" && (
               <span className="text-xs text-muted-foreground">
@@ -126,16 +151,26 @@ export function ExpenseWizardAttachmentCard({
             )}
             {item.status === "error" && (
               <span className="text-xs text-destructive font-medium">
-                {item.error || t("attachmentUploadFailed")}
+                {t(item.error ?? "attachmentUploadFailed")}
               </span>
             )}
           </div>
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-1 shrink-0 flex-wrap">
+            {item.status === "error" && onRetryUpload && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="touch"
+                onClick={onRetryUpload}
+              >
+                {t("attachmentRetryUpload")}
+              </Button>
+            )}
             {isCustom && (
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="touch"
                 onClick={onResetDefaults}
               >
                 {t("attachmentResetDefault")}
