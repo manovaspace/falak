@@ -20,7 +20,11 @@ import { useI18n } from "../../../lib/i18n";
 import { apiErrorMessageKey } from "../../../shared/errors";
 import { useEntryAttachmentActions } from "../api/attachments";
 import { classifyAttachmentUploadError } from "../model/expense-attachments";
-import { expenseFileError } from "../model/expense-wizard";
+import {
+  expenseFileError,
+  hasAcceptedFileMagicBytes,
+} from "../model/expense-wizard";
+import { compressReceiptFile } from "../model/image-compression";
 import { AttachmentItemRow } from "./AttachmentItemRow";
 
 type PendingAttachmentUpload = {
@@ -85,13 +89,23 @@ export function EntryAttachmentsSection({
       setError(t(fileErr));
       return;
     }
+    if (!(await hasAcceptedFileMagicBytes(file))) {
+      setError(t("expenseFileType"));
+      return;
+    }
     const captionErr = validateAttachmentCaption(uploadCaption);
     if (captionErr) {
       setError(t(captionErr));
       return;
     }
+    const processed = await compressReceiptFile(file);
+    const processedErr = expenseFileError(processed);
+    if (processedErr) {
+      setError(t(processedErr));
+      return;
+    }
     await uploadAttempt({
-      file,
+      file: processed,
       kind: uploadKind,
       caption: uploadCaption.trim(),
       position: attachments.length,

@@ -3873,6 +3873,37 @@
         ],
         "type": "object"
       },
+      "CompleteAttachmentUploadInput": {
+        "properties": {
+          "attempt_token": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "caption": {
+            "maxLength": 500,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "position": {
+            "default": 0,
+            "type": "integer"
+          },
+          "upload_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "upload_id",
+          "attempt_token"
+        ],
+        "type": "object"
+      },
       "CoreFieldMode": {
         "enum": [
           "required",
@@ -14072,6 +14103,98 @@
         ],
         "type": "object"
       },
+      "PresignAttachmentUploadInput": {
+        "properties": {
+          "attachment_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "caption": {
+            "maxLength": 500,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "filename": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "media_type": {
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "application/pdf"
+            ],
+            "type": "string"
+          },
+          "operation_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "position": {
+            "default": 0,
+            "type": "integer"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-fA-F]{64}$",
+            "type": "string"
+          },
+          "size_bytes": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "filename",
+          "media_type",
+          "size_bytes",
+          "sha256"
+        ],
+        "type": "object"
+      },
+      "PresignAttachmentUploadResponse": {
+        "properties": {
+          "attempt_token": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "object_key": {
+            "type": "string"
+          },
+          "put_url": {
+            "format": "uri",
+            "type": "string"
+          },
+          "upload_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "upload_id",
+          "attempt_token",
+          "object_key",
+          "put_url",
+          "headers",
+          "expires_at"
+        ],
+        "type": "object"
+      },
       "ProfitAndLossReport": {
         "properties": {
           "cost_of_sales": {
@@ -21641,6 +21764,138 @@
         "summary": "Attach a file (such as a non-payment certificate) to a cheque"
       }
     },
+    "/api/v1/cheques/{id}/attachments/complete": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "completeChequeAttachmentUpload",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteAttachmentUploadInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChequeAttachment"
+                }
+              }
+            },
+            "description": "Attachment created"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Uploaded object failed verification"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing permission",
+            "or storage limit reached": null,
+            "site scope": null
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Cheque or upload ticket not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Token mismatch or attachment limit reached"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Verify a direct-to-storage upload and attach it to a cheque"
+      }
+    },
+    "/api/v1/cheques/{id}/attachments/upload-url": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "presignChequeAttachmentUpload",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresignAttachmentUploadInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresignAttachmentUploadResponse"
+                }
+              }
+            },
+            "description": "Pre-signed upload ticket issued"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid input"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing permission",
+            "or storage limit reached": null,
+            "site scope": null
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Cheque not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Attachment limit reached"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "File too large"
+          },
+          "415": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Unsupported file type"
+          },
+          "501": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Direct presigned uploads are unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Reserve capacity and issue a short-lived pre-signed PUT URL for a cheque attachment"
+      }
+    },
     "/api/v1/cheques/{id}/attachments/{attachmentId}": {
       "delete": {
         "operationId": "deleteChequeAttachment",
@@ -23216,6 +23471,142 @@
           }
         },
         "summary": "Attach a file to a money entry (max 20 non-removed per entry; does not bump entry version)"
+      }
+    },
+    "/api/v1/entries/{id}/attachments/complete": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "completeEntryAttachmentUpload",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteAttachmentUploadInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attachment"
+                }
+              }
+            },
+            "description": "Attachment created"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Uploaded object failed verification"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing permission",
+            "or storage limit reached": null,
+            "site scope": null
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry or upload ticket not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry voided",
+            "or token mismatch": null,
+            "payroll entry": null
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Verify a direct-to-storage upload and attach it to a money entry"
+      }
+    },
+    "/api/v1/entries/{id}/attachments/upload-url": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "presignEntryAttachmentUpload",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresignAttachmentUploadInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresignAttachmentUploadResponse"
+                }
+              }
+            },
+            "description": "Pre-signed upload ticket issued"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid input or hidden attachment toggle"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Missing permission",
+            "or storage limit reached": null,
+            "site scope": null
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Entry is voided",
+            "or attachment limit reached": null,
+            "payroll entry": null
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "File too large"
+          },
+          "415": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Unsupported file type"
+          },
+          "501": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Direct presigned uploads are unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Reserve capacity and issue a short-lived pre-signed PUT URL for a money entry attachment"
       }
     },
     "/api/v1/entries/{id}/attachments/{attachmentId}": {
@@ -24832,6 +25223,134 @@
           }
         },
         "summary": "Attach a file to an expense draft (max 20 non-removed per draft)"
+      }
+    },
+    "/api/v1/expenses/drafts/{id}/attachments/complete": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "completeExpenseDraftAttachmentUpload",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteAttachmentUploadInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attachment"
+                }
+              }
+            },
+            "description": "Attachment created"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Uploaded object failed verification"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Forbidden for non-author or storage limit reached"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Draft or upload ticket not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Token mismatch or attachment limit reached"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Verify a direct-to-storage upload and attach it to an expense draft"
+      }
+    },
+    "/api/v1/expenses/drafts/{id}/attachments/upload-url": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "presignExpenseDraftAttachmentUpload",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresignAttachmentUploadInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresignAttachmentUploadResponse"
+                }
+              }
+            },
+            "description": "Pre-signed upload ticket issued"
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Invalid input or hidden attachment toggle"
+          },
+          "403": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Forbidden for non-author or storage limit reached"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Draft not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Attachment limit reached"
+          },
+          "413": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "File too large"
+          },
+          "415": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Unsupported file type"
+          },
+          "501": {
+            "$ref": "#/components/responses/ApiError",
+            "description": "Direct presigned uploads are unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Reserve capacity and issue a short-lived pre-signed PUT URL for a draft attachment"
       }
     },
     "/api/v1/expenses/drafts/{id}/attachments/{attachmentId}": {
