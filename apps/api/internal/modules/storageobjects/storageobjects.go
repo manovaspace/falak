@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"net/http"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -324,6 +325,145 @@ func (s *Service) Upload(ctx context.Context, t Ticket, body io.Reader) error {
 		}
 		return nil
 	})
+}
+
+// PresignPut issues a pre-signed PUT URL for a reserved ticket when the underlying store supports presigning.
+func (s *Service) PresignPut(ctx context.Context, t Ticket, ttl time.Duration) (string, error) {
+	presigner, ok := s.objects.(storage.Presigner)
+	if !ok || s.objects == nil {
+		return "", ErrInvalid
+	}
+	if t.State != "reserved" || validate(t.Upload) != nil {
+		return "", ErrState
+	}
+	return presigner.PresignPut(ctx, t.ObjectKey, t.Upload.MediaType, t.Upload.SizeBytes, ttl)
+}
+
+// LookupTicket resolves a reserved/uploaded ticket by ID and attempt token within the caller's organization.
+func (s *Service) LookupTicket(ctx context.Context, id, attemptToken uuid.UUID) (Ticket, error) {
+	orgID, err := org(ctx)
+	if err != nil {
+		return Ticket{}, err
+	}
+	if id == uuid.Nil || attemptToken == uuid.Nil {
+		return Ticket{}, ErrInvalid
+	}
+	var out Ticket
+	err = s.transaction(ctx, func(_ *sql.Tx, q *sqlcgen.Queries) error {
+		row, err := q.LockStorageObject(ctx, sqlcgen.LockStorageObjectParams{OrgID: orgID, ID: id})
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if row.AttemptToken != attemptToken {
+			return ErrConflict
+		}
+		out = ticket(row)
+		return nil
+	})
+	return out, err
+}
+
+// CompletePresigned verifies an object uploaded directly to object storage and transitions reserved -> uploaded.
+func (s *Service) CompletePresigned(ctx context.Context, t Ticket) error {
+	if s.objects == nil || validate(t.Upload) != nil {
+		return ErrInvalid
+	}
+	perform := false
+	err := s.transaction(ctx, func(_ *sql.Tx, q *sqlcgen.Queries) error {
+		row, err := lockTicket(ctx, q, t)
+		if err != nil {
+			return err
+		}
+		switch row.State {
+		case "uploaded", "retained":
+			return nil
+		case "uploading":
+			return ErrInProgress
+		case "quarantined":
+			return ErrQuarantined
+		case "reserved":
+			n, err := q.StartStorageUpload(ctx, sqlcgen.StartStorageUploadParams{OrgID: row.OrgID, ID: row.ID, AttemptToken: row.AttemptToken})
+			perform = n == 1
+			return err
+		default:
+			return ErrState
+		}
+	})
+	if err != nil || !perform {
+		return err
+	}
+
+	verifyErr := s.verifyUploadedObject(ctx, t)
+	finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if verifyErr != nil {
+		stateErr := s.transaction(finishCtx, func(_ *sql.Tx, q *sqlcgen.Queries) error {
+			if errors.Is(verifyErr, ErrInvalid) || errors.Is(verifyErr, ErrNotFound) {
+				return q.RetireStorageObject(finishCtx, sqlcgen.RetireStorageObjectParams{OrgID: t.OrgID, ID: t.ID})
+			}
+			_, err := q.QuarantineStorageUpload(finishCtx, sqlcgen.QuarantineStorageUploadParams{OrgID: t.OrgID, ID: t.ID, AttemptToken: t.AttemptToken})
+			return err
+		})
+		return errors.Join(verifyErr, stateErr)
+	}
+	return s.transaction(finishCtx, func(_ *sql.Tx, q *sqlcgen.Queries) error {
+		n, err := q.FinishStorageUpload(finishCtx, sqlcgen.FinishStorageUploadParams{OrgID: t.OrgID, ID: t.ID, AttemptToken: t.AttemptToken})
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			return ErrQuarantined
+		}
+		return nil
+	})
+}
+
+func (s *Service) verifyUploadedObject(ctx context.Context, t Ticket) error {
+	if inspector, ok := s.objects.(storage.Inspector); ok {
+		info, err := inspector.Head(ctx, t.ObjectKey)
+		if err != nil {
+			if errors.Is(err, storage.ErrNotFound) {
+				return ErrNotFound
+			}
+			return err
+		}
+		if info.SizeBytes != t.Upload.SizeBytes {
+			return ErrInvalid
+		}
+	}
+	body, err := s.objects.Get(ctx, t.ObjectKey)
+	if err != nil {
+		if errors.Is(err, storage.ErrNotFound) {
+			return ErrNotFound
+		}
+		return err
+	}
+	defer func() { _ = body.Close() }()
+
+	head := make([]byte, 512)
+	nHead, readHeadErr := io.ReadFull(body, head)
+	if readHeadErr != nil && !errors.Is(readHeadErr, io.EOF) && !errors.Is(readHeadErr, io.ErrUnexpectedEOF) {
+		return readHeadErr
+	}
+	head = head[:nHead]
+	if nHead == 0 || http.DetectContentType(head) != t.Upload.MediaType {
+		return ErrInvalid
+	}
+
+	hash := sha256.New()
+	_, _ = hash.Write(head)
+	rest, copyErr := io.Copy(hash, io.LimitReader(body, t.Upload.SizeBytes-int64(nHead)+1))
+	if copyErr != nil {
+		return copyErr
+	}
+	total := int64(nHead) + rest
+	if total != t.Upload.SizeBytes || hex.EncodeToString(hash.Sum(nil)) != t.Upload.SHA256 {
+		return ErrInvalid
+	}
+	return nil
 }
 
 // RetainTx attaches the uploaded object inside the owner's metadata transaction.

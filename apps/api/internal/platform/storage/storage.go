@@ -42,6 +42,11 @@ type Lister interface {
 	List(ctx context.Context, prefix, cursor string, limit int32) (ObjectPage, error)
 }
 
+// Presigner issues short-lived pre-signed PUT URLs for direct client uploads.
+type Presigner interface {
+	PresignPut(ctx context.Context, key, contentType string, sizeBytes int64, ttl time.Duration) (string, error)
+}
+
 // ObjectStore stores private, opaque-key objects outside the database.
 type ObjectStore interface {
 	Put(ctx context.Context, key string, body io.Reader, size int64, contentType string) error

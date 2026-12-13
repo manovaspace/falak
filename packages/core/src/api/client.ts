@@ -86,6 +86,7 @@ import type {
   ChequeTransitionInput,
   CloseDayCloseInput,
   CompleteAssetDraftInput,
+  CompleteAttachmentUploadInput,
   CompleteGoogleLinkData,
   CreateDayCloseInput,
   CreateExpenseData,
@@ -240,6 +241,8 @@ import type {
   PeopleAdvance,
   PeopleDocument,
   PlanStatus,
+  PresignAttachmentUploadInput,
+  PresignAttachmentUploadResponse,
   ProfitAndLossReport,
   Provider,
   ProviderCreate,
@@ -306,6 +309,9 @@ import {
   closeDayClose,
   closeFiscalPeriod,
   completeAssetDraft,
+  completeChequeAttachmentUpload,
+  completeEntryAttachmentUpload,
+  completeExpenseDraftAttachmentUpload,
   completeGoogleLink,
   correctReceiveAllocations,
   createAccount,
@@ -469,6 +475,9 @@ import {
   overrideEntryValuation,
   payPeoplePayslip,
   postExpenseDraft,
+  presignChequeAttachmentUpload,
+  presignEntryAttachmentUpload,
+  presignExpenseDraftAttachmentUpload,
   putPeopleDocument,
   reactivateMember,
   reassignDiscrepancy,
@@ -1129,13 +1138,48 @@ export class OpsApiClient {
     );
   }
 
-  /** Upload one captioned attachment to a posted entry. */
+  /** Upload one captioned attachment to a posted entry (uses direct-to-storage presigned PUT when available). */
   addEntryAttachment(
     id: string,
     body: AttachmentMultipartInput,
   ): Promise<Attachment> {
+    return this.uploadAttachmentWithPresignFallback(
+      id,
+      body,
+      (entryId, input) => this.presignEntryAttachmentUpload(entryId, input),
+      (entryId, input) => this.completeEntryAttachmentUpload(entryId, input),
+      () =>
+        this.read(
+          addEntryAttachment({ client: this.sdkClient, path: { id }, body }),
+        ),
+    );
+  }
+
+  /** Request a pre-signed PUT URL for a direct-to-storage entry attachment upload. */
+  presignEntryAttachmentUpload(
+    id: string,
+    body: PresignAttachmentUploadInput,
+  ): Promise<PresignAttachmentUploadResponse> {
     return this.read(
-      addEntryAttachment({ client: this.sdkClient, path: { id }, body }),
+      presignEntryAttachmentUpload({
+        client: this.sdkClient,
+        path: { id },
+        body,
+      }),
+    );
+  }
+
+  /** Complete a pre-signed direct-to-storage entry attachment upload. */
+  completeEntryAttachmentUpload(
+    id: string,
+    body: CompleteAttachmentUploadInput,
+  ): Promise<Attachment> {
+    return this.read(
+      completeEntryAttachmentUpload({
+        client: this.sdkClient,
+        path: { id },
+        body,
+      }),
     );
   }
 
@@ -1178,13 +1222,54 @@ export class OpsApiClient {
     );
   }
 
-  /** Upload one captioned attachment to an expense draft. */
+  /** Upload one captioned attachment to an expense draft (uses direct-to-storage presigned PUT when available). */
   addExpenseDraftAttachment(
     id: string,
     body: AttachmentMultipartInput,
   ): Promise<Attachment> {
+    return this.uploadAttachmentWithPresignFallback(
+      id,
+      body,
+      (draftId, input) =>
+        this.presignExpenseDraftAttachmentUpload(draftId, input),
+      (draftId, input) =>
+        this.completeExpenseDraftAttachmentUpload(draftId, input),
+      () =>
+        this.read(
+          addExpenseDraftAttachment({
+            client: this.sdkClient,
+            path: { id },
+            body,
+          }),
+        ),
+    );
+  }
+
+  /** Request a pre-signed PUT URL for a direct-to-storage draft attachment upload. */
+  presignExpenseDraftAttachmentUpload(
+    id: string,
+    body: PresignAttachmentUploadInput,
+  ): Promise<PresignAttachmentUploadResponse> {
     return this.read(
-      addExpenseDraftAttachment({ client: this.sdkClient, path: { id }, body }),
+      presignExpenseDraftAttachmentUpload({
+        client: this.sdkClient,
+        path: { id },
+        body,
+      }),
+    );
+  }
+
+  /** Complete a pre-signed direct-to-storage draft attachment upload. */
+  completeExpenseDraftAttachmentUpload(
+    id: string,
+    body: CompleteAttachmentUploadInput,
+  ): Promise<Attachment> {
+    return this.read(
+      completeExpenseDraftAttachmentUpload({
+        client: this.sdkClient,
+        path: { id },
+        body,
+      }),
     );
   }
 
@@ -2221,6 +2306,34 @@ export class OpsApiClient {
     );
   }
 
+  /** Request a pre-signed PUT URL for a direct-to-storage cheque attachment upload. */
+  presignChequeAttachmentUpload(
+    id: string,
+    body: PresignAttachmentUploadInput,
+  ): Promise<PresignAttachmentUploadResponse> {
+    return this.read(
+      presignChequeAttachmentUpload({
+        client: this.sdkClient,
+        path: { id },
+        body,
+      }),
+    );
+  }
+
+  /** Complete a pre-signed direct-to-storage cheque attachment upload. */
+  completeChequeAttachmentUpload(
+    id: string,
+    body: CompleteAttachmentUploadInput,
+  ): Promise<ChequeAttachment> {
+    return this.read(
+      completeChequeAttachmentUpload({
+        client: this.sdkClient,
+        path: { id },
+        body,
+      }),
+    );
+  }
+
   /** One M1 finance payment with its bill allocations. */
   getFinancePayment(id: string): Promise<FinancePayment> {
     return this.read(
@@ -2966,6 +3079,93 @@ export class OpsApiClient {
     return this.read(closeAssetCount({ client: this.sdkClient, path: { id } }));
   }
 
+  private async uploadAttachmentWithPresignFallback(
+    id: string,
+    body: AttachmentMultipartInput,
+    presign: (
+      id: string,
+      input: PresignAttachmentUploadInput,
+    ) => Promise<PresignAttachmentUploadResponse>,
+    complete: (
+      id: string,
+      input: CompleteAttachmentUploadInput,
+    ) => Promise<Attachment>,
+    multipart: () => Promise<Attachment>,
+  ): Promise<Attachment> {
+    const mediaType = body.file.type;
+    if (
+      mediaType !== "image/jpeg" &&
+      mediaType !== "image/png" &&
+      mediaType !== "application/pdf"
+    ) {
+      return multipart();
+    }
+    const sha256 = body.sha256 ?? (await computeBlobSha256Hex(body.file));
+    if (!sha256) {
+      return multipart();
+    }
+
+    let ticket: PresignAttachmentUploadResponse;
+    try {
+      ticket = await presign(id, {
+        filename:
+          typeof File !== "undefined" && body.file instanceof File
+            ? body.file.name
+            : "attachment",
+        media_type: mediaType,
+        size_bytes: body.file.size,
+        sha256,
+        ...(body.kind !== undefined ? { kind: body.kind } : {}),
+        ...(body.caption !== undefined ? { caption: body.caption } : {}),
+        ...(body.position !== undefined ? { position: body.position } : {}),
+        ...(body.operation_id !== undefined
+          ? { operation_id: body.operation_id }
+          : {}),
+        ...(body.attachment_id !== undefined
+          ? { attachment_id: body.attachment_id }
+          : {}),
+      });
+    } catch (error) {
+      if (
+        error instanceof OpsApiError &&
+        (error.status === 501 || error.status === 404)
+      ) {
+        return multipart();
+      }
+      throw error;
+    }
+
+    let putRes: Response;
+    try {
+      putRes = await globalThis.fetch(ticket.put_url, {
+        method: "PUT",
+        headers: ticket.headers,
+        body: body.file,
+        signal:
+          typeof AbortSignal !== "undefined" &&
+          typeof AbortSignal.timeout === "function"
+            ? AbortSignal.timeout(60_000)
+            : undefined,
+      });
+    } catch (error) {
+      if (body.file.size <= 4 * 1024 * 1024) {
+        return multipart();
+      }
+      throw error;
+    }
+    if (!putRes.ok) {
+      throw new OpsApiError("Direct storage upload failed", putRes.status);
+    }
+
+    return complete(id, {
+      upload_id: ticket.upload_id,
+      attempt_token: ticket.attempt_token,
+      ...(body.kind !== undefined ? { kind: body.kind } : {}),
+      ...(body.caption !== undefined ? { caption: body.caption } : {}),
+      ...(body.position !== undefined ? { position: body.position } : {}),
+    });
+  }
+
   private async read<T>(operation: OperationResult<T>): Promise<T> {
     const result = await operation;
     if (result.error !== undefined) {
@@ -2997,4 +3197,21 @@ export class OpsApiClient {
       parsed.module,
     );
   }
+}
+
+async function computeBlobSha256Hex(blob: Blob): Promise<string | null> {
+  if (
+    typeof globalThis.crypto === "undefined" ||
+    !globalThis.crypto.subtle ||
+    typeof blob.arrayBuffer !== "function"
+  ) {
+    return null;
+  }
+  const digest = await globalThis.crypto.subtle.digest(
+    "SHA-256",
+    await blob.arrayBuffer(),
+  );
+  return Array.from(new Uint8Array(digest), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
 }

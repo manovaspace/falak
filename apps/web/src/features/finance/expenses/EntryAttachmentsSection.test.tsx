@@ -69,7 +69,11 @@ describe("EntryAttachmentsSection", () => {
     const fileInput = container.querySelector(
       'input[type="file"]',
     ) as HTMLInputElement;
-    const file = new File(["img"], "receipt.jpg", { type: "image/jpeg" });
+    const file = new File(
+      [new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10])],
+      "receipt.jpg",
+      { type: "image/jpeg" },
+    );
     fireEvent.change(fileInput, { target: { files: [file] } });
 
     await waitFor(() => {
@@ -113,7 +117,11 @@ describe("EntryAttachmentsSection", () => {
     const fileInput = container.querySelector(
       'input[type="file"]',
     ) as HTMLInputElement;
-    const file = new File(["webp"], "photo.jpg", { type: "image/jpeg" });
+    const file = new File(
+      [new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10])],
+      "photo.jpg",
+      { type: "image/jpeg" },
+    );
     fireEvent.change(fileInput, { target: { files: [file] } });
 
     await waitFor(() => {
@@ -162,6 +170,36 @@ describe("EntryAttachmentsSection", () => {
 
     await waitFor(() => {
       assert.ok(screen.getByText(messages.fa.attachmentUploadRejected));
+    });
+    assert.equal(called, false);
+  });
+
+  it("rejects renamed files whose magic bytes do not match JPEG/PNG/PDF", async () => {
+    let called = false;
+    opsApi.addEntryAttachment = async () => {
+      called = true;
+      return SAMPLE_ATTACHMENT;
+    };
+
+    const { container } = renderWithProviders(
+      <EntryAttachmentsSection
+        entryId="entry-1"
+        attachments={[]}
+        hasReceipt={false}
+        canAttach={true}
+      />,
+    );
+
+    const fileInput = container.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+    const fakeJpg = new File(["not-a-real-jpeg"], "fake.jpg", {
+      type: "image/jpeg",
+    });
+    fireEvent.change(fileInput, { target: { files: [fakeJpg] } });
+
+    await waitFor(() => {
+      assert.ok(screen.getByText(messages.fa.expenseFileType));
     });
     assert.equal(called, false);
   });

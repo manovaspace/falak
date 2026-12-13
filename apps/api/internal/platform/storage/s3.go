@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
@@ -94,6 +95,7 @@ func (s *S3Store) Delete(ctx context.Context, key string) error {
 var (
 	_ Inspector = (*S3Store)(nil)
 	_ Lister    = (*S3Store)(nil)
+	_ Presigner = (*S3Store)(nil)
 )
 
 // Head reads an object's metadata without downloading its payload.
@@ -185,4 +187,22 @@ func (s *S3Store) Ping(ctx context.Context) error {
 		return fmt.Errorf("check S3 bucket: %w", err)
 	}
 	return nil
+}
+
+// PresignPut issues a short-lived pre-signed PUT URL scoped to key, contentType, and sizeBytes.
+func (s *S3Store) PresignPut(ctx context.Context, key, contentType string, sizeBytes int64, ttl time.Duration) (string, error) {
+	if ttl <= 0 {
+		ttl = 5 * time.Minute
+	}
+	presigner := s3.NewPresignClient(s.client)
+	out, err := presigner.PresignPutObject(ctx, &s3.PutObjectInput{
+		Bucket:        aws.String(s.bucket),
+		Key:           aws.String(key),
+		ContentType:   aws.String(contentType),
+		ContentLength: aws.Int64(sizeBytes),
+	}, s3.WithPresignExpires(ttl))
+	if err != nil {
+		return "", fmt.Errorf("presign put object: %w", err)
+	}
+	return out.URL, nil
 }

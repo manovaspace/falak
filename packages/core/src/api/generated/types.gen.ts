@@ -1714,6 +1714,37 @@ export type AttachmentMultipartInput = {
     sha256?: string;
 };
 
+export type PresignAttachmentUploadInput = {
+    filename: string;
+    media_type: 'image/jpeg' | 'image/png' | 'application/pdf';
+    size_bytes: number;
+    sha256: string;
+    kind?: string;
+    caption?: string | null;
+    position?: number;
+    operation_id?: string;
+    attachment_id?: string;
+};
+
+export type PresignAttachmentUploadResponse = {
+    upload_id: string;
+    attempt_token: string;
+    object_key: string;
+    put_url: string;
+    headers: {
+        [key: string]: string;
+    };
+    expires_at: string;
+};
+
+export type CompleteAttachmentUploadInput = {
+    upload_id: string;
+    attempt_token: string;
+    kind?: string;
+    caption?: string | null;
+    position?: number;
+};
+
 /**
  * Stored cheque attachment metadata. New JPEG and PNG uploads follow the same server normalization policy as entry attachments.
  */
@@ -8457,6 +8488,104 @@ export type AddEntryAttachmentResponses = {
 
 export type AddEntryAttachmentResponse = AddEntryAttachmentResponses[keyof AddEntryAttachmentResponses];
 
+export type PresignEntryAttachmentUploadData = {
+    body: PresignAttachmentUploadInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/entries/{id}/attachments/upload-url';
+};
+
+export type PresignEntryAttachmentUploadErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    413: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    415: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    501: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type PresignEntryAttachmentUploadError = PresignEntryAttachmentUploadErrors[keyof PresignEntryAttachmentUploadErrors];
+
+export type PresignEntryAttachmentUploadResponses = {
+    /**
+     * Pre-signed upload ticket issued
+     */
+    200: PresignAttachmentUploadResponse;
+};
+
+export type PresignEntryAttachmentUploadResponse = PresignEntryAttachmentUploadResponses[keyof PresignEntryAttachmentUploadResponses];
+
+export type CompleteEntryAttachmentUploadData = {
+    body: CompleteAttachmentUploadInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/entries/{id}/attachments/complete';
+};
+
+export type CompleteEntryAttachmentUploadErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CompleteEntryAttachmentUploadError = CompleteEntryAttachmentUploadErrors[keyof CompleteEntryAttachmentUploadErrors];
+
+export type CompleteEntryAttachmentUploadResponses = {
+    /**
+     * Attachment created
+     */
+    201: Attachment;
+};
+
+export type CompleteEntryAttachmentUploadResponse = CompleteEntryAttachmentUploadResponses[keyof CompleteEntryAttachmentUploadResponses];
+
 export type DeleteEntryAttachmentData = {
     body?: never;
     path: {
@@ -9658,6 +9787,104 @@ export type AddChequeAttachmentResponses = {
 
 export type AddChequeAttachmentResponse = AddChequeAttachmentResponses[keyof AddChequeAttachmentResponses];
 
+export type PresignChequeAttachmentUploadData = {
+    body: PresignAttachmentUploadInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/cheques/{id}/attachments/upload-url';
+};
+
+export type PresignChequeAttachmentUploadErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    413: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    415: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    501: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type PresignChequeAttachmentUploadError = PresignChequeAttachmentUploadErrors[keyof PresignChequeAttachmentUploadErrors];
+
+export type PresignChequeAttachmentUploadResponses = {
+    /**
+     * Pre-signed upload ticket issued
+     */
+    200: PresignAttachmentUploadResponse;
+};
+
+export type PresignChequeAttachmentUploadResponse = PresignChequeAttachmentUploadResponses[keyof PresignChequeAttachmentUploadResponses];
+
+export type CompleteChequeAttachmentUploadData = {
+    body: CompleteAttachmentUploadInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/cheques/{id}/attachments/complete';
+};
+
+export type CompleteChequeAttachmentUploadErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CompleteChequeAttachmentUploadError = CompleteChequeAttachmentUploadErrors[keyof CompleteChequeAttachmentUploadErrors];
+
+export type CompleteChequeAttachmentUploadResponses = {
+    /**
+     * Attachment created
+     */
+    201: ChequeAttachment;
+};
+
+export type CompleteChequeAttachmentUploadResponse = CompleteChequeAttachmentUploadResponses[keyof CompleteChequeAttachmentUploadResponses];
+
 export type DeleteChequeAttachmentData = {
     body?: never;
     path: {
@@ -10753,6 +10980,104 @@ export type AddExpenseDraftAttachmentResponses = {
 };
 
 export type AddExpenseDraftAttachmentResponse = AddExpenseDraftAttachmentResponses[keyof AddExpenseDraftAttachmentResponses];
+
+export type PresignExpenseDraftAttachmentUploadData = {
+    body: PresignAttachmentUploadInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/expenses/drafts/{id}/attachments/upload-url';
+};
+
+export type PresignExpenseDraftAttachmentUploadErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    413: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    415: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    501: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type PresignExpenseDraftAttachmentUploadError = PresignExpenseDraftAttachmentUploadErrors[keyof PresignExpenseDraftAttachmentUploadErrors];
+
+export type PresignExpenseDraftAttachmentUploadResponses = {
+    /**
+     * Pre-signed upload ticket issued
+     */
+    200: PresignAttachmentUploadResponse;
+};
+
+export type PresignExpenseDraftAttachmentUploadResponse = PresignExpenseDraftAttachmentUploadResponses[keyof PresignExpenseDraftAttachmentUploadResponses];
+
+export type CompleteExpenseDraftAttachmentUploadData = {
+    body: CompleteAttachmentUploadInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/expenses/drafts/{id}/attachments/complete';
+};
+
+export type CompleteExpenseDraftAttachmentUploadErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type CompleteExpenseDraftAttachmentUploadError = CompleteExpenseDraftAttachmentUploadErrors[keyof CompleteExpenseDraftAttachmentUploadErrors];
+
+export type CompleteExpenseDraftAttachmentUploadResponses = {
+    /**
+     * Attachment created
+     */
+    201: Attachment;
+};
+
+export type CompleteExpenseDraftAttachmentUploadResponse = CompleteExpenseDraftAttachmentUploadResponses[keyof CompleteExpenseDraftAttachmentUploadResponses];
 
 export type DeleteExpenseDraftAttachmentData = {
     body?: never;

@@ -22,6 +22,9 @@ import (
 type ObjectLifecycle interface {
 	Reserve(context.Context, storageobjects.Upload) (storageobjects.Ticket, error)
 	Upload(context.Context, storageobjects.Ticket, io.Reader) error
+	PresignPut(context.Context, storageobjects.Ticket, time.Duration) (string, error)
+	LookupTicket(context.Context, uuid.UUID, uuid.UUID) (storageobjects.Ticket, error)
+	CompletePresigned(context.Context, storageobjects.Ticket) error
 	Lookup(context.Context, string) (storageobjects.Object, error)
 	LookupTx(context.Context, *sql.Tx, string) (storageobjects.Object, error)
 	RetainTx(context.Context, *sql.Tx, storageobjects.Ticket, storageobjects.Reference) error

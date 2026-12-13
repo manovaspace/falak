@@ -19,6 +19,46 @@ export function expenseFileError(file: {
   return null;
 }
 
+/**
+ * Verifies the leading magic bytes of a file match JPEG, PNG, or PDF so
+ * renamed or corrupted files fail fast before upload.
+ */
+export async function hasAcceptedFileMagicBytes(file: Blob): Promise<boolean> {
+  if (
+    typeof file.slice !== "function" ||
+    typeof file.arrayBuffer !== "function"
+  ) {
+    return true;
+  }
+  const header = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+  if (header.length < 4) return false;
+  // JPEG: FF D8 FF
+  if (header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff) {
+    return true;
+  }
+  // PNG: 89 50 4E 47
+  if (
+    header[0] === 0x89 &&
+    header[1] === 0x50 &&
+    header[2] === 0x4e &&
+    header[3] === 0x47
+  ) {
+    return true;
+  }
+  // PDF: %PDF-
+  if (
+    header.length >= 5 &&
+    header[0] === 0x25 &&
+    header[1] === 0x50 &&
+    header[2] === 0x44 &&
+    header[3] === 0x46 &&
+    header[4] === 0x2d
+  ) {
+    return true;
+  }
+  return false;
+}
+
 /** Whether the fields step can submit; transfers check their own errors. */
 export function canSubmitExpenseStep({
   entryType,

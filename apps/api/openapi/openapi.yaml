@@ -1486,6 +1486,53 @@ paths:
         "409": { $ref: "#/components/responses/ApiError", description: Entry is voided, is a payroll entry (payroll_entry_managed), or attachment limit reached }
         "413": { $ref: "#/components/responses/ApiError", description: File too large }
         "415": { $ref: "#/components/responses/ApiError", description: Unsupported file type }
+  /api/v1/entries/{id}/attachments/upload-url:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: presignEntryAttachmentUpload
+      summary: Reserve capacity and issue a short-lived pre-signed PUT URL for a money entry attachment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PresignAttachmentUploadInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Pre-signed upload ticket issued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PresignAttachmentUploadResponse" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid input or hidden attachment toggle }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing permission, site scope, or storage limit reached }
+        "404": { $ref: "#/components/responses/ApiError", description: Entry not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Entry is voided, payroll entry, or attachment limit reached }
+        "413": { $ref: "#/components/responses/ApiError", description: File too large }
+        "415": { $ref: "#/components/responses/ApiError", description: Unsupported file type }
+        "501": { $ref: "#/components/responses/ApiError", description: Direct presigned uploads are unavailable }
+  /api/v1/entries/{id}/attachments/complete:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: completeEntryAttachmentUpload
+      summary: Verify a direct-to-storage upload and attach it to a money entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CompleteAttachmentUploadInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Attachment created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Attachment" }
+        "400": { $ref: "#/components/responses/ApiError", description: Uploaded object failed verification }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing permission, site scope, or storage limit reached }
+        "404": { $ref: "#/components/responses/ApiError", description: Entry or upload ticket not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Entry voided, payroll entry, or token mismatch }
   /api/v1/entries/{id}/attachments/{attachmentId}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2101,6 +2148,53 @@ paths:
         "409": { $ref: "#/components/responses/ApiError", description: Attachment limit reached }
         "413": { $ref: "#/components/responses/ApiError", description: File too large }
         "415": { $ref: "#/components/responses/ApiError", description: Unsupported file type }
+  /api/v1/cheques/{id}/attachments/upload-url:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: presignChequeAttachmentUpload
+      summary: Reserve capacity and issue a short-lived pre-signed PUT URL for a cheque attachment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PresignAttachmentUploadInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Pre-signed upload ticket issued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PresignAttachmentUploadResponse" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid input }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing permission, site scope, or storage limit reached }
+        "404": { $ref: "#/components/responses/ApiError", description: Cheque not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Attachment limit reached }
+        "413": { $ref: "#/components/responses/ApiError", description: File too large }
+        "415": { $ref: "#/components/responses/ApiError", description: Unsupported file type }
+        "501": { $ref: "#/components/responses/ApiError", description: Direct presigned uploads are unavailable }
+  /api/v1/cheques/{id}/attachments/complete:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: completeChequeAttachmentUpload
+      summary: Verify a direct-to-storage upload and attach it to a cheque
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CompleteAttachmentUploadInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Attachment created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChequeAttachment" }
+        "400": { $ref: "#/components/responses/ApiError", description: Uploaded object failed verification }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing permission, site scope, or storage limit reached }
+        "404": { $ref: "#/components/responses/ApiError", description: Cheque or upload ticket not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Token mismatch or attachment limit reached }
   /api/v1/cheques/{id}/attachments/{attachmentId}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2611,6 +2705,53 @@ paths:
         "409": { $ref: "#/components/responses/ApiError", description: Attachment limit reached }
         "413": { $ref: "#/components/responses/ApiError", description: File too large }
         "415": { $ref: "#/components/responses/ApiError", description: Unsupported file type }
+  /api/v1/expenses/drafts/{id}/attachments/upload-url:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: presignExpenseDraftAttachmentUpload
+      summary: Reserve capacity and issue a short-lived pre-signed PUT URL for a draft attachment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PresignAttachmentUploadInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Pre-signed upload ticket issued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PresignAttachmentUploadResponse" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid input or hidden attachment toggle }
+        "403": { $ref: "#/components/responses/ApiError", description: Forbidden for non-author or storage limit reached }
+        "404": { $ref: "#/components/responses/ApiError", description: Draft not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Attachment limit reached }
+        "413": { $ref: "#/components/responses/ApiError", description: File too large }
+        "415": { $ref: "#/components/responses/ApiError", description: Unsupported file type }
+        "501": { $ref: "#/components/responses/ApiError", description: Direct presigned uploads are unavailable }
+  /api/v1/expenses/drafts/{id}/attachments/complete:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: completeExpenseDraftAttachmentUpload
+      summary: Verify a direct-to-storage upload and attach it to an expense draft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CompleteAttachmentUploadInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Attachment created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Attachment" }
+        "400": { $ref: "#/components/responses/ApiError", description: Uploaded object failed verification }
+        "403": { $ref: "#/components/responses/ApiError", description: Forbidden for non-author or storage limit reached }
+        "404": { $ref: "#/components/responses/ApiError", description: Draft or upload ticket not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Token mismatch or attachment limit reached }
   /api/v1/expenses/drafts/{id}/attachments/{attachmentId}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -8827,6 +8968,40 @@ components:
         kind: { type: string, enum: [receipt, other], default: receipt }
         position: { type: integer, default: 0 }
         sha256: { type: string, pattern: "^[0-9a-fA-F]{64}$", description: Optional checksum of incoming file bytes before server image normalization. }
+    PresignAttachmentUploadInput:
+      type: object
+      required: [filename, media_type, size_bytes, sha256]
+      properties:
+        filename: { type: string, maxLength: 255 }
+        media_type: { type: string, enum: [image/jpeg, image/png, application/pdf] }
+        size_bytes: { type: integer, format: int64, minimum: 1 }
+        sha256: { type: string, pattern: "^[0-9a-fA-F]{64}$" }
+        kind: { type: string }
+        caption: { type: [string, "null"], maxLength: 500 }
+        position: { type: integer, default: 0 }
+        operation_id: { type: string, format: uuid }
+        attachment_id: { type: string, format: uuid }
+    PresignAttachmentUploadResponse:
+      type: object
+      required: [upload_id, attempt_token, object_key, put_url, headers, expires_at]
+      properties:
+        upload_id: { type: string, format: uuid }
+        attempt_token: { type: string, format: uuid }
+        object_key: { type: string }
+        put_url: { type: string, format: uri }
+        headers:
+          type: object
+          additionalProperties: { type: string }
+        expires_at: { type: string, format: date-time }
+    CompleteAttachmentUploadInput:
+      type: object
+      required: [upload_id, attempt_token]
+      properties:
+        upload_id: { type: string, format: uuid }
+        attempt_token: { type: string, format: uuid }
+        kind: { type: string }
+        caption: { type: [string, "null"], maxLength: 500 }
+        position: { type: integer, default: 0 }
     ChequeAttachment:
       description: Stored cheque attachment metadata. New JPEG and PNG uploads follow the same server normalization policy as entry attachments.
       type: object
