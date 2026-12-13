@@ -25,3 +25,8 @@ sql:
         sql_package: "database/sql"
         emit_pointers_for_null_types: true
         omit_unused_structs: true
+        overrides:
+          - column: "expenses.expenses.wizard_state"
+            go_type:
+              import: "encoding/json"
+              type: "RawMessage"

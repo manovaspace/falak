@@ -220,6 +220,11 @@ func (s *PostgresStore) insertEntryTx(ctx context.Context, tx *sql.Tx, orgID uui
 		}
 		return err
 	}
+	return s.finalizeEntryTx(ctx, tx, orgID, in, counterpartyArg)
+}
+
+func (s *PostgresStore) finalizeEntryTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, in EntryInsert, counterpartyArg any) error {
+	queries := sqlcgen.New(tx)
 	// Line ids are assigned here, before the rows exist, so the receive
 	// allocations and the posted event name the same lines the store writes.
 	for i := range in.Lines {
@@ -348,6 +353,13 @@ func (s *PostgresStore) InsertTransfer(ctx context.Context, in TransferInsert) e
 	}); err != nil {
 		return err
 	}
+	if err := s.finalizeTransferTx(ctx, tx, orgID, in); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (s *PostgresStore) finalizeTransferTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, in TransferInsert) error {
 	if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "entry", in.ID, in.AmountMinorUnits, in.OccurredAt, 1); err != nil {
 		return err
 	}
@@ -385,7 +397,7 @@ func (s *PostgresStore) InsertTransfer(ctx context.Context, in TransferInsert) e
 	if err := postLedgerEntryTx(ctx, tx, orgID, in.ID); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return nil
 }
 
 func (s *PostgresStore) UpdateEntry(ctx context.Context, update EntryUpdate) error {

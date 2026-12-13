@@ -83,6 +83,8 @@ export function useExpenseWizardFields(
     selectPaymentMethod,
     setPaidAt,
     setPurchaseAt,
+    paymentMethodManualRef,
+    paidAtManualRef,
   };
 }
 

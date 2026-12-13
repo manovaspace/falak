@@ -15,10 +15,12 @@ import { formatFileSize } from "../../../lib/file-size";
 import { useI18n } from "../../../lib/i18n";
 import type { ExpenseCategory } from "../model/categories";
 import {
+  type AttachmentFileLoader,
   isPdfAttachment,
   type WizardAttachment,
 } from "../model/expense-attachments";
 import type { ExpenseWizardFieldErrors } from "../model/expense-wizard-form";
+import { AttachmentDocumentAction } from "./AttachmentDocumentAction";
 import { ExpenseWizardDateField } from "./ExpenseWizardDateField";
 import {
   ExpenseWizardDetailFields,
@@ -34,6 +36,7 @@ export function ExpenseWizardFieldsStep({
   entryType,
   attachments,
   onPreviewAttachment,
+  loadAttachmentFile,
   onBackToAttachments,
   markDirty,
   fields,
@@ -54,6 +57,7 @@ export function ExpenseWizardFieldsStep({
   entryType: CreateEntryKind;
   attachments: readonly WizardAttachment[];
   onPreviewAttachment: (id: string) => void;
+  loadAttachmentFile?: AttachmentFileLoader;
   onBackToAttachments?: () => void;
   markDirty: () => void;
   fields: ExpenseWizardFields;
@@ -100,7 +104,7 @@ export function ExpenseWizardFieldsStep({
             <Button
               type="button"
               variant="secondary"
-              size="sm"
+              size="touch"
               onClick={onBackToAttachments}
               className="shrink-0"
             >
@@ -114,30 +118,40 @@ export function ExpenseWizardFieldsStep({
       {firstAttachment && (
         <div className="p-2.5 px-3 rounded-xl border border-border bg-card/80 flex items-center justify-between gap-3 mb-4 shadow-2xs">
           <div className="flex items-center gap-2 min-w-0 overflow-x-auto">
-            {attachments.map((att) => (
-              <button
-                key={att.id}
-                type="button"
-                onClick={() => {
-                  if (att.previewUrl) onPreviewAttachment(att.id);
-                }}
-                disabled={!att.previewUrl}
-                className="size-9 rounded-lg bg-muted border border-border overflow-hidden shrink-0 cursor-pointer disabled:cursor-default hover:opacity-85 transition-opacity flex items-center justify-center"
-                title={att.name}
-              >
-                {att.previewUrl ? (
-                  <img
-                    src={att.previewUrl}
-                    alt={att.name}
-                    className="size-full object-cover"
+            {attachments.map((att) =>
+              isPdfAttachment(att) ? (
+                <div key={att.id} className="shrink-0">
+                  <AttachmentDocumentAction
+                    item={att}
+                    loadFile={loadAttachmentFile}
                   />
-                ) : (
-                  <span className="text-xs font-semibold text-muted-foreground">
-                    {isPdfAttachment(att) ? t("attachmentPdfBadge") : "FILE"}
-                  </span>
-                )}
-              </button>
-            ))}
+                </div>
+              ) : (
+                <Button
+                  key={att.id}
+                  type="button"
+                  variant="ghost"
+                  size="icon-touch"
+                  onClick={() => onPreviewAttachment(att.id)}
+                  className="overflow-hidden shrink-0"
+                  aria-label={t("attachmentPreviewNamed").replace(
+                    "{name}",
+                    att.name,
+                  )}
+                  title={att.name}
+                >
+                  {att.previewUrl ? (
+                    <img
+                      src={att.previewUrl}
+                      alt={att.name}
+                      className="size-full object-cover"
+                    />
+                  ) : (
+                    <Icon name="receipt" className="size-5" />
+                  )}
+                </Button>
+              ),
+            )}
             <div className="flex flex-col min-w-0 text-start ps-1">
               <span className="text-xs font-semibold text-foreground truncate">
                 {attachments.length === 1
@@ -156,7 +170,7 @@ export function ExpenseWizardFieldsStep({
             <Button
               type="button"
               variant="link"
-              size="sm"
+              size="touch"
               onClick={() => onPreviewAttachment(firstAttachment.id)}
               className="shrink-0 gap-1"
             >

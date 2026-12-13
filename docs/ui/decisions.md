@@ -517,6 +517,20 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `apps/web/src/features/finance/model/expense-attachments.ts`, `apps/web/src/features/finance/expenses/use-expense-wizard-receipt.ts`, `use-expense-wizard-draft.ts`, `use-expense-wizard-submit.ts`, `ExpenseWizardAttachmentCard.tsx`, `ExpenseWizardImageStep.tsx`, `ExpenseWizardFieldsStep.tsx`, `ExpenseWizard.tsx`, `apps/web/src/lib/entry-rules.ts` (manovaspace/falak#1317).
 - **Source:** owner, 2026-12-12 (manovaspace/falak#1317).
 
+### 2026-12-12 · Durable transaction drafts and attachment posting
+- **Decision:** Apply the owner-approved reliability plan in manovaspace/falak#1320. Keep the approved three-step flow, photo cards, type sheet, defaults section, and compact attachment strip.
+  1. Extend the existing expense draft resource with a versioned `wizard_state` and `draft_revision`. Restore every field, transaction type, exact step, line, installment, attachment default, and explicit override.
+  2. Preserve stable client draft and attachment UUIDs and a stable posting key. Identical retries return the stored result. Changed content under the same key conflicts.
+  3. Flush fields, uploads, metadata, and removals before posting. Any unresolved save failure prevents posting. Freeze the submitted snapshot until the result is known.
+  4. Promote the same draft row atomically. Preserve attachment IDs and object keys. Record financial effects and receive allocations once.
+  5. Permit transfer-only callers to manage only their own transfer drafts. Check both account sites. Transfer permission does not grant access to ordinary expense drafts.
+  6. Preserve local input after a revision conflict. Stop automatic writes and reload the server version only after an explicit action.
+  7. Preserve explicit blank descriptions and independent overrides after reload. Repair queued selections, removal during upload, preview retry, URL cleanup, and authenticated PDF opening.
+  8. Distinguish preview state from saved state. Show translated save errors and per-file retry actions. Confirm dirty discard and prevent discard while posting remains uncertain.
+- **Why:** In-memory entry-ID tracking cannot resolve lost creation or upload responses. Partial snapshots and hidden save failures can lose work or post mismatched attachments.
+- **Where applied:** `docs/flows/finance/expense-create.md`, the expense wizard state and draft hooks, attachment components, typed API contracts, and expense draft/attachment stores under `apps/api/internal/modules/expenses/`.
+- **Source:** owner-approved attachment reliability plan, 2026-12-12, manovaspace/falak#1320. These decisions supersede the in-memory retry mechanism in the preceding 2026-12-12 entry for #1317. The owner did not provide separate answers for each implementation detail.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.

@@ -1883,6 +1883,11 @@
           "created_by_subject": {
             "type": "string"
           },
+          "draft_revision": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -1944,9 +1949,18 @@
       },
       "AttachmentMultipartInput": {
         "properties": {
+          "attachment_id": {
+            "format": "uuid",
+            "type": "string"
+          },
           "caption": {
             "maxLength": 500,
             "type": "string"
+          },
+          "expected_revision": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
           },
           "file": {
             "format": "binary",
@@ -1958,6 +1972,10 @@
               "receipt",
               "other"
             ],
+            "type": "string"
+          },
+          "operation_id": {
+            "format": "uuid",
             "type": "string"
           },
           "position": {
@@ -1983,11 +2001,20 @@
               "null"
             ]
           },
+          "expected_revision": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
           "kind": {
             "enum": [
               "receipt",
               "other"
             ],
+            "type": "string"
+          },
+          "operation_id": {
+            "format": "uuid",
             "type": "string"
           },
           "position": {
@@ -2623,6 +2650,11 @@
           },
           "created_by_subject": {
             "type": "string"
+          },
+          "draft_revision": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
           },
           "id": {
             "format": "uuid",
@@ -7502,6 +7534,11 @@
           "denomination": {
             "type": "string"
           },
+          "draft_revision": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "due_on": {
             "type": [
               "string",
@@ -7656,7 +7693,8 @@
           "step": {
             "enum": [
               0,
-              1
+              1,
+              2
             ],
             "type": "integer"
           },
@@ -7667,10 +7705,11 @@
             ]
           },
           "type": {
-            "description": "out is a bill draft; in is an asset-sale draft.",
+            "description": "The intended transaction type for a wizard draft.",
             "enum": [
               "out",
-              "in"
+              "in",
+              "transfer"
             ],
             "type": "string"
           },
@@ -7683,6 +7722,9 @@
           },
           "uploader_subject": {
             "type": "string"
+          },
+          "wizard_state": {
+            "$ref": "#/components/schemas/WizardState"
           }
         },
         "required": [
@@ -7742,11 +7784,21 @@
               "null"
             ]
           },
+          "draft_id": {
+            "description": "Stable client identity for wizard creation.",
+            "format": "uuid",
+            "type": "string"
+          },
           "due_on": {
             "type": [
               "string",
               "null"
             ]
+          },
+          "expected_revision": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
           },
           "extras": {
             "additionalProperties": true,
@@ -7764,6 +7816,10 @@
               "string",
               "null"
             ]
+          },
+          "operation_id": {
+            "format": "uuid",
+            "type": "string"
           },
           "paid_all": {
             "type": "boolean"
@@ -7860,6 +7916,9 @@
               "string",
               "null"
             ]
+          },
+          "wizard_state": {
+            "$ref": "#/components/schemas/WizardState"
           }
         },
         "type": "object"
@@ -7994,12 +8053,24 @@
           },
           {
             "properties": {
+              "attachment_ids": {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
               "idempotency_key": {
                 "maxLength": 64,
                 "type": [
                   "string",
                   "null"
                 ]
+              },
+              "posting_key": {
+                "format": "uuid",
+                "type": "string"
               }
             },
             "type": "object"
@@ -18010,6 +18081,261 @@
         ],
         "type": "object"
       },
+      "WizardState": {
+        "properties": {
+          "attachments": {
+            "items": {
+              "properties": {
+                "captionOverride": {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "kindOverride": {
+                  "enum": [
+                    "receipt",
+                    "other"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "defaults": {
+            "properties": {
+              "caption": {
+                "maxLength": 500,
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "receipt",
+                  "other"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "caption"
+            ],
+            "type": "object"
+          },
+          "entryType": {
+            "enum": [
+              "in",
+              "out",
+              "transfer"
+            ],
+            "type": "string"
+          },
+          "form": {
+            "additionalProperties": false,
+            "properties": {
+              "accountId": {
+                "type": "string"
+              },
+              "amount": {
+                "type": "string"
+              },
+              "categoryId": {
+                "type": "string"
+              },
+              "dueOn": {
+                "type": "string"
+              },
+              "notes": {
+                "type": "string"
+              },
+              "paidAll": {
+                "type": "boolean"
+              },
+              "paidAmount": {
+                "type": "string"
+              },
+              "paidAt": {
+                "type": "string"
+              },
+              "paymentMethod": {
+                "type": "string"
+              },
+              "periodFrom": {
+                "type": "string"
+              },
+              "periodTo": {
+                "type": "string"
+              },
+              "personPartyId": {
+                "type": "string"
+              },
+              "providerId": {
+                "type": "string"
+              },
+              "purchaseAt": {
+                "type": "string"
+              },
+              "referenceNo": {
+                "type": "string"
+              },
+              "siteId": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "toMoneyAccountId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "amount",
+              "categoryId",
+              "title",
+              "purchaseAt",
+              "accountId",
+              "toMoneyAccountId",
+              "providerId",
+              "personPartyId",
+              "periodFrom",
+              "periodTo",
+              "siteId",
+              "paidAmount",
+              "paidAll",
+              "paymentMethod",
+              "paidAt",
+              "dueOn",
+              "referenceNo",
+              "notes"
+            ],
+            "type": "object"
+          },
+          "installments": {
+            "items": {
+              "properties": {
+                "amount": {
+                  "type": "string"
+                },
+                "dueOn": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "dueOn",
+                "amount"
+              ],
+              "type": "object"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "installmentsEnabled": {
+            "type": "boolean"
+          },
+          "itemLines": {
+            "items": {
+              "properties": {
+                "description": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "itemId": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "string"
+                },
+                "receiveAllocations": {
+                  "items": {
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "locationId": {
+                        "type": "string"
+                      },
+                      "quantity": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "locationId",
+                      "quantity"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 200,
+                  "type": "array"
+                },
+                "supplierUnit": {
+                  "type": "string"
+                },
+                "unitPrice": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "itemId",
+                "description",
+                "quantity",
+                "unitPrice",
+                "receiveAllocations"
+              ],
+              "type": "object"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "paidAtManual": {
+            "type": "boolean"
+          },
+          "paymentMethodManual": {
+            "type": "boolean"
+          },
+          "step": {
+            "enum": [
+              0,
+              1,
+              2
+            ],
+            "type": "integer"
+          },
+          "version": {
+            "const": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "entryType",
+          "step",
+          "form",
+          "itemLines",
+          "installmentsEnabled",
+          "installments",
+          "defaults",
+          "attachments",
+          "paymentMethodManual",
+          "paidAtManual"
+        ],
+        "type": "object"
+      },
       "WorkLog": {
         "properties": {
           "created_at": {
@@ -24183,6 +24509,26 @@
             "$ref": "#/components/parameters/PageSize"
           },
           {
+            "description": "Return the caller's complete wizard drafts.",
+            "in": "query",
+            "name": "wizard",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entry_type",
+            "schema": {
+              "enum": [
+                "in",
+                "out",
+                "transfer"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "description": "When true, return only the caller's own open drafts.",
             "in": "query",
             "name": "mine",
@@ -24291,6 +24637,25 @@
     "/api/v1/expenses/drafts/{id}": {
       "delete": {
         "operationId": "deleteExpenseDraft",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "expected_revision",
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "operation_id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "204": {
             "description": "Draft deleted and audited."
@@ -24465,6 +24830,25 @@
     "/api/v1/expenses/drafts/{id}/attachments/{attachmentId}": {
       "delete": {
         "operationId": "deleteExpenseDraftAttachment",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "expected_revision",
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "operation_id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "204": {
             "description": "Draft attachment deleted"

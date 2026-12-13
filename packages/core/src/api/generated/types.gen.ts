@@ -1499,9 +1499,11 @@ export type ExpenseRevisionPage = {
 export type ExpenseDraft = {
     id: string;
     /**
-     * out is a bill draft; in is an asset-sale draft.
+     * The intended transaction type for a wizard draft.
      */
-    type: 'out' | 'in';
+    type: 'out' | 'in' | 'transfer';
+    wizard_state?: WizardState;
+    draft_revision?: number;
     record_status: 'draft';
     title?: string | null;
     category_id: string | null;
@@ -1522,7 +1524,7 @@ export type ExpenseDraft = {
     payment_method?: 'cash' | 'card' | 'transfer' | 'cheque' | 'other' | null;
     paid_at?: string | null;
     paid_all: boolean;
-    step: 0 | 1;
+    step: 0 | 1 | 2;
     quantity?: string | null;
     quantity_unit?: 'kg' | 'g' | 'l' | 'ml' | 'count' | 'pack' | null;
     notes?: string | null;
@@ -1554,7 +1556,70 @@ export type ExpenseDraftPage = {
     total: number;
 };
 
+export type WizardState = {
+    version: 1;
+    entryType: 'in' | 'out' | 'transfer';
+    step: 0 | 1 | 2;
+    form: {
+        amount: string;
+        categoryId: string;
+        title: string;
+        purchaseAt: string;
+        accountId: string;
+        toMoneyAccountId: string;
+        providerId: string;
+        personPartyId: string;
+        periodFrom: string;
+        periodTo: string;
+        siteId: string;
+        paidAmount: string;
+        paidAll: boolean;
+        paymentMethod: string;
+        paidAt: string;
+        dueOn: string;
+        referenceNo: string;
+        notes: string;
+    };
+    itemLines: Array<{
+        id: string;
+        itemId: string;
+        description: string;
+        quantity: string;
+        unitPrice: string;
+        supplierUnit?: string;
+        receiveAllocations: Array<{
+            id: string;
+            locationId: string;
+            quantity: string;
+        }>;
+    }>;
+    installmentsEnabled: boolean;
+    installments: Array<{
+        id: string;
+        dueOn: string;
+        amount: string;
+    }>;
+    defaults: {
+        kind: 'receipt' | 'other';
+        caption: string;
+    };
+    attachments: Array<{
+        id: string;
+        kindOverride?: 'receipt' | 'other';
+        captionOverride?: string;
+    }>;
+    paymentMethodManual: boolean;
+    paidAtManual: boolean;
+};
+
 export type ExpenseDraftInput = {
+    /**
+     * Stable client identity for wizard creation.
+     */
+    draft_id?: string;
+    wizard_state?: WizardState;
+    expected_revision?: number;
+    operation_id?: string;
     title?: string | null;
     category_id?: string | null;
     amount?: string | null;
@@ -1608,6 +1673,7 @@ export type Attachment = {
     owner_id: string;
     kind: 'receipt' | 'other';
     caption: string | null;
+    draft_revision?: number;
     original_filename: string;
     media_type: string;
     size_bytes: number;
@@ -1618,12 +1684,17 @@ export type Attachment = {
 };
 
 export type AttachmentUpdateInput = {
+    expected_revision?: number;
+    operation_id?: string;
     caption?: string | null;
     kind?: 'receipt' | 'other';
     position?: number;
 };
 
 export type AttachmentMultipartInput = {
+    attachment_id?: string;
+    expected_revision?: number;
+    operation_id?: string;
     file: Blob | File;
     caption?: string;
     kind?: 'receipt' | 'other';
@@ -1637,6 +1708,7 @@ export type ChequeAttachment = {
     owner_id: string;
     kind: 'receipt' | 'other' | 'non_payment_certificate' | 'front_photo' | 'back_photo' | 'sayad_screenshot';
     caption: string | null;
+    draft_revision?: number;
     original_filename: string;
     media_type: string;
     size_bytes: number;
@@ -1662,6 +1734,8 @@ export type ChequeAttachmentMultipartInput = {
 
 export type ExpenseDraftPostInput = ExpenseDraftInput & {
     idempotency_key?: string | null;
+    posting_key?: string;
+    attachment_ids?: Array<string>;
 };
 
 export type IamPermissionGroup = {
@@ -5054,9 +5128,11 @@ export type EntryWritable = {
 export type ExpenseDraftWritable = {
     id: string;
     /**
-     * out is a bill draft; in is an asset-sale draft.
+     * The intended transaction type for a wizard draft.
      */
-    type: 'out' | 'in';
+    type: 'out' | 'in' | 'transfer';
+    wizard_state?: WizardState;
+    draft_revision?: number;
     record_status: 'draft';
     title?: string | null;
     category_id: string | null;
@@ -5077,7 +5153,7 @@ export type ExpenseDraftWritable = {
     payment_method?: 'cash' | 'card' | 'transfer' | 'cheque' | 'other' | null;
     paid_at?: string | null;
     paid_all: boolean;
-    step: 0 | 1;
+    step: 0 | 1 | 2;
     quantity?: string | null;
     quantity_unit?: 'kg' | 'g' | 'l' | 'ml' | 'count' | 'pack' | null;
     notes?: string | null;
@@ -10372,6 +10448,11 @@ export type ListExpenseDraftsData = {
          */
         page_size?: number;
         /**
+         * Return the caller's complete wizard drafts.
+         */
+        wizard?: boolean;
+        entry_type?: 'in' | 'out' | 'transfer';
+        /**
          * When true, return only the caller's own open drafts.
          */
         mine?: boolean;
@@ -10459,7 +10540,10 @@ export type DeleteExpenseDraftData = {
     path: {
         id: string;
     };
-    query?: never;
+    query?: {
+        expected_revision?: number;
+        operation_id?: string;
+    };
     url: '/api/v1/expenses/drafts/{id}';
 };
 
@@ -10655,7 +10739,10 @@ export type DeleteExpenseDraftAttachmentData = {
         id: string;
         attachmentId: string;
     };
-    query?: never;
+    query?: {
+        expected_revision?: number;
+        operation_id?: string;
+    };
     url: '/api/v1/expenses/drafts/{id}/attachments/{attachmentId}';
 };
 

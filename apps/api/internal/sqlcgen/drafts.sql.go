@@ -19,6 +19,8 @@ SELECT count(*)
 FROM expenses.expenses r
 WHERE r.org_id = $1
   AND r.record_status = 'draft'
+  AND r.wizard_discarded_at IS NULL
+  AND r.wizard_state IS NULL
   AND ((NOT $2::boolean AND r.type = 'out')
        OR ($2::boolean AND r.type = 'in' AND r.source_type = 'asset_disposal'))
   AND (NOT $3::boolean OR r.uploader_subject = $4::text)
@@ -137,6 +139,7 @@ LEFT JOIN LATERAL (
 WHERE r.org_id = $1
   AND r.id = $2
   AND r.record_status = 'draft'
+  AND r.wizard_discarded_at IS NULL
   AND (r.type = 'out' OR ($3::boolean AND r.type = 'in' AND r.source_type = 'asset_disposal'))
 `
 
@@ -399,6 +402,8 @@ LEFT JOIN LATERAL (
 ) first_att ON TRUE
 WHERE r.org_id = $1
   AND r.record_status = 'draft'
+  AND r.wizard_discarded_at IS NULL
+  AND r.wizard_state IS NULL
   AND ((NOT $2::boolean AND r.type = 'out')
        OR ($2::boolean AND r.type = 'in' AND r.source_type = 'asset_disposal'))
   AND (NOT $3::boolean OR r.uploader_subject = $4::text)

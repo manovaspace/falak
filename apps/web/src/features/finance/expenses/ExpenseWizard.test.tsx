@@ -65,6 +65,10 @@ describe("ExpenseWizard behaviour and composition", () => {
   const origListSites = opsApi.listSites.bind(opsApi);
   const origCreateEntry = opsApi.createEntry.bind(opsApi);
   const origAddAttachment = opsApi.addEntryAttachment.bind(opsApi);
+  const origCreateDraft = opsApi.createExpenseDraft.bind(opsApi);
+  const origUpdateDraft = opsApi.updateExpenseDraft.bind(opsApi);
+  const origAddDraftAttachment = opsApi.addExpenseDraftAttachment.bind(opsApi);
+  const origPostDraft = opsApi.postExpenseDraft.bind(opsApi);
   const origFileReader = globalThis.FileReader;
 
   afterEach(() => {
@@ -77,8 +81,80 @@ describe("ExpenseWizard behaviour and composition", () => {
     opsApi.listSites = origListSites;
     opsApi.createEntry = origCreateEntry;
     opsApi.addEntryAttachment = origAddAttachment;
+    opsApi.createExpenseDraft = origCreateDraft;
+    opsApi.updateExpenseDraft = origUpdateDraft;
+    opsApi.addExpenseDraftAttachment = origAddDraftAttachment;
+    opsApi.postExpenseDraft = origPostDraft;
     globalThis.FileReader = origFileReader;
   });
+
+  function mockDraftTransport(
+    onPost?: (body: Record<string, unknown>) => void,
+  ) {
+    let rev = 1;
+    let draftCalls = 0;
+    let latestState: Record<string, unknown> | undefined;
+    const uploads: Array<{ id: string; name?: string; position: number }> = [];
+    opsApi.createExpenseDraft = async (body) => {
+      draftCalls += 1;
+      const b = body as Record<string, unknown>;
+      latestState = b.wizard_state as Record<string, unknown> | undefined;
+      return {
+        id: "draft-1",
+        type: "out",
+        record_status: "draft",
+        draft_revision: rev,
+        wizard_state: b.wizard_state,
+      } as unknown as Awaited<ReturnType<typeof opsApi.createExpenseDraft>>;
+    };
+    opsApi.updateExpenseDraft = async (id, body) => {
+      rev += 1;
+      const b = body as Record<string, unknown>;
+      latestState = b.wizard_state as Record<string, unknown> | undefined;
+      return {
+        id,
+        type: "out",
+        record_status: "draft",
+        draft_revision: rev,
+        wizard_state: b.wizard_state,
+      } as unknown as Awaited<ReturnType<typeof opsApi.updateExpenseDraft>>;
+    };
+    opsApi.addExpenseDraftAttachment = async (_draftId, body) => {
+      rev += 1;
+      const b = body as unknown as {
+        file?: File;
+        position?: number;
+      };
+      const serverId = `att-${uploads.length + 1}`;
+      uploads.push({
+        id: serverId,
+        name: b.file?.name,
+        position: b.position ?? -1,
+      });
+      return {
+        id: serverId,
+        draft_revision: rev,
+      } as unknown as Awaited<
+        ReturnType<typeof opsApi.addExpenseDraftAttachment>
+      >;
+    };
+    opsApi.postExpenseDraft = async (_id, body) => {
+      const b = (body ?? {}) as unknown as Record<string, unknown>;
+      onPost?.(b);
+      return {
+        id: "created-1",
+        type: "out",
+        amount_minor_units: "50000",
+        occurred_at: "2026-04-08T12:00:00Z",
+        record_status: "posted",
+      } as unknown as Awaited<ReturnType<typeof opsApi.postExpenseDraft>>;
+    };
+    return {
+      getDraftCalls: () => draftCalls,
+      getLatestState: () => latestState,
+      uploads,
+    };
+  }
 
   function setupClient(categories: ExpenseCategory[] = [SAMPLE_CATEGORY]) {
     const queryClient = makeTestQueryClient();
@@ -304,26 +380,13 @@ describe("ExpenseWizard behaviour and composition", () => {
     assert.equal(errors.attachment, "entryCoreFieldRequired");
   });
 
-  it("sends the first attachment inside createEntry, extra ones afterwards, and shows success in dialog", async () => {
-    let createdFileName: string | undefined;
-    const extraCalls: Array<{ entryId: string; position: number }> = [];
+  it("uploads all attachments to the draft before posting and shows success in dialog", async () => {
+    let postedBody: Record<string, unknown> | undefined;
 
     renderWizard();
-    opsApi.createEntry = async (body) => {
-      createdFileName =
-        "file" in body && body.file instanceof File
-          ? body.file.name
-          : undefined;
-      return {
-        id: "created-1",
-      } as unknown as Awaited<ReturnType<typeof opsApi.createEntry>>;
-    };
-    opsApi.addEntryAttachment = async (entryId, body) => {
-      extraCalls.push({ entryId, position: body.position ?? -1 });
-      return {
-        id: "att-2",
-      } as unknown as Awaited<ReturnType<typeof opsApi.addEntryAttachment>>;
-    };
+    const transport = mockDraftTransport((body) => {
+      postedBody = body;
+    });
 
     globalThis.FileReader = class {
       result: string | null = null;
@@ -368,8 +431,17 @@ describe("ExpenseWizard behaviour and composition", () => {
     fireEvent.click(submitBtn);
 
     await screen.findByText(messages.fa.saveSuccess);
-    assert.equal(createdFileName, "first.png");
-    assert.deepEqual(extraCalls, [{ entryId: "created-1", position: 1 }]);
+    assert.deepEqual(
+      transport.uploads.map((u) => ({ name: u.name, position: u.position })),
+      [
+        { name: "first.png", position: 0 },
+        { name: "extra.png", position: 1 },
+      ],
+    );
+    assert.deepEqual(
+      postedBody?.attachment_ids,
+      transport.uploads.map((u) => u.id),
+    );
     assert.ok(screen.getByRole("button", { name: messages.fa.returnHome }));
   });
 
@@ -392,13 +464,10 @@ describe("ExpenseWizard behaviour and composition", () => {
     ]);
     seedTestSession(["finance.entries.read", "finance.entries.write"]);
 
-    let capturedBody: Record<string, unknown> | undefined;
-    opsApi.createEntry = async (body) => {
-      capturedBody = body as unknown as Record<string, unknown>;
-      return {
-        id: "created-ac1",
-      } as unknown as Awaited<ReturnType<typeof opsApi.createEntry>>;
-    };
+    let posted = false;
+    const transport = mockDraftTransport(() => {
+      posted = true;
+    });
 
     renderWithProviders(
       <DialogProvider>
@@ -442,12 +511,13 @@ describe("ExpenseWizard behaviour and composition", () => {
     fireEvent.click(submitBtn);
 
     await screen.findByText(messages.fa.saveSuccess);
-    const payment = capturedBody?.payment as
-      | { method?: string; money_account_id?: string; paid_at?: string }
+    assert.equal(posted, true);
+    const form = transport.getLatestState()?.form as
+      | { paymentMethod?: string; accountId?: string; paidAt?: string }
       | undefined;
-    assert.equal(payment?.money_account_id, "acc-bank");
-    assert.equal(payment?.method, "bank_transfer");
-    assert.ok(payment?.paid_at);
+    assert.equal(form?.accountId, "acc-bank");
+    assert.equal(form?.paymentMethod, "bank_transfer");
+    assert.ok(form?.paidAt);
   });
 
   it("AC-2 & AC-3: sends paidAt != occurred_at when paid > 0, and omits payment when paid = 0", async () => {
@@ -481,14 +551,11 @@ describe("ExpenseWizard behaviour and composition", () => {
     assert.equal(paidBody.payment?.method, "card_on_pos");
 
     // AC-3: paid = 0 with due_on -> unpaid bill with no payment
-    let capturedUnpaid: Record<string, unknown> | undefined;
+    let posted = false;
     renderWizard();
-    opsApi.createEntry = async (body) => {
-      capturedUnpaid = body as unknown as Record<string, unknown>;
-      return {
-        id: "created-ac3",
-      } as unknown as Awaited<ReturnType<typeof opsApi.createEntry>>;
-    };
+    const transport = mockDraftTransport(() => {
+      posted = true;
+    });
 
     fireEvent.click(
       screen.getByRole("button", { name: messages.fa.continueWithoutImage }),
@@ -513,8 +580,12 @@ describe("ExpenseWizard behaviour and composition", () => {
     fireEvent.click(submitBtn);
 
     await screen.findByText(messages.fa.saveSuccess);
-    assert.equal(capturedUnpaid?.payment, undefined);
-    assert.equal(capturedUnpaid?.amount, "80000");
+    assert.equal(posted, true);
+    const form = transport.getLatestState()?.form as
+      | { amount?: string; paid?: string }
+      | undefined;
+    assert.equal(form?.paid ?? "", "");
+    assert.equal(form?.amount, "80000");
 
     const unpaidWithDue = buildCreateEntryBody({
       type: "out",
@@ -528,14 +599,11 @@ describe("ExpenseWizard behaviour and composition", () => {
   });
 
   it("D6 & D5: submits referenceNo and installment schedule on createEntry", async () => {
-    let capturedBody: Record<string, unknown> | undefined;
+    let posted = false;
     renderWizard();
-    opsApi.createEntry = async (body) => {
-      capturedBody = body as unknown as Record<string, unknown>;
-      return {
-        id: "created-d5-d6",
-      } as unknown as Awaited<ReturnType<typeof opsApi.createEntry>>;
-    };
+    const transport = mockDraftTransport(() => {
+      posted = true;
+    });
 
     fireEvent.click(
       screen.getByRole("button", { name: messages.fa.continueWithoutImage }),
@@ -555,7 +623,11 @@ describe("ExpenseWizard behaviour and composition", () => {
     fireEvent.click(submitBtn);
 
     await screen.findByText(messages.fa.saveSuccess);
-    assert.equal(capturedBody?.reference_no, "INV-1405-99");
+    assert.equal(posted, true);
+    const form = transport.getLatestState()?.form as
+      | { referenceNo?: string }
+      | undefined;
+    assert.equal(form?.referenceNo, "INV-1405-99");
 
     const { buildCreateEntryBody } = await import("../model/entry-input");
     const withInstallments = buildCreateEntryBody({
@@ -719,25 +791,19 @@ describe("ExpenseWizard behaviour and composition", () => {
     assert.ok(screen.getByText(messages.fa.attachmentOverrideBadge));
   });
 
-  it("retries failed extra attachment upload without duplicating createEntry", async () => {
-    let createCalls = 0;
-    let extraCalls = 0;
-    opsApi.createEntry = async () => {
-      createCalls += 1;
-      return {
-        id: "ent-retry-1",
-        type: "out",
-        amount_minor_units: "10000",
-        occurred_at: "2026-04-08T12:00:00Z",
-        record_status: "posted",
-      } as never;
-    };
-    opsApi.addEntryAttachment = async () => {
-      extraCalls += 1;
-      if (extraCalls === 1) {
+  it("retries failed extra attachment upload without duplicating draft creation or posting", async () => {
+    let uploadCalls = 0;
+    let postCalls = 0;
+    const transport = mockDraftTransport(() => {
+      postCalls += 1;
+    });
+    const baseUpload = opsApi.addExpenseDraftAttachment;
+    opsApi.addExpenseDraftAttachment = async (draftId, body) => {
+      uploadCalls += 1;
+      if (uploadCalls === 2) {
         throw new Error("upload failed");
       }
-      return { id: "att-2" } as never;
+      return baseUpload(draftId, body);
     };
 
     renderWizard();
@@ -757,15 +823,17 @@ describe("ExpenseWizard behaviour and composition", () => {
     fireEvent.click(screen.getByRole("button", { name: messages.fa.submit }));
 
     const retryBtn = await screen.findByRole("button", {
-      name: messages.fa.retry,
+      name: messages.fa.submit,
     });
-    assert.equal(createCalls, 1);
-    assert.equal(extraCalls, 1);
+    assert.equal(transport.getDraftCalls(), 1);
+    assert.equal(uploadCalls, 2);
+    assert.equal(postCalls, 0);
 
     fireEvent.click(retryBtn);
     await screen.findByText(messages.fa.saveSuccess);
-    assert.equal(createCalls, 1);
-    assert.equal(extraCalls, 2);
+    assert.equal(transport.getDraftCalls(), 1);
+    assert.equal(uploadCalls, 3);
+    assert.equal(postCalls, 1);
   });
 
   it("restores multiple attachments and metadata from server draft", async () => {

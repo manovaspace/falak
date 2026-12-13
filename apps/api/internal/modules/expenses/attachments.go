@@ -49,6 +49,7 @@ type Attachment struct {
 	CreatedAt        time.Time `json:"created_at"`
 	CreatedBySubject string    `json:"created_by_subject"`
 	ObjectKey        string    `json:"-"`
+	DraftRevision    int64     `json:"draft_revision,omitempty"`
 }
 
 // AttachmentInsert holds validated metadata for storing a new attachment row.
@@ -214,7 +215,9 @@ func (h Handler) authorizeEntryAttachment(c fiber.Ctx, write bool) (attachmentTa
 		if err := refusePayrollEntryRead(c, item); err != nil {
 			return attachmentTarget{}, err
 		}
-		if err := requireEntryReadAccess(c, item); err != nil {
+		if item.Type == EntryTypeTransfer && item.UploaderSubject == identity.Subject(c) && hasSitePermission(c, item.fromAccountSiteID, identity.PermFinanceTransfersRecord) && hasSitePermission(c, item.toAccountSiteID, identity.PermFinanceTransfersRecord) {
+			// Both transfer accounts remain authorized.
+		} else if err := requireEntryReadAccess(c, item); err != nil {
 			return attachmentTarget{}, err
 		}
 	}
@@ -229,6 +232,15 @@ func (h Handler) authorizeEntryAttachment(c fiber.Ctx, write bool) (attachmentTa
 }
 
 func (h Handler) authorizeDraftAttachment(c fiber.Ctx, write bool) (attachmentTarget, error) {
+	if record, ok, err := h.maybeWizard(c); ok || err != nil {
+		if err != nil {
+			return attachmentTarget{}, err
+		}
+		if record.Discarded {
+			return attachmentTarget{}, wizardError(ErrExpenseNotFound)
+		}
+		return attachmentTarget{ownerType: AttachmentOwnerEntry, ownerID: record.ID, draftOnly: true, recordStatus: record.Status}, nil
+	}
 	draft, _, err := h.findDraft(c)
 	if err != nil {
 		return attachmentTarget{}, err
@@ -282,7 +294,10 @@ func (h Handler) authorizeChequeAttachment(c fiber.Ctx, write bool) (attachmentT
 
 func requireEntryWriteAccess(c fiber.Ctx, item Entry) error {
 	if item.Type == EntryTypeTransfer {
-		return requireTransferSitesAccess(c, item.fromAccountSiteID, item.toAccountSiteID, item.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn)
+		if err := requireSitePermission(c, item.fromAccountSiteID, identity.PermFinanceTransfersRecord); err != nil {
+			return err
+		}
+		return requireSitePermission(c, item.toAccountSiteID, identity.PermFinanceTransfersRecord)
 	}
 	return requireSiteEntryAccess(c, item.SiteID, item.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn)
 }
@@ -320,6 +335,12 @@ func (h Handler) downloadEntryAttachment(c fiber.Ctx) error {
 }
 
 func (h Handler) addDraftAttachment(c fiber.Ctx) error {
+	if record, ok, err := h.maybeWizard(c); ok || err != nil {
+		if err != nil {
+			return err
+		}
+		return h.addWizardAttachment(c, record)
+	}
 	target, err := h.authorizeDraftAttachment(c, true)
 	if err != nil {
 		return err
@@ -328,6 +349,12 @@ func (h Handler) addDraftAttachment(c fiber.Ctx) error {
 }
 
 func (h Handler) updateDraftAttachment(c fiber.Ctx) error {
+	if record, ok, err := h.maybeWizard(c); ok || err != nil {
+		if err != nil {
+			return err
+		}
+		return h.updateWizardAttachment(c, record)
+	}
 	target, err := h.authorizeDraftAttachment(c, true)
 	if err != nil {
 		return err
@@ -336,6 +363,12 @@ func (h Handler) updateDraftAttachment(c fiber.Ctx) error {
 }
 
 func (h Handler) deleteDraftAttachment(c fiber.Ctx) error {
+	if record, ok, err := h.maybeWizard(c); ok || err != nil {
+		if err != nil {
+			return err
+		}
+		return h.deleteWizardAttachment(c, record)
+	}
 	target, err := h.authorizeDraftAttachment(c, true)
 	if err != nil {
 		return err

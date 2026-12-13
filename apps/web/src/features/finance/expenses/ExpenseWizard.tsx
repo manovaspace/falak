@@ -15,13 +15,10 @@ import { useI18n } from "../../../lib/i18n";
 import type { ExpenseDraft } from "../../../lib/store";
 import { useCan } from "../../../shared/capabilities";
 import {
-  useDraftAttachmentActions,
-  useEntryAttachmentActions,
-  useExpenseDraftActions,
   useLatestExpenseDraft,
+  useWizardDraftActions,
 } from "../api/attachments";
 import { useExpenseCategories } from "../api/categories";
-import { useCreateEntry, useCreateTransfer } from "../api/entries";
 import { digitsToNumber } from "../model/expense-wizard";
 import {
   type ExpenseWizardValidationContext,
@@ -30,7 +27,6 @@ import {
 import {
   validateWizardInstallments,
   type WizardInstallmentDraft,
-  wizardInstallmentsToInput,
 } from "../model/installments";
 import {
   validateWizardItemLines,
@@ -56,11 +52,7 @@ export type ExpenseWizardProps = {
   userId: string;
 };
 
-export function ExpenseWizard({
-  onSubmit,
-  onClose,
-  orgId,
-}: ExpenseWizardProps) {
+export function ExpenseWizard({ onClose, orgId }: ExpenseWizardProps) {
   const { t } = useI18n();
   const dialog = useDialog();
   const can = useCan();
@@ -69,15 +61,9 @@ export function ExpenseWizard({
   const canReadCatalog = can("inventory.catalog.read");
   const allowedEntryTypes = allowedCreateEntryTypes(can);
   const defaultEntryType: CreateEntryKind = allowedEntryTypes[0] ?? "out";
-  const canWriteDrafts =
-    Boolean(orgId) &&
-    (can("finance.entries.write") || can("finance.entries.write.own"));
+  const canWriteDrafts = Boolean(orgId) && allowedEntryTypes.length > 0;
   const latestDraftQuery = useLatestExpenseDraft(canWriteDrafts);
-  const draftActions = useExpenseDraftActions();
-  const draftAttachmentActions = useDraftAttachmentActions();
-  const createEntry = useCreateEntry();
-  const createTransfer = useCreateTransfer();
-  const attachmentActions = useEntryAttachmentActions();
+  const actions = useWizardDraftActions();
 
   const [entryType, setEntryType] = useState<CreateEntryKind>(defaultEntryType);
   const [itemLines, setItemLines] = useState<WizardItemLineDraft[]>([]);
@@ -107,17 +93,23 @@ export function ExpenseWizard({
   const draft = useExpenseWizardDraft({
     canWriteDrafts,
     latestDraftQuery,
-    draftActions,
-    draftAttachmentActions,
+    actions,
     step,
     setStep,
+    entryType,
+    setEntryType,
+    itemLines,
+    setItemLines,
+    installmentsEnabled,
+    setInstallmentsEnabled,
+    installments,
+    setInstallments,
     dirtyRef,
     fields,
     receipt,
   });
 
-  const { amount, categoryId, title, purchaseAt, paidAmount, paidAll } =
-    fields.values;
+  const { amount, categoryId, purchaseAt, paidAmount, paidAll } = fields.values;
 
   // While "paid in full" is checked the paid amount is the total, so it
   // follows every edit to the total. Editing Paid clears the box.
@@ -168,34 +160,18 @@ export function ExpenseWizard({
     !receipt.hasCaptionErrors;
 
   const { handleSubmit, submitState, complete } = useExpenseWizardSubmit({
-    orgId,
-    canWriteDrafts,
-    entryType,
     canSubmitStep2,
-    vis,
-    showDueDate,
-    itemLines,
-    installments:
-      showInstallments &&
-      installmentsEnabled &&
-      !installmentValidation.hasErrors
-        ? wizardInstallmentsToInput(installments)
-        : undefined,
-    inventoryEnabled,
-    onSubmit,
     fields,
     receipt,
     draft,
-    createEntry,
-    createTransfer,
-    draftActions,
-    attachmentActions,
   });
+  const locked =
+    submitState.pending || draft.posting || draft.postingUnresolved;
 
   const attemptClose = async () => {
-    if (!hasAnyAttachment && !amount && !title && itemLines.length === 0) {
-      await draft.discardDraft();
-      onClose();
+    if (locked) return;
+    if (!draft.hasInput()) {
+      if (await draft.discardDraft()) onClose();
       return;
     }
     const accepted = await dialog.confirm({
@@ -205,8 +181,7 @@ export function ExpenseWizard({
       tone: "danger",
     });
     if (accepted) {
-      await draft.discardDraft();
-      onClose();
+      if (await draft.discardDraft()) onClose();
     }
   };
 
