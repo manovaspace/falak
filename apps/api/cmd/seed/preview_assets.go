@@ -197,6 +197,7 @@ func seedPreviewAssets(
 			note = &n
 		}
 		created, err := store.CreateAsset(ctx, assets.Asset{
+			ID:               previewSeedID("asset", sp.code),
 			ClassID:          sp.classID,
 			Code:             sp.code,
 			Name:             sp.name,
