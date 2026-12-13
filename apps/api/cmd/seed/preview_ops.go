@@ -251,7 +251,7 @@ func seedPreviewOps(
 	notifStore := notifications.NewPostgresStore(db)
 	org := tenancy.MustOrg(ctx)
 	var recipients []string
-	rows, err := db.QueryContext(ctx, `SELECT subject FROM identity.access_subjects WHERE org_id = $1`, org)
+	rows, err := db.QueryContext(ctx, `SELECT subject_id FROM identity.access_subjects WHERE org_id = $1`, org)
 	if err != nil {
 		return fmt.Errorf("list access subjects: %w", err)
 	}
