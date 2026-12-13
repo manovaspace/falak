@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
+import { OpsApiError } from "@falak/core";
 import { DialogProvider } from "../../../components/Dialog";
 import { entryCoreFieldErrors } from "../../../lib/entry-rules";
 import { messages } from "../../../lib/i18n";
@@ -929,5 +930,79 @@ describe("ExpenseWizard behaviour and composition", () => {
       name: messages.fa.continueWithoutImage,
     }) as HTMLButtonElement;
     assert.equal(continueBtn.disabled, true);
+  });
+
+  it("shows an inline alert and retries a retryable upload failure without duplicating draft creation", async () => {
+    let uploadCalls = 0;
+    const transport = mockDraftTransport();
+    const baseUpload = opsApi.addExpenseDraftAttachment;
+    opsApi.addExpenseDraftAttachment = async (draftId, body) => {
+      uploadCalls += 1;
+      if (uploadCalls === 1) {
+        throw new TypeError("Failed to fetch");
+      }
+      return baseUpload(draftId, body);
+    };
+
+    renderWizard();
+    const fileInputs = document.querySelectorAll('input[type="file"]');
+    const file = new File(["%PDF-1.4"], "retryable.pdf", {
+      type: "application/pdf",
+    });
+    fireEvent.change(fileInputs[fileInputs.length - 1]!, {
+      target: { files: [file] },
+    });
+
+    const alert = await screen.findByRole("alert");
+    assert.ok(within(alert).getByText(messages.fa.networkError));
+    const retryBtn = within(alert).getByRole("button", {
+      name: messages.fa.attachmentRetryUpload,
+    });
+    assert.equal(uploadCalls, 1);
+    assert.equal(transport.getDraftCalls(), 1);
+
+    fireEvent.click(retryBtn);
+    await screen.findByText(messages.fa.attachmentSavedBadge);
+    assert.equal(screen.queryByRole("alert"), null);
+    assert.equal(uploadCalls, 2);
+    assert.equal(transport.getDraftCalls(), 1);
+  });
+
+  it("shows permanent error without a retry button when upload is rejected with 413", async () => {
+    mockDraftTransport();
+    opsApi.addExpenseDraftAttachment = async () => {
+      throw new OpsApiError("Too large", 413);
+    };
+
+    renderWizard();
+    const fileInputs = document.querySelectorAll('input[type="file"]');
+    const file = new File(["%PDF-1.4"], "oversized.pdf", {
+      type: "application/pdf",
+    });
+    fireEvent.change(fileInputs[fileInputs.length - 1]!, {
+      target: { files: [file] },
+    });
+
+    const alert = await screen.findByRole("alert");
+    assert.ok(within(alert).getByText(messages.fa.expenseFileTooLarge));
+    assert.equal(
+      within(alert).queryByRole("button", {
+        name: messages.fa.attachmentRetryUpload,
+      }),
+      null,
+    );
+    assert.equal(
+      (document.getElementById("att-kind-primary") as HTMLButtonElement | null)
+        ?.disabled,
+      true,
+    );
+    assert.equal(
+      (
+        document.getElementById(
+          "att-caption-primary",
+        ) as HTMLInputElement | null
+      )?.disabled,
+      true,
+    );
   });
 });

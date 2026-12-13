@@ -87,6 +87,8 @@ export const financeExpenses = {
     attachmentFileBadge: "فایل",
     attachmentDefaultsToggle: "نمایش یا بستن پیش‌فرض پیوست‌ها",
     attachmentRetryUpload: "تلاش دوباره برای بارگذاری",
+    attachmentRetryShort: "تلاش مجدد",
+    attachmentUploadRejected: "این فایل قابل ثبت نیست. فایل دیگری انتخاب کنید.",
     attachmentRetryPreview: "تلاش دوباره برای پیش‌نمایش",
     attachmentInheritedBadge: "پیش‌فرض",
     attachmentPreviewNamed: "پیش‌نمایش {name}",
@@ -346,6 +348,9 @@ export const financeExpenses = {
     attachmentFileBadge: "File",
     attachmentDefaultsToggle: "Show or hide attachment defaults",
     attachmentRetryUpload: "Retry upload",
+    attachmentRetryShort: "Retry",
+    attachmentUploadRejected:
+      "This file cannot be uploaded. Choose another file.",
     attachmentRetryPreview: "Retry preview",
     attachmentInheritedBadge: "Default",
     attachmentPreviewNamed: "Preview {name}",

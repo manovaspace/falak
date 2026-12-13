@@ -45,6 +45,7 @@ const ADDED_AFTER_SPLIT = [
   "attachmentFileBadge",
   "attachmentDefaultsToggle",
   "attachmentRetryUpload",
+  "attachmentRetryShort",
   "attachmentRetryPreview",
   "attachmentInheritedBadge",
   "attachmentPreviewNamed",
@@ -295,6 +296,7 @@ const ADDED_AFTER_SPLIT = [
   "attachmentResetDefault",
   "attachmentUploading",
   "attachmentUploadFailed",
+  "attachmentUploadRejected",
   "attachmentSavedBadge",
 ];
 

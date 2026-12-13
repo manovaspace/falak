@@ -55,10 +55,18 @@ export function ExpenseWizardAttachmentCard({
   const { t, locale, localizeDigits } = useI18n();
   const isPdf = isPdfAttachment(item);
   const isCustom = hasAttachmentOverrides(item);
+  const isPermanentError =
+    item.status === "error" && item.errorRetryable === false;
   const domKey = index === 0 ? "primary" : item.id;
 
   return (
-    <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs">
+    <div
+      className={`rounded-2xl border overflow-hidden shadow-xs ${
+        item.status === "error"
+          ? "border-destructive/40 bg-destructive/5"
+          : "border-border bg-card"
+      }`}
+    >
       {item.previewUrl ? (
         <div className="group relative w-full bg-muted/30 overflow-hidden">
           <Button
@@ -153,23 +161,8 @@ export function ExpenseWizardAttachmentCard({
                 {t("attachmentUploading")}
               </span>
             )}
-            {item.status === "error" && (
-              <span className="text-xs text-destructive font-medium">
-                {t(item.error ?? "attachmentUploadFailed")}
-              </span>
-            )}
           </div>
           <div className="flex items-center gap-1 shrink-0 flex-wrap">
-            {item.status === "error" && onRetryUpload && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="touch"
-                onClick={onRetryUpload}
-              >
-                {t("attachmentRetryUpload")}
-              </Button>
-            )}
             {isCustom && (
               <Button
                 type="button"
@@ -192,6 +185,35 @@ export function ExpenseWizardAttachmentCard({
           </div>
         </div>
 
+        {item.status === "error" && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Icon name="warning" className="size-4 shrink-0" />
+              <span className="font-medium">
+                {t(item.error ?? "attachmentUploadFailed")}
+              </span>
+            </div>
+            {item.errorRetryable !== false && onRetryUpload && (
+              <Button
+                type="button"
+                variant="link"
+                size="touch"
+                onClick={onRetryUpload}
+                aria-label={t("attachmentRetryUpload")}
+                className="shrink-0"
+              >
+                <Icon name="undo" className="size-3.5 shrink-0" />
+                <span className="underline underline-offset-4">
+                  {t("attachmentRetryShort")}
+                </span>
+              </Button>
+            )}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field
             label={t("attachmentKindLabel")}
@@ -203,6 +225,7 @@ export function ExpenseWizardAttachmentCard({
               label={t(attachmentKindLabelKey(resolvedKind))}
               placeholder={t("attachmentKindLabel")}
               changeLabel={t("change")}
+              disabled={isPermanentError}
               onClick={onOpenKindPicker}
             />
           </Field>
@@ -214,6 +237,7 @@ export function ExpenseWizardAttachmentCard({
             <Input
               id={`att-caption-${domKey}`}
               size="touch"
+              disabled={isPermanentError}
               value={resolvedCaption}
               onChange={(e) => onChangeCaption(e.target.value)}
               placeholder={t("attachmentCaptionPlaceholder")}

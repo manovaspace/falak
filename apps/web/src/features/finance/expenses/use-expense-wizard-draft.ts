@@ -23,6 +23,7 @@ import type { ExpenseWizardFields } from "./use-expense-wizard-fields";
 import type { ExpenseWizardReceipt } from "./use-expense-wizard-receipt";
 import { WizardDraftCoordinator } from "./wizard-draft-coordinator";
 import {
+  buildDraftTransport,
   buildRestoredAttachments,
   buildWizardDraftSnapshot,
   mapCoordinatorAttachments,
@@ -106,49 +107,26 @@ export function useExpenseWizardDraft({
   }
 
   function makeCoordinator(id: string) {
-    return new WizardDraftCoordinator(
-      id,
-      {
-        create: (body) => latestRef.current.actions.create(body),
-        update: (draftId, body) =>
-          latestRef.current.actions.update(draftId, body),
-        upload: (draftId, body) =>
-          latestRef.current.actions.upload(draftId, body),
-        patch: (draftId, attachmentId, body) =>
-          latestRef.current.actions.patch(draftId, attachmentId, body),
-        remove: (draftId, attachmentId, operation) =>
-          latestRef.current.actions.remove(draftId, attachmentId, operation),
-        post: (draftId, body) => latestRef.current.actions.post(draftId, body),
-        discard: (draftId, operation) =>
-          latestRef.current.actions.discard(draftId, operation),
+    return new WizardDraftCoordinator(id, buildDraftTransport(latestRef), {
+      state: snapshot,
+      attachments: () => mapCoordinatorAttachments(latestRef.current.receipt),
+      removed: () =>
+        pendingRemovedServerIds(latestRef.current.receipt.removalsRef.current),
+      removedAcknowledged: (serverId) => {
+        const current = latestRef.current.receipt;
+        for (const removal of current.removalsRef.current.values()) {
+          if (removal.serverId === serverId)
+            current.acknowledgeRemoval(removal.id);
+        }
       },
-      {
-        state: snapshot,
-        attachments: () => mapCoordinatorAttachments(latestRef.current.receipt),
-        removed: () =>
-          pendingRemovedServerIds(
-            latestRef.current.receipt.removalsRef.current,
-          ),
-        removedAcknowledged: (serverId) => {
-          const current = latestRef.current.receipt;
-          for (const removal of current.removalsRef.current.values()) {
-            if (removal.serverId === serverId)
-              current.acknowledgeRemoval(removal.id);
-          }
-        },
-        uploaded: (id, serverId, revision) =>
-          latestRef.current.receipt.setAttachmentServerId(
-            id,
-            serverId,
-            revision,
-          ),
-        status: (id, status) =>
-          latestRef.current.receipt.updateAttachmentStatus(id, status),
-        saved: () => {
-          if (mountedRef.current) setDraftId(id);
-        },
+      uploaded: (id, serverId, revision) =>
+        latestRef.current.receipt.setAttachmentServerId(id, serverId, revision),
+      status: (id, status, error) =>
+        latestRef.current.receipt.updateAttachmentStatus(id, status, error),
+      saved: () => {
+        if (mountedRef.current) setDraftId(id);
       },
-    );
+    });
   }
 
   function ensureCoordinator() {
@@ -273,6 +251,15 @@ export function useExpenseWizardDraft({
     }
   }
 
+  function retryAttachment(id: string) {
+    const item = receipt.attachmentsRef.current.find(
+      (entry) => entry.id === id,
+    );
+    if (item?.status !== "error" || item.errorRetryable === false) return;
+    receipt.clearAttachmentError(id);
+    void flush().catch(() => undefined);
+  }
+
   async function loadAttachmentFile(item: WizardAttachment): Promise<Blob> {
     if (item.file) return item.file;
     const id = coordinatorRef.current?.id ?? draftId;
@@ -390,6 +377,7 @@ export function useExpenseWizardDraft({
     reload,
     discardDraft,
     loadAttachmentFile,
+    retryAttachment,
     retryPreview: loadPreview,
     hasInput: () => dirtyRef.current || hasWizardDraftInput(snapshot()),
   };

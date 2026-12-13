@@ -25,6 +25,7 @@ function setup() {
   };
   let items: WizardAttachmentInput[] = [];
   const removed = new Set<string>();
+  const statuses: Array<{ id: string; status: string; error?: unknown }> = [];
   let revision = 0;
   const calls: Array<{ kind: string; body: unknown }> = [];
   const transport: WizardDraftTransport = {
@@ -72,7 +73,9 @@ function setup() {
       removedAcknowledged: (id) => {
         removed.delete(id);
       },
-      status: () => {},
+      status: (id, status, error) => {
+        statuses.push({ id, status, error });
+      },
       saved: () => {},
     },
     () => `operation-${++sequence}`,
@@ -82,8 +85,13 @@ function setup() {
     calls,
     transport,
     removed,
+    statuses,
     edit: (update: Partial<WizardDraftState>) => {
       state = { ...state, ...update };
+    },
+    setItems: (next: WizardAttachmentInput[]) => {
+      items = next;
+      state.attachments = next.map(({ id }) => ({ id }));
     },
     attach: () => {
       items = [
@@ -244,5 +252,57 @@ describe("wizard draft write coordinator", () => {
     await test.coordinator.post();
     const deletions = test.calls.filter((call) => call.kind === "remove");
     assert.deepEqual(deletions[0]?.body, deletions[1]?.body);
+  });
+
+  it("clears a stale pending upload when the failed item is removed before the next flush", async () => {
+    const test = setup();
+    const firstFile = new File(["pdf-1"], "first.pdf");
+    const secondFile = new File(["pdf-2"], "second.pdf");
+    test.setItems([
+      { id: "att-1", file: firstFile, kind: "receipt", caption: "" },
+    ]);
+
+    const upload = test.transport.upload;
+    const uploadError = new OpsApiError("Too large", 413);
+    const attemptedIds: string[] = [];
+    test.transport.upload = async (id, body) => {
+      attemptedIds.push(body.attachment_id);
+      if (body.attachment_id === "att-1") {
+        throw uploadError;
+      }
+      return upload(id, body);
+    };
+
+    await assert.rejects(
+      test.coordinator.flush(),
+      (err) => err === uploadError,
+    );
+    assert.deepEqual(
+      test.statuses.filter((entry) => entry.id === "att-1"),
+      [
+        { id: "att-1", status: "uploading", error: undefined },
+        { id: "att-1", status: "error", error: uploadError },
+      ],
+    );
+
+    test.setItems([
+      { id: "att-2", file: secondFile, kind: "receipt", caption: "" },
+    ]);
+    await test.coordinator.flush();
+
+    assert.deepEqual(attemptedIds, ["att-1", "att-2"]);
+    const uploads = test.calls.filter((call) => call.kind === "upload");
+    assert.equal(uploads.length, 1);
+    assert.equal(
+      (uploads[0]?.body as { attachment_id: string } | undefined)
+        ?.attachment_id,
+      "att-2",
+    );
+    assert.equal(
+      test.statuses.some(
+        (entry) => entry.id === "att-2" && entry.status === "error",
+      ),
+      false,
+    );
   });
 });

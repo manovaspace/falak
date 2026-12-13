@@ -15,7 +15,9 @@ import {
 import { compressReceiptFile } from "../model/image-compression";
 import {
   applyAttachmentServerAck,
+  applyAttachmentStatus,
   applyProcessedFile,
+  clearAttachmentErrorItem,
   collectAttachmentCaptionErrors,
   markInheritedDefaultsChanged,
   preparePendingAttachments,
@@ -131,21 +133,16 @@ export function useExpenseWizardReceipt({
   );
 
   const updateAttachmentStatus = useCallback(
-    (id: string, status: WizardAttachmentStatus, _error?: string) => {
-      commit(
-        attachmentsRef.current.map((item) =>
-          item.id === id
-            ? {
-                ...item,
-                status,
-                error:
-                  status === "error"
-                    ? ("attachmentUploadFailed" as const)
-                    : undefined,
-              }
-            : item,
-        ),
-      );
+    (id: string, status: WizardAttachmentStatus, error?: unknown) => {
+      commit(applyAttachmentStatus(attachmentsRef.current, id, status, error));
+    },
+    [commit],
+  );
+
+  const clearAttachmentError = useCallback(
+    (id: string) => {
+      const next = clearAttachmentErrorItem(attachmentsRef.current, id);
+      if (next) commit(next);
     },
     [commit],
   );
@@ -350,6 +347,7 @@ export function useExpenseWizardReceipt({
     resetAttachmentOverrides: (id: string) =>
       editItem(id, { kindOverride: undefined, captionOverride: undefined }),
     updateAttachmentStatus,
+    clearAttachmentError,
     setAttachmentServerId,
     setAttachmentPreviewUrl,
     setAttachmentPreviewStatus,

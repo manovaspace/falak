@@ -1,5 +1,5 @@
 import type { CreateEntryKind } from "../../../lib/entry-rules";
-import type { WizardApiDraft } from "../api/attachments";
+import type { useWizardDraftActions, WizardApiDraft } from "../api/attachments";
 import {
   type AttachmentRemoval,
   attachmentFromServer,
@@ -12,6 +12,25 @@ import type { WizardItemLineDraft } from "../model/purchase-linking";
 import type { WizardDraftState } from "../model/wizard-draft-state";
 import type { ExpenseWizardFields } from "./use-expense-wizard-fields";
 import type { ExpenseWizardReceipt } from "./use-expense-wizard-receipt";
+import type { WizardDraftTransport } from "./wizard-draft-coordinator";
+
+/** Forward coordinator transport operations to the latest draft actions ref. */
+export function buildDraftTransport(latestRef: {
+  current: { actions: ReturnType<typeof useWizardDraftActions> };
+}): WizardDraftTransport {
+  return {
+    create: (body) => latestRef.current.actions.create(body),
+    update: (draftId, body) => latestRef.current.actions.update(draftId, body),
+    upload: (draftId, body) => latestRef.current.actions.upload(draftId, body),
+    patch: (draftId, attachmentId, body) =>
+      latestRef.current.actions.patch(draftId, attachmentId, body),
+    remove: (draftId, attachmentId, operation) =>
+      latestRef.current.actions.remove(draftId, attachmentId, operation),
+    post: (draftId, body) => latestRef.current.actions.post(draftId, body),
+    discard: (draftId, operation) =>
+      latestRef.current.actions.discard(draftId, operation),
+  };
+}
 
 /** Build a serializable v1 wizard draft state snapshot from live hook state. */
 export function buildWizardDraftSnapshot(current: {

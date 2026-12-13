@@ -1,3 +1,4 @@
+import { apiErrorCode, OpsApiError } from "@falak/core";
 import type { Attachment } from "@falak/core/api/generated";
 import type { MessageKey } from "../../../lib/i18n";
 
@@ -50,6 +51,7 @@ export type WizardAttachment = {
   status: WizardAttachmentStatus;
   /** Display errors use catalog keys. Never render an exception message. */
   error?: MessageKey;
+  errorRetryable?: boolean;
   /** Only content or metadata changes increment this revision. */
   localRevision?: number;
   acknowledgedRevision?: number;
@@ -150,6 +152,40 @@ export function revokeObjectPreviewUrl(url?: string): void {
   ) {
     URL.revokeObjectURL(url);
   }
+}
+
+export function classifyAttachmentUploadError(
+  error: unknown,
+  online = typeof navigator === "undefined" ? true : navigator.onLine,
+): { key: MessageKey; retryable: boolean } {
+  if (
+    (error instanceof OpsApiError && error.status === 0) ||
+    error instanceof TypeError ||
+    (error instanceof DOMException &&
+      (error.name === "AbortError" || error.name === "TimeoutError")) ||
+    (error instanceof Error &&
+      (error.name === "NetworkError" ||
+        /failed to fetch|networkerror|load failed/i.test(error.message)))
+  ) {
+    return { key: online ? "networkError" : "offlineError", retryable: true };
+  }
+  if (error instanceof OpsApiError) {
+    const code = apiErrorCode(error);
+    if (error.status === 413 || code === "file_too_large") {
+      return { key: "expenseFileTooLarge", retryable: false };
+    }
+    if (
+      error.status === 415 ||
+      code === "invalid_file_type" ||
+      code === "unsupported_media_type"
+    ) {
+      return { key: "expenseFileType", retryable: false };
+    }
+    if ([400, 403, 404, 422].includes(error.status)) {
+      return { key: "attachmentUploadRejected", retryable: false };
+    }
+  }
+  return { key: "attachmentUploadFailed", retryable: true };
 }
 
 export function attachmentFromServer(att: Attachment): WizardAttachment {

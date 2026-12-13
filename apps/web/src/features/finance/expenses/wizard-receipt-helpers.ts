@@ -5,9 +5,11 @@ import {
 import type { MessageKey } from "../../../lib/i18n";
 import {
   type AttachmentDefaults,
+  classifyAttachmentUploadError,
   createObjectPreviewUrl,
   effectiveAttachmentCaption,
   type WizardAttachment,
+  type WizardAttachmentStatus,
 } from "../model/expense-attachments";
 import { ACCEPTED_TYPES, expenseFileError } from "../model/expense-wizard";
 
@@ -130,4 +132,43 @@ export function collectAttachmentCaptionErrors(
     if (error) itemCaptionErrors.set(item.id, error);
   }
   return { defaultCaptionError, itemCaptionErrors };
+}
+
+/** Apply an upload/sync status update (with classified error) to one attachment. */
+export function applyAttachmentStatus(
+  items: readonly WizardAttachment[],
+  id: string,
+  status: WizardAttachmentStatus,
+  error?: unknown,
+): WizardAttachment[] {
+  const classified =
+    status === "error" ? classifyAttachmentUploadError(error) : null;
+  return items.map((item) =>
+    item.id === id
+      ? {
+          ...item,
+          status,
+          error: classified?.key,
+          errorRetryable: classified?.retryable,
+        }
+      : item,
+  );
+}
+
+/** Reset an errored attachment back to ready so a manual retry can re-upload it. */
+export function clearAttachmentErrorItem(
+  items: readonly WizardAttachment[],
+  id: string,
+): WizardAttachment[] | null {
+  if (items.find((item) => item.id === id)?.status !== "error") return null;
+  return items.map((item) =>
+    item.id === id && item.status === "error"
+      ? {
+          ...item,
+          status: "ready",
+          error: undefined,
+          errorRetryable: undefined,
+        }
+      : item,
+  );
 }
