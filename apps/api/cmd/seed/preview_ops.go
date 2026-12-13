@@ -109,11 +109,19 @@ func seedPreviewOps(
 		return fmt.Errorf("upsert potato unit conversion: %w", err)
 	}
 
-	existingDisc, totalDisc, err := discStore.List(ctx, discrepancies.ListFilter{Page: 1, PageSize: 50})
+	existingDisc, _, err := discStore.List(ctx, discrepancies.ListFilter{Page: 1, PageSize: 50})
 	if err != nil {
 		return fmt.Errorf("list discrepancies: %w", err)
 	}
-	if totalDisc == 0 && len(existingDisc) == 0 {
+	hasDiscKind := func(kind discrepancies.Kind) bool {
+		for _, d := range existingDisc {
+			if d.Kind == kind {
+				return true
+			}
+		}
+		return false
+	}
+	if !hasDiscKind(discrepancies.KindQuantityShort) && !hasDiscKind(discrepancies.KindCashOverShort) && !hasDiscKind(discrepancies.KindPriceVariance) {
 		dueSoon := ref.AddDate(0, 0, 2)
 		det1 := ref.AddDate(0, 0, -2)
 		if _, err := discStore.Open(ctx, discrepancies.OpenInput{
