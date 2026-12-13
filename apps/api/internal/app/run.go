@@ -30,6 +30,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/provisioning"
 	"github.com/manovaspace/falak/apps/api/internal/modules/sales"
 	"github.com/manovaspace/falak/apps/api/internal/modules/staff"
+	"github.com/manovaspace/falak/apps/api/internal/modules/storageobjects"
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
 	"github.com/manovaspace/falak/apps/api/internal/modules/tenantentry"
 	"github.com/manovaspace/falak/apps/api/internal/platform/businessday"
@@ -150,6 +151,7 @@ func Run(mode Mode) error {
 	// write that a limit can refuse receives this port, and the owning module
 	// supplies the usage count (PlanUsages).
 	limits := entitlements.NewPostgresStore(db)
+	objectLifecycle := storageobjects.New(db, objectStore, limits).WithMeter(storageMeter{})
 	var accessStore identity.AccessStore
 	var pgAccess *identity.PostgresAccessStore
 	var expirer identity.AssignmentExpirer
@@ -196,7 +198,8 @@ func Run(mode Mode) error {
 	// Provisioning is read from the shared database in every mode. cmd/all and
 	// cmd/identity start the event consumer; the split inventory and expenses
 	// processes only read the row, matching how they read entitlements.
-	provisioningStore := provisioning.NewStore(db, cfg.DefaultModules, cfg.DefaultPlan)
+	provisioningStore := provisioning.NewStore(db, cfg.DefaultModules, cfg.DefaultPlan).
+		WithStorageInitializer(objectLifecycle)
 	usedPermissions := &identity.PermissionRecorder{}
 	knownModules := entitlements.ModuleNames()
 	switchableModules := make([]string, len(knownModules))
@@ -326,6 +329,7 @@ func Run(mode Mode) error {
 	discrepancyStore = discrepancyStore.WithResolutionApplier(newAssetCountResolutionApplier(assetStore))
 	ratesStore := rates.NewPostgresStore(db)
 	expenseStore := expenses.NewPostgresStore(db, identityModule).
+		WithObjectLifecycle(objectLifecycle).
 		WithLimits(entitlementsStore).
 		WithPartySync(partiesStore).
 		WithPartyReader(httpapi.NewPartyReaderPort(partiesStore)).
@@ -389,6 +393,18 @@ func Run(mode Mode) error {
 		}()
 		orbit.Logger().Info("discrepancy ageing runner started", "interval", (24 * time.Hour).String())
 	}
+	if mode == ModeAll || mode == ModeExpenses || mode == ModeInventory {
+		cleanupCtx, stopCleanup := context.WithCancel(context.Background())
+		cleanupDone := make(chan struct{})
+		defer func() {
+			stopCleanup()
+			<-cleanupDone
+		}()
+		go func() {
+			defer close(cleanupDone)
+			runStorageCleanup(cleanupCtx, ageingOrgLister{prov: provisioningStore, access: pgAccess}, objectLifecycle, time.Minute, orbit.Logger())
+		}()
+	}
 	describerRegistry := NewDescriberRegistry()
 	internalDescribers := NewDescriberRegistry()
 	describerRegistry.Register("parties", partiesStore)
@@ -423,7 +439,7 @@ func Run(mode Mode) error {
 		InventoryStore:        inventoryStore,
 		ReceivePort:           httpapi.NewReceivePort(inventoryStore, entitlementsStore),
 		AssetPort:             httpapi.NewAssetPort(assetStore, entitlementsStore),
-		Branding:              branding.NewStore(db, objectStore),
+		Branding:              branding.NewStore(db, objectStore).WithObjectLifecycle(objectLifecycle),
 		TenantResolver:        tenantentry.NewGatewayResolver(cfg.AuthGatewayURL, nil),
 		People:                peopleStore,
 		PeoplePayslips:        peopleStore,
@@ -444,6 +460,8 @@ func Run(mode Mode) error {
 		Subscriptions:         entitlementsStore,
 		PlanUsages:            PlanUsages(),
 		ObjectStore:           objectStore,
+		ObjectLifecycle:       objectLifecycle,
+		ObjectDatabase:        db,
 		ExpenseMax:            cfg.ExpenseMaxBytes,
 		AuthGateway:           cfg.AuthGatewayURL,
 		HTTPClient:            &http.Client{Timeout: 8 * time.Second},

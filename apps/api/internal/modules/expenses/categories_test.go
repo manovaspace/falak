@@ -318,9 +318,7 @@ func TestCategoryNatureAndCoreFieldToggles(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				// Minimal valid 1x1 PNG header/bytes detected as image/png by http.DetectContentType.
-				pngSig := []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 13, 'I', 'H', 'D', 'R'}
-				if _, err := fw.Write(pngSig); err != nil {
+				if _, err := fw.Write(receiptPNG(t)); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -595,7 +593,7 @@ func TestCategoryNatureAndCoreFieldToggles(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := fw.Write([]byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 13, 'I', 'H', 'D', 'R'}); err != nil {
+		if _, err := fw.Write(receiptPNG(t)); err != nil {
 			t.Fatal(err)
 		}
 		_ = mw.Close()

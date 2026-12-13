@@ -20,7 +20,7 @@ import (
 // and grants the same privileges on the new name; the list must match the schema
 // lists in 00037 and 00050 as they stand after the rename.
 var runtimeGrantSchemas = []string{
-	"expenses", "inventory", "identity", "entitlements", "provisioning", "branding", "metering", "people", "structure", "parties", "rates", "sales", "discrepancies", "notifications",
+	"expenses", "inventory", "identity", "entitlements", "provisioning", "branding", "metering", "people", "structure", "parties", "rates", "sales", "discrepancies", "notifications", "storageobjects", "itemlogos",
 }
 
 // runtimeReadOnlyTables are the tables the runtime role only reads. 00039 grants
@@ -211,6 +211,9 @@ func TestRuntimeRoleGrantsCoverOutboxAndFenceDDL(t *testing.T) {
 		`DROP POLICY tenant_isolation ON inventory.items`,
 		`TRUNCATE inventory.items`,
 		`CREATE TABLE identity.should_fail (id int)`,
+		`ALTER TABLE storageobjects.objects DISABLE ROW LEVEL SECURITY`,
+		`ALTER TABLE itemlogos.objects NO FORCE ROW LEVEL SECURITY`,
+		`TRUNCATE storageobjects.org_accounts`,
 		`INSERT INTO public.goose_db_version (version_id, is_applied) VALUES (999999, true)`,
 	} {
 		assertInsufficientPrivilege(ctx, t, conn, statement)
@@ -264,6 +267,50 @@ func TestRuntimeRoleGrantsCoverOutboxAndFenceDDL(t *testing.T) {
 	}
 	if err := tx.Rollback(); err != nil {
 		t.Fatal(err)
+	}
+
+	// Storage ownership remains tenant-scoped under the runtime role.
+	for _, orgID := range []uuid.UUID{orgA, orgB} {
+		storageTx, err := conn.BeginTx(ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := storageTx.ExecContext(ctx, `SELECT set_config('app.org_id', $1, true)`, orgID.String()); err != nil {
+			_ = storageTx.Rollback()
+			t.Fatal(err)
+		}
+		if _, err := storageTx.ExecContext(ctx, `INSERT INTO storageobjects.org_accounts(org_id) VALUES ($1) ON CONFLICT DO NOTHING`, orgID); err != nil {
+			_ = storageTx.Rollback()
+			t.Fatal(err)
+		}
+		if _, err := storageTx.ExecContext(ctx, `INSERT INTO itemlogos.objects(org_id, slug, object_key) VALUES ($1, 'runtime-logo', $2)`, orgID, orgID.String()+"/logo"); err != nil {
+			_ = storageTx.Rollback()
+			t.Fatal(err)
+		}
+		if err := storageTx.Commit(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, table := range []string{"storageobjects.org_accounts", "itemlogos.objects"} {
+		storageTx, err := conn.BeginTx(ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := storageTx.ExecContext(ctx, `SELECT set_config('app.org_id', $1, true)`, orgA.String()); err != nil {
+			_ = storageTx.Rollback()
+			t.Fatal(err)
+		}
+		var count int
+		if err := storageTx.QueryRowContext(ctx, `SELECT count(*) FROM `+table+` WHERE org_id IN ($1, $2)`, orgA, orgB).Scan(&count); err != nil {
+			_ = storageTx.Rollback()
+			t.Fatal(err)
+		}
+		if count != 1 {
+			t.Errorf("%s exposes %d organizations, want 1", table, count)
+		}
+		if err := storageTx.Rollback(); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	// d2. Under the runtime role with app.org_id set, UPDATE and DELETE on

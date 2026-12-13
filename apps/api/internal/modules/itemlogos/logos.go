@@ -5,6 +5,7 @@ package itemlogos
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"io"
@@ -38,8 +39,8 @@ func Key(slug string) string {
 	return KeyPrefix + slug + ".svg"
 }
 
-// OrgKey returns the organization-scoped object key for a logo. New uploads use
-// this key; Key remains readable so existing objects keep working.
+// OrgKey returns the legacy organization-scoped key for a logo.
+// Managed uploads use immutable keys. Existing legacy objects remain readable.
 func OrgKey(orgID uuid.UUID, slug string) string {
 	return orgID.String() + "/" + Key(slug)
 }
@@ -64,12 +65,14 @@ type OwnerLookup interface {
 // Store reads and writes logos in the environment's object storage. Owners is
 // optional for callers that only use organization-scoped keys.
 type Store struct {
-	Objects storage.ObjectStore
-	Owners  OwnerLookup
+	Objects   storage.ObjectStore
+	Owners    OwnerLookup
+	db        *sql.DB
+	lifecycle ObjectLifecycle
 }
 
-// Put validates a logo and uploads it under the request organization's prefix,
-// replacing any previous file.
+// Put validates a logo and replaces the request organization's current reference.
+// A configured lifecycle uploads an immutable object and retires the previous object.
 func (s Store) Put(ctx context.Context, slug string, data []byte) error {
 	if !ValidSlug(slug) {
 		return fmt.Errorf("invalid logo slug %q", slug)
@@ -78,6 +81,12 @@ func (s Store) Put(ctx context.Context, slug string, data []byte) error {
 		return fmt.Errorf("logo %s: %w", slug, err)
 	}
 	orgID := tenancy.MustOrg(ctx)
+	if s.lifecycle != nil {
+		return s.putManaged(ctx, slug, data)
+	}
+	if s.db != nil {
+		return errors.New("item logo lifecycle is not configured")
+	}
 	return s.Objects.Put(ctx, OrgKey(orgID, slug), bytes.NewReader(data), int64(len(data)), "image/svg+xml")
 }
 
@@ -86,8 +95,14 @@ func (s Store) Put(ctx context.Context, slug string, data []byte) error {
 // belongs to the requested organization. It returns storage.ErrNotFound when no
 // logo exists.
 func (s Store) Open(ctx context.Context, slug string) (io.ReadCloser, error) {
+	if !ValidSlug(slug) {
+		return nil, storage.ErrNotFound
+	}
 	requestOrg, requestScoped := tenancy.OrgFrom(ctx)
 	if requestScoped {
+		if body, found, err := s.openMapped(ctx, slug); found || err != nil {
+			return body, err
+		}
 		body, err := s.Objects.Get(ctx, OrgKey(requestOrg, slug))
 		if err == nil {
 			return body, nil
@@ -108,7 +123,11 @@ func (s Store) Open(ctx context.Context, slug string) (io.ReadCloser, error) {
 			return nil, storage.ErrNotFound
 		}
 		if owner != requestOrg {
-			body, err := s.Objects.Get(ctx, OrgKey(owner, slug))
+			ownerCtx := tenancy.WithOrg(ctx, owner)
+			if body, found, err := s.openMapped(ownerCtx, slug); found || err != nil {
+				return body, err
+			}
+			body, err := s.Objects.Get(ownerCtx, OrgKey(owner, slug))
 			if err == nil {
 				return body, nil
 			}

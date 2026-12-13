@@ -95,6 +95,15 @@ func (s *PostgresStore) AddAttachment(ctx context.Context, insert AttachmentInse
 		return Attachment{}, err
 	}
 	queries := s.queries.WithTx(tx)
+	if s.lifecycle != nil {
+		obj, err := s.lifecycle.LookupTx(ctx, tx, insert.ObjectKey)
+		if err != nil {
+			return Attachment{}, err
+		}
+		if obj.Ticket.State == "retained" {
+			return s.insertAttachmentTx(ctx, tx, queries, orgID, insert)
+		}
+	}
 	activeCount, err := queries.CountActiveAttachmentsByOwner(ctx, sqlcgen.CountActiveAttachmentsByOwnerParams{
 		OrgID:     orgID,
 		OwnerType: insert.OwnerType,
@@ -106,12 +115,12 @@ func (s *PostgresStore) AddAttachment(ctx context.Context, insert AttachmentInse
 	if activeCount >= MaxAttachmentsPerOwner {
 		return Attachment{}, ErrAttachmentLimitReached
 	}
-	if s.limits != nil {
+	if s.limits != nil && s.lifecycle == nil {
 		if err := s.limits.AdmitTx(ctx, tx, orgID, planlimits.MeterStorageBytes, insert.SizeBytes, StorageBytesUsage); err != nil {
 			return Attachment{}, err
 		}
 	}
-	att, err := insertAttachmentTx(ctx, queries, orgID, insert)
+	att, err := s.insertAttachmentTx(ctx, tx, queries, orgID, insert)
 	if err != nil {
 		return Attachment{}, err
 	}
@@ -220,6 +229,11 @@ func (s *PostgresStore) RemoveAttachment(ctx context.Context, ownerType string, 
 		}
 		if err != nil {
 			return nil, err
+		}
+		if s.lifecycle != nil {
+			if err := s.lifecycle.RetireTx(ctx, tx, key); err != nil {
+				return nil, err
+			}
 		}
 		deletedKey = &key
 	} else {

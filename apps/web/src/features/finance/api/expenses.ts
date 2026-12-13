@@ -57,6 +57,7 @@ export function invalidateExpenseRecord(
   void client.invalidateQueries({ queryKey: expenseKeys.detail(id) });
   void client.invalidateQueries({ queryKey: expenseKeys.revisions(id) });
   void client.invalidateQueries({ queryKey: expenseKeys.revisionsOf(id) });
+  void client.invalidateQueries({ queryKey: queryRoots.planStatus });
 }
 
 /**
@@ -203,7 +204,10 @@ export function useExpenseActions() {
   const create = useMutation({
     mutationFn: (draft: ExpenseDraft) =>
       opsApi.createExpense(expenseDraftToBody(draft)),
-    onSuccess: () => client.invalidateQueries({ queryKey: expenseKeys.all }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queryRoots.planStatus });
+      return client.invalidateQueries({ queryKey: expenseKeys.all });
+    },
   });
   const record = useMutation({
     mutationFn: async ({

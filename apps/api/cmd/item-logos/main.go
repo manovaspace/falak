@@ -18,8 +18,13 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
+	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/falak/apps/api/internal/modules/itemlogos"
+	"github.com/manovaspace/falak/apps/api/internal/modules/storageobjects"
 	"github.com/manovaspace/falak/apps/api/internal/platform/config"
+	"github.com/manovaspace/falak/apps/api/internal/platform/database"
+	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 	"github.com/manovaspace/orbit-auth/tenancy"
 )
@@ -54,7 +59,20 @@ func sync(ctx context.Context, dir string) error {
 	if err != nil {
 		return err
 	}
-	store := itemlogos.Store{Objects: objects}
+	databaseURL, err := config.DatabaseURLFromEnv()
+	if err != nil {
+		return err
+	}
+	db, err := database.Open(ctx, databaseURL)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = db.Close() }()
+	if err := migrations.EnsureCurrent(db); err != nil {
+		return err
+	}
+	lifecycle := storageobjects.New(db, objects, entitlements.NewPostgresStore(db)).WithMeter(storageMeter{})
+	store := itemlogos.NewStore(db, objects, inventory.NewPostgresStore(db, nil), lifecycle)
 	for _, logo := range logos {
 		if err := store.Put(ctx, logo.slug, logo.data); err != nil {
 			return err

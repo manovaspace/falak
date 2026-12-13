@@ -16,6 +16,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/modules/storageobjects"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
@@ -154,12 +155,6 @@ func (h Handler) parseAttachmentUpload(c fiber.Ctx, ownerType string) (parsedAtt
 	out.mediaType = mediaType
 	out.contents = contents
 	out.sha256 = sha256Hex(contents)
-
-	if sentSHA := strings.TrimSpace(c.FormValue("sha256")); sentSHA != "" {
-		if !strings.EqualFold(sentSHA, out.sha256) {
-			return out, apierr.New(fiber.StatusBadRequest, apierr.AttachmentChecksumMismatch, ErrAttachmentChecksumMismatch.Error())
-		}
-	}
 
 	kind := strings.ToLower(strings.TrimSpace(c.FormValue("kind")))
 	if kind == "" {
@@ -392,38 +387,63 @@ func (h Handler) handleAddAttachment(c fiber.Ctx, target attachmentTarget) error
 			return coreFieldToggleError(err)
 		}
 	}
+	if h.Storage == nil {
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, errExpenseStorageUnavailable.Error())
+	}
+	var err error
+	operation, attachmentID := strings.TrimSpace(c.FormValue("operation_id")), uuid.Nil
+	if raw := strings.TrimSpace(c.FormValue("attachment_id")); raw != "" {
+		attachmentID, err = uuid.Parse(raw)
+		if err != nil || attachmentID == uuid.Nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "attachment_id must be a UUID")
+		}
+	}
+	stable := operation != "" || attachmentID != uuid.Nil
+	if stable {
+		if operation != "" {
+			parsed, parseErr := uuid.Parse(operation)
+			if parseErr != nil || parsed == uuid.Nil {
+				return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "operation_id must be a UUID")
+			}
+			operation = parsed.String()
+		} else {
+			operation = attachmentID.String()
+		}
+		scope := target.ownerType + ":" + target.ownerID.String() + ":" + identity.Subject(c)
+		operation = "finance:attachment:" + sha256Hex([]byte(scope+":"+operation))
+		if attachmentID == uuid.Nil {
+			attachmentID = uuid.NewSHA1(target.ownerID, []byte(operation))
+		}
+		c.SetContext(withFinanceUploadIdentity(c.Context(), operation, attachmentID, ""))
+	}
 	upload, err := h.parseAttachmentUpload(c, target.ownerType)
 	if err != nil {
 		return err
 	}
-	if h.Storage == nil {
-		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, errExpenseStorageUnavailable.Error())
+	if stable {
+		fingerprint := sha256Hex([]byte(attachmentID.String() + "\x00" + upload.kind + "\x00" + textOrEmpty(upload.caption) + "\x00" + strconv.Itoa(upload.position)))
+		c.SetContext(withFinanceUploadIdentity(c.Context(), operation, attachmentID, fingerprint))
 	}
 	count, err := h.Store.CountAttachments(c.Context(), target.ownerType, target.ownerID)
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check attachment count")
 	}
-	if count >= MaxAttachmentsPerOwner {
+	if count >= MaxAttachmentsPerOwner && !stable {
 		return apierr.New(fiber.StatusConflict, apierr.AttachmentLimitReached, ErrAttachmentLimitReached.Error())
 	}
-	size := int64(len(upload.contents))
-	if err := h.Store.AdmitStorage(c.Context(), size); err != nil {
-		return draftStoreError(c, err, "unable to check storage limit")
+	objectKey, name, mediaType, size, uploadErr := h.uploadDraftFile(c.Context(), upload.filename, upload.mediaType, upload.contents)
+	if uploadErr != nil {
+		return draftStoreError(c, uploadErr, "unable to store attachment")
 	}
-
-	objectKey := "receipts/" + uuid.NewString()
+	upload.filename, upload.mediaType = name, mediaType
 	persisted := false
-	if err := h.Storage.Put(c.Context(), objectKey, bytes.NewReader(upload.contents), size, upload.mediaType); err != nil {
-		h.deleteObjectBestEffort(c.Context(), &objectKey)
-		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, errExpenseUpload.Error())
-	}
 	defer func() {
 		if !persisted {
 			h.deleteObjectBestEffort(c.Context(), &objectKey)
 		}
 	}()
 
-	sum := upload.sha256
+	sum := storedFinanceChecksum(c.Context(), objectKey, upload.contents)
 	created, err := h.Store.AddAttachment(c.Context(), AttachmentInsert{
 		ID:               uuid.New(),
 		OwnerType:        target.ownerType,
@@ -439,6 +459,9 @@ func (h Handler) handleAddAttachment(c fiber.Ctx, target attachmentTarget) error
 		CreatedBySubject: identity.Subject(c),
 	}, target.draftOnly)
 	if err != nil {
+		if errors.Is(err, storageobjects.ErrConflict) || errors.Is(err, storageobjects.ErrState) {
+			return managedUploadError(err)
+		}
 		var limit *planlimits.LimitError
 		if errors.As(err, &limit) {
 			return c.Status(fiber.StatusForbidden).JSON(limit.ResponseBody())

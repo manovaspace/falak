@@ -125,7 +125,7 @@ func TestChequeAttachmentKindsHandlerValidation(t *testing.T) {
 	chequeID := uuid.NewString()
 	entryID := uuid.NewString()
 	attID := uuid.NewString()
-	pngBytes := []byte("\x89PNG\r\n\x1a\nfake-png-content")
+	pngBytes := receiptPNG(t)
 
 	t.Run("cheque upload accepts new kinds and defaults empty kind", func(t *testing.T) {
 		tests := []struct {

@@ -36,6 +36,17 @@ type Provisioner interface {
 	ProvisionOrg(ctx context.Context, orgID uuid.UUID) error
 }
 
+// StorageInitializer initializes storage for a new organization in its provisioning transaction.
+type StorageInitializer interface {
+	InitializeTx(context.Context, *sql.Tx, int32) error
+}
+
+// WithStorageInitializer configures the storage owner before requests or events arrive.
+func (s *Store) WithStorageInitializer(initializer StorageInitializer) *Store {
+	s.storage = initializer
+	return s
+}
+
 // Removal counts the role assignments deleted for one subject in one organization.
 type Removal struct {
 	Scoped int64
@@ -50,6 +61,7 @@ type Store struct {
 	queries        *sqlcgen.Queries
 	defaultModules []entitlements.Module
 	defaultPlan    string
+	storage        StorageInitializer
 
 	mu       sync.RWMutex
 	positive map[uuid.UUID]struct{}
@@ -162,6 +174,11 @@ func (s *Store) ProvisionOrgWithMetadataCreated(ctx context.Context, orgID uuid.
 		return false, fmt.Errorf("insert provisioning row: %w", err)
 	}
 	if wasInserted {
+		if s.storage != nil {
+			if err := s.storage.InitializeTx(orgCtx, tx, 1); err != nil {
+				return false, fmt.Errorf("initialize organization storage: %w", err)
+			}
+		}
 		auditPayload := map[string]any{"source": eventSource, "plan": s.defaultPlan, "modules": moduleNames(enabled)}
 		if name != "" {
 			auditPayload["name"] = name

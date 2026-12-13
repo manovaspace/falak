@@ -31,6 +31,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
 	"github.com/manovaspace/falak/apps/api/internal/platform/rates"
+	"github.com/manovaspace/falak/apps/api/internal/platform/receiptimage"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	"github.com/manovaspace/falak/apps/api/internal/versioning"
@@ -733,6 +734,10 @@ func TestContractAuthRoutes(t *testing.T) {
 
 func TestContractExpenseUploadDownloadAndExport(t *testing.T) {
 	h := newContractHarness(t)
+	normalized, err := receiptimage.Normalize(context.Background(), "note.png", pngFixture(), 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	categories := h.request(t, http.MethodGet, "/api/v1/expense-categories", contractStaff, nil)
 	requireError(t, categories, http.StatusForbidden, apierr.Forbidden, "insufficient permission")
@@ -773,7 +778,7 @@ func TestContractExpenseUploadDownloadAndExport(t *testing.T) {
 	}](t, created)
 	if expense.ID == "" || expense.CurrencyCode != "IRR" || expense.CurrencyLabel != "Rial" || expense.Denomination != "toman" ||
 		expense.EnteredAmount != "25000.00000000" || expense.AmountMinorUnits != "250000" || expense.Status != "unpaid" ||
-		expense.OriginalFilename != "note.png" || expense.MediaType != "image/png" || expense.FileSize == 0 || expense.CreatedAt == "" {
+		expense.OriginalFilename != normalized.Filename || expense.MediaType != normalized.MediaType || expense.FileSize != int64(len(normalized.Contents)) || expense.CreatedAt == "" {
 		t.Fatalf("created expense = %+v", expense)
 	}
 
@@ -784,16 +789,16 @@ func TestContractExpenseUploadDownloadAndExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = download.Body.Close()
-	if !bytes.Equal(file, pngFixture()) {
-		t.Fatal("downloaded file differs from the upload")
+	if !bytes.Equal(file, normalized.Contents) {
+		t.Fatal("downloaded file differs from the normalized image")
 	}
-	if got := download.Header.Get("Content-Type"); got != "image/png" {
+	if got := download.Header.Get("Content-Type"); got != normalized.MediaType {
 		t.Fatalf("download Content-Type = %q", got)
 	}
 	if got := download.Header.Get("X-Content-Type-Options"); got != "nosniff" {
 		t.Fatalf("download X-Content-Type-Options = %q", got)
 	}
-	if got := download.Header.Get("Content-Disposition"); !strings.Contains(got, "inline") || !strings.Contains(got, "note.png") {
+	if got := download.Header.Get("Content-Disposition"); !strings.Contains(got, "inline") || !strings.Contains(got, normalized.Filename) {
 		t.Fatalf("download Content-Disposition = %q", got)
 	}
 
@@ -831,6 +836,39 @@ func TestContractExpenseUploadDownloadAndExport(t *testing.T) {
 	_ = export.Body.Close()
 	if !strings.HasPrefix(string(csvBody), "id,title,category,currency,denomination") {
 		t.Fatalf("export CSV = %q", csvBody)
+	}
+
+	pdfBytes := []byte("%PDF-1.4\ncontract evidence\n%%EOF\n")
+	pdfCreated := h.upload(t, "/api/v1/expenses", map[string]string{
+		"category_id": list[0].ID,
+		"amount":      "25000",
+		"title":       "Contract PDF expense",
+	}, "note.pdf", pdfBytes)
+	requireStatus(t, pdfCreated, http.StatusCreated)
+	pdfExpense := decodeBody[struct {
+		ID               string `json:"id"`
+		OriginalFilename string `json:"original_filename"`
+		MediaType        string `json:"media_type"`
+		FileSize         int64  `json:"file_size"`
+	}](t, pdfCreated)
+	if pdfExpense.OriginalFilename != "note.pdf" || pdfExpense.MediaType != "application/pdf" || pdfExpense.FileSize != int64(len(pdfBytes)) {
+		t.Fatalf("created PDF expense = %+v", pdfExpense)
+	}
+	pdfDownload := h.request(t, http.MethodGet, "/api/v1/expenses/"+pdfExpense.ID+"/file", contractAdmin, nil)
+	requireStatus(t, pdfDownload, http.StatusOK)
+	pdfFile, err := io.ReadAll(pdfDownload.Body)
+	_ = pdfDownload.Body.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(pdfFile, pdfBytes) {
+		t.Fatal("downloaded PDF differs from the upload")
+	}
+	if got := pdfDownload.Header.Get("Content-Type"); got != "application/pdf" {
+		t.Fatalf("PDF download Content-Type = %q", got)
+	}
+	if got := pdfDownload.Header.Get("Content-Disposition"); !strings.Contains(got, "inline") || !strings.Contains(got, "note.pdf") {
+		t.Fatalf("PDF download Content-Disposition = %q", got)
 	}
 
 	// Over the expense limit but under the BodyLimit, so the handler's own 413

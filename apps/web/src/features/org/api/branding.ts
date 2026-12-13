@@ -21,7 +21,7 @@ import {
 } from "../../../lib/branding/images";
 import { opsApi } from "../../../shared/api";
 import { type BrandingInput, optimisticBranding } from "../model/branding";
-import { brandingKeys } from "./keys";
+import { brandingKeys, planKeys } from "./keys";
 
 const useIsomorphicLayoutEffect =
   typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -141,6 +141,7 @@ export function useUploadBrandingAsset(kind: UploadedKind) {
     onSuccess: (branding) => {
       clearBrandingImage(orgId, kind);
       writeBranding(client, branding);
+      void client.invalidateQueries({ queryKey: planKeys.status });
     },
   });
 }
@@ -157,6 +158,7 @@ export function useDeleteBrandingAsset(kind: UploadedKind) {
     onSuccess: (branding) => {
       clearBrandingImage(orgId, kind);
       writeBranding(client, branding);
+      void client.invalidateQueries({ queryKey: planKeys.status });
     },
   });
 }

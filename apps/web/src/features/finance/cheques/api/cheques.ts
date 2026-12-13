@@ -146,6 +146,7 @@ export function useUploadChequeAttachment(id: string) {
       opsApi.addChequeAttachment(id, body),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: chequeKeys.detail(id) });
+      void client.invalidateQueries({ queryKey: queryRoots.planStatus });
     },
   });
 }

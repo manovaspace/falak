@@ -41,7 +41,7 @@ func (s *PostgresStore) admitExpenseTx(ctx context.Context, tx *sql.Tx, org uuid
 	if err := s.limits.AdmitTx(ctx, tx, org, planlimits.MeterExpensesPerMonth, 1, ExpensesThisMonthUsage); err != nil {
 		return err
 	}
-	if fileSize == nil {
+	if fileSize == nil || s.lifecycle != nil {
 		return nil
 	}
 	return s.limits.AdmitTx(ctx, tx, org, planlimits.MeterStorageBytes, *fileSize, StorageBytesUsage)
@@ -52,7 +52,7 @@ func (s *PostgresStore) admitExpenseTx(ctx context.Context, tx *sql.Tx, org uuid
 // upload never reaches storage. It does not lock: two uploads checked together
 // can both pass, and the expense insert repeats the check under the lock.
 func (s *PostgresStore) AdmitStorage(ctx context.Context, size int64) error {
-	if s.limits == nil {
+	if s.limits == nil || s.lifecycle != nil {
 		return nil
 	}
 	return s.limits.Admit(ctx, tenancy.MustOrg(ctx), planlimits.MeterStorageBytes, size, StorageBytesUsage)
