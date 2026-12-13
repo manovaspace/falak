@@ -146,9 +146,9 @@ func seedPreviewSales(
 	if err != nil {
 		return err
 	}
-	hasDC := make(map[string]bool, len(existingDC))
+	hasDC := make(map[string]sales.DayClose, len(existingDC))
 	for _, dc := range existingDC {
-		hasDC[dc.SiteID.String()+"|"+dc.BusinessDate] = true
+		hasDC[dc.SiteID.String()+"|"+dc.BusinessDate] = dc
 	}
 
 	channelNames := map[uuid.UUID]string{
@@ -194,49 +194,52 @@ func seedPreviewSales(
 		d := ref.AddDate(0, 0, -sp.daysAgo)
 		bDate := businessday.NewDate(d.Year(), d.Month(), d.Day())
 		key := sp.siteID.String() + "|" + bDate.String()
-		if hasDC[key] {
+		dc, exists := hasDC[key]
+		if exists && (!sp.close || dc.Status == sales.DayCloseStatusClosed) {
 			continue
 		}
-		openCash := int64(20_000_000)
-		countedCash := openCash + sp.cashAmt
-		ordersPOS := int32(42)
-		ordersCash := int32(16)
-		ordersDeliv := int32(12)
-		ordersMkt := int32(21)
+		if !exists {
+			openCash := int64(20_000_000)
+			countedCash := openCash + sp.cashAmt
+			ordersPOS := int32(42)
+			ordersCash := int32(16)
+			ordersDeliv := int32(12)
+			ordersMkt := int32(21)
 
-		tips := []sales.DayCloseTipInput{
-			{
-				PaymentMethod: "cash",
-				SplitMode:     sales.TipSplitShared,
-				AmountMinor:   sp.tipAmt,
-			},
-		}
-		if sp.siteID == sites.QarenID && sp.daysAgo == 2 {
-			tips = append(tips, sales.DayCloseTipInput{
-				PaymentMethod: "card_on_pos",
-				SplitMode:     sales.TipSplitPerson,
-				PersonPartyID: &staffMehdiID,
-				AmountMinor:   2_500_000,
+			tips := []sales.DayCloseTipInput{
+				{
+					PaymentMethod: "cash",
+					SplitMode:     sales.TipSplitShared,
+					AmountMinor:   sp.tipAmt,
+				},
+			}
+			if sp.siteID == sites.QarenID && sp.daysAgo == 2 {
+				tips = append(tips, sales.DayCloseTipInput{
+					PaymentMethod: "card_on_pos",
+					SplitMode:     sales.TipSplitPerson,
+					PersonPartyID: &staffMehdiID,
+					AmountMinor:   2_500_000,
+				})
+			}
+
+			dc, err = salesStore.CreateDayClose(ctx, sales.CreateDayCloseInput{
+				SiteID:           sp.siteID,
+				BusinessDate:     bDate,
+				Notes:            strPtr("جمع‌بندی فروش شیفت روز و شب"),
+				OpeningCashMinor: &openCash,
+				CountedCashMinor: &countedCash,
+				Lines: []sales.DayCloseLineInput{
+					{ChannelID: &dineInID, PaymentMethod: "card_on_pos", AmountMinor: sp.posAmt, OrderCount: &ordersPOS},
+					{ChannelID: &takeawayID, PaymentMethod: "cash", AmountMinor: sp.cashAmt, OrderCount: &ordersCash},
+					{ChannelID: &ownDelivID, PaymentMethod: "card_to_card", AmountMinor: 18_000_000, OrderCount: &ordersDeliv},
+					{ChannelID: &mktChID, PaymentMethod: "marketplace", AmountMinor: sp.mktAmt, OrderCount: &ordersMkt},
+				},
+				Tips:         tips,
+				ActorSubject: "seed-demo",
 			})
-		}
-
-		dc, err := salesStore.CreateDayClose(ctx, sales.CreateDayCloseInput{
-			SiteID:           sp.siteID,
-			BusinessDate:     bDate,
-			Notes:            strPtr("جمع‌بندی فروش شیفت روز و شب"),
-			OpeningCashMinor: &openCash,
-			CountedCashMinor: &countedCash,
-			Lines: []sales.DayCloseLineInput{
-				{ChannelID: &dineInID, PaymentMethod: "card_on_pos", AmountMinor: sp.posAmt, OrderCount: &ordersPOS},
-				{ChannelID: &takeawayID, PaymentMethod: "cash", AmountMinor: sp.cashAmt, OrderCount: &ordersCash},
-				{ChannelID: &ownDelivID, PaymentMethod: "card_to_card", AmountMinor: 18_000_000, OrderCount: &ordersDeliv},
-				{ChannelID: &mktChID, PaymentMethod: "marketplace", AmountMinor: sp.mktAmt, OrderCount: &ordersMkt},
-			},
-			Tips:         tips,
-			ActorSubject: "seed-demo",
-		})
-		if err != nil {
-			return fmt.Errorf("create day close %s: %w", key, err)
+			if err != nil {
+				return fmt.Errorf("create day close %s: %w", key, err)
+			}
 		}
 		if sp.close {
 			occAt := time.Date(d.Year(), d.Month(), d.Day(), 23, 30, 0, 0, tehranLoc()).UTC()
@@ -244,6 +247,7 @@ func seedPreviewSales(
 			winEnd := winStart.Add(24 * time.Hour)
 			if _, err := salesStore.CloseDayClose(ctx, dc.ID, sales.CloseDayCloseInput{
 				ExpectedVersion: &dc.Version,
+				DifferenceNote:  strPtr("تطبیق صندوق پایان شیفت"),
 				OccurredAt:      occAt,
 				WindowStart:     winStart,
 				WindowEnd:       winEnd,
