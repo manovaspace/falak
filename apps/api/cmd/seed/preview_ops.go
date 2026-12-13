@@ -77,8 +77,9 @@ func seedPreviewOps(
 	ref time.Time,
 ) error {
 	// 1. Discrepancies: tolerances, supplier unit conversions, open + resolved cases.
-	wholeChickenID := inventory.DemoItemID("PRO-CHK-WHL")
-	potatoID := inventory.DemoItemID("PRD-POT-RUS")
+	orgID := tenancy.MustOrg(ctx)
+	wholeChickenID := inventory.DemoItemIDForOrg(orgID, "PRO-CHK-WHL")
+	potatoID := inventory.DemoItemIDForOrg(orgID, "PRD-POT-RUS")
 	proteinPartyID := previewExpensesSeedID("party", "supplier-protein")
 	bazaarPartyID := previewExpensesSeedID("party", "supplier-bazaar")
 

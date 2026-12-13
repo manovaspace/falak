@@ -28,6 +28,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/staff"
 	"github.com/manovaspace/falak/apps/api/internal/modules/storageobjects"
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
+	"github.com/manovaspace/falak/apps/api/internal/modules/tenantdata"
 	"github.com/manovaspace/falak/apps/api/internal/modules/tenantentry"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/businessday"
@@ -194,6 +195,7 @@ func Register(app *fiber.App, dependencies RouteDependencies) {
 	RegisterNotifications(app, dependencies)
 	RegisterReports(app, dependencies)
 	RegisterModules(app, dependencies)
+	RegisterTenantData(app, dependencies)
 	RegisterStaff(app, dependencies)
 }
 
@@ -805,6 +807,25 @@ func RegisterStaff(app *fiber.App, dependencies RouteDependencies) {
 		Branding:          staffBranding,
 		ReportSource:      reportSource,
 	}.RegisterRoutes(staffGroup)
+	newTenantDataHandler(dependencies).RegisterStaffRoutes(staffGroup)
+}
+
+func newTenantDataHandler(dependencies RouteDependencies) tenantdata.Handler {
+	var partyRead expenses.PartyReader
+	if dependencies.PartyStore != nil {
+		partyRead = NewPartyReaderPort(dependencies.PartyStore)
+	}
+	return tenantdata.Handler{
+		Ops:  tenantdata.NewServiceFromDatabase(dependencies.Database, partyRead, NewRatePort),
+		Auth: dependencies.Authenticator,
+	}
+}
+
+// RegisterTenantData mounts /api/v1/tenant-data routes for non-production
+// tenant owners and permitted roles.
+func RegisterTenantData(app *fiber.App, dependencies RouteDependencies) {
+	v1 := app.Group("/api/v1")
+	newTenantDataHandler(dependencies).RegisterTenantRoutes(v1)
 }
 
 // peopleRoutePrefixes are the paths the People handler registers.

@@ -39,6 +39,21 @@ type StaffClaims struct {
 	RealmAccess RealmAccess `json:"realm_access"`
 	Roles       []string    `json:"roles"`
 	Org         string      `json:"org"` // present in Orbit tenant tokens
+	AMR         []string    `json:"amr"`
+	ACR         string      `json:"acr"`
+}
+
+// HasMFA reports whether the Keycloak token carries an MFA authentication method
+// (amr: otp, totp, mfa, hwk, swk) or MFA-level acr.
+func (c *StaffClaims) HasMFA() bool {
+	for _, m := range c.AMR {
+		switch strings.ToLower(strings.TrimSpace(m)) {
+		case "otp", "totp", "mfa", "hwk", "swk":
+			return true
+		}
+	}
+	acr := strings.ToLower(strings.TrimSpace(c.ACR))
+	return acr == "mfa" || acr == "2fa" || acr == "aal2" || acr == "aal3"
 }
 
 func (c *StaffClaims) HasStaffRole() bool {
@@ -214,25 +229,30 @@ type StaffAuthenticator struct {
 }
 
 func (a *StaffAuthenticator) Authenticate(tokenString string) (string, error) {
+	subject, _, err := a.AuthenticateWithClaims(tokenString)
+	return subject, err
+}
+
+func (a *StaffAuthenticator) AuthenticateWithClaims(tokenString string) (string, *StaffClaims, error) {
 	if strings.TrimSpace(tokenString) == "" {
-		return "", ErrNoToken
+		return "", nil, ErrNoToken
 	}
 	if a.Verifier == nil {
-		return "", errors.New("staff authenticator has no verifier configured")
+		return "", nil, errors.New("staff authenticator has no verifier configured")
 	}
 	claims, err := a.Verifier.VerifyToken(tokenString)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	// Rejects Orbit tenant tokens (carrying org claim)
 	if claims.Org != "" {
-		return "", ErrTenantToken
+		return "", nil, ErrTenantToken
 	}
 	if a.Issuer == "" || a.Audience == "" {
-		return "", ErrStaffAuthNotConfigured
+		return "", nil, ErrStaffAuthNotConfigured
 	}
 	if claims.Issuer != a.Issuer {
-		return "", ErrWrongIssuer
+		return "", nil, ErrWrongIssuer
 	}
 	audMatched := false
 	for _, aud := range claims.Audience {
@@ -242,19 +262,20 @@ func (a *StaffAuthenticator) Authenticate(tokenString string) (string, error) {
 		}
 	}
 	if !audMatched {
-		return "", ErrWrongAudience
+		return "", nil, ErrWrongAudience
 	}
 	if !claims.HasStaffRole() {
-		return "", ErrStaffRoleMissing
+		return "", nil, ErrStaffRoleMissing
 	}
 	subject := claims.Subject
 	if subject == "" {
 		subject = "unknown"
 	}
-	return "staff:" + subject, nil
+	return "staff:" + subject, claims, nil
 }
 
 type staffContextKey struct{}
+type staffMFAContextKey struct{}
 
 func WithStaffSubject(ctx context.Context, subject string) context.Context {
 	return context.WithValue(ctx, staffContextKey{}, subject)
@@ -263,4 +284,13 @@ func WithStaffSubject(ctx context.Context, subject string) context.Context {
 func StaffSubjectFrom(ctx context.Context) (string, bool) {
 	s, ok := ctx.Value(staffContextKey{}).(string)
 	return s, ok
+}
+
+func WithStaffMFA(ctx context.Context, hasMFA bool) context.Context {
+	return context.WithValue(ctx, staffMFAContextKey{}, hasMFA)
+}
+
+func StaffMFAFrom(ctx context.Context) bool {
+	v, _ := ctx.Value(staffMFAContextKey{}).(bool)
+	return v
 }

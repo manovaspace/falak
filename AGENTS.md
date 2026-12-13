@@ -42,6 +42,8 @@ bun run dev         # API (http://localhost:10101) and web (http://localhost:101
 bun run dev:api     # Go API only (apps/api, port 10101)
 bun run dev:web     # @falak/web only (http://localhost:10102)
 bun run dev:console # @falak/console only (http://localhost:10103)
+bun run storybook   # @falak/storybook only (http://localhost:10112)
+bun run build-storybook
 bun run build
 bun run start
 bun run typecheck

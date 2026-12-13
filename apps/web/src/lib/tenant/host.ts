@@ -71,7 +71,9 @@ export function isTenantSlug(label: string): boolean {
  * starting with a dot), or the defaults. A malformed entry is ignored.
  */
 export function tenantHostSuffixes(
-  configured: string | undefined = process.env.NEXT_PUBLIC_TENANT_HOST_SUFFIXES,
+  configured: string | undefined = typeof process !== "undefined"
+    ? process.env.NEXT_PUBLIC_TENANT_HOST_SUFFIXES
+    : undefined,
 ): readonly string[] {
   if (!configured?.trim()) return DEFAULT_TENANT_HOST_SUFFIXES;
   const suffixes = configured

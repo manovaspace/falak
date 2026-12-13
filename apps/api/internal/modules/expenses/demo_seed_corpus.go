@@ -231,7 +231,16 @@ func BuildFrytoFixture(sites DemoSites) FrytoFixture {
 // BuildFrytoFixtureAt constructs the deterministic Fryto fixture anchored to
 // the provided referenceDate (normalized to Asia/Tehran calendar day).
 func BuildFrytoFixtureAt(sites DemoSites, referenceDate time.Time) FrytoFixture {
-	ref := normalizeTehranDay(referenceDate)
+	return BuildFrytoFixtureWithOptions(uuid.Nil, sites, referenceDate)
+}
+
+// BuildFrytoFixtureWithOptions constructs the Fryto fixture scoped to orgID
+// (when non-nil) and anchored to anchorDate (normalized to Asia/Tehran calendar day).
+func BuildFrytoFixtureWithOptions(orgID uuid.UUID, sites DemoSites, anchorDate time.Time) FrytoFixture {
+	if anchorDate.IsZero() {
+		anchorDate = DemoReferenceDate
+	}
+	ref := normalizeTehranDay(anchorDate)
 	qaren := sites.QarenID
 	salman := sites.SalmanID
 
@@ -250,7 +259,7 @@ func BuildFrytoFixtureAt(sites DemoSites, referenceDate time.Time) FrytoFixture 
 	moneyAccounts := buildFrytoMoneyAccounts(qaren, salman, partyByKey)
 	entries, drafts, payments := buildFrytoLedgerAt(qaren, salman, partyByKey, ref)
 
-	return FrytoFixture{
+	fixture := FrytoFixture{
 		ReferenceDate: ref,
 		Sites:         sites,
 		Subjects:      subjects,
@@ -262,6 +271,10 @@ func BuildFrytoFixtureAt(sites DemoSites, referenceDate time.Time) FrytoFixture 
 		Drafts:        drafts,
 		Payments:      payments,
 	}
+	if orgID != uuid.Nil {
+		scopeFixtureIDs(&fixture, orgID)
+	}
+	return fixture
 }
 
 func normalizeTehranDay(t time.Time) time.Time {
@@ -1740,3 +1753,54 @@ func (r *demoRNG) next() uint64 {
 }
 
 func (r *demoRNG) intn(n int) int { return int(r.next() % uint64(n)) }
+
+func scopeFixtureIDs(f *FrytoFixture, orgID uuid.UUID) {
+	remap := func(id uuid.UUID) uuid.UUID {
+		if id == uuid.Nil {
+			return uuid.Nil
+		}
+		return uuid.NewSHA1(orgID, id[:])
+	}
+	remapPtr := func(id *uuid.UUID) {
+		if id != nil && *id != uuid.Nil {
+			v := remap(*id)
+			*id = v
+		}
+	}
+	for i := range f.Categories {
+		f.Categories[i].ID = remap(f.Categories[i].ID)
+	}
+	for i := range f.Parties {
+		f.Parties[i].ID = remap(f.Parties[i].ID)
+		for j := range f.Parties[i].PaymentDetails {
+			f.Parties[i].PaymentDetails[j].ID = remap(f.Parties[i].PaymentDetails[j].ID)
+		}
+	}
+	for i := range f.MoneyAccounts {
+		f.MoneyAccounts[i].ID = remap(f.MoneyAccounts[i].ID)
+		remapPtr(f.MoneyAccounts[i].HolderPartyID)
+	}
+	for i := range f.Entries {
+		f.Entries[i].ID = remap(f.Entries[i].ID)
+		remapPtr(f.Entries[i].CounterpartyPartyID)
+		remapPtr(f.Entries[i].PersonPartyID)
+		for j := range f.Entries[i].Attachments {
+			f.Entries[i].Attachments[j].ID = remap(f.Entries[i].Attachments[j].ID)
+		}
+		if f.Entries[i].ImmediatePayment != nil {
+			f.Entries[i].ImmediatePayment.ID = remap(f.Entries[i].ImmediatePayment.ID)
+		}
+	}
+	for i := range f.Drafts {
+		f.Drafts[i].ID = remap(f.Drafts[i].ID)
+		remapPtr(f.Drafts[i].CounterpartyPartyID)
+	}
+	for i := range f.Payments {
+		f.Payments[i].ID = remap(f.Payments[i].ID)
+		remapPtr(f.Payments[i].CounterpartyPartyID)
+		remapPtr(f.Payments[i].PaymentDetailID)
+		for j := range f.Payments[i].Allocations {
+			f.Payments[i].Allocations[j].EntryID = remap(f.Payments[i].Allocations[j].EntryID)
+		}
+	}
+}

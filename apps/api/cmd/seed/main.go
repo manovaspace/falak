@@ -20,6 +20,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/falak/apps/api/internal/modules/parties"
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
+	"github.com/manovaspace/falak/apps/api/internal/modules/tenantdata"
 	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/rates"
@@ -42,6 +43,11 @@ func main() {
 	dateFlag := flag.String("date", "", "Asia/Tehran reference date YYYY-MM-DD (default: today)")
 	modeFlag := flag.String("mode", "full", "seed mode: full (default, all modules) or m1 (legacy M1 fixture)")
 	uploadFlag := flag.Bool("upload-attachments", false, "upload placeholder attachment bytes to configured S3 storage")
+	offsetDays := flag.Int("offset-days", 0, "days relative to -date (or today)")
+	profile := flag.String("profile", "restaurant", "seed profile for m1/tenantdata: restaurant or generic")
+	primarySite := flag.String("primary-site", "", "override primary site name (m1/tenantdata)")
+	secondarySite := flag.String("secondary-site", "", "override secondary site name (m1/tenantdata)")
+	resetFirst := flag.Bool("reset", false, "factory-reset tenant data before seeding")
 	flag.Parse()
 
 	var refDate time.Time
@@ -55,12 +61,14 @@ func main() {
 		now := time.Now().In(tehranLoc())
 		refDate = time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, tehranLoc())
 	}
+	if *offsetDays != 0 {
+		refDate = refDate.AddDate(0, 0, *offsetDays)
+	}
 
 	mode := strings.ToLower(strings.TrimSpace(*modeFlag))
 	if mode != "full" && mode != "m1" {
 		log.Fatalf("invalid -mode %q (want full or m1)", *modeFlag)
 	}
-
 	databaseURL, err := config.DatabaseURLFromEnv()
 	if err != nil {
 		log.Fatal(err)
@@ -76,6 +84,34 @@ func main() {
 	}
 	// The seed has no request to inherit an organization from.
 	ctx := tenancy.WithOrg(context.Background(), orgID)
+
+	if *resetFirst {
+		svc := &tenantdata.Service{DB: db}
+		if _, err := svc.Reset(ctx, orgID, "cli:seed", "cmd/seed --reset"); err != nil {
+			log.Fatal(err)
+		}
+	}
+
+	if mode == "m1" && (strings.TrimSpace(*profile) != "restaurant" || strings.TrimSpace(*primarySite) != "" || strings.TrimSpace(*secondarySite) != "") {
+		partyStore := parties.NewPostgresStore(db)
+		rateStore := rates.NewPostgresStore(db)
+		svc := &tenantdata.Service{
+			DB:        db,
+			PartyRead: httpapi.NewPartyReaderPort(partyStore),
+			RateRead:  httpapi.NewRatePort(rateStore),
+			Now:       func() time.Time { return refDate },
+		}
+		res, err := svc.Seed(ctx, orgID, tenantdata.SeedOptions{
+			Profile:           *profile,
+			PrimarySiteName:   *primarySite,
+			SecondarySiteName: *secondarySite,
+		}, "cli:seed", "cmd/seed")
+		if err != nil {
+			log.Fatal(err)
+		}
+		log.Printf("tenant seed completed: action=%s org=%s profile=%s anchor=%s sites=%v", res.Action, res.OrgID, res.Profile, res.AnchorDate, res.Sites)
+		return
+	}
 
 	if err := runSeed(ctx, db, seedOptions{
 		Mode:              mode,
@@ -123,10 +159,11 @@ func runSeed(ctx context.Context, db *sql.DB, opts seedOptions) error {
 	if err := expenses.SeedDemoExpensesAt(ctx, db, expDeps, opts.ReferenceDate); err != nil {
 		return err
 	}
+	orgID := tenancy.MustOrg(ctx)
 	itemRefs := expenses.PreviewInventoryItemRefs{
-		WholeChickenID: inventory.DemoItemID("PRO-CHK-WHL"),
-		ChickenThighID: inventory.DemoItemID("PRO-CHK-THG"),
-		FryingOilID:    inventory.DemoItemID("OIL-SUN-FRY"),
+		WholeChickenID: inventory.DemoItemIDForOrg(orgID, "PRO-CHK-WHL"),
+		ChickenThighID: inventory.DemoItemIDForOrg(orgID, "PRO-CHK-THG"),
+		FryingOilID:    inventory.DemoItemIDForOrg(orgID, "OIL-SUN-FRY"),
 	}
 	if err := expenses.SeedPreviewFinanceDepth(ctx, db, expDeps, itemRefs, opts.ReferenceDate); err != nil {
 		return err

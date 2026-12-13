@@ -97,6 +97,11 @@ const PERMISSION_LABELS: Record<
     label: "مدیریت ماژول‌ها",
     description: "روشن و خاموش کردن ماژول‌ها و درخواست ارتقای طرح",
   },
+  "system.tenant_data.manage": {
+    label: "بازنشانی و دادهٔ نمونه",
+    description:
+      "پاک‌سازی داده‌های سازمان و بارگذاری دادهٔ نمونه در محیط‌های غیرعملیاتی",
+  },
   "iam.roles.read": {
     label: "مشاهده نقش‌ها",
     description: "مشاهدهٔ فهرست دسترسی، نقش‌ها و انتساب‌ها",
