@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.53.0](https://github.com/manovaspace/falak/compare/v0.52.0...v0.53.0) (2026-12-13)
+
+
+### Features
+
+* **seed:** expand preview seed across all modules and anchor dates ([4c7cfca](https://github.com/manovaspace/falak/commit/4c7cfca4be5c807c7eb696214a123629d13c95b0))
+* **seed:** expand preview seed across all modules and anchor dates ([8e0ff45](https://github.com/manovaspace/falak/commit/8e0ff45c1513bd303931aac07cc0ecf529daa884))
+* **storage:** normalize finance images and enforce org storage quotas ([700e4f9](https://github.com/manovaspace/falak/commit/700e4f9481936079bf0b89f609f65af3a4f096a2))
+* **storage:** normalize finance images and govern organization storage ([cfa50cf](https://github.com/manovaspace/falak/commit/cfa50cf52fdf2e1aae229b3007bd16ab1e602653))
+
+
+### Bug Fixes
+
+* **api:** document conversion, import, and ledger routes ([a9310ad](https://github.com/manovaspace/falak/commit/a9310ad3cdfe32b467a4a71933aa562d48d6a927))
+* **api:** document conversion, import, and ledger routes ([45226e9](https://github.com/manovaspace/falak/commit/45226e9b9f540f069f5801865bd05030d8714fb6))
+* **finance:** center icon-only frosted preview trigger on attachment card ([f6c2c11](https://github.com/manovaspace/falak/commit/f6c2c11ed52b453c3f72a41221a54b3441ae10c4))
+* **finance:** center icon-only frosted preview trigger on attachment card ([c592ac9](https://github.com/manovaspace/falak/commit/c592ac9290f411c9c126d52e2f1e911907e1acc4))
+* **finance:** make wizard drafts and attachment posting durable ([867c50f](https://github.com/manovaspace/falak/commit/867c50f9a935efc48ab93caff13898c1c71aeb02))
+* **finance:** make wizard drafts and attachment posting durable ([b42dc6e](https://github.com/manovaspace/falak/commit/b42dc6ea93dfb2556280beef8d95d890899fec0d))
+* **seed:** check ops discrepancy kinds instead of totalDisc == 0 ([#1341](https://github.com/manovaspace/falak/issues/1341)) ([b4ccf49](https://github.com/manovaspace/falak/commit/b4ccf49ff89883d57daa4042ea75f5f99ef37234))
+* **seed:** create hourly engagements before recording rates and work logs ([#1336](https://github.com/manovaspace/falak/issues/1336)) ([2a7356d](https://github.com/manovaspace/falak/commit/2a7356da9fee28a6dfded98379035bddaa6509aa))
+* **seed:** handle ErrGuaranteeNotFound and idempotent due-soon cheque ([f79de8d](https://github.com/manovaspace/falak/commit/f79de8d8937320d7d60041e4c61c5f1d1b62f84f))
+* **seed:** handle ErrGuaranteeNotFound and idempotent due-soon cheque ([d33d18d](https://github.com/manovaspace/falak/commit/d33d18d7b1cb2fbf1c765ad149efbeb190cdd4af))
+* **seed:** query assets.asset_classes and assets.asset_counts in seed test ([#1340](https://github.com/manovaspace/falak/issues/1340)) ([fc8bf8e](https://github.com/manovaspace/falak/commit/fc8bf8e7a45e3b5ea42ab4d074af73aa93bd2bc5))
+* **seed:** query subject_id from identity.access_subjects ([8cb2daf](https://github.com/manovaspace/falak/commit/8cb2daf664f99d59586d55b4eb7d0025ac3e3d73))
+* **seed:** query subject_id from identity.access_subjects ([b23a369](https://github.com/manovaspace/falak/commit/b23a369a0faf4538e39ebfa181d412e12f07bd2f))
+* **seed:** read S3 env directly for attachment uploads ([df27971](https://github.com/manovaspace/falak/commit/df279713af97a21fd3ec89f6c40950cafc78b8bd))
+* **seed:** read S3 env directly for attachment uploads ([1934211](https://github.com/manovaspace/falak/commit/1934211d293abaddc7c9ff7827ae4a2f9f3c60a8))
+* **seed:** register issued cheques before delivering them ([28d421b](https://github.com/manovaspace/falak/commit/28d421b4be8299d157e8687aa9a43b1c4fab1d93))
+* **seed:** register issued cheques before delivering them ([57a4c18](https://github.com/manovaspace/falak/commit/57a4c18fdb1f612bc094c4e05284eb85e00e8a47))
+* **seed:** set deterministic UUID on seeded assets ([078ae2c](https://github.com/manovaspace/falak/commit/078ae2c4ffa70a51790fdb122cb4418dcdc465d7))
+* **seed:** set deterministic UUID on seeded assets ([8796bac](https://github.com/manovaspace/falak/commit/8796bac84d23a78d83fcc0fcbf1cf6aec27d6b76))
+* **seed:** skip modules not in org plan when enabling entitlements ([fd26812](https://github.com/manovaspace/falak/commit/fd26812eeda83f5b83a5175befece919ff890802))
+* **seed:** skip modules not in org plan when enabling entitlements ([1bb466b](https://github.com/manovaspace/falak/commit/1bb466bb3611378115f486152bd185a2b3e56f13))
+* **seed:** supply difference_note when closing seeded day closes ([da40ed2](https://github.com/manovaspace/falak/commit/da40ed24114b7cb4b19a318df05d8dad97075995))
+* **seed:** supply difference_note when closing seeded day closes ([96c3fcb](https://github.com/manovaspace/falak/commit/96c3fcb0071470107ce0c66bc0c86f3ae0a3801d))
+* **seed:** use denomination_code column for opening balance inserts ([6274f1f](https://github.com/manovaspace/falak/commit/6274f1fd0fe8e72c0533a6b0815104f4e6d629aa))
+* **seed:** use denomination_code column for opening balance inserts ([ad3908a](https://github.com/manovaspace/falak/commit/ad3908a45a027df69ecc8d380ad6f72aa191e16f))
+* **seed:** use valid supplier party role for marketplace party ([7b63384](https://github.com/manovaspace/falak/commit/7b6338426eb6a856efea286705b633c6adc5825f))
+* **seed:** use valid supplier party role for marketplace party ([1ba23ec](https://github.com/manovaspace/falak/commit/1ba23eccaa3ae4c253244115ffafb7e87ecdd394))
+* **web:** wire attachment upload retry UI and classify upload errors ([#1339](https://github.com/manovaspace/falak/issues/1339)) ([8b109fc](https://github.com/manovaspace/falak/commit/8b109fc6abe110a3fdf74eaaf5216632abc11afa))
+
 ## [0.52.0](https://github.com/manovaspace/falak/compare/v0.51.0...v0.52.0) (2026-12-12)
 
 
