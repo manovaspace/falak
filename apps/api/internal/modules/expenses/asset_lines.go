@@ -560,7 +560,7 @@ func (s *PostgresStore) ApplyAssetDisposed(ctx context.Context, env messagebus.E
 	dateText := disposedOn
 	entered := rialsToTomanText(minor)
 	minorText := strconv.FormatInt(minor, 10)
-	if err := insertDraftTx(ctx, tx, org, DraftInsert{
+	if err := s.insertDraftTx(ctx, tx, org, DraftInsert{
 		ID:               uuid.NewString(),
 		Title:            &title,
 		CategoryID:       category,

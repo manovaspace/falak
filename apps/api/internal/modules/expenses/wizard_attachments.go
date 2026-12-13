@@ -13,6 +13,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/modules/storageobjects"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
@@ -38,8 +39,25 @@ func (h Handler) addWizardAttachment(c fiber.Ctx, record wizardRecord) error {
 	}
 	hash := wizardFingerprint([]any{id.String(), upload.sha256, upload.filename, upload.mediaType, upload.kind, derefString(upload.caption), upload.position})
 	store := h.Store.(*PostgresStore)
-	objectKey := "receipts/" + uuid.NewString()
-	wrote := false
+	var (
+		objectKey string
+		name      = upload.filename
+		mediaType = upload.mediaType
+		size      = int64(len(upload.contents))
+		sum       = upload.sha256
+		wrote     bool
+	)
+	if store.lifecycle != nil {
+		c.SetContext(withFinanceUploadIdentity(c.Context(), "finance-wizard:"+id.String(), id, hash))
+		var uploadErr error
+		objectKey, name, mediaType, size, uploadErr = h.uploadDraftFile(c.Context(), upload.filename, upload.mediaType, upload.contents)
+		if uploadErr != nil {
+			return draftStoreError(c, uploadErr, "unable to store attachment")
+		}
+		sum = storedFinanceChecksum(c.Context(), objectKey, upload.contents)
+	} else {
+		objectKey = "receipts/" + uuid.NewString()
+	}
 	revision, err := store.mutateWizard(c.Context(), record.ID, identity.Subject(c), expected, op, "upload", hash, func(ctx context.Context, tx *sql.Tx, q *sqlcgen.Queries, locked wizardRecord) error {
 		if wizardFingerprint(record.State) != wizardFingerprint(locked.State) {
 			return ErrWizardConflict
@@ -61,21 +79,21 @@ func (h Handler) addWizardAttachment(c fiber.Ctx, record wizardRecord) error {
 		if count >= MaxAttachmentsPerOwner {
 			return ErrAttachmentLimitReached
 		}
-		if h.Storage == nil {
-			return apierr.New(503, apierr.ServiceUnavailable, "attachment storage unavailable")
-		}
-		size := int64(len(upload.contents))
-		if store.limits != nil {
-			if err = store.limits.AdmitTx(ctx, tx, tenancy.MustOrg(ctx), planlimits.MeterStorageBytes, size, StorageBytesUsage); err != nil {
-				return err
+		if store.lifecycle == nil {
+			if h.Storage == nil {
+				return apierr.New(503, apierr.ServiceUnavailable, "attachment storage unavailable")
 			}
+			if store.limits != nil {
+				if err = store.limits.AdmitTx(ctx, tx, tenancy.MustOrg(ctx), planlimits.MeterStorageBytes, size, StorageBytesUsage); err != nil {
+					return err
+				}
+			}
+			if err = h.Storage.Put(ctx, objectKey, bytes.NewReader(upload.contents), size, mediaType); err != nil {
+				return apierr.New(503, apierr.ServiceUnavailable, "attachment upload failed")
+			}
+			wrote = true
 		}
-		if err = h.Storage.Put(ctx, objectKey, bytes.NewReader(upload.contents), size, upload.mediaType); err != nil {
-			return apierr.New(503, apierr.ServiceUnavailable, "attachment upload failed")
-		}
-		wrote = true
-		sum := upload.sha256
-		_, err = insertAttachmentTx(ctx, q, tenancy.MustOrg(ctx), AttachmentInsert{ID: id, OwnerType: AttachmentOwnerEntry, OwnerID: record.ID, Kind: upload.kind, Caption: upload.caption, ObjectKey: objectKey, OriginalFilename: upload.filename, MediaType: upload.mediaType, SizeBytes: size, SHA256: &sum, Position: upload.position, CreatedBySubject: identity.Subject(c)})
+		_, err = store.insertAttachmentTx(ctx, tx, q, tenancy.MustOrg(ctx), AttachmentInsert{ID: id, OwnerType: AttachmentOwnerEntry, OwnerID: record.ID, Kind: upload.kind, Caption: upload.caption, ObjectKey: objectKey, OriginalFilename: name, MediaType: mediaType, SizeBytes: size, SHA256: &sum, Position: upload.position, CreatedBySubject: identity.Subject(c)})
 		if err != nil {
 			return err
 		}
@@ -88,6 +106,13 @@ func (h Handler) addWizardAttachment(c fiber.Ctx, record wizardRecord) error {
 			if errors.Is(lookupErr, sql.ErrNoRows) || lookupErr == nil && prior.ObjectKey != objectKey {
 				h.deleteObjectBestEffort(c.Context(), &objectKey)
 			}
+		}
+		if errors.Is(err, storageobjects.ErrConflict) || errors.Is(err, storageobjects.ErrState) {
+			return managedUploadError(err)
+		}
+		var limit *planlimits.LimitError
+		if errors.As(err, &limit) {
+			return c.Status(fiber.StatusForbidden).JSON(limit.ResponseBody())
 		}
 		return wizardError(err)
 	}

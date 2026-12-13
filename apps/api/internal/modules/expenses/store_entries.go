@@ -237,7 +237,7 @@ func (s *PostgresStore) finalizeEntryTx(ctx context.Context, tx *sql.Tx, orgID u
 		if attKind == "" {
 			attKind = AttachmentKindReceipt
 		}
-		if _, err := insertAttachmentTx(ctx, queries, orgID, AttachmentInsert{
+		if _, err := s.insertAttachmentTx(ctx, tx, queries, orgID, AttachmentInsert{
 			ID:               uuid.New(),
 			OwnerType:        AttachmentOwnerEntry,
 			OwnerID:          in.ID,

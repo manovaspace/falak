@@ -12,6 +12,16 @@ import (
 	"github.com/google/uuid"
 )
 
+const ensureOrgBranding = `-- name: EnsureOrgBranding :exec
+INSERT INTO branding.org_branding (org_id) VALUES ($1)
+ON CONFLICT (org_id) DO NOTHING
+`
+
+func (q *Queries) EnsureOrgBranding(ctx context.Context, orgID uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, ensureOrgBranding, orgID)
+	return err
+}
+
 const getOrgBranding = `-- name: GetOrgBranding :one
 SELECT org_id, display_name, primary_color, accent_color, primary_foreground,
        logo_key, icon_key, updated_by, updated_at
@@ -21,6 +31,31 @@ WHERE org_id = $1
 
 func (q *Queries) GetOrgBranding(ctx context.Context, orgID uuid.UUID) (BrandingOrgBranding, error) {
 	row := q.db.QueryRowContext(ctx, getOrgBranding, orgID)
+	var i BrandingOrgBranding
+	err := row.Scan(
+		&i.OrgID,
+		&i.DisplayName,
+		&i.PrimaryColor,
+		&i.AccentColor,
+		&i.PrimaryForeground,
+		&i.LogoKey,
+		&i.IconKey,
+		&i.UpdatedBy,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const lockOrgBranding = `-- name: LockOrgBranding :one
+SELECT org_id, display_name, primary_color, accent_color, primary_foreground,
+       logo_key, icon_key, updated_by, updated_at
+FROM branding.org_branding
+WHERE org_id = $1
+FOR UPDATE
+`
+
+func (q *Queries) LockOrgBranding(ctx context.Context, orgID uuid.UUID) (BrandingOrgBranding, error) {
+	row := q.db.QueryRowContext(ctx, lockOrgBranding, orgID)
 	var i BrandingOrgBranding
 	err := row.Scan(
 		&i.OrgID,

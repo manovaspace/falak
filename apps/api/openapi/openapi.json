@@ -1868,6 +1868,7 @@
         "type": "object"
       },
       "Attachment": {
+        "description": "Stored attachment metadata. New JPEG and PNG uploads are normalized on the server. Filename, media type, size, and checksum describe stored bytes. PDF bytes remain unchanged.",
         "properties": {
           "caption": {
             "maxLength": 500,
@@ -1919,6 +1920,7 @@
             "type": "integer"
           },
           "sha256": {
+            "description": "Checksum of stored bytes after server image normalization. Legacy files can omit this checksum.",
             "pattern": "^[0-9a-f]{64}$",
             "type": [
               "string",
@@ -1983,6 +1985,7 @@
             "type": "integer"
           },
           "sha256": {
+            "description": "Optional checksum of incoming file bytes before server image normalization.",
             "pattern": "^[0-9a-fA-F]{64}$",
             "type": "string"
           }
@@ -2636,6 +2639,7 @@
         "type": "object"
       },
       "ChequeAttachment": {
+        "description": "Stored cheque attachment metadata. New JPEG and PNG uploads follow the same server normalization policy as entry attachments.",
         "properties": {
           "caption": {
             "maxLength": 500,
@@ -2691,6 +2695,7 @@
             "type": "integer"
           },
           "sha256": {
+            "description": "Checksum of stored bytes after server image normalization. Legacy files can omit this checksum.",
             "pattern": "^[0-9a-f]{64}$",
             "type": [
               "string",
@@ -2746,6 +2751,7 @@
             "type": "integer"
           },
           "sha256": {
+            "description": "Optional checksum of incoming file bytes before server image normalization.",
             "pattern": "^[0-9a-fA-F]{64}$",
             "type": "string"
           }
@@ -6141,6 +6147,7 @@
             "type": "string"
           },
           "sha256": {
+            "description": "Optional checksum of incoming file bytes before server image normalization.",
             "pattern": "^[0-9a-fA-F]{64}$",
             "type": "string"
           },
@@ -14027,7 +14034,7 @@
             "type": "string"
           },
           "used": {
-            "description": "The usage of the meter now; it can exceed a limit lowered after the usage was recorded",
+            "description": "Current usage can exceed a lowered limit. Storage counts retained organization object bytes, including pending deletions. Upload reservations also consume admission capacity.",
             "minimum": 0,
             "type": "integer"
           }

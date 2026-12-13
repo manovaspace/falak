@@ -317,12 +317,12 @@ func (s *PostgresStore) InsertDraft(ctx context.Context, insert DraftInsert) err
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if insert.FileSize != nil && s.limits != nil {
+	if insert.FileSize != nil && s.limits != nil && s.lifecycle == nil {
 		if err := s.limits.AdmitTx(ctx, tx, orgID, planlimits.MeterStorageBytes, *insert.FileSize, StorageBytesUsage); err != nil {
 			return err
 		}
 	}
-	if err := insertDraftTx(ctx, tx, orgID, insert, EntryTypeOut, counterpartyID, nil); err != nil {
+	if err := s.insertDraftTx(ctx, tx, orgID, insert, EntryTypeOut, counterpartyID, nil); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -332,7 +332,7 @@ func (s *PostgresStore) InsertDraft(ctx context.Context, insert DraftInsert) err
 // asset-sale draft) with its attachment and lines, inside the caller's transaction.
 // A source makes the draft unique per asset (manovaspace/falak#624): a second insert
 // for the same source writes nothing and reports no error.
-func insertDraftTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, insert DraftInsert, typ string,
+func (s *PostgresStore) insertDraftTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, insert DraftInsert, typ string,
 	counterpartyID uuid.NullUUID, source *assetDisposalSource) error {
 	draftID, err := uuid.Parse(insert.ID)
 	if err != nil {
@@ -428,7 +428,7 @@ func insertDraftTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, insert Draf
 		return nil
 	}
 	if insert.ObjectKey != nil && insert.OriginalFilename != nil && insert.MediaType != nil && insert.FileSize != nil {
-		if _, err := insertAttachmentTx(ctx, queries, orgID, AttachmentInsert{
+		if _, err := s.insertAttachmentTx(ctx, tx, queries, orgID, AttachmentInsert{
 			ID:               uuid.New(),
 			OwnerType:        AttachmentOwnerEntry,
 			OwnerID:          draftID,
@@ -541,7 +541,7 @@ func (s *PostgresStore) UpdateDraft(ctx context.Context, update DraftUpdate) (*s
 		return nil, err
 	}
 	if update.SetFile {
-		if err := finishDraftFileTx(ctx, queries, orgID, update.ID, draftActor(update.Actor, uploaderSubject), update.ObjectKey, update.OriginalFilename, update.MediaType, update.FileSize, update.SHA256); err != nil {
+		if err := s.finishDraftFileTx(ctx, tx, queries, orgID, update.ID, draftActor(update.Actor, uploaderSubject), update.ObjectKey, update.OriginalFilename, update.MediaType, update.FileSize, update.SHA256); err != nil {
 			return nil, err
 		}
 	}
@@ -569,7 +569,12 @@ func (s *PostgresStore) prepareDraftFileTx(ctx context.Context, tx *sql.Tx, orgI
 	if err != nil {
 		return sql.NullString{}, err
 	}
-	if fileSize != nil && s.limits != nil {
+	if oldKey.Valid && s.lifecycle != nil {
+		if err := s.lifecycle.RetireTx(ctx, tx, oldKey.String); err != nil {
+			return sql.NullString{}, err
+		}
+	}
+	if fileSize != nil && s.limits != nil && s.lifecycle == nil {
 		if err := s.limits.AdmitTx(ctx, tx, orgID, planlimits.MeterStorageBytes, *fileSize, StorageBytesUsage); err != nil {
 			return sql.NullString{}, err
 		}
@@ -577,11 +582,11 @@ func (s *PostgresStore) prepareDraftFileTx(ctx context.Context, tx *sql.Tx, orgI
 	return oldKey, nil
 }
 
-func finishDraftFileTx(ctx context.Context, queries *sqlcgen.Queries, orgID, draftID uuid.UUID, actor string, objectKey, filename, mediaType *string, fileSize *int64, sha256Sum *string) error {
+func (s *PostgresStore) finishDraftFileTx(ctx context.Context, tx *sql.Tx, queries *sqlcgen.Queries, orgID, draftID uuid.UUID, actor string, objectKey, filename, mediaType *string, fileSize *int64, sha256Sum *string) error {
 	if objectKey == nil || filename == nil || mediaType == nil || fileSize == nil {
 		return nil
 	}
-	_, err := insertAttachmentTx(ctx, queries, orgID, AttachmentInsert{
+	_, err := s.insertAttachmentTx(ctx, tx, queries, orgID, AttachmentInsert{
 		ID:               uuid.New(),
 		OwnerType:        AttachmentOwnerEntry,
 		OwnerID:          draftID,
@@ -688,7 +693,7 @@ func (s *PostgresStore) PostDraft(ctx context.Context, post DraftPost) (*string,
 		return nil, err
 	}
 	if post.SetFile {
-		if err := finishDraftFileTx(ctx, queries, orgID, post.ID, draftActor(post.Actor, uploaderSubject), post.ObjectKey, post.OriginalFilename, post.MediaType, post.FileSize, post.SHA256); err != nil {
+		if err := s.finishDraftFileTx(ctx, tx, queries, orgID, post.ID, draftActor(post.Actor, uploaderSubject), post.ObjectKey, post.OriginalFilename, post.MediaType, post.FileSize, post.SHA256); err != nil {
 			return nil, err
 		}
 	}
@@ -834,6 +839,13 @@ func (s *PostgresStore) DeleteDraft(ctx context.Context, id uuid.UUID, actor str
 			DeletedBy: actor,
 		}); err != nil {
 			return nil, err
+		}
+	}
+	if s.lifecycle != nil {
+		for _, key := range deletedKeys {
+			if err := s.lifecycle.RetireTx(ctx, tx, key); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if err := queries.DeleteDraftExpense(ctx, sqlcgen.DeleteDraftExpenseParams{OrgID: orgID, ID: id}); err != nil {

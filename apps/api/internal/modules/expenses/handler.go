@@ -2,6 +2,7 @@ package expenses
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,6 +19,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/modules/storageobjects"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/fieldconfig"
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
@@ -25,15 +27,17 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
+	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
 const defaultMaxUpload = 10 << 20
 
 type Handler struct {
-	Store   Store
-	Storage storage.ObjectStore
-	Items   ItemPort
-	Receive ReceivePort
+	Store           Store
+	Storage         storage.ObjectStore
+	ObjectLifecycle ObjectLifecycle
+	Items           ItemPort
+	Receive         ReceivePort
 	// Assets is the read-only assets port for asset lines (manovaspace/falak#624).
 	Assets  AssetPort
 	Sites   SiteReader
@@ -337,10 +341,36 @@ func (h Handler) readExpenseFile(c fiber.Ctx) (filename, mediaType string, conte
 	if mediaType != "application/pdf" && mediaType != "image/jpeg" && mediaType != "image/png" {
 		return "", "", nil, apierr.New(fiber.StatusUnsupportedMediaType, apierr.UnsupportedFileType, "expense must be a PDF, JPEG, or PNG")
 	}
-	return fileHeader.Filename, mediaType, contents, nil
+	if sent := strings.TrimSpace(c.FormValue("sha256")); sent != "" && !strings.EqualFold(sent, sha256Hex(contents)) {
+		return "", "", nil, apierr.New(fiber.StatusBadRequest, apierr.AttachmentChecksumMismatch, ErrAttachmentChecksumMismatch.Error())
+	}
+	c.Locals("finance.raw.filename", fileHeader.Filename)
+	c.Locals("finance.raw.mediaType", mediaType)
+	c.Locals("finance.raw.contents", contents)
+	ctx := context.WithValue(c.Context(), rawFileContextKey{}, rawFileIdentity{filename: fileHeader.Filename, mediaType: mediaType, checksum: sha256Hex(contents)})
+	if _, ok := ctx.Value(financeUploadStateKey{}).(*financeUploadState); !ok {
+		ctx = context.WithValue(ctx, financeUploadStateKey{}, &financeUploadState{tickets: make(map[string]storageobjects.Ticket)})
+	}
+	c.SetContext(ctx)
+	if stored, replay, err := replayFinanceFile(c.Context(), h.ObjectLifecycle); err != nil {
+		return "", "", nil, err
+	} else if replay {
+		// Keep incoming bytes for raw request hashing. uploadManaged uses the
+		// stored ticket metadata and never writes these bytes again.
+		return stored.Filename, stored.MediaType, contents, nil
+	}
+	normalized, err := normalizeFile(c.Context(), fileHeader.Filename, contents, maxUpload)
+	if err != nil {
+		return "", "", nil, err
+	}
+	return normalized.Filename, normalized.MediaType, normalized.Contents, nil
 }
 
 func (h Handler) create(c fiber.Ctx) error {
+	if key := strings.TrimSpace(c.FormValue("idempotency_key")); key != "" {
+		operation := "finance:create:" + sha256Hex([]byte(key))
+		c.SetContext(withFinanceUploadIdentity(c.Context(), operation, uuid.NewSHA1(tenancy.MustOrg(c.Context()), []byte(operation)), ""))
+	}
 	filename, mediaType, contents, err := h.readExpenseFile(c)
 	if err != nil {
 		return err
@@ -469,7 +499,11 @@ func (h Handler) create(c fiber.Ctx) error {
 			return respondAmountLimit(c, err)
 		}
 	}
-	created, err := NewExpenseCreationApplication(h.Store, h.Storage).Create(c.Context(), CreateExpenseInput{
+	rawContents, _ := c.Locals("finance.raw.contents").([]byte)
+	rawFilename, _ := c.Locals("finance.raw.filename").(string)
+	rawMediaType, _ := c.Locals("finance.raw.mediaType").(string)
+	created, err := NewExpenseCreationApplication(h.Store, h.Storage).WithObjectLifecycle(h.ObjectLifecycle).Create(c.Context(), CreateExpenseInput{
+		RawContents: rawContents, RawFilename: rawFilename, RawMediaType: rawMediaType,
 		Title: c.FormValue("title"), CategoryID: categoryID.String(),
 		EnteredAmount: amount, AmountMinorUnits: minorUnits,
 		Quantity: quantity, QuantityUnit: quantityUnit, Notes: c.FormValue("notes"),
@@ -485,6 +519,10 @@ func (h Handler) create(c fiber.Ctx) error {
 		var limit *planlimits.LimitError
 		if errors.As(err, &limit) {
 			return c.Status(fiber.StatusForbidden).JSON(limit.ResponseBody())
+		}
+		var responseError *apierr.Failure
+		if errors.As(err, &responseError) {
+			return err
 		}
 		switch err {
 		case errExpenseStorageUnavailable, errExpenseUpload:

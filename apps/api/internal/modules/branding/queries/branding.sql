@@ -1,3 +1,14 @@
+-- name: EnsureOrgBranding :exec
+INSERT INTO branding.org_branding (org_id) VALUES ($1)
+ON CONFLICT (org_id) DO NOTHING;
+
+-- name: LockOrgBranding :one
+SELECT org_id, display_name, primary_color, accent_color, primary_foreground,
+       logo_key, icon_key, updated_by, updated_at
+FROM branding.org_branding
+WHERE org_id = $1
+FOR UPDATE;
+
 -- name: GetOrgBranding :one
 SELECT org_id, display_name, primary_color, accent_color, primary_foreground,
        logo_key, icon_key, updated_by, updated_at

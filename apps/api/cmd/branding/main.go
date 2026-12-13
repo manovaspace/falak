@@ -16,6 +16,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"flag"
 	"fmt"
@@ -25,6 +26,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/branding"
+	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
+	"github.com/manovaspace/falak/apps/api/internal/modules/metering"
+	"github.com/manovaspace/falak/apps/api/internal/modules/storageobjects"
 	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
@@ -119,6 +123,10 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		}
 	}
 	store := branding.NewStore(db, objects)
+	if objects != nil {
+		lifecycle := storageobjects.New(db, objects, entitlements.NewPostgresStore(db)).WithMeter(storageMeter{})
+		store.WithObjectLifecycle(lifecycle)
+	}
 	record, err := store.Update(orgCtx, branding.UpdateInput{
 		DisplayName:       displayName,
 		PrimaryColor:      palette.Primary,
@@ -146,6 +154,16 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		}
 	}
 	return printRecord(out, record)
+}
+
+type storageMeter struct{}
+
+func (storageMeter) RecordStorageDeltaTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, objectID string, delta int64, eventID string) error {
+	return metering.RecordStorageEventTx(ctx, tx, orgID, objectID, eventID, delta)
+}
+
+func (storageMeter) SetStorageBaselineTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, total int64, eventID string) error {
+	return metering.SetStorageBaselineTx(ctx, tx, orgID, eventID, total)
 }
 
 func show(ctx context.Context, store *branding.Store, out io.Writer) error {

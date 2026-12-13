@@ -235,16 +235,47 @@ deleted.
 
 ## File lifecycle
 
-The API accepts one PDF, JPEG, or PNG, checks the content signature, and
-enforces `RECEIPT_MAX_BYTES` (default 10 MiB). Fiber's request body limit also
-includes multipart overhead. The file is optional: an expense can be recorded
-from its amount, category, and purchase time alone, in which case every file
-column stays NULL together (migration 00012). Bytes are uploaded to the private
-environment bucket using an opaque `expenses/{uuid}` key before metadata is
-inserted; a failed upload or database insert triggers best-effort object
-deletion. Clients never choose object keys. Downloads stream through an
-authenticated API route and do not expose provider URLs. Keep object
-retention/versioning and recovery coordinated with PostgreSQL backups.
+The API accepts PDF, JPEG, and PNG files. It checks each content signature and
+enforces `RECEIPT_MAX_BYTES` (default 10 MiB). Fiber's body limit includes
+multipart overhead. Files are optional.
+
+Every finance upload path normalizes new images through `receiptimage` before
+storage. This includes initial entry files, legacy expense files, drafts, and
+entry and cheque attachments. The optional client checksum applies to the
+incoming bytes. Stored metadata describes the normalized bytes: filename, media
+type, byte count, and SHA-256. PDF bytes remain unchanged. Existing objects
+remain unchanged. The original filename, media type, and checksum identify the
+request separately from normalized metadata. Legacy creation retries hash the
+original file, so a normalizer change does not change request identity.
+
+Managed attachment routes accept optional UUID `operation_id` and `attachment_id`
+fields. They scope operation identity to the owner and authenticated subject.
+Identical retries reuse the original object and stored metadata, including at the
+storage limit. Stored retries bypass normalization after incoming checksum and
+byte-limit checks. Changed files or attachment metadata under one operation return
+`409`. A reserved replay cannot upload different normalized bytes under the
+original metadata. It returns `409` and preserves the reservation for recovery.
+Concurrent attempts receive `503` while the first upload runs. Requests
+without stable IDs retain the existing independent-upload behavior.
+
+Legacy expense creation uses its creation key for stable upload identity. Stable
+operations preserve an unattached uploaded object for retry until the recovery
+worker fences the operation. Request cleanup never abandons another request's
+object. A retained replay returns the existing attachment and adds no charge.
+
+Production uses the `ObjectLifecycle` port for capacity reservations, immutable
+uploads, retention, and durable deletion. The registry assigns an opaque key
+before upload. Attachment insertion checks registry metadata through the same
+database transaction and uses the registry resource UUID as the attachment ID.
+The transaction retains the object with the attachment. Posting an existing
+draft adds no storage charge. Failed requests schedule cleanup through the
+registry. Uncertain uploads remain charged until recovery confirms deletion.
+Provider upload failures and unavailable storage initialization return
+`503 service_unavailable`.
+
+Clients never choose object keys. Downloads use authenticated API routes and
+never expose provider URLs. Coordinate object retention and recovery with
+PostgreSQL backups.
 
 `ExpenseCreationApplication.Create(ctx, input)` owns private key generation,
 storage availability, title/notes limits and filename normalization, upload,
@@ -255,14 +286,12 @@ and maps workflow failures and the created expense into the existing responses.
 Storage availability is checked before title/notes limits, preserving the
 existing validation order.
 
-Upload and metadata insertion use the request's `c.UserContext()`, carrying
-Orbit trace and correlation values. Cleanup also runs after an upload error
-because the provider may have written the object before reporting failure.
-It uses `context.WithoutCancel` and a five-second timeout, retaining context
-values while allowing cleanup after request cancellation. Deletion errors
-remain ignored; a successful metadata insert retains the object, even if
-writing the HTTP response later fails. Metadata-only updates remain direct
-database operations and do not replace or remove files.
+Upload and metadata insertion use `c.Context()`, which preserves organization,
+trace, and correlation values. Cleanup uses `context.WithoutCancel` and a
+five-second timeout. It preserves context values after request cancellation.
+A successful metadata insert retains the object even if the response fails.
+Metadata-only updates do not replace or remove files. Stores without the
+lifecycle port retain the legacy object-store behavior for isolated tests.
 
 Expense listing uses the [shared pagination contract](../../internal/platform/pagination/pagination.go)
 described in [OpenAPI](../../openapi/openapi.yaml). Filters are `q`
@@ -557,8 +586,11 @@ ordered by `(position ASC, created_at ASC)`:
   column with `FOREIGN KEY (org_id, entry_id) REFERENCES expenses.expenses (org_id, id) ON DELETE CASCADE`,
   so deleting a draft cascades to its attachment rows without triggers.
 - **Draft vs. posted vs. void lifecycle:** Drafts (`record_status = 'draft'`)
-  hard-delete attachment rows and best-effort delete stored objects on both
-  `DELETE .../attachments/:attachmentId` and `DELETE /api/v1/expenses/drafts/:id`.
+  hard-delete attachment rows and retire their registry objects in the same
+  transaction on `DELETE .../attachments/:attachmentId` and
+  `DELETE /api/v1/expenses/drafts/:id`. Replacing or removing the first draft
+  file also retires its previous object. Bytes remain charged until the
+  deletion worker confirms provider deletion.
   Posted entries (`record_status = 'posted'`) soft-remove via `removed_at` /
   `removed_by_subject` and keep stored objects in place for audit. Void entries
   (`record_status = 'void'`) reject attachment mutations with `409 expense_voided`.
@@ -578,10 +610,11 @@ ordered by `(position ASC, created_at ASC)`:
   attachment uploads (`400 expense_core_field_hidden`) when `hidden`, and enforces
   at least one non-removed attachment (`400 expense_core_field_required`) on
   draft post and legacy expense creation when `required`.
-- **Plan storage meter & legacy compatibility:** `StorageBytesUsage` sums
-  `size_bytes` across `expenses.attachments` (including soft-removed rows whose
-  objects remain retained); `AdmitStorage` checks before object `Put` and
-  `AdmitTx` enforces `MeterStorageBytes` inside the DB transaction. Legacy
+- **Plan storage meter & legacy compatibility:** The initialized object registry
+  supplies authoritative storage usage and serializes capacity reservations.
+  Retained objects, pending deletions, and uncertain uploads remain charged.
+  Stores without the lifecycle port use `StorageBytesUsage` and the legacy
+  admission checks. That fallback includes soft-removed attachment bytes. Legacy
   `original_filename`, `media_type`, `file_size`, and `/file` download mirror
   the first non-removed attachment by `(position, created_at)`. Error codes
   added: `attachment_not_found`, `attachment_limit_reached`, and

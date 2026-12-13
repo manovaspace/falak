@@ -10,8 +10,10 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/modules/storageobjects"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
+	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
 var (
@@ -61,6 +63,9 @@ type CreateExpenseInput struct {
 	OriginalFilename    string
 	MediaType           string
 	Contents            []byte
+	RawContents         []byte
+	RawFilename         string
+	RawMediaType        string
 	DueOn               *string
 	InitialPayment      *CreatePaymentInput
 	// AccountID, ProviderID and SiteID are canonical UUID text or nil; the HTTP
@@ -79,20 +84,25 @@ type CreateExpenseInput struct {
 // ExpenseCreationApplication coordinates private file upload, metadata insert,
 // and best-effort cleanup. Metadata-only updates and reads stay direct.
 type ExpenseCreationApplication struct {
-	store   Store
-	objects storage.ObjectStore
+	store     Store
+	objects   storage.ObjectStore
+	lifecycle ObjectLifecycle
 }
 
 func NewExpenseCreationApplication(store Store, objects storage.ObjectStore) *ExpenseCreationApplication {
 	return &ExpenseCreationApplication{store: store, objects: objects}
 }
 
+func (a *ExpenseCreationApplication) WithObjectLifecycle(lifecycle ObjectLifecycle) *ExpenseCreationApplication {
+	a.lifecycle = lifecycle
+	return a
+}
+
 // Create uses the caller's context for upload and persistence. The photo is
-// optional: without Contents the expense is stored with NULL file fields. An
-// unsuccessful upload can still leave an object, so every upload attempt is
-// cleaned up unless the transaction commits. Cleanup retains context values,
-// ignores caller cancellation, and has its own five-second deadline. The
-// response is reloaded after commit so it carries the derived payment state.
+// optional. Stable operations preserve uploaded bytes for metadata retries.
+// Other failed attempts schedule cleanup with a five-second deadline. Cleanup
+// retains context values and ignores caller cancellation. A successful commit
+// reloads the expense so the response includes the derived payment state.
 func (a *ExpenseCreationApplication) Create(ctx context.Context, input CreateExpenseInput) (Expense, error) {
 	id := uuid.New()
 	hasFile := len(input.Contents) > 0
@@ -104,11 +114,19 @@ func (a *ExpenseCreationApplication) Create(ctx context.Context, input CreateExp
 	objectKey := "receipts/" + id.String()
 	uploaded := false
 	persisted := false
+	var managedTicket storageobjects.Ticket
+	stableUpload := false
 	defer func() {
 		if uploaded && !persisted {
 			cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 			defer cancel()
-			_ = a.objects.Delete(cleanupCtx, objectKey)
+			if a.lifecycle != nil {
+				if !stableUpload {
+					_ = a.lifecycle.Abandon(cleanupCtx, managedTicket)
+				}
+			} else {
+				_ = a.objects.Delete(cleanupCtx, objectKey)
+			}
 		}
 	}()
 	title := optionalTrim(input.Title)
@@ -197,14 +215,35 @@ func (a *ExpenseCreationApplication) Create(ctx context.Context, input CreateExp
 		sum := sha256Hex(input.Contents)
 		// The storage limit is checked before the object is written, so a
 		// refused upload leaves nothing behind.
-		if err := a.store.AdmitStorage(ctx, size); err != nil {
-			return Expense{}, err
+		if a.lifecycle != nil {
+			uploadCtx := ctx
+			if key != "" {
+				operation := "finance:create:" + sha256Hex([]byte(key))
+				attachmentID := uuid.NewSHA1(tenancy.MustOrg(ctx), []byte(operation))
+				uploadCtx = withFinanceUploadIdentity(ctx, operation, attachmentID, requestHash)
+				stableUpload = true
+			}
+			if input.RawContents != nil {
+				uploadCtx = context.WithValue(uploadCtx, rawFileContextKey{}, rawFileIdentity{input.RawFilename, input.RawMediaType, sha256Hex(input.RawContents)})
+			}
+			ticket, _, err := uploadManaged(uploadCtx, a.lifecycle, name, input.Contents, 0)
+			if err != nil {
+				return Expense{}, err
+			}
+			managedTicket = ticket
+			objectKey = ticket.ObjectKey
+			name, input.MediaType, size, sum = ticket.Upload.Filename, ticket.Upload.MediaType, ticket.Upload.SizeBytes, ticket.Upload.SHA256
+			uploaded = true
+		} else {
+			if err := a.store.AdmitStorage(ctx, size); err != nil {
+				return Expense{}, err
+			}
+			uploaded = true
+			if err := a.objects.Put(ctx, objectKey, bytes.NewReader(input.Contents), size, input.MediaType); err != nil {
+				return Expense{}, errExpenseUpload
+			}
 		}
 		storedKey, filename, mediaType, fileSize, sha256Sum = &objectKey, &name, &input.MediaType, &size, &sum
-		uploaded = true
-		if err := a.objects.Put(ctx, objectKey, bytes.NewReader(input.Contents), size, input.MediaType); err != nil {
-			return Expense{}, errExpenseUpload
-		}
 	}
 	if err := a.store.InsertExpense(ctx, ExpenseInsert{
 		ID: id.String(), Title: title, CategoryID: input.CategoryID,
@@ -217,18 +256,19 @@ func (a *ExpenseCreationApplication) Create(ctx context.Context, input CreateExp
 		Extras: input.Extras, Lines: input.Lines,
 		CreationKey: creationKey, CreationHash: creationHash,
 	}); err != nil {
-		if errors.Is(err, planlimits.ErrLimitReached) || errors.Is(err, ErrPeriodClosed) {
-			return Expense{}, err
-		}
-		if errors.Is(err, errExpenseCreationKeyTaken) {
-			// A concurrent create with this key committed first. The deferred cleanup
-			// deletes this request's object; its key is unique to this request, so
-			// the winner's object is not touched.
+		if errors.Is(err, errExpenseCreationKeyTaken) || stableUpload {
+			// A concurrent request can retain the shared object before this insert.
+			// Return its committed expense before applying admission errors again.
 			storedID, storedHash, found, lookupErr := a.store.ExpenseByCreationKey(ctx, key)
-			if lookupErr != nil || !found {
+			if lookupErr == nil && found {
+				return a.replayCreate(ctx, storedID, storedHash, requestHash)
+			}
+			if lookupErr != nil {
 				return Expense{}, errExpenseMetadata
 			}
-			return a.replayCreate(ctx, storedID, storedHash, requestHash)
+		}
+		if errors.Is(err, planlimits.ErrLimitReached) || errors.Is(err, ErrPeriodClosed) {
+			return Expense{}, err
 		}
 		return Expense{}, errExpenseMetadata
 	}
@@ -279,9 +319,13 @@ func createRequestHash(input CreateExpenseInput, hasFile bool, title, notes *str
 		Extras: extras, Lines: lines,
 	}
 	if hasFile {
-		fields.FileDigest = fileDigest(input.Contents)
-		fields.OriginalFilename = cleanFilename(input.OriginalFilename)
-		fields.MediaType = input.MediaType
+		contents, filename, mediaType := input.Contents, input.OriginalFilename, input.MediaType
+		if input.RawContents != nil {
+			contents, filename, mediaType = input.RawContents, input.RawFilename, input.RawMediaType
+		}
+		fields.FileDigest = fileDigest(contents)
+		fields.OriginalFilename = cleanFilename(filename)
+		fields.MediaType = mediaType
 	}
 	if payment != nil {
 		fields.HasPayment = true

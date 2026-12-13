@@ -8,7 +8,9 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/modules/storageobjects"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
+	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 )
 
 const (
@@ -121,7 +123,7 @@ func (h Handler) putAsset(kind AssetKind) fiber.Handler {
 			if errors.As(err, &assetErr) {
 				return middleware.RespondError(c, assetErr.Status, assetErr.Code, assetErr.Message)
 			}
-			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to save branding image")
+			return assetStoreError(c, err, "unable to save branding image")
 		}
 		return c.JSON(ResponseFor(record))
 	}
@@ -135,10 +137,22 @@ func (h Handler) deleteAsset(kind AssetKind) fiber.Handler {
 		actor := identity.Subject(c)
 		record, err := h.Store.DeleteAsset(c.Context(), kind, actor)
 		if err != nil {
-			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to reset branding image")
+			return assetStoreError(c, err, "unable to reset branding image")
 		}
 		return c.JSON(ResponseFor(record))
 	}
+}
+
+func assetStoreError(c fiber.Ctx, err error, message string) error {
+	var limit *planlimits.LimitError
+	if errors.As(err, &limit) {
+		return c.Status(fiber.StatusForbidden).JSON(limit.ResponseBody())
+	}
+	if errors.Is(err, storageobjects.ErrUninitialized) || errors.Is(err, storageobjects.ErrInProgress) ||
+		errors.Is(err, storageobjects.ErrQuarantined) {
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "branding storage is unavailable")
+	}
+	return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, message)
 }
 
 func (h Handler) asset(kind AssetKind) fiber.Handler {

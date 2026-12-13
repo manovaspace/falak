@@ -51,7 +51,8 @@ type PostgresStore struct {
 	identity Identity
 	// limits refuses an expense or a stored file the plan has no room for. nil
 	// admits every write; the production wiring always sets it (WithLimits).
-	limits planlimits.Limits
+	limits    planlimits.Limits
+	lifecycle ObjectLifecycle
 	// periods checks whether a fiscal period is closed (M8 #460 seam). nil
 	// treats every period as open.
 	periods PeriodChecker
@@ -953,7 +954,7 @@ func (s *PostgresStore) InsertExpense(ctx context.Context, input ExpenseInsert) 
 		return err
 	}
 	if input.ObjectKey != nil && input.OriginalFilename != nil && input.MediaType != nil && input.FileSize != nil {
-		if _, err := insertAttachmentTx(ctx, queries, orgID, AttachmentInsert{
+		if _, err := s.insertAttachmentTx(ctx, tx, queries, orgID, AttachmentInsert{
 			ID:               uuid.New(),
 			OwnerType:        AttachmentOwnerEntry,
 			OwnerID:          expenseID,

@@ -37,6 +37,7 @@ export function useCreateEntry() {
     ) => opsApi.createEntry(body).then(entryToUi),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: expenseKeys.all });
+      void client.invalidateQueries({ queryKey: queryRoots.planStatus });
       void client.invalidateQueries({ queryKey: queryRoots.inventory });
     },
   });
@@ -50,6 +51,7 @@ export function useCreateTransfer() {
       opsApi.createTransfer(body).then(entryToUi),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: expenseKeys.all });
+      void client.invalidateQueries({ queryKey: queryRoots.planStatus });
       void client.invalidateQueries({ queryKey: queryRoots.moneyAccounts });
     },
   });

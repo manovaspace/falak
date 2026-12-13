@@ -26,6 +26,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/reports"
 	"github.com/manovaspace/falak/apps/api/internal/modules/sales"
 	"github.com/manovaspace/falak/apps/api/internal/modules/staff"
+	"github.com/manovaspace/falak/apps/api/internal/modules/storageobjects"
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
 	"github.com/manovaspace/falak/apps/api/internal/modules/tenantentry"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
@@ -59,6 +60,10 @@ type RouteDependencies struct {
 	// (manovaspace/falak#624). nil answers module_not_enabled.
 	AssetPort   expenses.AssetPort
 	ObjectStore storage.ObjectStore
+	// ObjectLifecycle owns reservations and cleanup for every object writer.
+	ObjectLifecycle *storageobjects.Service
+	// ItemLogoStore builds the item-logo store with its owner lookup adapter.
+	ItemLogoStore func(itemlogos.OwnerLookup) itemlogos.Store
 	// Branding is tenant display name, palette and images. nil is kept for the
 	// route-table check; its handlers answer 503 if a request reaches them.
 	Branding *branding.Store
@@ -427,7 +432,7 @@ func RegisterExpenses(app *fiber.App, dependencies RouteDependencies) {
 	if dependencies.DiscrepancyStore != nil {
 		openDiscrepancies = discrepancyOpenCounter{store: dependencies.DiscrepancyStore}
 	}
-	expenses.Handler{
+	handler := expenses.Handler{
 		Store: dependencies.ExpenseStore, Storage: dependencies.ObjectStore,
 		Items:     itemPort{store: dependencies.InventoryStore},
 		Receive:   dependencies.ReceivePort,
@@ -436,7 +441,11 @@ func RegisterExpenses(app *fiber.App, dependencies RouteDependencies) {
 		Parties:   partyReader,
 		Describer: dependencies.Describer,
 		MaxUpload: dependencies.ExpenseMax, Auth: auth,
-	}.RegisterRoutes(v1)
+	}
+	if dependencies.ObjectLifecycle != nil {
+		handler.ObjectLifecycle = dependencies.ObjectLifecycle
+	}
+	handler.RegisterRoutes(v1)
 	// Fiscal periods share the finance prefix, so they inherit its authentication
 	// and module middleware (ADR-088).
 	ledgerperiods.Handler{
@@ -563,10 +572,12 @@ func (p partyPort) PartyPaymentDetailBelongsToParty(ctx context.Context, partyID
 // inventory until a separate need appears.
 func RegisterItemLogos(app *fiber.App, dependencies RouteDependencies) {
 	v1 := app.Group("/api/v1")
-	itemlogos.Handler{Store: itemlogos.Store{
-		Objects: dependencies.ObjectStore,
-		Owners:  itemLogoOwners{store: dependencies.InventoryStore},
-	}}.RegisterRoutes(v1)
+	owners := itemLogoOwners{store: dependencies.InventoryStore}
+	store := itemlogos.Store{Objects: dependencies.ObjectStore, Owners: owners}
+	if dependencies.ItemLogoStore != nil {
+		store = dependencies.ItemLogoStore(owners)
+	}
+	itemlogos.Handler{Store: store}.RegisterRoutes(v1)
 }
 
 // RegisterBranding mounts the tenant branding metadata and image routes. Every

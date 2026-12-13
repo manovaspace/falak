@@ -1029,6 +1029,9 @@ export type EntryCreateMultipartInput = {
     file?: Blob | File;
     kind?: 'receipt' | 'other';
     caption?: string;
+    /**
+     * Optional checksum of incoming file bytes before server image normalization.
+     */
     sha256?: string;
 };
 
@@ -1667,6 +1670,9 @@ export type ExpenseDraftMultipartInput = {
     file?: Blob | File;
 };
 
+/**
+ * Stored attachment metadata. New JPEG and PNG uploads are normalized on the server. Filename, media type, size, and checksum describe stored bytes. PDF bytes remain unchanged.
+ */
 export type Attachment = {
     id: string;
     owner_type: 'entry';
@@ -1677,6 +1683,9 @@ export type Attachment = {
     original_filename: string;
     media_type: string;
     size_bytes: number;
+    /**
+     * Checksum of stored bytes after server image normalization. Legacy files can omit this checksum.
+     */
     sha256: string | null;
     position: number;
     created_at: string;
@@ -1699,9 +1708,15 @@ export type AttachmentMultipartInput = {
     caption?: string;
     kind?: 'receipt' | 'other';
     position?: number;
+    /**
+     * Optional checksum of incoming file bytes before server image normalization.
+     */
     sha256?: string;
 };
 
+/**
+ * Stored cheque attachment metadata. New JPEG and PNG uploads follow the same server normalization policy as entry attachments.
+ */
 export type ChequeAttachment = {
     id: string;
     owner_type: 'cheque';
@@ -1712,6 +1727,9 @@ export type ChequeAttachment = {
     original_filename: string;
     media_type: string;
     size_bytes: number;
+    /**
+     * Checksum of stored bytes after server image normalization. Legacy files can omit this checksum.
+     */
     sha256: string | null;
     position: number;
     created_at: string;
@@ -1729,6 +1747,9 @@ export type ChequeAttachmentMultipartInput = {
     caption?: string;
     kind?: 'receipt' | 'other' | 'non_payment_certificate' | 'front_photo' | 'back_photo' | 'sayad_screenshot';
     position?: number;
+    /**
+     * Optional checksum of incoming file bytes before server image normalization.
+     */
     sha256?: string;
 };
 
@@ -2925,7 +2946,7 @@ export type PlanMeter = {
      */
     limit: number | null;
     /**
-     * The usage of the meter now; it can exceed a limit lowered after the usage was recorded
+     * Current usage can exceed a lowered limit. Storage counts retained organization object bytes, including pending deletions. Upload reservations also consume admission capacity.
      */
     used: number;
 };

@@ -23,7 +23,9 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/parties"
+	"github.com/manovaspace/falak/apps/api/internal/modules/storageobjects"
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
+	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
@@ -75,6 +77,11 @@ type entryPageWithAttJSON struct {
 }
 
 func newAttachmentTestEnv(t *testing.T, storageLimit *int64) *attachmentTestEnv {
+	t.Helper()
+	return newAttachmentTestEnvWithLifecycle(t, storageLimit, false)
+}
+
+func newAttachmentTestEnvWithLifecycle(t *testing.T, storageLimit *int64, managed bool) *attachmentTestEnv {
 	t.Helper()
 	db := testutil.OpenPostgres(t)
 	if err := migrations.Up(db); err != nil {
@@ -154,14 +161,38 @@ func newAttachmentTestEnv(t *testing.T, storageLimit *int64) *attachmentTestEnv 
 		store = store.WithLimits(entStore)
 	}
 	objects := &memoryObjectStore{objects: make(map[string][]byte)}
+	var lifecycle *storageobjects.Service
+	if managed {
+		lifecycle = storageobjects.New(db, objects, nil)
+		if entStore != nil {
+			lifecycle = storageobjects.New(db, objects, entStore)
+		}
+		tx, err := database.BeginTx(orgCtx, db, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := lifecycle.InitializeTx(orgCtx, tx, 1); err != nil {
+			_ = tx.Rollback()
+			t.Fatal(err)
+		}
+		if err := tx.Commit(); err != nil {
+			t.Fatal(err)
+		}
+		store.WithObjectLifecycle(lifecycle)
+	}
+	var lifecyclePort ObjectLifecycle
+	if lifecycle != nil {
+		lifecyclePort = lifecycle
+	}
 	app := newTestApp()
 	Handler{
-		Store:     store,
-		Storage:   objects,
-		Sites:     testStructureSiteReader{store: siteStore},
-		Parties:   testPartyPort{store: partyStore},
-		MaxUpload: 10 << 20,
-		Auth:      authenticator,
+		Store:           store,
+		Storage:         objects,
+		ObjectLifecycle: lifecyclePort,
+		Sites:           testStructureSiteReader{store: siteStore},
+		Parties:         testPartyPort{store: partyStore},
+		MaxUpload:       10 << 20,
+		Auth:            authenticator,
 	}.RegisterRoutes(app.Group("/api/v1"))
 
 	sign := func(subject string) string {
@@ -849,9 +880,9 @@ func TestChequeAttachmentKindsIntegration(t *testing.T) {
 		caption  string
 		data     []byte
 	}{
-		{AttachmentKindFrontPhoto, "front.png", "تصویر روی چک", []byte("\x89PNG\r\n\x1a\nfront-photo")},
-		{AttachmentKindBackPhoto, "back.jpg", "تصویر پشت چک", []byte("\xff\xd8\xff\xe0\x00\x10JFIFback-photo")},
-		{AttachmentKindSayadScreenshot, "sayad.png", "اسکرین‌شات صیاد", []byte("\x89PNG\r\n\x1a\nsayad-screenshot")},
+		{AttachmentKindFrontPhoto, "front.png", "تصویر روی چک", receiptPNG(t)},
+		{AttachmentKindBackPhoto, "back.jpg", "تصویر پشت چک", receiptPNG(t)},
+		{AttachmentKindSayadScreenshot, "sayad.png", "اسکرین‌شات صیاد", receiptPNG(t)},
 	}
 
 	uploaded := make([]attJSON, 0, len(specs))
@@ -876,8 +907,12 @@ func TestChequeAttachmentKindsIntegration(t *testing.T) {
 		dlRes := env.req(t, "admin", http.MethodGet, "/api/v1/cheques/"+ch.ID+"/attachments/"+att.ID+"/file", "", "")
 		gotBytes, _ := io.ReadAll(dlRes.Body)
 		_ = dlRes.Body.Close()
-		if dlRes.StatusCode != http.StatusOK || !bytes.Equal(gotBytes, spec.data) {
-			t.Fatalf("download kind=%s status=%d bytesMatch=%t", spec.kind, dlRes.StatusCode, bytes.Equal(gotBytes, spec.data))
+		normalized, err := normalizeFile(context.Background(), spec.filename, spec.data, defaultMaxUpload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if dlRes.StatusCode != http.StatusOK || !bytes.Equal(gotBytes, normalized.Contents) {
+			t.Fatalf("download kind=%s status=%d bytesMatch=%t", spec.kind, dlRes.StatusCode, bytes.Equal(gotBytes, normalized.Contents))
 		}
 	}
 

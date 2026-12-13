@@ -626,6 +626,13 @@ func (h Handler) uploadDraftFile(ctx context.Context, filename, mediaType string
 		return "", "", "", 0, apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, errExpenseStorageUnavailable.Error())
 	}
 	size = int64(len(contents))
+	if h.ObjectLifecycle != nil {
+		ticket, out, uploadErr := uploadManaged(ctx, h.ObjectLifecycle, filename, contents, h.MaxUpload)
+		if uploadErr != nil {
+			return "", "", "", 0, uploadErr
+		}
+		return ticket.ObjectKey, out.Filename, out.MediaType, ticket.Upload.SizeBytes, nil
+	}
 	if err := h.Store.AdmitStorage(ctx, size); err != nil {
 		return "", "", "", 0, err
 	}
@@ -642,6 +649,10 @@ func (h Handler) uploadDraftFile(ctx context.Context, filename, mediaType string
 }
 
 func draftStoreError(c fiber.Ctx, err error, fallback string) error {
+	var failure *apierr.Failure
+	if errors.As(err, &failure) {
+		return err
+	}
 	var limit *planlimits.LimitError
 	if errors.As(err, &limit) {
 		return c.Status(fiber.StatusForbidden).JSON(limit.ResponseBody())
@@ -655,6 +666,17 @@ func (h Handler) deleteObjectBestEffort(ctx context.Context, key *string) {
 	}
 	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
+	if h.ObjectLifecycle != nil {
+		if _, stable := ctx.Value(financeUploadIdentityKey{}).(financeUploadIdentity); stable {
+			return
+		}
+		if state, ok := ctx.Value(financeUploadStateKey{}).(*financeUploadState); ok {
+			if ticket, found := state.tickets[*key]; found {
+				_ = h.ObjectLifecycle.Abandon(cleanupCtx, ticket)
+			}
+		}
+		return
+	}
 	_ = h.Storage.Delete(cleanupCtx, *key)
 }
 
@@ -699,7 +721,7 @@ func (h Handler) createDraft(c fiber.Ctx) error {
 		if uploadErr != nil {
 			return draftStoreError(c, uploadErr, "unable to check storage limit")
 		}
-		sum := sha256Hex(patch.contents)
+		sum := storedFinanceChecksum(c.Context(), key, patch.contents)
 		storedKey, filename, mediaType, fileSize, sha256Sum = &key, &name, &mType, &size, &sum
 	}
 	persisted := false
@@ -993,7 +1015,7 @@ func (h Handler) updateDraft(c fiber.Ctx) error {
 		if uploadErr != nil {
 			return draftStoreError(c, uploadErr, "unable to check storage limit")
 		}
-		sum := sha256Hex(patch.contents)
+		sum := storedFinanceChecksum(c.Context(), key, patch.contents)
 		newKey = &key
 		update.SetFile = true
 		update.ObjectKey = newKey
@@ -1328,7 +1350,7 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 		if uploadErr != nil {
 			return draftStoreError(c, uploadErr, "unable to check storage limit")
 		}
-		sum := sha256Hex(patch.contents)
+		sum := storedFinanceChecksum(c.Context(), key, patch.contents)
 		newKey, filename, mediaType, fileSize, sha256Sum = &key, &name, &mType, &size, &sum
 		setFile = true
 	} else if patch.removeFile {

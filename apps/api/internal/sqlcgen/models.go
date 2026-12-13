@@ -316,3 +316,33 @@ type SalesTipPayoutLine struct {
 	Position         int32
 	CreatedAt        time.Time
 }
+
+type StorageobjectsObject struct {
+	ID                uuid.UUID
+	OrgID             uuid.UUID
+	ObjectKey         string
+	OperationID       string
+	InputFingerprint  string
+	SourceModule      string
+	ResourceType      string
+	ResourceID        string
+	Filename          string
+	MediaType         string
+	SizeBytes         int64
+	Sha256            string
+	NormalizerVersion string
+	State             string
+	Retained          bool
+	AttemptToken      uuid.UUID
+	DeleteClaim       uuid.NullUUID
+	DeleteAfter       time.Time
+	DeleteAttempts    int32
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+type StorageobjectsOrgAccount struct {
+	OrgID           uuid.UUID
+	BackfillVersion int32
+	BackfilledAt    sql.NullTime
+}

@@ -8240,7 +8240,7 @@ components:
         file: { type: string, format: binary }
         kind: { type: string, enum: [receipt, other], default: receipt }
         caption: { type: string, maxLength: 500 }
-        sha256: { type: string, pattern: "^[0-9a-fA-F]{64}$" }
+        sha256: { type: string, pattern: "^[0-9a-fA-F]{64}$", description: Optional checksum of incoming file bytes before server image normalization. }
     EntryUpdate:
       type: object
       required: [expected_version]
@@ -8790,6 +8790,7 @@ components:
         remove_file: { type: boolean }
         file: { type: string, format: binary }
     Attachment:
+      description: Stored attachment metadata. New JPEG and PNG uploads are normalized on the server. Filename, media type, size, and checksum describe stored bytes. PDF bytes remain unchanged.
       type: object
       required: [id, owner_type, owner_id, kind, caption, original_filename, media_type, size_bytes, sha256, position, created_at, created_by_subject]
       properties:
@@ -8802,7 +8803,7 @@ components:
         original_filename: { type: string }
         media_type: { type: string }
         size_bytes: { type: integer, format: int64, minimum: 1 }
-        sha256: { type: [string, "null"], pattern: "^[0-9a-f]{64}$" }
+        sha256: { type: [string, "null"], pattern: "^[0-9a-f]{64}$", description: Checksum of stored bytes after server image normalization. Legacy files can omit this checksum. }
         position: { type: integer }
         created_at: { type: string, format: date-time }
         created_by_subject: { type: string }
@@ -8825,8 +8826,9 @@ components:
         caption: { type: string, maxLength: 500 }
         kind: { type: string, enum: [receipt, other], default: receipt }
         position: { type: integer, default: 0 }
-        sha256: { type: string, pattern: "^[0-9a-fA-F]{64}$" }
+        sha256: { type: string, pattern: "^[0-9a-fA-F]{64}$", description: Optional checksum of incoming file bytes before server image normalization. }
     ChequeAttachment:
+      description: Stored cheque attachment metadata. New JPEG and PNG uploads follow the same server normalization policy as entry attachments.
       type: object
       required: [id, owner_type, owner_id, kind, caption, original_filename, media_type, size_bytes, sha256, position, created_at, created_by_subject]
       properties:
@@ -8839,7 +8841,7 @@ components:
         original_filename: { type: string }
         media_type: { type: string }
         size_bytes: { type: integer, format: int64, minimum: 1 }
-        sha256: { type: [string, "null"], pattern: "^[0-9a-f]{64}$" }
+        sha256: { type: [string, "null"], pattern: "^[0-9a-f]{64}$", description: Checksum of stored bytes after server image normalization. Legacy files can omit this checksum. }
         position: { type: integer }
         created_at: { type: string, format: date-time }
         created_by_subject: { type: string }
@@ -8857,7 +8859,7 @@ components:
         caption: { type: string, maxLength: 500 }
         kind: { type: string, enum: [receipt, other, non_payment_certificate, front_photo, back_photo, sayad_screenshot], default: non_payment_certificate }
         position: { type: integer, default: 0 }
-        sha256: { type: string, pattern: "^[0-9a-fA-F]{64}$" }
+        sha256: { type: string, pattern: "^[0-9a-fA-F]{64}$", description: Optional checksum of incoming file bytes before server image normalization. }
     ExpenseDraftPostInput:
       allOf:
         - $ref: "#/components/schemas/ExpenseDraftInput"
@@ -9964,7 +9966,7 @@ components:
       properties:
         meter: { type: string, enum: [seats, active_items, expenses_per_month, storage_bytes] }
         limit: { type: [integer, "null"], minimum: 0, description: The plan's cap on the meter; null when the plan leaves it unlimited }
-        used: { type: integer, minimum: 0, description: The usage of the meter now; it can exceed a limit lowered after the usage was recorded }
+        used: { type: integer, minimum: 0, description: "Current usage can exceed a lowered limit. Storage counts retained organization object bytes, including pending deletions. Upload reservations also consume admission capacity." }
     PlanStatus:
       type: object
       required: [plan, meters]

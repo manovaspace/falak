@@ -18,6 +18,8 @@ sql:
       - "internal/modules/assets/queries"
       - "internal/modules/imports/queries"
       - "internal/modules/ledger/queries"
+      - "internal/modules/storageobjects/queries"
+      - "internal/modules/itemlogos/queries"
     gen:
       go:
         package: "sqlcgen"

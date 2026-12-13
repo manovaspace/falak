@@ -4,6 +4,7 @@
 # Output layout (streamed to the deploy gate as `tar -C dist -cz .`):
 #   dist/api/falak-api        all-in-one API binary
 #   dist/api/falak-migrate    static Go migration binary
+#   dist/api/falak-storage-reconcile  storage inventory and baseline command
 #   dist/api/falak-identity   split identity service
 #   dist/api/falak-expenses   split expenses service
 #   dist/api/falak-inventory  split inventory service
@@ -82,6 +83,7 @@ build_console() {
 
 start_job "falak-api" build_go "$dist/api/falak-api" ./cmd/server
 start_job "falak-migrate" build_go "$dist/api/falak-migrate" ./cmd/migrate
+start_job "falak-storage-reconcile" build_go "$dist/api/falak-storage-reconcile" ./cmd/storage-reconcile
 start_job "falak-identity" build_go "$dist/api/falak-identity" ./cmd/identity
 start_job "falak-expenses" build_go "$dist/api/falak-expenses" ./cmd/expenses
 start_job "falak-inventory" build_go "$dist/api/falak-inventory" ./cmd/inventory

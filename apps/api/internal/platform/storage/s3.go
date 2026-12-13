@@ -2,15 +2,20 @@ package storage
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+	"github.com/aws/smithy-go"
 )
 
 // S3Config contains the credentials and bucket endpoint for one environment.
@@ -55,7 +60,11 @@ func (s *S3Store) Put(ctx context.Context, key string, body io.Reader, size int6
 		Bucket: aws.String(s.bucket), Key: aws.String(key), Body: body,
 		ContentLength: aws.Int64(size), ContentType: aws.String(contentType),
 	}
-	if _, err := s.client.PutObject(ctx, input); err != nil {
+	// A retry can leave an earlier PUT active after this call returns success.
+	// The lifecycle must quarantine an uncertain write instead of repeating it.
+	if _, err := s.client.PutObject(ctx, input, func(options *s3.Options) {
+		options.RetryMaxAttempts = 1
+	}); err != nil {
 		return fmt.Errorf("put object: %w", err)
 	}
 	return nil
@@ -80,6 +89,94 @@ func (s *S3Store) Delete(ctx context.Context, key string) error {
 		return fmt.Errorf("delete object: %w", err)
 	}
 	return nil
+}
+
+var (
+	_ Inspector = (*S3Store)(nil)
+	_ Lister    = (*S3Store)(nil)
+)
+
+// Head reads an object's metadata without downloading its payload.
+func (s *S3Store) Head(ctx context.Context, key string) (ObjectInfo, error) {
+	output, err := s.client.HeadObject(ctx, &s3.HeadObjectInput{
+		Bucket: aws.String(s.bucket), Key: aws.String(key),
+		ChecksumMode: types.ChecksumModeEnabled,
+	})
+	if err != nil {
+		var missing *types.NotFound
+		var missingKey *types.NoSuchKey
+		var apiError smithy.APIError
+		if errors.As(err, &missing) || errors.As(err, &missingKey) ||
+			errors.As(err, &apiError) && (apiError.ErrorCode() == "NotFound" || apiError.ErrorCode() == "NoSuchKey") {
+			// HEAD can return the same generic 404 for a missing bucket and key.
+			// Report object absence only after checking that the bucket is reachable.
+			if bucketErr := s.Ping(ctx); bucketErr != nil {
+				return ObjectInfo{}, fmt.Errorf("head object: %w", bucketErr)
+			}
+			return ObjectInfo{}, ErrNotFound
+		}
+		return ObjectInfo{}, fmt.Errorf("head object: %w", err)
+	}
+	if output.ContentLength == nil || *output.ContentLength < 0 {
+		return ObjectInfo{}, errors.New("head object: provider returned an invalid content length")
+	}
+	info := ObjectInfo{
+		Key: key, SizeBytes: *output.ContentLength, MediaType: aws.ToString(output.ContentType),
+		LastModified: aws.ToTime(output.LastModified),
+	}
+	// A composite checksum describes multipart aggregation, not the payload.
+	// Without an explicit full-object marker, the checksum remains unknown.
+	if output.ChecksumType == types.ChecksumTypeFullObject {
+		digest, decodeErr := base64.StdEncoding.DecodeString(aws.ToString(output.ChecksumSHA256))
+		if decodeErr == nil && len(digest) == sha256.Size {
+			info.SHA256 = hex.EncodeToString(digest)
+		}
+	}
+	return info, nil
+}
+
+// List reads one object page. A missing bucket remains a provider error.
+func (s *S3Store) List(ctx context.Context, prefix, cursor string, limit int32) (ObjectPage, error) {
+	if limit < 1 || limit > 1000 {
+		return ObjectPage{}, errors.New("list objects: limit must be between 1 and 1000")
+	}
+	input := &s3.ListObjectsV2Input{
+		Bucket: aws.String(s.bucket), Prefix: aws.String(prefix), MaxKeys: aws.Int32(limit),
+		EncodingType: types.EncodingTypeUrl,
+	}
+	if cursor != "" {
+		input.ContinuationToken = aws.String(cursor)
+	}
+	output, err := s.client.ListObjectsV2(ctx, input)
+	if err != nil {
+		return ObjectPage{}, fmt.Errorf("list objects: %w", err)
+	}
+	if len(output.Contents) > int(limit) {
+		return ObjectPage{}, errors.New("list objects: provider exceeded the page limit")
+	}
+	page := ObjectPage{Objects: make([]ObjectInfo, 0, len(output.Contents))}
+	for _, object := range output.Contents {
+		if object.Key == nil || object.Size == nil || *object.Size < 0 {
+			return ObjectPage{}, errors.New("list objects: provider returned invalid object metadata")
+		}
+		key := *object.Key
+		if output.EncodingType == types.EncodingTypeUrl {
+			key, err = url.PathUnescape(key)
+			if err != nil {
+				return ObjectPage{}, fmt.Errorf("list objects: decode object key: %w", err)
+			}
+		}
+		page.Objects = append(page.Objects, ObjectInfo{
+			Key: key, SizeBytes: *object.Size, LastModified: aws.ToTime(object.LastModified),
+		})
+	}
+	if aws.ToBool(output.IsTruncated) {
+		page.NextCursor = aws.ToString(output.NextContinuationToken)
+		if page.NextCursor == "" || page.NextCursor == cursor {
+			return ObjectPage{}, errors.New("list objects: provider returned an invalid continuation token")
+		}
+	}
+	return page, nil
 }
 
 // Ping verifies that this environment's bucket is reachable.

@@ -405,7 +405,7 @@ func TestEntryAllowedActionsPerRoleAndState(t *testing.T) {
 					var buf bytes.Buffer
 					mw := multipart.NewWriter(&buf)
 					fw, _ := mw.CreateFormFile("file", "receipt.png")
-					_, _ = fw.Write([]byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\x0f\x00\x00\x01\x01\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82"))
+					_, _ = fw.Write(receiptPNG(t))
 					_ = mw.Close()
 					res := env.req(t, tc.role, http.MethodPost, "/api/v1/entries/"+entryID+"/attachments", buf.String(), mw.FormDataContentType())
 					_ = res.Body.Close()
@@ -680,7 +680,7 @@ func TestDraftAllowedActionsPerRole(t *testing.T) {
 			var attBuf bytes.Buffer
 			mw := multipart.NewWriter(&attBuf)
 			fw, _ := mw.CreateFormFile("file", "draft.png")
-			_, _ = fw.Write([]byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\x0f\x00\x00\x01\x01\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82"))
+			_, _ = fw.Write(receiptPNG(t))
 			_ = mw.Close()
 			attRes := env.req(t, tc.role, http.MethodPost, "/api/v1/expenses/drafts/"+draftID+"/attachments", attBuf.String(), mw.FormDataContentType())
 			_ = attRes.Body.Close()

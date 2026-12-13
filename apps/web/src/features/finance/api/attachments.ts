@@ -11,6 +11,7 @@ import type {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { opsApi } from "../../../shared/api";
+import { queryRoots } from "../../../shared/query-keys";
 import type { WizardDraftTransport } from "../expenses/wizard-draft-coordinator";
 import { expenseToUi } from "../model/mappers";
 import type { WizardDraftState } from "../model/wizard-draft-state";
@@ -84,6 +85,7 @@ export function useDraftAttachmentActions() {
     }) => opsApi.addExpenseDraftAttachment(draftId, body),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: expenseKeys.drafts });
+      void client.invalidateQueries({ queryKey: queryRoots.planStatus });
     },
   });
   const update = useMutation({
@@ -98,6 +100,7 @@ export function useDraftAttachmentActions() {
     }) => opsApi.updateExpenseDraftAttachment(draftId, attachmentId, body),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: expenseKeys.drafts });
+      void client.invalidateQueries({ queryKey: queryRoots.planStatus });
     },
   });
   const remove = useMutation({
@@ -110,6 +113,7 @@ export function useDraftAttachmentActions() {
     }) => opsApi.deleteExpenseDraftAttachment(draftId, attachmentId),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: expenseKeys.drafts });
+      void client.invalidateQueries({ queryKey: queryRoots.planStatus });
     },
   });
   return {
@@ -293,6 +297,7 @@ export function useExpenseDraftActions() {
       opsApi.createExpenseDraft(body),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: expenseKeys.drafts });
+      void client.invalidateQueries({ queryKey: queryRoots.planStatus });
     },
   });
   const updateDraft = useMutation({
@@ -305,6 +310,7 @@ export function useExpenseDraftActions() {
     }) => opsApi.updateExpenseDraft(id, body),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: expenseKeys.drafts });
+      void client.invalidateQueries({ queryKey: queryRoots.planStatus });
     },
   });
   const postDraft = useMutation({
@@ -316,6 +322,7 @@ export function useExpenseDraftActions() {
     mutationFn: (id: string) => opsApi.deleteExpenseDraft(id),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: expenseKeys.drafts });
+      void client.invalidateQueries({ queryKey: queryRoots.planStatus });
     },
   });
   return {
