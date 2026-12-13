@@ -277,6 +277,18 @@ func TestFrytoFixtureBuilderIsDeterministic(t *testing.T) {
 	if !reflect.DeepEqual(first, second) {
 		t.Fatalf("BuildFrytoFixture is not deterministic across two calls")
 	}
+
+	altDate := time.Date(2026, 12, 13, 14, 0, 0, 0, demoTehranLocation)
+	shifted := BuildFrytoFixtureAt(sites, altDate)
+	if shifted.ReferenceDate.Format("2006-01-02") != "2026-12-13" {
+		t.Fatalf("BuildFrytoFixtureAt ReferenceDate = %s, want 2026-12-13", shifted.ReferenceDate.Format("2006-01-02"))
+	}
+	if len(shifted.Entries) != len(first.Entries) {
+		t.Fatalf("BuildFrytoFixtureAt entries = %d, want %d", len(shifted.Entries), len(first.Entries))
+	}
+	if !shifted.Entries[0].OccurredAt.After(first.Entries[0].OccurredAt) {
+		t.Fatalf("BuildFrytoFixtureAt did not shift entry timestamps forward")
+	}
 	if len(first.Entries) < 25 {
 		t.Fatalf("fixture entries = %d, want at least 25 across ~1 month", len(first.Entries))
 	}

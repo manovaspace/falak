@@ -41,6 +41,9 @@ func TestDemoCatalogIsConsistent(t *testing.T) {
 		if item.nameFA == "" {
 			t.Errorf("%s: names are required in both languages", item.sku)
 		}
+		if en := item.englishName(); en == "" || en == item.nameFA {
+			t.Errorf("%s: missing distinct English name", item.sku)
+		}
 		if item.min < 0 || item.min > item.warn || item.warn > item.target {
 			t.Errorf("%s: thresholds must satisfy 0 <= min <= warn <= target, got %v/%v/%v", item.sku, item.min, item.warn, item.target)
 		}
