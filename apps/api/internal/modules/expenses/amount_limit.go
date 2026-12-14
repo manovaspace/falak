@@ -1,6 +1,7 @@
 package expenses
 
 import (
+	"context"
 	"errors"
 	"math/big"
 	"strings"
@@ -33,7 +34,7 @@ func respondAmountLimit(c fiber.Ctx, err error) error {
 			"reason":            "amount_limit_exceeded",
 			"limit_minor_units": limitOut,
 		}
-		if fixableBy := identity.FixableByRoles(c, exceeded.Permission); len(fixableBy) > 0 {
+		if fixableBy := identity.ContextFixableByRoles(c.Context(), exceeded.Permission); len(fixableBy) > 0 {
 			extra["fixable_by"] = fixableBy
 		}
 		return middleware.RespondError(c, fiber.StatusForbidden, apierr.AmountLimitExceeded, exceeded.Error(), extra)
@@ -79,24 +80,24 @@ func collectSiteScopes(siteID *uuid.UUID, allocs []EntryAllocation, lines []Expe
 	return scopes
 }
 
-func requireAmountLimit(c fiber.Ctx, siteID *string, perm authorization.Permission, minorUnits string) error {
-	return requireAmountLimitScopes(c, siteScopesForID(siteID), perm, minorUnits)
+func requireAmountLimit(ctx context.Context, siteID *string, perm authorization.Permission, minorUnits string) error {
+	return requireAmountLimitScopes(ctx, siteScopesForID(siteID), perm, minorUnits)
 }
 
-func requireAmountLimitScopes(c fiber.Ctx, scopes []authorization.Scope, perm authorization.Permission, minorUnits string) error {
-	if identity.CheckerFromCtx(c) == nil {
-		return nil
+func requireAmountLimitScopes(ctx context.Context, scopes []authorization.Scope, perm authorization.Permission, minorUnits string) error {
+	if !identity.HasAuthorization(ctx) {
+		return identity.ContextForbiddenError(ctx, perm, scopes...)
 	}
 	amountBig, ok := new(big.Int).SetString(strings.TrimSpace(minorUnits), 10)
 	if !ok {
 		return nil
 	}
-	allowed, unlimited, limit, err := identity.MaxAmountLimitOn(c, perm, scopes...)
+	allowed, unlimited, limit, err := identity.ContextMaxAmountLimit(ctx, perm, scopes...)
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to verify amount limit")
 	}
 	if !allowed {
-		return identity.ForbiddenError(c, perm, scopes...)
+		return identity.ContextForbiddenError(ctx, perm, scopes...)
 	}
 	if unlimited || limit == nil {
 		return nil
@@ -107,23 +108,23 @@ func requireAmountLimitScopes(c fiber.Ctx, scopes []authorization.Scope, perm au
 	return nil
 }
 
-func requireEntryWriteAmountLimit(c fiber.Ctx, siteID *string, ownerSubject string, isCreate bool, minorUnits string) error {
-	return requireEntryWriteAmountLimitScopes(c, siteScopesForID(siteID), ownerSubject, isCreate, minorUnits)
+func requireEntryWriteAmountLimit(ctx context.Context, siteID *string, ownerSubject string, isCreate bool, minorUnits string) error {
+	return requireEntryWriteAmountLimitScopes(ctx, siteScopesForID(siteID), ownerSubject, isCreate, minorUnits)
 }
 
-func requireEntryWriteAmountLimitScopes(c fiber.Ctx, scopes []authorization.Scope, ownerSubject string, isCreate bool, minorUnits string) error {
-	return requireAmountLimitScopes(c, scopes, entryWriteLimitPerm(c, ownerSubject, isCreate), minorUnits)
+func requireEntryWriteAmountLimitScopes(ctx context.Context, scopes []authorization.Scope, ownerSubject string, isCreate bool, minorUnits string) error {
+	return requireAmountLimitScopes(ctx, scopes, entryWriteLimitPerm(ctx, ownerSubject, isCreate), minorUnits)
 }
 
-func requireImmediatePaymentAmountLimit(c fiber.Ctx, siteID *string, minorUnits string) error {
-	if identity.CheckerFromCtx(c) == nil {
+func requireImmediatePaymentAmountLimit(ctx context.Context, siteID *string, minorUnits string) error {
+	if !identity.HasAuthorization(ctx) {
 		return nil
 	}
 	amountBig, ok := new(big.Int).SetString(strings.TrimSpace(minorUnits), 10)
 	if !ok {
 		return nil
 	}
-	allowed, unlimited, limit, err := identity.ContextMaxAmountLimit(c.Context(), identity.PermFinancePaymentsRecord, siteScopesForID(siteID)...)
+	allowed, unlimited, limit, err := identity.ContextMaxAmountLimit(ctx, identity.PermFinancePaymentsRecord, siteScopesForID(siteID)...)
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to verify amount limit")
 	}

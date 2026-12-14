@@ -182,7 +182,7 @@ func (h Handler) checkReceiveAllocations(c fiber.Ctx, entryType string, lines []
 			if verdict.Refusal != "" {
 				return apierr.New(fiber.StatusConflict, verdict.Refusal, "inventory refused the receive: "+string(verdict.Refusal))
 			}
-			if err := requireSiteAnyPermission(c, uuidText(verdict.SiteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+			if err := requireSiteAnyPermission(c.Context(), uuidText(verdict.SiteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 				return err
 			}
 		}
@@ -512,7 +512,7 @@ func (h Handler) correctReceiveAllocations(c fiber.Ctx) error {
 	// The same entry-level write rule as the entry update route: a caller with
 	// write on the entry's site, or write.own on an entry it uploaded. Anyone else
 	// gets the masked not-found answer before the body is read (finding 2).
-	if err := requireSiteEntryAccess(c, entry.SiteID, entry.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+	if err := requireSiteEntryAccess(c.Context(), entry.SiteID, entry.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 		return err
 	}
 	if entry.RecordStatus == "void" {
@@ -557,7 +557,7 @@ func (h Handler) correctReceiveAllocations(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load entry")
 	}
-	return c.JSON(maskEntryForCaller(c, h.populateEntryAllowedActions(c, updated)))
+	return c.JSON(maskEntryForCaller(c.Context(), h.populateEntryAllowedActions(c.Context(), updated)))
 }
 
 // rejectReceiveAllocationsOutsideCreate refuses receive allocations on any write

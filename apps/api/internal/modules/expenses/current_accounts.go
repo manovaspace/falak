@@ -388,7 +388,7 @@ func (h Handler) getCurrentAccount(c fiber.Ctx) error {
 		return err
 	}
 
-	scope, err := siteScopeFor(c, identity.PermFinanceEntriesRead)
+	scope, err := siteScopeFor(c.Context(), identity.PermFinanceEntriesRead)
 	if err != nil {
 		return err
 	}
@@ -425,7 +425,7 @@ func (h Handler) listCurrentAccounts(c fiber.Ctx) error {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "direction must be business_owes, party_owes, or settled")
 	}
 
-	scope, err := siteScopeFor(c, identity.PermFinanceEntriesRead)
+	scope, err := siteScopeFor(c.Context(), identity.PermFinanceEntriesRead)
 	if err != nil {
 		return err
 	}

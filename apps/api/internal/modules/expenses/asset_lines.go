@@ -222,7 +222,7 @@ func (h Handler) defaultRegisters(c fiber.Ctx, entryType string, entryCategory, 
 	if siteID == nil {
 		return false, nil
 	}
-	if err := requireSiteAnyPermission(c, uuidPtrText(siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+	if err := requireSiteAnyPermission(c.Context(), uuidPtrText(siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 		return false, nil
 	}
 	if h.Assets == nil {
@@ -258,7 +258,7 @@ func checkRegisterLine(c fiber.Ctx, line *ExpenseLine, entrySite *uuid.UUID) err
 	if siteID == nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidRequest, "an asset line needs a site")
 	}
-	return requireSiteAnyPermission(c, uuidPtrText(siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn)
+	return requireSiteAnyPermission(c.Context(), uuidPtrText(siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn)
 }
 
 // checkAssetLink checks that a line's asset exists in the organization and that the
@@ -272,7 +272,7 @@ func (h Handler) checkAssetLink(c fiber.Ctx, assetID uuid.UUID) error {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidRequest, "asset_id is not an asset of this organization")
 	}
 	siteText := verdict.SiteID.String()
-	return requireSiteAnyPermission(c, &siteText, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn)
+	return requireSiteAnyPermission(c.Context(), &siteText, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn)
 }
 
 func uuidPtrText(id *uuid.UUID) *string {

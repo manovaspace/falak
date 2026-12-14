@@ -93,8 +93,8 @@ func (s *accountProviderStore) UpdateExpense(_ context.Context, update ExpenseUp
 func accountProviderApp(store *accountProviderStore) *fiber.App {
 	handler := Handler{Store: store}
 	app := newTestApp()
-	app.Post("/expenses", handler.create)
-	app.Put("/expenses/:id", handler.update)
+	app.Post("/expenses", withTestPrincipal(handler.create))
+	app.Put("/expenses/:id", withTestPrincipal(handler.update))
 	return app
 }
 

@@ -11,9 +11,12 @@ import (
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/modules/identity/identitytest"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
+	authorization "github.com/manovaspace/orbit-auth/authorization"
 )
 
 // newTestApp returns a Fiber app that renders refusals through the production
@@ -22,10 +25,21 @@ func newTestApp() *fiber.App {
 	return fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 }
 
+type allowAllAuthorizer struct{}
+
+func (allowAllAuthorizer) Check(context.Context, authorization.Principal, authorization.Permission, authorization.Resource) (authorization.Decision, error) {
+	return authorization.Decision{Allowed: true, Reason: "granted"}, nil
+}
+
+func (allowAllAuthorizer) AllowedScopes(context.Context, authorization.Principal, authorization.Permission, string) (bool, []string, error) {
+	return true, nil, nil
+}
+
 // withTestPrincipal attaches a caller, as the authentication middleware does.
 func withTestPrincipal(handler fiber.Handler) fiber.Handler {
+	orgID := uuid.MustParse("00000000-0000-4000-8000-000000000001")
 	return func(c fiber.Ctx) error {
-		c.Locals("principal", identity.Principal{Subject: "test-subject"})
+		identitytest.Attach(c, identity.Principal{Subject: "test-subject", OrgID: orgID}, allowAllAuthorizer{})
 		return handler(c)
 	}
 }

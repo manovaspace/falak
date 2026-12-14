@@ -101,7 +101,7 @@ func (h Handler) describeLinks(c fiber.Ctx, links []ReceiptLink) ([]receiptLinkV
 // limits the list to the sites the caller can read.
 func (h Handler) listUnbilledReceipts(c fiber.Ctx) error {
 	filter := UnbilledReceiptFilter{Limit: unbilledDefaultLimit}
-	scope, err := siteScopeFor(c, identity.PermFinanceEntriesRead)
+	scope, err := siteScopeFor(c.Context(), identity.PermFinanceEntriesRead)
 	if err != nil {
 		return err
 	}
@@ -166,7 +166,7 @@ func (h Handler) linkReceipts(c fiber.Ctx) error {
 	if err := refusePayrollEntryWrite(entry); err != nil {
 		return err
 	}
-	if err := requireSiteEntryAccess(c, entry.SiteID, entry.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+	if err := requireSiteEntryAccess(c.Context(), entry.SiteID, entry.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 		return err
 	}
 	if entry.RecordStatus == "void" {
@@ -218,7 +218,7 @@ func (h Handler) unlinkReceipt(c fiber.Ctx) error {
 	if err := refusePayrollEntryWrite(entry); err != nil {
 		return err
 	}
-	if err := requireSiteEntryAccess(c, entry.SiteID, entry.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+	if err := requireSiteEntryAccess(c.Context(), entry.SiteID, entry.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 		return err
 	}
 	if entry.RecordStatus == "void" {
@@ -237,7 +237,7 @@ func (h Handler) unlinkReceipt(c fiber.Ctx) error {
 		return apierr.New(fiber.StatusNotFound, apierr.ReceiptLinkNotFound, ErrReceiptLinkNotFound.Error())
 	}
 	site := receipt.SiteID.String()
-	if err := requireSiteAnyPermission(c, &site, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+	if err := requireSiteAnyPermission(c.Context(), &site, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 		return err
 	}
 	if err := h.Store.UnlinkReceipt(c.Context(), mustUUID(entry.ID), lineID, batchID, identity.Subject(c)); err != nil {
@@ -268,7 +268,7 @@ func (h Handler) requireReceiptSites(c fiber.Ctx, batchIDs []uuid.UUID, itemID *
 			return apierr.New(fiber.StatusNotFound, apierr.ReceiptNotFound, ErrReceiptNotFound.Error())
 		}
 		site := receipt.SiteID.String()
-		if err := requireSiteAnyPermission(c, &site, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+		if err := requireSiteAnyPermission(c.Context(), &site, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 			return err
 		}
 		if receipt.Voided {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"strings"
 
-	"github.com/gofiber/fiber/v3"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/platform/revisions"
 )
@@ -71,13 +70,13 @@ func maskValuationHistoryForPayroll(items []ValuationHistoryItem) []ValuationHis
 	return out
 }
 
-func maskExpenseForCaller(c fiber.Ctx, item Expense) Expense {
+func maskExpenseForCaller(ctx context.Context, item Expense) Expense {
 	payroll := isPayrollExpense(item)
-	rules := maskRulesForCaller(c, payroll)
+	rules := maskRulesForCaller(ctx, payroll)
 	if len(rules) == 0 {
 		return item
 	}
-	redactPayroll := payroll && !canUnmaskPayroll(c)
+	redactPayroll := payroll && !canUnmaskPayroll(ctx)
 	if item.Extras != nil {
 		item.Extras = revisions.MaskMap(item.Extras, rules)
 	}
@@ -117,28 +116,28 @@ func maskExpenseForCaller(c fiber.Ctx, item Expense) Expense {
 	return item
 }
 
-func maskExpensesForCaller(c fiber.Ctx, items []Expense) []Expense {
+func maskExpensesForCaller(ctx context.Context, items []Expense) []Expense {
 	if len(items) == 0 {
 		return items
 	}
 	out := make([]Expense, len(items))
 	for i, item := range items {
-		out[i] = maskExpenseForCaller(c, item)
+		out[i] = maskExpenseForCaller(ctx, item)
 	}
 	return out
 }
 
-func maskEntryForCaller(c fiber.Ctx, item Entry) Entry {
+func maskEntryForCaller(ctx context.Context, item Entry) Entry {
 	srcMod := ""
 	if item.SourceModule != nil {
 		srcMod = *item.SourceModule
 	}
 	payroll := isPayrollSourceAndExtras(srcMod, item.Extras)
-	rules := maskRulesForCaller(c, payroll)
+	rules := maskRulesForCaller(ctx, payroll)
 	if len(rules) == 0 {
 		return item
 	}
-	redactPayroll := payroll && !canUnmaskPayroll(c)
+	redactPayroll := payroll && !canUnmaskPayroll(ctx)
 	if item.Extras != nil {
 		item.Extras = revisions.MaskMap(item.Extras, rules)
 	}
@@ -193,8 +192,8 @@ func maskEntryForCaller(c fiber.Ctx, item Entry) Entry {
 // maskFinancePaymentForCaller hides the amounts, the counterparty and the notes of
 // a payment that settles a payroll entry, for a reader without payroll read.
 // Allocation amounts and the entry titles of that payment are hidden too.
-func maskFinancePaymentForCaller(c fiber.Ctx, item FinancePayment) FinancePayment {
-	if !item.PayrollSourced || canUnmaskPayroll(c) {
+func maskFinancePaymentForCaller(ctx context.Context, item FinancePayment) FinancePayment {
+	if !item.PayrollSourced || canUnmaskPayroll(ctx) {
 		return item
 	}
 	redacted := revisions.RedactedPlaceholder
@@ -230,24 +229,24 @@ func maskFinancePaymentForCaller(c fiber.Ctx, item FinancePayment) FinancePaymen
 	return item
 }
 
-func maskEntriesForCaller(c fiber.Ctx, items []Entry) []Entry {
+func maskEntriesForCaller(ctx context.Context, items []Entry) []Entry {
 	if len(items) == 0 {
 		return items
 	}
 	out := make([]Entry, len(items))
 	for i, item := range items {
-		out[i] = maskEntryForCaller(c, item)
+		out[i] = maskEntryForCaller(ctx, item)
 	}
 	return out
 }
 
-func maskDraftForCaller(c fiber.Ctx, item ExpenseDraft) ExpenseDraft {
+func maskDraftForCaller(ctx context.Context, item ExpenseDraft) ExpenseDraft {
 	payroll := isPayrollSourceAndExtras(item.sourceModule, item.Extras)
-	rules := maskRulesForCaller(c, payroll)
+	rules := maskRulesForCaller(ctx, payroll)
 	if len(rules) == 0 {
 		return item
 	}
-	redactPayroll := payroll && !canUnmaskPayroll(c)
+	redactPayroll := payroll && !canUnmaskPayroll(ctx)
 	if item.Extras != nil {
 		item.Extras = revisions.MaskMap(item.Extras, rules)
 	}
@@ -277,13 +276,13 @@ func maskDraftForCaller(c fiber.Ctx, item ExpenseDraft) ExpenseDraft {
 	return item
 }
 
-func maskDraftsForCaller(c fiber.Ctx, items []ExpenseDraft) []ExpenseDraft {
+func maskDraftsForCaller(ctx context.Context, items []ExpenseDraft) []ExpenseDraft {
 	if len(items) == 0 {
 		return items
 	}
 	out := make([]ExpenseDraft, len(items))
 	for i, item := range items {
-		out[i] = maskDraftForCaller(c, item)
+		out[i] = maskDraftForCaller(ctx, item)
 	}
 	return out
 }

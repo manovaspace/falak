@@ -29,13 +29,13 @@ func expenseQuerySiteScopes(c fiber.Ctx) []authorization.Scope {
 }
 
 // siteScopeFor resolves the caller's allowed sites for list, export, draft,
-// and summary queries. Without a scoped checker it preserves legacy
-// organization-wide behavior.
-func siteScopeFor(c fiber.Ctx, perm authorization.Permission) (SiteScopeFilter, error) {
-	if identity.CheckerFromCtx(c) == nil {
-		return SiteScopeFilter{}, nil
+// and summary queries. Without an attached authorization context it fails
+// closed (restricted to no sites).
+func siteScopeFor(ctx context.Context, perm authorization.Permission) (SiteScopeFilter, error) {
+	if !identity.HasAuthorization(ctx) {
+		return SiteScopeFilter{Restrict: true, SiteIDs: []uuid.UUID{}}, nil
 	}
-	all, values, err := identity.AllowedSites(c.Context(), perm)
+	all, values, err := identity.AllowedSites(ctx, perm)
 	if err != nil {
 		return SiteScopeFilter{}, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve site access")
 	}
@@ -59,28 +59,28 @@ func siteScopeFor(c fiber.Ctx, perm authorization.Permission) (SiteScopeFilter, 
 }
 
 // entryReadScopeFor resolves site visibility combining a full-read permission
-// with its ".own" counterpart. Without a scoped checker on ctx it preserves legacy
-// organization-wide behavior.
-func entryReadScopeFor(c fiber.Ctx, fullPerm, ownPerm authorization.Permission) (SiteScopeFilter, error) {
-	if identity.CheckerFromCtx(c) == nil {
-		return SiteScopeFilter{}, nil
+// with its ".own" counterpart. Without an attached authorization context it
+// fails closed.
+func entryReadScopeFor(ctx context.Context, fullPerm, ownPerm authorization.Permission) (SiteScopeFilter, error) {
+	if !identity.HasAuthorization(ctx) {
+		return SiteScopeFilter{Restrict: true, SiteIDs: []uuid.UUID{}}, nil
 	}
-	fullScope, err := siteScopeFor(c, fullPerm)
+	fullScope, err := siteScopeFor(ctx, fullPerm)
 	if err != nil || !fullScope.Restrict {
 		return fullScope, err
 	}
-	ownScope, err := siteScopeFor(c, ownPerm)
+	ownScope, err := siteScopeFor(ctx, ownPerm)
 	if err != nil {
 		return SiteScopeFilter{}, err
 	}
 	if !ownScope.Restrict {
 		fullScope.OwnAllSites = true
-		fullScope.OwnerSubject = identity.Subject(c)
+		fullScope.OwnerSubject = identity.ContextSubject(ctx)
 		return fullScope, nil
 	}
 	if len(ownScope.SiteIDs) > 0 {
 		fullScope.OwnSiteIDs = ownScope.SiteIDs
-		fullScope.OwnerSubject = identity.Subject(c)
+		fullScope.OwnerSubject = identity.ContextSubject(ctx)
 	}
 	return fullScope, nil
 }
@@ -150,35 +150,37 @@ func applyExpenseSiteScope(where string, args []any, scope SiteScopeFilter) (str
 	return where + " AND " + condition, nextArgs
 }
 
-func hasSitePermission(c fiber.Ctx, siteID *string, perm authorization.Permission) bool {
-	if identity.CheckerFromCtx(c) == nil {
-		return true
+func hasSitePermission(ctx context.Context, siteID *string, perm authorization.Permission) bool {
+	if !identity.HasAuthorization(ctx) {
+		return false
 	}
 	if siteID != nil && strings.TrimSpace(*siteID) != "" {
-		return identity.HasPermissionOn(c, perm, identity.SiteScope(strings.TrimSpace(*siteID)))
+		allowed, err := identity.ContextHasPermission(ctx, perm, identity.SiteScope(strings.TrimSpace(*siteID)))
+		return err == nil && allowed
 	}
-	return identity.HasPermission(c, perm)
+	allowed, err := identity.ContextHasPermission(ctx, perm)
+	return err == nil && allowed
 }
 
-func hasSiteAnyPermission(c fiber.Ctx, siteID *string, perms ...authorization.Permission) bool {
+func hasSiteAnyPermission(ctx context.Context, siteID *string, perms ...authorization.Permission) bool {
 	for _, perm := range perms {
-		if hasSitePermission(c, siteID, perm) {
+		if hasSitePermission(ctx, siteID, perm) {
 			return true
 		}
 	}
 	return false
 }
 
-func requireSitePermission(c fiber.Ctx, siteID *string, perm authorization.Permission) error {
-	if !hasSitePermission(c, siteID, perm) {
-		return identity.ForbiddenError(c, perm, siteScopesForID(siteID)...)
+func requireSitePermission(ctx context.Context, siteID *string, perm authorization.Permission) error {
+	if !hasSitePermission(ctx, siteID, perm) {
+		return identity.ContextForbiddenError(ctx, perm, siteScopesForID(siteID)...)
 	}
 	return nil
 }
 
-func requireSiteAnyPermission(c fiber.Ctx, siteID *string, perms ...authorization.Permission) error {
-	if !hasSiteAnyPermission(c, siteID, perms...) {
-		return identity.ForbiddenAnyError(c, siteScopesForID(siteID), perms...)
+func requireSiteAnyPermission(ctx context.Context, siteID *string, perms ...authorization.Permission) error {
+	if !hasSiteAnyPermission(ctx, siteID, perms...) {
+		return identity.ContextForbiddenAnyError(ctx, siteScopesForID(siteID), perms...)
 	}
 	return nil
 }
@@ -187,68 +189,62 @@ func requireSiteAnyPermission(c fiber.Ctx, siteID *string, perms ...authorizatio
 // changes a money account, whichever path it is. accountSiteID is the
 // account's site. A nil site is an organization-wide account and needs each
 // permission at organization level, so a site-scoped writer cannot use it.
-func requireAccountSiteAccess(c fiber.Ctx, accountSiteID *string, perms ...authorization.Permission) error {
-	return requireSiteAnyPermission(c, accountSiteID, perms...)
+func requireAccountSiteAccess(ctx context.Context, accountSiteID *string, perms ...authorization.Permission) error {
+	return requireSiteAnyPermission(ctx, accountSiteID, perms...)
 }
 
 // requireAccountIDSiteAccess loads the account and applies requireAccountSiteAccess.
 // A nil account id means no account and needs no check.
-func (h Handler) requireAccountIDSiteAccess(c fiber.Ctx, accountID *uuid.UUID, perms ...authorization.Permission) error {
+func (h Handler) requireAccountIDSiteAccess(ctx context.Context, accountID *uuid.UUID, perms ...authorization.Permission) error {
 	if accountID == nil {
 		return nil
 	}
-	acc, err := h.Store.MoneyAccount(c.Context(), *accountID)
+	acc, err := h.Store.MoneyAccount(ctx, *accountID)
 	if err != nil {
 		return paymentError(err, "unable to verify money account")
 	}
-	return requireAccountSiteAccess(c, acc.SiteID, perms...)
+	return requireAccountSiteAccess(ctx, acc.SiteID, perms...)
 }
 
 // requireAccountChange applies the account site rule to an edit that sets an
 // account. An edit that leaves the stored account unchanged is not refused
 // because of the account, and clearing the account (nil) needs no check.
-func (h Handler) requireAccountChange(c fiber.Ctx, stored *string, accountID *uuid.UUID, perms ...authorization.Permission) error {
+func (h Handler) requireAccountChange(ctx context.Context, stored *string, accountID *uuid.UUID, perms ...authorization.Permission) error {
 	if accountID == nil || sameOptionalUUID(stored, uuidText(accountID)) {
 		return nil
 	}
-	return h.requireAccountIDSiteAccess(c, accountID, perms...)
+	return h.requireAccountIDSiteAccess(ctx, accountID, perms...)
 }
 
 // requireSiteEntryAccess enforces site scope plus .own ownership on a single
 // entry/expense/draft. Holding only ownPerm and targeting another subject's row
 // returns 404 (scope isolation), while lacking both permissions on siteID
 // returns 403.
-func requireSiteEntryAccess(c fiber.Ctx, siteID *string, ownerSubject string, fullPerm, ownPerm authorization.Permission) error {
-	if hasSitePermission(c, siteID, fullPerm) {
+func requireSiteEntryAccess(ctx context.Context, siteID *string, ownerSubject string, fullPerm, ownPerm authorization.Permission) error {
+	if hasSitePermission(ctx, siteID, fullPerm) {
 		return nil
 	}
-	if identity.CheckerFromCtx(c) != nil && hasSitePermission(c, siteID, ownPerm) {
-		if ownerSubject == identity.Subject(c) {
+	if identity.HasAuthorization(ctx) && hasSitePermission(ctx, siteID, ownPerm) {
+		if ownerSubject == identity.ContextSubject(ctx) {
 			return nil
 		}
 		return apierr.New(fiber.StatusNotFound, apierr.ExpenseNotFound, "expense not found")
 	}
-	return identity.ForbiddenAnyError(c, siteScopesForID(siteID), fullPerm, ownPerm)
+	return identity.ContextForbiddenAnyError(ctx, siteScopesForID(siteID), fullPerm, ownPerm)
 }
 
-func requireEntryHistoryPermission(c fiber.Ctx, item Entry, perm authorization.Permission) error {
+func requireEntryHistoryPermission(ctx context.Context, item Entry, perm authorization.Permission) error {
 	if item.Type == EntryTypeTransfer {
-		if err := requireSitePermission(c, item.fromAccountSiteID, perm); err != nil {
+		if err := requireSitePermission(ctx, item.fromAccountSiteID, perm); err != nil {
 			return err
 		}
-		return requireSitePermission(c, item.toAccountSiteID, perm)
+		return requireSitePermission(ctx, item.toAccountSiteID, perm)
 	}
-	return requireSitePermission(c, item.SiteID, perm)
+	return requireSitePermission(ctx, item.SiteID, perm)
 }
 
-func canAccessDraft(c fiber.Ctx, uploaderSubject string, siteID *string, fullPerm, ownPerm authorization.Permission) error {
-	if identity.CheckerFromCtx(c) != nil {
-		return requireSiteEntryAccess(c, siteID, uploaderSubject, fullPerm, ownPerm)
-	}
-	if uploaderSubject == identity.Subject(c) || identity.HasPermission(c, fullPerm) {
-		return nil
-	}
-	return identity.ForbiddenAnyError(c, siteScopesForID(siteID), fullPerm, ownPerm)
+func canAccessDraft(ctx context.Context, uploaderSubject string, siteID *string, fullPerm, ownPerm authorization.Permission) error {
+	return requireSiteEntryAccess(ctx, siteID, uploaderSubject, fullPerm, ownPerm)
 }
 
 func mergeUUIDSlices(a, b []uuid.UUID) []uuid.UUID {

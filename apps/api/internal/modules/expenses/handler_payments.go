@@ -1,6 +1,7 @@
 package expenses
 
 import (
+	"context"
 	"math/big"
 	"strconv"
 	"strings"
@@ -88,7 +89,7 @@ func (h Handler) requireActiveMoneyAccountForEntry(c fiber.Ctx, rawID string, pe
 	if err != nil {
 		return MoneyAccount{}, err
 	}
-	if err := requireAccountSiteAccess(c, acc.SiteID, perms...); err != nil {
+	if err := requireAccountSiteAccess(c.Context(), acc.SiteID, perms...); err != nil {
 		return MoneyAccount{}, err
 	}
 	return acc, nil
@@ -119,7 +120,7 @@ func (h Handler) parseImmediateEntryPayment(
 	if !acc.IsActive {
 		return nil, apierr.New(fiber.StatusBadRequest, apierr.AccountUnavailable, "money account is inactive")
 	}
-	if err := requireAccountSiteAccess(c, acc.SiteID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+	if err := requireAccountSiteAccess(c.Context(), acc.SiteID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 		return nil, err
 	}
 
@@ -288,10 +289,10 @@ func (h Handler) recordFinancePayment(c fiber.Ctx) error {
 		return apierr.New(fiber.StatusBadRequest, apierr.PaymentAccountRequired, "money_account_id is required")
 	}
 
-	if err := requireSitePermission(c, siteStr, identity.PermFinancePaymentsRecord); err != nil {
+	if err := requireSitePermission(c.Context(), siteStr, identity.PermFinancePaymentsRecord); err != nil {
 		return err
 	}
-	if err := requireAmountLimit(c, siteStr, identity.PermFinancePaymentsRecord, minorStr); err != nil {
+	if err := requireAmountLimit(c.Context(), siteStr, identity.PermFinancePaymentsRecord, minorStr); err != nil {
 		return respondAmountLimit(c, err)
 	}
 	if siteStr != nil {
@@ -388,7 +389,7 @@ func (h Handler) recordFinancePayment(c fiber.Ctx) error {
 	if err != nil {
 		return paymentError(err, "unable to save payment")
 	}
-	return c.Status(fiber.StatusCreated).JSON(h.populateFinancePaymentAllowedActions(c, created))
+	return c.Status(fiber.StatusCreated).JSON(h.populateFinancePaymentAllowedActions(c.Context(), created))
 }
 
 func (h Handler) spreadFinancePayment(c fiber.Ctx) error {
@@ -425,7 +426,7 @@ func (h Handler) spreadFinancePayment(c fiber.Ctx) error {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, errPaymentAmount.Error())
 	}
 
-	scope, err := entryReadScopeFor(c, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
+	scope, err := entryReadScopeFor(c.Context(), identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
 	if err != nil {
 		return err
 	}
@@ -477,7 +478,7 @@ func (h Handler) allocateFinancePayment(c fiber.Ctx) error {
 	if err != nil {
 		return paymentError(err, "unable to load payment")
 	}
-	if err := requireSitePermission(c, existing.SiteID, identity.PermFinancePaymentsRecord); err != nil {
+	if err := requireSitePermission(c.Context(), existing.SiteID, identity.PermFinancePaymentsRecord); err != nil {
 		return err
 	}
 
@@ -501,7 +502,7 @@ func (h Handler) allocateFinancePayment(c fiber.Ctx) error {
 	if err != nil {
 		return paymentError(err, "unable to allocate payment")
 	}
-	return c.JSON(h.populateFinancePaymentAllowedActions(c, updated))
+	return c.JSON(h.populateFinancePaymentAllowedActions(c.Context(), updated))
 }
 
 func (h Handler) voidFinancePayment(c fiber.Ctx) error {
@@ -524,7 +525,7 @@ func (h Handler) voidFinancePayment(c fiber.Ctx) error {
 	if err != nil {
 		return paymentError(err, "unable to load payment")
 	}
-	if err := requireVoidFinancePaymentPermissions(c, h, existing); err != nil {
+	if err := requireVoidFinancePaymentPermissions(c.Context(), h, existing); err != nil {
 		return err
 	}
 
@@ -532,7 +533,7 @@ func (h Handler) voidFinancePayment(c fiber.Ctx) error {
 	if err != nil {
 		return paymentError(err, "unable to void payment")
 	}
-	return c.JSON(h.populateFinancePaymentAllowedActions(c, voided))
+	return c.JSON(h.populateFinancePaymentAllowedActions(c.Context(), voided))
 }
 
 func (h Handler) listFinancePayments(c fiber.Ctx) error {
@@ -607,7 +608,7 @@ func (h Handler) listFinancePayments(c fiber.Ctx) error {
 	filter.PageSize = page.PageSize
 	filter.Offset = page.Offset()
 
-	scope, err := siteScopeFor(c, identity.PermFinanceEntriesRead)
+	scope, err := siteScopeFor(c.Context(), identity.PermFinanceEntriesRead)
 	if err != nil {
 		return err
 	}
@@ -621,9 +622,9 @@ func (h Handler) listFinancePayments(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list payments")
 	}
-	items = h.populateFinancePaymentsAllowedActions(c, items)
+	items = h.populateFinancePaymentsAllowedActions(c.Context(), items)
 	for i := range items {
-		items[i] = maskFinancePaymentForCaller(c, items[i])
+		items[i] = maskFinancePaymentForCaller(c.Context(), items[i])
 	}
 	return c.JSON(pagination.Result[FinancePayment]{
 		Items:    items,
@@ -642,10 +643,10 @@ func (h Handler) getFinancePayment(c fiber.Ctx) error {
 	if err != nil {
 		return paymentError(err, "unable to load payment")
 	}
-	if err := requireSitePermission(c, item.SiteID, identity.PermFinanceEntriesRead); err != nil {
+	if err := requireSitePermission(c.Context(), item.SiteID, identity.PermFinanceEntriesRead); err != nil {
 		return err
 	}
-	return c.JSON(h.populateFinancePaymentAllowedActions(c, maskFinancePaymentForCaller(c, item)))
+	return c.JSON(h.populateFinancePaymentAllowedActions(c.Context(), maskFinancePaymentForCaller(c.Context(), item)))
 }
 
 func parseAllocationItems(raw []paymentAllocationRequestItem) ([]Allocation, error) {
@@ -679,14 +680,14 @@ func (h Handler) requireAllocationEntryRecordPermissions(c fiber.Ctx, allocs []A
 		return nil
 	}
 	ids := allocationEntryIDs(allocs)
-	return h.requireEntrySitesPermission(c, ids, identity.PermFinancePaymentsRecord)
+	return h.requireEntrySitesPermission(c.Context(), ids, identity.PermFinancePaymentsRecord)
 }
 
-func (h Handler) requireEntrySitesPermission(c fiber.Ctx, entryIDs []uuid.UUID, perm authorization.Permission) error {
+func (h Handler) requireEntrySitesPermission(ctx context.Context, entryIDs []uuid.UUID, perm authorization.Permission) error {
 	if len(entryIDs) == 0 {
 		return nil
 	}
-	siteMap, err := h.Store.EntrySiteIDs(c.Context(), entryIDs)
+	siteMap, err := h.Store.EntrySiteIDs(ctx, entryIDs)
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to verify allocated entry permissions")
 	}
@@ -700,7 +701,7 @@ func (h Handler) requireEntrySitesPermission(c fiber.Ctx, entryIDs []uuid.UUID, 
 			s := siteID.String()
 			siteStr = &s
 		}
-		if err := requireSitePermission(c, siteStr, perm); err != nil {
+		if err := requireSitePermission(ctx, siteStr, perm); err != nil {
 			return err
 		}
 	}

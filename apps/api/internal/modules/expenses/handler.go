@@ -385,7 +385,7 @@ func (h Handler) create(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireSiteAnyPermission(c, uuidText(siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+	if err := requireSiteAnyPermission(c.Context(), uuidText(siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 		return err
 	}
 	if err := h.validateSiteExists(c.Context(), siteID); err != nil {
@@ -465,7 +465,7 @@ func (h Handler) create(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := h.requireAccountIDSiteAccess(c, accountID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+	if err := h.requireAccountIDSiteAccess(c.Context(), accountID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 		return err
 	}
 	providerID, err := h.activeProvider(c, c.FormValue("provider_id"))
@@ -497,11 +497,11 @@ func (h Handler) create(c fiber.Ctx) error {
 	if err := h.validateOwnerEntryParty(c.Context(), category.Nature, nil, providerID); err != nil {
 		return err
 	}
-	if err := requireEntryWriteAmountLimit(c, uuidText(siteID), "", true, minorUnits); err != nil {
+	if err := requireEntryWriteAmountLimit(c.Context(), uuidText(siteID), "", true, minorUnits); err != nil {
 		return respondAmountLimit(c, err)
 	}
 	if initialPayment != nil {
-		if err := requireImmediatePaymentAmountLimit(c, uuidText(siteID), initialPayment.AmountMinorUnits); err != nil {
+		if err := requireImmediatePaymentAmountLimit(c.Context(), uuidText(siteID), initialPayment.AmountMinorUnits); err != nil {
 			return respondAmountLimit(c, err)
 		}
 	}
@@ -559,7 +559,7 @@ func (h Handler) create(c fiber.Ctx) error {
 	}
 	created.CategoryNameFA, created.CategoryNameEN = categoryNameFA, categoryNameEN
 	created.CurrencyLabel = "Rial"
-	return c.Status(201).JSON(maskExpenseForCaller(c, h.populateExpenseAllowedActions(c, created)))
+	return c.Status(201).JSON(maskExpenseForCaller(c.Context(), h.populateExpenseAllowedActions(c.Context(), created)))
 }
 
 func (h Handler) list(c fiber.Ctx) error {
@@ -567,7 +567,7 @@ func (h Handler) list(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
 	}
-	scope, err := entryReadScopeFor(c, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
+	scope, err := entryReadScopeFor(c.Context(), identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
 	if err != nil {
 		return err
 	}
@@ -591,7 +591,7 @@ func (h Handler) list(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list expenses")
 	}
-	items = maskExpensesForCaller(c, h.populateExpensesAllowedActions(c, items))
+	items = maskExpensesForCaller(c.Context(), h.populateExpensesAllowedActions(c.Context(), items))
 	return c.JSON(pagination.Result[Expense]{Items: items, Page: page.Page, PageSize: page.PageSize, Total: total})
 }
 
@@ -890,7 +890,7 @@ func (h Handler) recordPayment(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireSitePermission(c, expense.SiteID, identity.PermFinancePaymentsRecord); err != nil {
+	if err := requireSitePermission(c.Context(), expense.SiteID, identity.PermFinancePaymentsRecord); err != nil {
 		return err
 	}
 	paymentSiteID := expense.SiteID
@@ -904,7 +904,7 @@ func (h Handler) recordPayment(c fiber.Ctx) error {
 			return err
 		}
 		if parsed != nil {
-			if err := requireSitePermission(c, uuidText(parsed), identity.PermFinancePaymentsRecord); err != nil {
+			if err := requireSitePermission(c.Context(), uuidText(parsed), identity.PermFinancePaymentsRecord); err != nil {
 				return err
 			}
 			if err := h.validateSiteExists(c.Context(), parsed); err != nil {
@@ -918,7 +918,7 @@ func (h Handler) recordPayment(c fiber.Ctx) error {
 		paidAt = request.PaidAt.UTC()
 	}
 	if paymentMinor, parseErr := toMinorUnits(strings.TrimSpace(request.Amount)); parseErr == nil {
-		if err := requireAmountLimit(c, paymentSiteID, identity.PermFinancePaymentsRecord, paymentMinor); err != nil {
+		if err := requireAmountLimit(c.Context(), paymentSiteID, identity.PermFinancePaymentsRecord, paymentMinor); err != nil {
 			return respondAmountLimit(c, err)
 		}
 	}
@@ -940,7 +940,7 @@ func (h Handler) recordPayment(c fiber.Ctx) error {
 	if err != nil {
 		return paymentError(err, "unable to save expense payment")
 	}
-	return c.Status(201).JSON(h.populatePaymentAllowedActions(c, expense.SiteID, expense.RecordStatus, payment))
+	return c.Status(201).JSON(h.populatePaymentAllowedActions(c.Context(), expense.SiteID, expense.RecordStatus, payment))
 }
 
 func (h Handler) voidPayment(c fiber.Ctx) error {
@@ -957,13 +957,13 @@ func (h Handler) voidPayment(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireSitePermission(c, expense.SiteID, identity.PermFinancePaymentsVoid); err != nil {
+	if err := requireSitePermission(c.Context(), expense.SiteID, identity.PermFinancePaymentsVoid); err != nil {
 		return err
 	}
 	if paymentUUID, parseErr := uuid.Parse(strings.TrimSpace(c.Params("paymentId"))); parseErr == nil {
 		for _, p := range expense.Payments {
 			if canonicalUUID(p.ID) == paymentUUID.String() && !sameOptionalUUID(p.SiteID, expense.SiteID) {
-				if err := requireSitePermission(c, p.SiteID, identity.PermFinancePaymentsVoid); err != nil {
+				if err := requireSitePermission(c.Context(), p.SiteID, identity.PermFinancePaymentsVoid); err != nil {
 					return err
 				}
 			}
@@ -973,7 +973,7 @@ func (h Handler) voidPayment(c fiber.Ctx) error {
 	if err != nil {
 		return paymentError(err, "unable to void expense payment")
 	}
-	return c.JSON(h.populatePaymentAllowedActions(c, expense.SiteID, expense.RecordStatus, payment))
+	return c.JSON(h.populatePaymentAllowedActions(c.Context(), expense.SiteID, expense.RecordStatus, payment))
 }
 
 // paymentError maps expense payment errors onto the HTTP envelope: a stale
@@ -1092,10 +1092,10 @@ func (h Handler) get(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireSiteEntryAccess(c, item.SiteID, item.UploaderSubject, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn); err != nil {
+	if err := requireSiteEntryAccess(c.Context(), item.SiteID, item.UploaderSubject, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn); err != nil {
 		return err
 	}
-	return c.JSON(maskExpenseForCaller(c, h.populateExpenseAllowedActions(c, item)))
+	return c.JSON(maskExpenseForCaller(c.Context(), h.populateExpenseAllowedActions(c.Context(), item)))
 }
 
 func (h Handler) find(c fiber.Ctx) (Expense, *string, error) {
@@ -1117,11 +1117,11 @@ func (h Handler) download(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireSiteEntryAccess(c, item.SiteID, item.UploaderSubject, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn); err != nil {
+	if err := requireSiteEntryAccess(c.Context(), item.SiteID, item.UploaderSubject, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn); err != nil {
 		return err
 	}
-	if isPayrollExpense(item) && !canUnmaskPayroll(c) {
-		return identity.ForbiddenError(c, identity.PermPeoplePayrollRead)
+	if isPayrollExpense(item) && !canUnmaskPayroll(c.Context()) {
+		return identity.ContextForbiddenError(c.Context(), identity.PermPeoplePayrollRead)
 	}
 	if key == nil {
 		return apierr.New(fiber.StatusNotFound, apierr.ExpenseFileNotFound, "expense has no file")
@@ -1179,7 +1179,7 @@ func (h Handler) update(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireSiteEntryAccess(c, current.SiteID, current.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+	if err := requireSiteEntryAccess(c.Context(), current.SiteID, current.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 		return err
 	}
 	if current.RecordStatus == "void" {
@@ -1309,7 +1309,7 @@ func (h Handler) update(c fiber.Ctx) error {
 		if accountID, err = h.activeAccount(c, raw); err != nil {
 			return err
 		}
-		if err := h.requireAccountChange(c, current.AccountID, accountID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+		if err := h.requireAccountChange(c.Context(), current.AccountID, accountID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 			return err
 		}
 		// Clearing the account is refused while the expense has recorded payments.
@@ -1340,7 +1340,7 @@ func (h Handler) update(c fiber.Ctx) error {
 			return err
 		}
 		if !sameOptionalUUID(current.SiteID, uuidText(siteID)) {
-			if err := requireSiteAnyPermission(c, uuidText(siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+			if err := requireSiteAnyPermission(c.Context(), uuidText(siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 				return err
 			}
 		}
@@ -1394,11 +1394,11 @@ func (h Handler) update(c fiber.Ctx) error {
 	if setSiteID {
 		effectiveSitePtr = uuidText(siteID)
 	}
-	if err := requireEntryWriteAmountLimit(c, effectiveSitePtr, current.UploaderSubject, false, minor); err != nil {
+	if err := requireEntryWriteAmountLimit(c.Context(), effectiveSitePtr, current.UploaderSubject, false, minor); err != nil {
 		return respondAmountLimit(c, err)
 	}
 	if !sameOptionalUUID(current.SiteID, effectiveSitePtr) {
-		if err := requireEntryWriteAmountLimit(c, current.SiteID, current.UploaderSubject, false, minor); err != nil {
+		if err := requireEntryWriteAmountLimit(c.Context(), current.SiteID, current.UploaderSubject, false, minor); err != nil {
 			return respondAmountLimit(c, err)
 		}
 	}
@@ -1421,7 +1421,7 @@ func (h Handler) update(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(maskExpenseForCaller(c, h.populateExpenseAllowedActions(c, updated)))
+	return c.JSON(maskExpenseForCaller(c.Context(), h.populateExpenseAllowedActions(c.Context(), updated)))
 }
 
 func (h Handler) voidExpense(c fiber.Ctx) error {
@@ -1454,7 +1454,7 @@ func (h Handler) voidExpense(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireSitePermission(c, current.SiteID, identity.PermFinanceEntriesVoid); err != nil {
+	if err := requireSitePermission(c.Context(), current.SiteID, identity.PermFinanceEntriesVoid); err != nil {
 		return err
 	}
 	if current.RecordStatus == "void" {
@@ -1472,7 +1472,7 @@ func (h Handler) voidExpense(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(maskExpenseForCaller(c, h.populateExpenseAllowedActions(c, updated)))
+	return c.JSON(maskExpenseForCaller(c.Context(), h.populateExpenseAllowedActions(c.Context(), updated)))
 }
 
 // expenseExportQuery reads the export filters from the same query parameters
@@ -1540,11 +1540,11 @@ func exportUUIDParam(c fiber.Ctx, key string, code apierr.Code) (*uuid.UUID, err
 }
 
 func (h Handler) exportCSV(c fiber.Ctx) error {
-	exportScope, err := siteScopeFor(c, identity.PermFinanceEntriesExport)
+	exportScope, err := siteScopeFor(c.Context(), identity.PermFinanceEntriesExport)
 	if err != nil {
 		return err
 	}
-	readScope, err := entryReadScopeFor(c, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
+	readScope, err := entryReadScopeFor(c.Context(), identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
 	if err != nil {
 		return err
 	}
@@ -1865,7 +1865,7 @@ func (h Handler) listRevisions(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireSitePermission(c, current.SiteID, identity.PermFinanceHistoryRead); err != nil {
+	if err := requireSitePermission(c.Context(), current.SiteID, identity.PermFinanceHistoryRead); err != nil {
 		return err
 	}
 	return h.respondRevisionList(c, id, isPayrollExpense(current))
@@ -1881,7 +1881,7 @@ func (h Handler) listEntryRevisions(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireEntryHistoryPermission(c, current, identity.PermFinanceHistoryRead); err != nil {
+	if err := requireEntryHistoryPermission(c.Context(), current, identity.PermFinanceHistoryRead); err != nil {
 		return err
 	}
 	return h.respondRevisionList(c, id, isPayrollEntry(current))
@@ -1897,7 +1897,7 @@ func (h Handler) respondRevisionList(c fiber.Ctx, id uuid.UUID, payrollDoc bool)
 		return revisionError(err, "unable to load expense history")
 	}
 	for i := range items {
-		items[i] = maskRevisionForCaller(c, items[i], payrollDoc)
+		items[i] = maskRevisionForCaller(c.Context(), items[i], payrollDoc)
 	}
 	return c.JSON(pagination.Result[Revision]{Items: items, Page: page.Page, PageSize: page.PageSize, Total: total})
 }
@@ -1916,7 +1916,7 @@ func (h Handler) getRevision(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireSitePermission(c, current.SiteID, identity.PermFinanceHistoryRead); err != nil {
+	if err := requireSitePermission(c.Context(), current.SiteID, identity.PermFinanceHistoryRead); err != nil {
 		return err
 	}
 	return h.respondRevisionDetail(c, id, revision, isPayrollExpense(current))
@@ -1936,7 +1936,7 @@ func (h Handler) getEntryRevision(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireEntryHistoryPermission(c, current, identity.PermFinanceHistoryRead); err != nil {
+	if err := requireEntryHistoryPermission(c.Context(), current, identity.PermFinanceHistoryRead); err != nil {
 		return err
 	}
 	return h.respondRevisionDetail(c, id, revision, isPayrollEntry(current))
@@ -1947,7 +1947,7 @@ func (h Handler) respondRevisionDetail(c fiber.Ctx, id uuid.UUID, revision int, 
 	if err != nil {
 		return revisionError(err, "unable to load expense revision")
 	}
-	return c.JSON(maskRevisionForCaller(c, item, payrollDoc))
+	return c.JSON(maskRevisionForCaller(c.Context(), item, payrollDoc))
 }
 
 func parseRestoreInput(c fiber.Ctx, invalidIDMsg string) (uuid.UUID, int, *int, error) {
@@ -2009,7 +2009,7 @@ func (h Handler) restoreRevision(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireSitePermission(c, current.SiteID, identity.PermFinanceHistoryRestore); err != nil {
+	if err := requireSitePermission(c.Context(), current.SiteID, identity.PermFinanceHistoryRestore); err != nil {
 		return err
 	}
 	if current.RecordStatus == "void" {
@@ -2020,7 +2020,7 @@ func (h Handler) restoreRevision(c fiber.Ctx) error {
 		return err
 	}
 	if !sameOptionalUUID(current.SiteID, uuidText(edit.SiteID)) {
-		if err := requireSitePermission(c, uuidText(edit.SiteID), identity.PermFinanceHistoryRestore); err != nil {
+		if err := requireSitePermission(c.Context(), uuidText(edit.SiteID), identity.PermFinanceHistoryRestore); err != nil {
 			return err
 		}
 		if err := h.validateSiteExists(c.Context(), edit.SiteID); err != nil {
@@ -2041,7 +2041,7 @@ func (h Handler) restoreRevision(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(maskExpenseForCaller(c, h.populateExpenseAllowedActions(c, updated)))
+	return c.JSON(maskExpenseForCaller(c.Context(), h.populateExpenseAllowedActions(c.Context(), updated)))
 }
 
 // restoreEntryRevision makes an entry (out, in, or transfer) match an earlier
@@ -2058,7 +2058,7 @@ func (h Handler) restoreEntryRevision(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireEntryHistoryPermission(c, current, identity.PermFinanceHistoryRestore); err != nil {
+	if err := requireEntryHistoryPermission(c.Context(), current, identity.PermFinanceHistoryRestore); err != nil {
 		return err
 	}
 	if current.RecordStatus == "void" {
@@ -2076,7 +2076,7 @@ func (h Handler) restoreEntryRevision(c fiber.Ctx) error {
 			return apierr.New(fiber.StatusBadRequest, apierr.EntryAllocationInvalid, "cannot combine site_id with entry-level allocations")
 		}
 		if !sameOptionalUUID(current.SiteID, uuidText(edit.SiteID)) {
-			if err := requireSitePermission(c, uuidText(edit.SiteID), identity.PermFinanceHistoryRestore); err != nil {
+			if err := requireSitePermission(c.Context(), uuidText(edit.SiteID), identity.PermFinanceHistoryRestore); err != nil {
 				return err
 			}
 			if err := h.validateSiteExists(c.Context(), edit.SiteID); err != nil {
@@ -2089,7 +2089,7 @@ func (h Handler) restoreEntryRevision(c fiber.Ctx) error {
 				return apierr.New(fiber.StatusBadRequest, apierr.EntryAllocationInvalid, "allocation site_id must be a UUID")
 			}
 			siteStr := siteUUID.String()
-			if err := requireSitePermission(c, &siteStr, identity.PermFinanceHistoryRestore); err != nil {
+			if err := requireSitePermission(c.Context(), &siteStr, identity.PermFinanceHistoryRestore); err != nil {
 				return err
 			}
 			if err := h.validateSiteExists(c.Context(), &siteUUID); err != nil {
@@ -2111,7 +2111,7 @@ func (h Handler) restoreEntryRevision(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(maskEntryForCaller(c, h.populateEntryAllowedActions(c, updated)))
+	return c.JSON(maskEntryForCaller(c.Context(), h.populateEntryAllowedActions(c.Context(), updated)))
 }
 
 // checkRestoredEntryEdit applies the restored-edit checks for entries of any
@@ -2127,7 +2127,7 @@ func (h Handler) checkRestoredEntryEdit(c fiber.Ctx, edit ExpenseUpdate, current
 			if err != nil {
 				return err
 			}
-			if err := requireSitePermission(c, acc.SiteID, identity.PermFinanceHistoryRestore); err != nil {
+			if err := requireSitePermission(c.Context(), acc.SiteID, identity.PermFinanceHistoryRestore); err != nil {
 				return err
 			}
 		}
@@ -2137,7 +2137,7 @@ func (h Handler) checkRestoredEntryEdit(c fiber.Ctx, edit ExpenseUpdate, current
 			if err != nil {
 				return err
 			}
-			if err := requireSitePermission(c, acc.SiteID, identity.PermFinanceHistoryRestore); err != nil {
+			if err := requireSitePermission(c.Context(), acc.SiteID, identity.PermFinanceHistoryRestore); err != nil {
 				return err
 			}
 		}
@@ -2219,7 +2219,7 @@ func (h Handler) checkRestoredEdit(c fiber.Ctx, edit ExpenseUpdate, current Expe
 			if _, err := h.activeAccount(c, edit.AccountID.String()); err != nil {
 				return err
 			}
-			if err := h.requireAccountIDSiteAccess(c, edit.AccountID, identity.PermFinanceHistoryRestore); err != nil {
+			if err := h.requireAccountIDSiteAccess(c.Context(), edit.AccountID, identity.PermFinanceHistoryRestore); err != nil {
 				return err
 			}
 		}

@@ -1,9 +1,9 @@
 package parties
 
 import (
+	"context"
 	"strings"
 
-	"github.com/gofiber/fiber/v3"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 )
@@ -21,37 +21,35 @@ type partyActionPermissions struct {
 	canManagePaymentDetails bool
 }
 
-func resolvePartyActionPermissions(c fiber.Ctx) partyActionPermissions {
+func resolvePartyActionPermissions(ctx context.Context) partyActionPermissions {
 	return partyActionPermissions{
-		canWrite:                hasPartiesAnyScopePermission(c, identity.PermPartiesWrite),
-		canMerge:                hasPartiesOrgPermission(c, identity.PermPartiesMerge),
-		canManagePaymentDetails: hasPartiesOrgPermission(c, identity.PermPartiesPaymentDetailsManage),
+		canWrite:                hasPartiesAnyScopePermission(ctx, identity.PermPartiesWrite),
+		canMerge:                hasPartiesOrgPermission(ctx, identity.PermPartiesMerge),
+		canManagePaymentDetails: hasPartiesOrgPermission(ctx, identity.PermPartiesPaymentDetailsManage),
 	}
 }
 
 // hasPartiesAnyScopePermission mirrors MiddlewareAnyScopedAcrossSites(nil, perm).
-// It fails closed: without a permission checker no action is advertised.
-func hasPartiesAnyScopePermission(c fiber.Ctx, perm authorization.Permission) bool {
-	if identity.CheckerFromCtx(c) == nil {
+// It fails closed: without an attached authorization context no action is advertised.
+func hasPartiesAnyScopePermission(ctx context.Context, perm authorization.Permission) bool {
+	if !identity.HasAuthorization(ctx) {
 		return false
 	}
-	if identity.HasPermission(c, perm) {
+	if allowed, err := identity.ContextHasPermission(ctx, perm); err == nil && allowed {
 		return true
 	}
-	all, values, err := identity.AllowedSites(c.Context(), perm)
+	all, values, err := identity.AllowedSites(ctx, perm)
 	if err != nil {
 		return false
 	}
 	return all || len(values) > 0
 }
 
-// hasPartiesOrgPermission fails closed: without a permission checker no action
-// is advertised.
-func hasPartiesOrgPermission(c fiber.Ctx, perm authorization.Permission) bool {
-	if identity.CheckerFromCtx(c) == nil {
-		return false
-	}
-	return identity.HasPermission(c, perm)
+// hasPartiesOrgPermission fails closed: without an attached authorization
+// context no action is advertised.
+func hasPartiesOrgPermission(ctx context.Context, perm authorization.Permission) bool {
+	allowed, err := identity.ContextHasPermission(ctx, perm)
+	return err == nil && allowed
 }
 
 func computePartyAllowedActionsWithPerms(perms partyActionPermissions, party Party) []string {
@@ -72,20 +70,20 @@ func computePartyAllowedActionsWithPerms(perms partyActionPermissions, party Par
 }
 
 // ComputePartyAllowedActions returns the server-computed permitted actions for one party.
-func (h Handler) ComputePartyAllowedActions(c fiber.Ctx, party Party) []string {
-	return computePartyAllowedActionsWithPerms(resolvePartyActionPermissions(c), party)
+func (h Handler) ComputePartyAllowedActions(ctx context.Context, party Party) []string {
+	return computePartyAllowedActionsWithPerms(resolvePartyActionPermissions(ctx), party)
 }
 
-func (h Handler) populatePartyAllowedActions(c fiber.Ctx, party Party) Party {
-	party.AllowedActions = computePartyAllowedActionsWithPerms(resolvePartyActionPermissions(c), party)
+func (h Handler) populatePartyAllowedActions(ctx context.Context, party Party) Party {
+	party.AllowedActions = computePartyAllowedActionsWithPerms(resolvePartyActionPermissions(ctx), party)
 	return party
 }
 
-func (h Handler) populatePartiesAllowedActions(c fiber.Ctx, items []Party) []Party {
+func (h Handler) populatePartiesAllowedActions(ctx context.Context, items []Party) []Party {
 	if len(items) == 0 {
 		return items
 	}
-	perms := resolvePartyActionPermissions(c)
+	perms := resolvePartyActionPermissions(ctx)
 	for i := range items {
 		items[i].AllowedActions = computePartyAllowedActionsWithPerms(perms, items[i])
 	}

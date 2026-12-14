@@ -472,8 +472,8 @@ func EnsureRestaurantTemplateTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID
 func (h Handler) categories(c fiber.Ctx) error {
 	includeInactive := c.Query("include_inactive") == "true"
 	if includeInactive {
-		if !identity.HasPermission(c, identity.PermFinanceCategoriesManage) {
-			return identity.ForbiddenError(c, identity.PermFinanceCategoriesManage)
+		if allowed, err := identity.ContextHasPermission(c.Context(), identity.PermFinanceCategoriesManage); err != nil || !allowed {
+			return identity.ContextForbiddenError(c.Context(), identity.PermFinanceCategoriesManage)
 		}
 	}
 	list, err := h.Store.Categories(c.Context(), includeInactive)

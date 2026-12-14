@@ -590,7 +590,7 @@ func (h Handler) putEntryInstallments(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireSiteEntryAccess(c, entry.SiteID, entry.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+	if err := requireSiteEntryAccess(c.Context(), entry.SiteID, entry.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 		return err
 	}
 	entryID, err := uuid.Parse(entry.ID)
@@ -621,7 +621,7 @@ func (h Handler) putEntryInstallments(c fiber.Ctx) error {
 }
 
 func (h Handler) listPartyBalances(c fiber.Ctx) error {
-	scope, err := entryReadScopeFor(c, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
+	scope, err := entryReadScopeFor(c.Context(), identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
 	if err != nil {
 		return err
 	}

@@ -25,8 +25,8 @@ func NewPayslipGate(store *PostgresStore) PayslipGate {
 // CheckEntryPermission requires an organization-level finance permission. A
 // site-scoped caller holds no organization-level grant, so it is refused.
 func (g PayslipGate) CheckEntryPermission(c fiber.Ctx, perm authorization.Permission) error {
-	if !identity.HasPermission(c, perm) {
-		return identity.ForbiddenError(c, perm)
+	if allowed, err := identity.ContextHasPermission(c.Context(), perm); err != nil || !allowed {
+		return identity.ContextForbiddenError(c.Context(), perm)
 	}
 	return nil
 }
@@ -44,10 +44,10 @@ func (g PayslipGate) CheckPayslipPayment(c fiber.Ctx, accountID uuid.UUID, amoun
 	if !account.IsActive {
 		return apierr.New(fiber.StatusBadRequest, apierr.AccountUnavailable, "money account is inactive")
 	}
-	if err := requireSitePermission(c, account.SiteID, identity.PermFinancePaymentsRecord); err != nil {
+	if err := requireSitePermission(c.Context(), account.SiteID, identity.PermFinancePaymentsRecord); err != nil {
 		return err
 	}
-	if err := requireAmountLimit(c, account.SiteID, identity.PermFinancePaymentsRecord, strconv.FormatInt(amountMinor, 10)); err != nil {
+	if err := requireAmountLimit(c.Context(), account.SiteID, identity.PermFinancePaymentsRecord, strconv.FormatInt(amountMinor, 10)); err != nil {
 		return respondAmountLimit(c, err)
 	}
 	return nil
@@ -61,5 +61,5 @@ func (g PayslipGate) CheckPayslipPaymentVoid(c fiber.Ctx, paymentID uuid.UUID) e
 	if err != nil {
 		return paymentError(err, "unable to load payment")
 	}
-	return requireVoidFinancePaymentPermissions(c, Handler{Store: g.store}, payment)
+	return requireVoidFinancePaymentPermissions(c.Context(), Handler{Store: g.store}, payment)
 }

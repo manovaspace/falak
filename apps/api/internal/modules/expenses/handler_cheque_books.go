@@ -109,7 +109,7 @@ func (h Handler) createChequeBook(c fiber.Ctx) error {
 	if !acc.IsActive {
 		return apierr.New(fiber.StatusBadRequest, apierr.AccountUnavailable, "money account is inactive")
 	}
-	if err := requireSitePermission(c, acc.SiteID, identity.PermFinanceChequeBooksManage); err != nil {
+	if err := requireSitePermission(c.Context(), acc.SiteID, identity.PermFinanceChequeBooksManage); err != nil {
 		return err
 	}
 
@@ -165,7 +165,7 @@ func (h Handler) listChequeBooks(c fiber.Ctx) error {
 	filter.PageSize = page.PageSize
 	filter.Offset = page.Offset()
 
-	scope, err := siteScopeFor(c, identity.PermFinanceChequesRead)
+	scope, err := siteScopeFor(c.Context(), identity.PermFinanceChequesRead)
 	if err != nil {
 		return err
 	}
@@ -196,7 +196,7 @@ func (h Handler) getChequeBook(c fiber.Ctx) error {
 	if err != nil {
 		return chequeBookStoreError(err, "unable to load cheque book")
 	}
-	if err := requireSitePermission(c, book.SiteID, identity.PermFinanceChequesRead); err != nil {
+	if err := requireSitePermission(c.Context(), book.SiteID, identity.PermFinanceChequesRead); err != nil {
 		return err
 	}
 	return c.JSON(book)
@@ -238,7 +238,7 @@ func (h Handler) transitionChequeBook(c fiber.Ctx, toStatus ChequeBookStatus) er
 	if err != nil {
 		return chequeBookStoreError(err, "unable to load cheque book")
 	}
-	if err := requireSitePermission(c, book.SiteID, identity.PermFinanceChequeBooksManage); err != nil {
+	if err := requireSitePermission(c.Context(), book.SiteID, identity.PermFinanceChequeBooksManage); err != nil {
 		return err
 	}
 

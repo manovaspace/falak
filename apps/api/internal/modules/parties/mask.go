@@ -1,17 +1,18 @@
 package parties
 
 import (
+	"context"
 	"maps"
 
-	"github.com/gofiber/fiber/v3"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/platform/revisions"
 )
 
 var partySensitiveFieldRules = revisions.PartySensitiveFieldRules()
 
-func canUnmaskSensitiveFiber(c fiber.Ctx) bool {
-	return identity.HasPermission(c, identity.PermPartiesSensitiveRead)
+func canUnmaskSensitive(ctx context.Context) bool {
+	allowed, err := identity.ContextHasPermission(ctx, identity.PermPartiesSensitiveRead)
+	return err == nil && allowed
 }
 
 // MaskLast4 masks a sensitive identifier string to its last four runes.

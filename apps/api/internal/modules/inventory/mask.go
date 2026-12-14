@@ -1,10 +1,10 @@
 package inventory
 
 import (
+	"context"
 	"maps"
 	"strings"
 
-	"github.com/gofiber/fiber/v3"
 	"github.com/manovaspace/falak/apps/api/internal/models"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/platform/revisions"
@@ -31,17 +31,17 @@ func isInventoryCostKey(key string) bool {
 	return ok
 }
 
-func canReadInventoryCost(c fiber.Ctx) bool {
-	if identity.HasPermission(c, identity.PermInventoryCostRead) {
-		return true
-	}
-	if identity.CheckerFromCtx(c) == nil {
+func canReadInventoryCost(ctx context.Context) bool {
+	if !identity.HasAuthorization(ctx) {
 		return false
 	}
-	if all, ids, err := identity.AllowedSites(c.Context(), identity.PermInventoryCostRead); err == nil && (all || len(ids) > 0) {
+	if allowed, err := identity.ContextHasPermission(ctx, identity.PermInventoryCostRead); err == nil && allowed {
 		return true
 	}
-	if all, ids, err := identity.AllowedLocations(c.Context(), identity.PermInventoryCostRead); err == nil && (all || len(ids) > 0) {
+	if all, ids, err := identity.AllowedSites(ctx, identity.PermInventoryCostRead); err == nil && (all || len(ids) > 0) {
+		return true
+	}
+	if all, ids, err := identity.AllowedLocations(ctx, identity.PermInventoryCostRead); err == nil && (all || len(ids) > 0) {
 		return true
 	}
 	return false
