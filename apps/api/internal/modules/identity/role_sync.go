@@ -21,9 +21,10 @@ var systemRoleNames = map[string]string{
 	string(RoleCashier):     "Cashier",
 	string(RoleSupervisor):  "Supervisor",
 	string(RoleStaff):       "Staff",
+	string(RoleMCPUser):     "MCP user",
 }
 
-// SyncSystemRoles upserts the eight system roles from code into every
+// SyncSystemRoles upserts the nine system roles from code into every
 // organization that already owns an identity row. It also includes the given
 // default organization so a fresh deployment has roles before its first
 // assignment. Every write is idempotent, so it is safe to call from

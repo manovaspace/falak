@@ -4572,6 +4572,38 @@ paths:
               schema: { $ref: "#/components/schemas/IamAuditPage" }
         "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_cursor, invalid_action, invalid_subject, invalid_pagination (page or page_size)" }
         "403": { $ref: "#/components/responses/ApiError", description: iam.audit.read is required }
+  /api/v1/iam/mcp-audit:
+    get:
+      operationId: listIamMcpAudit
+      summary: List the organization's delegated MCP tool call audit log, newest first
+      parameters:
+        - name: cursor
+          in: query
+          description: Opaque cursor from a previous response's next_cursor.
+          schema: { type: string }
+        - name: decision
+          in: query
+          description: Filter by authorization decision (allowed or denied).
+          schema: { type: string, enum: [allowed, denied] }
+        - name: subject
+          in: query
+          description: Filter by acting user subject.
+          schema: { type: string, maxLength: 256 }
+        - name: tool_name
+          in: query
+          description: Filter by MCP tool name.
+          schema: { type: string, maxLength: 64 }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: One page of the MCP tool call audit log.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/McpAuditPage" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_cursor, invalid_action, invalid_subject, invalid_pagination" }
+        "403": { $ref: "#/components/responses/ApiError", description: iam.audit.read is required }
   /api/v1/iam/access-requests:
     get:
       operationId: listIamAccessRequests
@@ -9179,8 +9211,8 @@ components:
       properties:
         id: { type: string, format: uuid }
         actor_subject: { type: string }
-        action: { type: string, enum: [role.created, role.updated, role.deleted, amount_limit.updated, assignment.granted, assignment.updated, assignment.revoked, assignment.replaced, assignment.expired, subject.first_seen, module.enabled, module.disabled, org.provisioned, assignments.removed, subscription.changed, limits.overridden, module.requested, module.request_cancelled, module.request_resolved, staff.tenant.create, staff.owner.invite, staff.tenant.domain_retry, access.requested, access.request_resolved, member.suspended, member.removed, member.offboarding_handover, structure.settings.updated, structure.site.cutoff_updated] }
-        target_type: { type: string, enum: [role, assignment, subject, module, limits, subscription, org, invite, access_request, member, offboarding] }
+        action: { type: string, enum: [role.created, role.updated, role.deleted, amount_limit.updated, assignment.granted, assignment.updated, assignment.revoked, assignment.replaced, assignment.expired, subject.first_seen, module.enabled, module.disabled, org.provisioned, assignments.removed, subscription.changed, limits.overridden, module.requested, module.request_cancelled, module.request_resolved, staff.tenant.create, staff.owner.invite, staff.tenant.domain_retry, access.requested, access.request_resolved, member.suspended, member.removed, member.offboarding_handover, structure.settings.updated, structure.site.cutoff_updated, mcp.connection.created, mcp.connection.revoked] }
+        target_type: { type: string, enum: [role, assignment, subject, module, limits, subscription, org, invite, access_request, member, offboarding, oauth_connection] }
         target_id: { type: string }
         before: { type: [object, "null"], description: State before the change; null when the change created the target. }
         after: { type: [object, "null"], description: State after the change; null when the change removed the target. }
@@ -9193,6 +9225,32 @@ components:
           required: [items]
           properties:
             items: { type: array, items: { $ref: "#/components/schemas/IamAuditEntry" } }
+            next_cursor: { type: string, description: Present when another page exists. }
+    McpAuditEntry:
+      type: object
+      required: [id, org_id, subject, client_id, connection_id, tool_name, arguments_digest, scopes, decision, unmasked_categories, row_count, duration_ms, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        subject: { type: string }
+        client_id: { type: string }
+        connection_id: { type: string }
+        tool_name: { type: string }
+        arguments_digest: { type: string }
+        scopes: { type: array, items: { type: string } }
+        decision: { type: string, enum: [allowed, denied] }
+        deny_reason: { type: string }
+        unmasked_categories: { type: array, items: { type: string } }
+        row_count: { type: integer }
+        duration_ms: { type: integer }
+        created_at: { type: string, format: date-time }
+    McpAuditPage:
+      allOf:
+        - { $ref: "#/components/schemas/PageBase" }
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/McpAuditEntry" } }
             next_cursor: { type: string, description: Present when another page exists. }
     RoleAssignmentScope:
       type: object

@@ -40,6 +40,7 @@ func RegisterIAM(app fiber.Router, authenticator Authenticator, repository Repos
 	iam.Get("/members/:subject/offboarding", authenticator.MiddlewareAnyScopedAcrossSites(nil, PermIAMMembersSuspend), repository.GetOffboarding)
 	iam.Post("/members/:subject/offboarding/handover", authenticator.MiddlewareAnyScopedAcrossSites(nil, PermIAMMembersSuspend), repository.HandoverOffboarding)
 	iam.Get("/audit", authenticator.Middleware(PermIAMAuditRead), repository.ListAudit)
+	iam.Get("/mcp-audit", authenticator.Middleware(PermIAMAuditRead), repository.ListMCPAudit)
 	iam.Get("/access-requests", authenticator.MiddlewareAnyScopedAcrossSites(nil, PermIAMAssignmentsManage), repository.ListAccessRequests)
 	iam.Post("/access-requests/:id/resolve", authenticator.MiddlewareAnyScopedAcrossSites(nil, PermIAMAssignmentsManage), repository.ResolveAccessRequest)
 	app.Post("/me/access-requests", authenticator.Middleware(""), repository.CreateAccessRequest)
