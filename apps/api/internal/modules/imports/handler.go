@@ -123,7 +123,7 @@ func (h Handler) createBatch(c fiber.Ctx) error {
 	}
 	if result.Replayed {
 		// The key named an existing batch. Its scope must be visible to the caller too.
-		if err := requireBatchPermission(c, result.Batch, identity.PermImportsReview); err != nil {
+		if err := requireBatchPermission(c.Context(), result.Batch, identity.PermImportsReview); err != nil {
 			return err
 		}
 	}
@@ -183,7 +183,7 @@ func (h Handler) validateCreate(c fiber.Ctx, req createRequest) (CreateInput, er
 		if err != nil || siteID == uuid.Nil {
 			return CreateInput{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid site_id")
 		}
-		if err := requireSitePermission(c, siteID, identity.PermImportsReview); err != nil {
+		if err := requireSitePermission(c.Context(), siteID, identity.PermImportsReview); err != nil {
 			return CreateInput{}, err
 		}
 		if h.Sites != nil {
@@ -205,8 +205,11 @@ func (h Handler) validateCreate(c fiber.Ctx, req createRequest) (CreateInput, er
 		if err != nil || accountID == uuid.Nil {
 			return CreateInput{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid account_id")
 		}
-		if !identity.HasPermission(c, identity.PermImportsReview) {
-			return CreateInput{}, identity.ForbiddenError(c, identity.PermImportsReview)
+		if !identity.HasAuthorization(c.Context()) {
+			return CreateInput{}, identity.ContextForbiddenError(c.Context(), identity.PermImportsReview)
+		}
+		if allowed, err := identity.ContextHasPermission(c.Context(), identity.PermImportsReview); err != nil || !allowed {
+			return CreateInput{}, identity.ContextForbiddenError(c.Context(), identity.PermImportsReview)
 		}
 		in.ScopeKind = ScopeAccount
 		in.AccountID = &accountID
@@ -271,7 +274,7 @@ func (h Handler) listBatches(c fiber.Ctx) error {
 		}
 		filter.SiteID = &id
 	}
-	scope, err := siteScopeFor(c, identity.PermImportsRead)
+	scope, err := siteScopeFor(c.Context(), identity.PermImportsRead)
 	if err != nil {
 		return err
 	}
@@ -295,7 +298,7 @@ func (h Handler) getBatch(c fiber.Ctx) error {
 	if err != nil {
 		return importError(err)
 	}
-	if err := requireBatchPermission(c, batch, identity.PermImportsRead); err != nil {
+	if err := requireBatchPermission(c.Context(), batch, identity.PermImportsRead); err != nil {
 		return err
 	}
 	return c.JSON(batch)
@@ -352,7 +355,7 @@ func (h Handler) reviewLine(c fiber.Ctx) error {
 	if err != nil {
 		return importError(err)
 	}
-	if err := requireBatchPermission(c, batch, identity.PermImportsReview); err != nil {
+	if err := requireBatchPermission(c.Context(), batch, identity.PermImportsReview); err != nil {
 		return err
 	}
 	line, err := h.Store.ReviewLine(c.Context(), batchID, lineID, in)

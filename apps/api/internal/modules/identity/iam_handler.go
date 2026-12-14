@@ -294,7 +294,10 @@ func (r Repository) newRoleGrantEvaluator(c fiber.Ctx, roles []RoleDefinition) (
 			Key: role.Key, System: role.System, Permissions: CanonicalPermissions(role.Permissions),
 		})
 	}
-	canManageAdmins := HasPermission(c, PermUsersAdminsManage)
+	canManageAdmins, err := ContextHasPermission(c.Context(), PermUsersAdminsManage)
+	if err != nil {
+		return nil, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check role permissions")
+	}
 	return func(roleKey string) bool {
 		if manovaOnlyRole(roleKey) {
 			return false
@@ -834,8 +837,11 @@ func (r Repository) UpdateAccountDisplayName(c fiber.Ctx) error {
 	if subject == "" || len(subject) > 128 {
 		return apierr.New(400, apierr.InvalidSubject, "invalid subject")
 	}
-	canManageAdmins := HasPermission(c, PermUsersAdminsManage)
 	ctx := c.Context()
+	canManageAdmins, err := ContextHasPermission(ctx, PermUsersAdminsManage)
+	if err != nil {
+		return apierr.New(500, apierr.InternalError, "unable to save display name")
+	}
 	if !canManageAdmins {
 		targetIsAdmin, err := r.Store.SubjectIsAdmin(ctx, subject)
 		if err != nil {
@@ -1217,7 +1223,14 @@ func requirePrivilegedGrant(c fiber.Ctx, roles []RoleDefinition, roleKey string)
 	if err := requireTenantManageable(roles, roleKey); err != nil {
 		return err
 	}
-	if !privilegedRole(roles, roleKey) || HasPermission(c, PermUsersAdminsManage) {
+	if !privilegedRole(roles, roleKey) {
+		return nil
+	}
+	allowed, err := ContextHasPermission(c.Context(), PermUsersAdminsManage)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check role escalation")
+	}
+	if allowed {
 		return nil
 	}
 	return escalationFixable(roles, roleKey)

@@ -20,7 +20,7 @@ func allowedActionsFor(t *testing.T, attach func(c fiber.Ctx), d Discrepancy) []
 	app := fiber.New()
 	app.Get("/", func(c fiber.Ctx) error {
 		attach(c)
-		got = computeAllowedActions(c, d)
+		got = computeAllowedActions(c.Context(), d)
 		return c.SendStatus(fiber.StatusOK)
 	})
 	res, err := app.Test(httptest.NewRequest("GET", "/", nil), fiber.TestConfig{Timeout: 0})

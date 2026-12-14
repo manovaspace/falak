@@ -22,6 +22,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/launcher"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
+	"github.com/manovaspace/orbit-auth/authorization/memstore"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
 )
 
@@ -108,17 +109,27 @@ func newHandlerHarness(t *testing.T, handler launcher.Handler) moduleHarness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	evaluator, err := identity.NewEvaluator()
+	catalog, err := identity.NewCatalog()
 	if err != nil {
 		t.Fatal(err)
 	}
+	orgID := testutil.OrgID.String()
+	roleStore := memstore.New()
+	roleStore.SetRoles(orgID, identity.SystemRoles())
+	roleStore.SetAssignments(orgID, ownerSubject, []authorization.Assignment{
+		{OrgID: orgID, Subject: ownerSubject, RoleKey: string(identity.RoleOwner)},
+	})
+	roleStore.SetAssignments(orgID, staffSubject, []authorization.Assignment{
+		{OrgID: orgID, Subject: staffSubject, RoleKey: string(identity.RoleStaff)},
+	})
+	authorizer := authorization.NewRBAC(catalog, roleStore)
 	auth := identity.Authenticator{
 		Verifier: verifier,
 		Repository: identity.Repository{Roles: fakeRoles{
 			ownerSubject: {identity.RoleOwner},
 			staffSubject: {identity.RoleStaff},
 		}},
-		Evaluator: evaluator,
+		Authorizer: authorizer,
 	}
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	handler.Auth = auth
@@ -204,6 +215,49 @@ func TestModulesListShowsStateAndWhoCanManage(t *testing.T) {
 	status, body = h.do(t, http.MethodGet, "/api/v1/modules", ownerSubject, nil)
 	if status != http.StatusOK || body["can_manage"] != true {
 		t.Fatalf("owner GET /modules = %d can_manage=%v, want 200 true", status, body["can_manage"])
+	}
+}
+
+func TestModulesListFailsClosedWithoutAuthorizer(t *testing.T) {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keySet := orbittoken.KeySet{"mod-key": &key.PublicKey}
+	jwks := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(keySet.Document())
+	}))
+	t.Cleanup(jwks.Close)
+	verifier, err := orbittoken.NewRemoteVerifier(jwks.URL, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	evaluator, err := identity.NewEvaluator()
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
+	launcher.Handler{
+		Store: &fakeModules{statuses: statusesWith(entitlements.StateEnabled)},
+		Auth: identity.Authenticator{
+			Verifier: verifier,
+			Repository: identity.Repository{Roles: fakeRoles{
+				ownerSubject: {identity.RoleOwner},
+			}},
+			Evaluator: evaluator,
+		},
+	}.RegisterRoutes(app.Group("/api/v1"))
+
+	token, err := orbittoken.SignAccessTokenWithOrg(key, "mod-key", ownerSubject, testutil.OrgID.String(), time.Now().Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := moduleHarness{app: app, tokens: map[string]string{ownerSubject: token}}
+
+	status, body := h.do(t, http.MethodGet, "/api/v1/modules", ownerSubject, nil)
+	if status != http.StatusOK || body["can_manage"] != false {
+		t.Fatalf("owner without Authorizer GET /modules = (%d, can_manage=%v), want (200, false)", status, body["can_manage"])
 	}
 }
 

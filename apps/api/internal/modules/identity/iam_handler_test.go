@@ -12,7 +12,31 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
+	"github.com/manovaspace/orbit-auth/authorization/memstore"
 )
+
+func attachTestRoleAuthorization(c fiber.Ctx, subject string, orgID uuid.UUID, role authorization.Role) {
+	store := memstore.New()
+	orgStr := orgID.String()
+	store.SetRoles(orgStr, SystemRoles())
+	if role != "" {
+		store.SetAssignments(orgStr, subject, []authorization.Assignment{
+			{OrgID: orgStr, Subject: subject, RoleKey: string(role)},
+		})
+	}
+	authz, err := NewAuthorizer(store)
+	if err != nil {
+		panic(err)
+	}
+	var roles []authorization.Role
+	if role != "" {
+		roles = []authorization.Role{role}
+	}
+	principal := Principal{Subject: subject, OrgID: orgID, Roles: roles}
+	c.Locals("principal", principal)
+	c.Locals("checker", authz)
+	c.SetContext(WithAuthorization(c.Context(), authz, principal.AuthorizationPrincipal()))
+}
 
 // Each refusal below is returned before the store is read, so a zero
 // Repository exercises the validation paths without a database.
@@ -140,8 +164,9 @@ func iamEscalationApp(store *iamEscalationStore, caller string, role authorizati
 // iamGrantApp is iamEscalationApp with the membership port the grant checks.
 func iamGrantApp(store *iamEscalationStore, caller string, role authorization.Role, members MembershipPort) *fiber.App {
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
+	orgID := uuid.New()
 	app.Use(func(c fiber.Ctx) error {
-		c.Locals("principal", Principal{Subject: caller, OrgID: uuid.New(), Roles: []authorization.Role{role}})
+		attachTestRoleAuthorization(c, caller, orgID, role)
 		return c.Next()
 	})
 	repository := Repository{Store: store, Members: members}
@@ -240,8 +265,9 @@ func iamRoleWriteFixture() (*iamEscalationStore, map[string]uuid.UUID) {
 // principal.
 func iamRoleWriteApp(store *iamEscalationStore, caller string, role authorization.Role) *fiber.App {
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
+	orgID := uuid.New()
 	app.Use(func(c fiber.Ctx) error {
-		c.Locals("principal", Principal{Subject: caller, OrgID: uuid.New(), Roles: []authorization.Role{role}})
+		attachTestRoleAuthorization(c, caller, orgID, role)
 		return c.Next()
 	})
 	repository := Repository{Store: store, Members: testutil.ActiveMembers{}}
@@ -324,8 +350,9 @@ func TestPermissionsPrivilegedIgnoresReadOnlyIAMAndUsers(t *testing.T) {
 
 func TestListPermissionsGroupsAndFiltersByEnabledModules(t *testing.T) {
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
+	orgID := uuid.New()
 	app.Use(func(c fiber.Ctx) error {
-		c.Locals("principal", Principal{Subject: "admin-1", OrgID: uuid.New()})
+		attachTestRoleAuthorization(c, "admin-1", orgID, RoleAdmin)
 		return c.Next()
 	})
 	repo := Repository{
@@ -404,8 +431,9 @@ func TestIAMListRolesMarksGrantable(t *testing.T) {
 // the caller as the principal, plus the role listing.
 func iamManovaOnlyApp(store *iamEscalationStore, caller string, role authorization.Role) *fiber.App {
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
+	orgID := uuid.New()
 	app.Use(func(c fiber.Ctx) error {
-		c.Locals("principal", Principal{Subject: caller, OrgID: uuid.New(), Roles: []authorization.Role{role}})
+		attachTestRoleAuthorization(c, caller, orgID, role)
 		return c.Next()
 	})
 	repository := Repository{Store: store, Members: testutil.ActiveMembers{}}

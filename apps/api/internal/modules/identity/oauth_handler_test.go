@@ -13,6 +13,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
+	"github.com/manovaspace/orbit-auth/authorization/memstore"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
 )
 
@@ -59,10 +60,21 @@ func TestOAuthConsentProxyHandlers(t *testing.T) {
 	}))
 	t.Cleanup(gw.Close)
 
+	authzStore := memstore.New()
+	const oauthTestOrgID = "11111111-1111-1111-1111-111111111111"
+	authzStore.SetRoles(oauthTestOrgID, SystemRoles())
+	authzStore.SetAssignments(oauthTestOrgID, "user-1", []authorization.Assignment{
+		{OrgID: oauthTestOrgID, Subject: "user-1", RoleKey: string(RoleStaff)},
+	})
+	authz, err := NewAuthorizer(authzStore)
+	if err != nil {
+		t.Fatal(err)
+	}
 	auth := Authenticator{
 		Verifier:     stubOAuthVerifier{},
 		States:       &fakeAccessStates{},
 		Provisioning: stubOAuthProvisioning(true),
+		Authorizer:   authz,
 		Repository: Repository{
 			Roles: oauthStubRoleReader{roles: []authorization.Role{RoleStaff}},
 		},
@@ -160,7 +172,21 @@ func TestOAuthRevokeConnectionHierarchy(t *testing.T) {
 		"user-admin":  {RoleAdmin},
 		"user-owner":  {RoleOwner},
 	}
-	eval, err := NewEvaluator()
+	authzStore := memstore.New()
+	const oauthTestOrgID = "11111111-1111-1111-1111-111111111111"
+	authzStore.SetRoles(oauthTestOrgID, SystemRoles())
+	for subject, roles := range rolesBySub {
+		var assignments []authorization.Assignment
+		for _, r := range roles {
+			assignments = append(assignments, authorization.Assignment{
+				OrgID:   oauthTestOrgID,
+				Subject: subject,
+				RoleKey: string(r),
+			})
+		}
+		authzStore.SetAssignments(oauthTestOrgID, subject, assignments)
+	}
+	authz, err := NewAuthorizer(authzStore)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +198,7 @@ func TestOAuthRevokeConnectionHierarchy(t *testing.T) {
 			Verifier:     verifier,
 			Provisioning: stubOAuthProvisioning(true),
 			States:       &fakeAccessStates{},
-			Evaluator:    eval,
+			Authorizer:   authz,
 			Repository:   Repository{Roles: rolesBySub},
 		},
 	}

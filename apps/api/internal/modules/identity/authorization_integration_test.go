@@ -42,11 +42,11 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	evaluator, err := NewEvaluator()
+	authorizer, err := NewAuthorizer(NewPostgresAuthorizationStore(db))
 	if err != nil {
 		t.Fatal(err)
 	}
-	authenticator := Authenticator{FallbackOrg: testutil.OrgID, Verifier: verifier, Repository: Repository{Store: NewPostgresAccessStore(db), Evaluator: evaluator}, Evaluator: evaluator}
+	authenticator := Authenticator{FallbackOrg: testutil.OrgID, Verifier: verifier, Repository: Repository{Store: NewPostgresAccessStore(db)}, Authorizer: authorizer}
 
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	testRoutes := map[string]authorization.Permission{
@@ -74,7 +74,7 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	AuthHandler{Authenticator: authenticator}.Register(app.Group("/api/v1"))
-	RegisterIAM(app.Group("/api/v1"), authenticator, Repository{Store: NewPostgresAccessStore(db), Evaluator: evaluator, Members: testutil.ActiveMembers{}})
+	RegisterIAM(app.Group("/api/v1"), authenticator, Repository{Store: NewPostgresAccessStore(db), Authorizer: authorizer, Members: testutil.ActiveMembers{}})
 
 	for _, role := range []string{"staff", "supervisor", "admin", "developer"} {
 		subject := role + "-subject"

@@ -52,7 +52,7 @@ func (h Handler) listPaymentMethodAccounts(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireSiteAnyPermission(c, siteID, identity.PermSalesDayCloseRead, identity.PermSalesChannelsRead); err != nil {
+	if err := requireSiteAnyPermission(c.Context(), siteID, identity.PermSalesDayCloseRead, identity.PermSalesChannelsRead); err != nil {
 		return err
 	}
 	if err := h.validateSiteExists(c.Context(), siteID); err != nil {
@@ -86,7 +86,7 @@ func (h Handler) replacePaymentMethodAccounts(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireSiteAnyPermission(c, siteID, identity.PermSalesChannelsManage, identity.PermSalesDayCloseFinalize); err != nil {
+	if err := requireSiteAnyPermission(c.Context(), siteID, identity.PermSalesChannelsManage, identity.PermSalesDayCloseFinalize); err != nil {
 		return err
 	}
 	if err := h.validateSiteExists(c.Context(), siteID); err != nil {
@@ -152,7 +152,7 @@ func (h Handler) listDayCloses(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	scope, err := siteScopeFor(c, identity.PermSalesDayCloseRead)
+	scope, err := siteScopeFor(c.Context(), identity.PermSalesDayCloseRead)
 	if err != nil {
 		return err
 	}
@@ -175,7 +175,7 @@ func (h Handler) listDayCloses(c fiber.Ctx) error {
 	if err := h.enrichClosedArtifactsMany(c.Context(), items); err != nil {
 		return salesError(err)
 	}
-	populateDayClosesAllowedActions(c, items)
+	populateDayClosesAllowedActions(c.Context(), items)
 	return c.JSON(pagination.Result[DayClose]{
 		Items:    items,
 		Page:     filter.Page,
@@ -194,7 +194,7 @@ func (h Handler) dayCloseSummary(c fiber.Ctx) error {
 		if err != nil || parsed == uuid.Nil {
 			return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid site_id")
 		}
-		if err := requireSiteAnyPermission(c, parsed, identity.PermSalesDayCloseRead); err != nil {
+		if err := requireSiteAnyPermission(c.Context(), parsed, identity.PermSalesDayCloseRead); err != nil {
 			return err
 		}
 		if err := h.validateSiteExists(c.Context(), parsed); err != nil {
@@ -202,7 +202,7 @@ func (h Handler) dayCloseSummary(c fiber.Ctx) error {
 		}
 		targetSiteID = &parsed
 	}
-	scope, err := siteScopeFor(c, identity.PermSalesDayCloseRead)
+	scope, err := siteScopeFor(c.Context(), identity.PermSalesDayCloseRead)
 	if err != nil {
 		return err
 	}
@@ -303,7 +303,7 @@ func (h Handler) createDayClose(c fiber.Ctx) error {
 	if err != nil || siteID == uuid.Nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid site_id")
 	}
-	if err := requireSiteAnyPermission(c, siteID, identity.PermSalesDayCloseWrite); err != nil {
+	if err := requireSiteAnyPermission(c.Context(), siteID, identity.PermSalesDayCloseWrite); err != nil {
 		return err
 	}
 	if err := h.validateSiteExists(c.Context(), siteID); err != nil {
@@ -348,7 +348,7 @@ func (h Handler) createDayClose(c fiber.Ctx) error {
 	if err := h.enrichDayCloseBoxPreview(c.Context(), &created); err != nil {
 		return salesError(err)
 	}
-	populateDayCloseAllowedActions(c, &created)
+	populateDayCloseAllowedActions(c.Context(), &created)
 	return c.Status(fiber.StatusCreated).JSON(created)
 }
 
@@ -364,7 +364,7 @@ func (h Handler) getDayClose(c fiber.Ctx) error {
 	if err != nil {
 		return salesError(err)
 	}
-	if err := requireSiteAnyPermission(c, dc.SiteID, identity.PermSalesDayCloseRead); err != nil {
+	if err := requireSiteAnyPermission(c.Context(), dc.SiteID, identity.PermSalesDayCloseRead); err != nil {
 		return err
 	}
 	if err := h.enrichTipPartyNames(c.Context(), &dc); err != nil {
@@ -376,7 +376,7 @@ func (h Handler) getDayClose(c fiber.Ctx) error {
 	if err := h.enrichClosedArtifacts(c.Context(), &dc); err != nil {
 		return salesError(err)
 	}
-	populateDayCloseAllowedActions(c, &dc)
+	populateDayCloseAllowedActions(c.Context(), &dc)
 	return c.JSON(dc)
 }
 
@@ -408,7 +408,7 @@ func (h Handler) updateDayClose(c fiber.Ctx) error {
 	if err != nil {
 		return salesError(err)
 	}
-	if err := requireSiteAnyPermission(c, current.SiteID, identity.PermSalesDayCloseWrite); err != nil {
+	if err := requireSiteAnyPermission(c.Context(), current.SiteID, identity.PermSalesDayCloseWrite); err != nil {
 		return err
 	}
 
@@ -493,7 +493,7 @@ func (h Handler) updateDayClose(c fiber.Ctx) error {
 	if err := h.enrichDayCloseBoxPreview(c.Context(), &updated); err != nil {
 		return salesError(err)
 	}
-	populateDayCloseAllowedActions(c, &updated)
+	populateDayCloseAllowedActions(c.Context(), &updated)
 	return c.JSON(updated)
 }
 
@@ -526,7 +526,7 @@ func (h Handler) closeDayClose(c fiber.Ctx) error {
 	if err != nil {
 		return salesError(err)
 	}
-	if err := requireSiteAnyPermission(c, current.SiteID, identity.PermSalesDayCloseFinalize); err != nil {
+	if err := requireSiteAnyPermission(c.Context(), current.SiteID, identity.PermSalesDayCloseFinalize); err != nil {
 		return err
 	}
 
@@ -597,7 +597,7 @@ func (h Handler) closeDayClose(c fiber.Ctx) error {
 	if err := h.enrichClosedArtifacts(c.Context(), &closed); err != nil {
 		return salesError(err)
 	}
-	populateDayCloseAllowedActions(c, &closed)
+	populateDayCloseAllowedActions(c.Context(), &closed)
 	return c.JSON(closed)
 }
 
@@ -626,7 +626,7 @@ func (h Handler) reopenDayClose(c fiber.Ctx) error {
 	if err != nil {
 		return salesError(err)
 	}
-	if err := requireSiteAnyPermission(c, current.SiteID, identity.PermSalesDayCloseReopen); err != nil {
+	if err := requireSiteAnyPermission(c.Context(), current.SiteID, identity.PermSalesDayCloseReopen); err != nil {
 		return err
 	}
 
@@ -646,7 +646,7 @@ func (h Handler) reopenDayClose(c fiber.Ctx) error {
 	if err := h.enrichDayCloseBoxPreview(c.Context(), &reopened); err != nil {
 		return salesError(err)
 	}
-	populateDayCloseAllowedActions(c, &reopened)
+	populateDayCloseAllowedActions(c.Context(), &reopened)
 	return c.JSON(reopened)
 }
 
@@ -662,7 +662,7 @@ func (h Handler) listDayCloseRevisions(c fiber.Ctx) error {
 	if err != nil {
 		return salesError(err)
 	}
-	if err := requireSiteAnyPermission(c, dc.SiteID, identity.PermSalesDayCloseRead); err != nil {
+	if err := requireSiteAnyPermission(c.Context(), dc.SiteID, identity.PermSalesDayCloseRead); err != nil {
 		return err
 	}
 	revs, err := h.DayCloses.ListDayCloseRevisions(c.Context(), id)
@@ -1242,11 +1242,11 @@ func (h Handler) enrichAccountNames(ctx context.Context, items []PaymentMethodAc
 	return nil
 }
 
-func siteScopeFor(c fiber.Ctx, perm authorization.Permission) (SiteScopeFilter, error) {
-	if identity.CheckerFromCtx(c) == nil {
-		return SiteScopeFilter{}, nil
+func siteScopeFor(ctx context.Context, perm authorization.Permission) (SiteScopeFilter, error) {
+	if !identity.HasAuthorization(ctx) {
+		return SiteScopeFilter{Restrict: true, SiteIDs: []uuid.UUID{}}, nil
 	}
-	all, values, err := identity.AllowedSites(c.Context(), perm)
+	all, values, err := identity.AllowedSites(ctx, perm)
 	if err != nil {
 		return SiteScopeFilter{}, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve site access")
 	}
@@ -1269,17 +1269,18 @@ func siteScopeFor(c fiber.Ctx, perm authorization.Permission) (SiteScopeFilter, 
 	return SiteScopeFilter{Restrict: true, SiteIDs: ids}, nil
 }
 
-func requireSiteAnyPermission(c fiber.Ctx, siteID uuid.UUID, perms ...authorization.Permission) error {
-	if identity.CheckerFromCtx(c) == nil {
-		return nil
-	}
+func requireSiteAnyPermission(ctx context.Context, siteID uuid.UUID, perms ...authorization.Permission) error {
 	scope := identity.SiteScope(siteID.String())
+	if !identity.HasAuthorization(ctx) {
+		return identity.ContextForbiddenAnyError(ctx, []authorization.Scope{scope}, perms...)
+	}
 	for _, perm := range perms {
-		if identity.HasPermissionOn(c, perm, scope) {
+		allowed, err := identity.ContextHasPermission(ctx, perm, scope)
+		if err == nil && allowed {
 			return nil
 		}
 	}
-	return identity.ForbiddenAnyError(c, []authorization.Scope{scope}, perms...)
+	return identity.ContextForbiddenAnyError(ctx, []authorization.Scope{scope}, perms...)
 }
 
 func pathSiteID(c fiber.Ctx) (uuid.UUID, error) {

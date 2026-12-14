@@ -499,9 +499,17 @@ func (r Repository) validateHandoverItems(
 		if siteID != nil {
 			callerScopes = []authorization.Scope{SiteScope(siteID.String())}
 		}
-		if !HasPermissionOn(c, PermIAMMembersSuspend, callerScopes...) ||
-			!HasPermissionOn(c, PermIAMAssignmentsManage, callerScopes...) {
-			return nil, forbiddenFixable("insufficient permission to hand over offboarding item on this scope", FixableByRoles(c, PermIAMMembersSuspend))
+		ctx := c.Context()
+		canSuspend, err := ContextHasPermission(ctx, PermIAMMembersSuspend, callerScopes...)
+		if err != nil {
+			return nil, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check handover permission")
+		}
+		canManage, err := ContextHasPermission(ctx, PermIAMAssignmentsManage, callerScopes...)
+		if err != nil {
+			return nil, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check handover permission")
+		}
+		if !canSuspend || !canManage {
+			return nil, forbiddenFixable("insufficient permission to hand over offboarding item on this scope", ContextFixableByRoles(ctx, PermIAMMembersSuspend))
 		}
 		if err := r.requireTargetCanReceiveItem(c.Context(), orgID, toSubject, kind, siteID); err != nil {
 			return nil, err

@@ -36,8 +36,8 @@ func (h Handler) billReady(c fiber.Ctx) error {
 }
 
 // maskDraft hides the cost of a draft from a caller who may not see cost.
-func maskDraft(c fiber.Ctx, d *Draft) {
-	if d.CostMinorUnits != nil && !canSeeCost(c, d.SiteID) {
+func maskDraft(ctx context.Context, d *Draft) {
+	if d.CostMinorUnits != nil && !canSeeCost(ctx, d.SiteID) {
 		d.CostMinorUnits = nil
 		d.CostMasked = true
 	}
@@ -47,7 +47,7 @@ func (h Handler) listDrafts(c fiber.Ctx) error {
 	if err := h.billReady(c); err != nil {
 		return err
 	}
-	scope, err := siteScopeFor(c, identity.PermAssetsRead)
+	scope, err := siteScopeFor(c.Context(), identity.PermAssetsRead)
 	if err != nil {
 		return err
 	}
@@ -56,7 +56,7 @@ func (h Handler) listDrafts(c fiber.Ctx) error {
 		return billError(err)
 	}
 	for i := range items {
-		maskDraft(c, &items[i])
+		maskDraft(c.Context(), &items[i])
 	}
 	return c.JSON(map[string]any{"items": items})
 }
@@ -86,7 +86,7 @@ func (h Handler) completeDraft(c fiber.Ctx) error {
 	if err != nil {
 		return billError(err)
 	}
-	if err := requireSitePermission(c, draft.SiteID, identity.PermAssetsWrite); err != nil {
+	if err := requireSitePermission(c.Context(), draft.SiteID, identity.PermAssetsWrite); err != nil {
 		return err
 	}
 	var req completeDraftRequest
@@ -126,7 +126,7 @@ func (h Handler) completeDraft(c fiber.Ctx) error {
 	if err != nil {
 		return billError(err)
 	}
-	maskAsset(c, &asset)
+	maskAsset(c.Context(), &asset)
 	return c.Status(fiber.StatusCreated).JSON(asset)
 }
 
@@ -157,14 +157,14 @@ func (h Handler) dismissDraft(c fiber.Ctx) error {
 	if err != nil {
 		return billError(err)
 	}
-	if err := requireSitePermission(c, draft.SiteID, identity.PermAssetsWrite); err != nil {
+	if err := requireSitePermission(c.Context(), draft.SiteID, identity.PermAssetsWrite); err != nil {
 		return err
 	}
 	out, err := h.Bill.DismissDraft(c.Context(), id, identity.Subject(c))
 	if err != nil {
 		return billError(err)
 	}
-	maskDraft(c, &out)
+	maskDraft(c.Context(), &out)
 	return c.JSON(out)
 }
 
@@ -181,14 +181,14 @@ func (h Handler) listLinks(c fiber.Ctx) error {
 	if err != nil {
 		return assetError(err)
 	}
-	if err := requireSitePermission(c, asset.SiteID, identity.PermAssetsRead); err != nil {
+	if err := requireSitePermission(c.Context(), asset.SiteID, identity.PermAssetsRead); err != nil {
 		return err
 	}
 	links, err := h.Bill.ListLinks(c.Context(), id)
 	if err != nil {
 		return billError(err)
 	}
-	canCost := canSeeCost(c, asset.SiteID)
+	canCost := canSeeCost(c.Context(), asset.SiteID)
 	for i := range links {
 		l := &links[i]
 		if l.Relation == RelationRepairs && asset.WarrantyUntil != nil {
@@ -218,7 +218,7 @@ func (h Handler) listReminders(c fiber.Ctx) error {
 		}
 		within = n
 	}
-	scope, err := siteScopeFor(c, identity.PermAssetsRead)
+	scope, err := siteScopeFor(c.Context(), identity.PermAssetsRead)
 	if err != nil {
 		return err
 	}

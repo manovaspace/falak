@@ -18,6 +18,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
+	"github.com/manovaspace/orbit-auth/authorization/memstore"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
 )
 
@@ -114,7 +115,7 @@ func TestAuthenticatorAuthenticatesOncePerRequest(t *testing.T) {
 	auth := Authenticator{
 		Verifier:     fixture.verifier,
 		Repository:   Repository{Roles: staticRoles{RoleAdmin}},
-		Evaluator:    mustEvaluator(t),
+		Authorizer:   mustMemAuthorizer(t, "subject", RoleAdmin),
 		Provisioning: provisioning,
 	}
 	app := newAuthOnceApp(auth)
@@ -141,7 +142,7 @@ func TestAuthenticatorReusedPassKeepsItsPermissionCheck(t *testing.T) {
 	auth := Authenticator{
 		Verifier:     fixture.verifier,
 		Repository:   Repository{Roles: staticRoles{RoleSupervisor}},
-		Evaluator:    mustEvaluator(t),
+		Authorizer:   mustMemAuthorizer(t, "subject", RoleSupervisor),
 		Provisioning: provisioning,
 	}
 	app := newAuthOnceApp(auth)
@@ -170,7 +171,7 @@ func TestAuthenticatorAuthenticationDoesNotLeakBetweenRequests(t *testing.T) {
 	auth := Authenticator{
 		Verifier:     fixture.verifier,
 		Repository:   Repository{Roles: staticRoles{RoleAdmin}},
-		Evaluator:    mustEvaluator(t),
+		Authorizer:   mustMemAuthorizer(t, "subject", RoleAdmin),
 		Provisioning: provisioning,
 	}
 	app := newAuthOnceApp(auth)
@@ -200,12 +201,23 @@ func TestAuthenticatorAuthenticationDoesNotLeakBetweenRequests(t *testing.T) {
 	}
 }
 
-//nolint:staticcheck // the legacy evaluator is the fallback the authenticator still supports.
-func mustEvaluator(t *testing.T) *authorization.Evaluator {
+func mustMemAuthorizer(t *testing.T, subject string, roles ...authorization.Role) authorization.Authorizer {
 	t.Helper()
-	evaluator, err := NewEvaluator()
+	store := memstore.New()
+	orgID := testutil.OrgID.String()
+	store.SetRoles(orgID, SystemRoles())
+	assignments := make([]authorization.Assignment, 0, len(roles))
+	for _, r := range roles {
+		assignments = append(assignments, authorization.Assignment{
+			OrgID:   orgID,
+			Subject: subject,
+			RoleKey: string(r),
+		})
+	}
+	store.SetAssignments(orgID, subject, assignments)
+	authz, err := NewAuthorizer(store)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return evaluator
+	return authz
 }

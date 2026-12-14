@@ -20,7 +20,7 @@ func dayCloseActionsFor(t *testing.T, attach func(c fiber.Ctx), dc DayClose) []s
 	app := fiber.New()
 	app.Get("/", func(c fiber.Ctx) error {
 		attach(c)
-		got = computeDayCloseAllowedActions(c, dc)
+		got = computeDayCloseAllowedActions(c.Context(), dc)
 		return c.SendStatus(fiber.StatusOK)
 	})
 	res, err := app.Test(httptest.NewRequest("GET", "/", nil), fiber.TestConfig{Timeout: 0})

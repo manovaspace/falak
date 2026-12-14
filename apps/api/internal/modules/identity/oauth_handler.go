@@ -165,8 +165,12 @@ func (h AuthHandler) oauthListConnections(c fiber.Ctx) error {
 	query := url.Values{}
 	query.Set("org_id", principal.OrgID.String())
 	if strings.TrimSpace(c.Query("scope")) == "org" {
-		if !HasPermission(c, PermIAMRolesRead) {
-			return apierr.NewForbidden(apierr.Forbidden, "insufficient permission", "forbidden", string(PermIAMRolesRead), nil)
+		allowed, permErr := ContextHasPermission(c.Context(), PermIAMRolesRead)
+		if permErr != nil {
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check permission")
+		}
+		if !allowed {
+			return ContextForbiddenError(c.Context(), PermIAMRolesRead)
 		}
 		if userID := strings.TrimSpace(c.Query("user_id")); userID != "" {
 			query.Set("user_id", userID)
@@ -194,8 +198,17 @@ func (h AuthHandler) oauthRevokeConnection(c fiber.Ctx) error {
 		return err
 	}
 	if targetUserID != principal.Subject {
-		if !HasPermission(c, PermIAMMembersSuspend) && !HasPermission(c, PermIAMAssignmentsManage) {
-			return apierr.NewForbidden(apierr.Forbidden, "insufficient permission", "forbidden", string(PermIAMMembersSuspend), nil)
+		ctx := c.Context()
+		canSuspend, permErr := ContextHasPermission(ctx, PermIAMMembersSuspend)
+		if permErr != nil {
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check permission")
+		}
+		canManage, permErr := ContextHasPermission(ctx, PermIAMAssignmentsManage)
+		if permErr != nil {
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check permission")
+		}
+		if !canSuspend && !canManage {
+			return ContextForbiddenError(ctx, PermIAMMembersSuspend)
 		}
 		if err := h.requireCanActOnConnectionOwner(c, principal.OrgID, targetUserID); err != nil {
 			return err
@@ -275,7 +288,11 @@ func (h AuthHandler) requireCanActOnConnectionOwner(c fiber.Ctx, orgID uuid.UUID
 		case RoleDeveloper:
 			return apierr.NewForbidden(apierr.AdminAssignmentForbidden, "cannot manage developer assistant connections", "forbidden", string(PermUsersAdminsManage), nil)
 		case RoleOwner, RoleAdmin:
-			if !HasPermission(c, PermUsersAdminsManage) {
+			allowed, permErr := ContextHasPermission(c.Context(), PermUsersAdminsManage)
+			if permErr != nil {
+				return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check permission")
+			}
+			if !allowed {
 				return apierr.NewForbidden(apierr.AdminAssignmentForbidden, "insufficient privilege to revoke admin or owner connection", "forbidden", string(PermUsersAdminsManage), []string{string(RoleOwner)})
 			}
 		}

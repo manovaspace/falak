@@ -50,7 +50,7 @@ func (c *Client) AllowedScopes(ctx context.Context, principal authorization.Prin
 func (c *Client) AllowedLocations(ctx context.Context, permission authorization.Permission) (bool, []string, error) {
 	_, principal, ok := authorizationFromContext(ctx)
 	if !ok {
-		return true, nil, nil
+		return false, []string{}, nil
 	}
 	return c.AllowedScopes(ctx, principal, permission, "location")
 }
@@ -61,7 +61,7 @@ func (c *Client) AllowedLocations(ctx context.Context, permission authorization.
 func (c *Client) AllowedSites(ctx context.Context, permission authorization.Permission) (bool, []string, error) {
 	_, principal, ok := authorizationFromContext(ctx)
 	if !ok {
-		return true, nil, nil
+		return false, []string{}, nil
 	}
 	return c.AllowedScopes(ctx, principal, permission, string(ScopeSite))
 }

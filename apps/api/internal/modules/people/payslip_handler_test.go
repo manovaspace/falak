@@ -106,11 +106,11 @@ func (f *fakePayslips) PayPayslip(context.Context, uuid.UUID, int64, uuid.UUID, 
 // handler's own permission and mapping behaviour.
 type allowAllGate struct{}
 
-func (allowAllGate) CheckEntryPermission(fiber.Ctx, authorization.Permission) error { return nil }
+func (allowAllGate) CheckEntryPermission(context.Context, authorization.Permission) error { return nil }
 
-func (allowAllGate) CheckPayslipPayment(fiber.Ctx, uuid.UUID, int64, string) error { return nil }
+func (allowAllGate) CheckPayslipPayment(context.Context, uuid.UUID, int64, string) error { return nil }
 
-func (allowAllGate) CheckPayslipPaymentVoid(fiber.Ctx, uuid.UUID) error { return nil }
+func (allowAllGate) CheckPayslipPaymentVoid(context.Context, uuid.UUID) error { return nil }
 
 func (f *fakePayslips) VoidPayslipPayment(_ context.Context, _ uuid.UUID, _ int64, reason, _ string) (Payslip, error) {
 	f.lastVoid = reason

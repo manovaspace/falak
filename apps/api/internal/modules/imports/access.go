@@ -1,6 +1,7 @@
 package imports
 
 import (
+	"context"
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
@@ -26,12 +27,12 @@ func batchQueryScopes(c fiber.Ctx) []authorization.Scope {
 }
 
 // siteScopeFor resolves the sites the caller may read for a permission. Without
-// a scoped checker on the request the organization is unrestricted.
-func siteScopeFor(c fiber.Ctx, perm authorization.Permission) (SiteScopeFilter, error) {
-	if identity.CheckerFromCtx(c) == nil {
-		return SiteScopeFilter{}, nil
+// authorization on ctx it fails closed to an empty restricted scope.
+func siteScopeFor(ctx context.Context, perm authorization.Permission) (SiteScopeFilter, error) {
+	if !identity.HasAuthorization(ctx) {
+		return SiteScopeFilter{Restrict: true, SiteIDs: []uuid.UUID{}}, nil
 	}
-	all, values, err := identity.AllowedSites(c.Context(), perm)
+	all, values, err := identity.AllowedSites(ctx, perm)
 	if err != nil {
 		return SiteScopeFilter{}, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve site access")
 	}
@@ -51,26 +52,28 @@ func siteScopeFor(c fiber.Ctx, perm authorization.Permission) (SiteScopeFilter, 
 
 // requireBatchPermission returns 403 unless the caller holds perm on the batch's
 // scope: its site, or organization-wide for an account-scoped batch.
-func requireBatchPermission(c fiber.Ctx, batch Batch, perm authorization.Permission) error {
+func requireBatchPermission(ctx context.Context, batch Batch, perm authorization.Permission) error {
 	if batch.SiteID == nil {
-		if identity.HasPermission(c, perm) {
-			return nil
+		if !identity.HasAuthorization(ctx) {
+			return identity.ContextForbiddenError(ctx, perm)
 		}
-		return identity.ForbiddenError(c, perm)
+		allowed, err := identity.ContextHasPermission(ctx, perm)
+		if err != nil || !allowed {
+			return identity.ContextForbiddenError(ctx, perm)
+		}
+		return nil
 	}
-	return requireSitePermission(c, *batch.SiteID, perm)
+	return requireSitePermission(ctx, *batch.SiteID, perm)
 }
 
 // requireSitePermission returns 403 unless the caller holds perm on the site.
-func requireSitePermission(c fiber.Ctx, siteID uuid.UUID, perm authorization.Permission) error {
-	if identity.CheckerFromCtx(c) == nil {
-		if identity.HasPermission(c, perm) {
-			return nil
-		}
-		return identity.ForbiddenError(c, perm)
+func requireSitePermission(ctx context.Context, siteID uuid.UUID, perm authorization.Permission) error {
+	if !identity.HasAuthorization(ctx) {
+		return identity.ContextForbiddenError(ctx, perm, identity.SiteScope(siteID.String()))
 	}
-	if identity.HasPermissionOn(c, perm, identity.SiteScope(siteID.String())) {
-		return nil
+	allowed, err := identity.ContextHasPermission(ctx, perm, identity.SiteScope(siteID.String()))
+	if err != nil || !allowed {
+		return identity.ContextForbiddenError(ctx, perm, identity.SiteScope(siteID.String()))
 	}
-	return identity.ForbiddenError(c, perm, identity.SiteScope(siteID.String()))
+	return nil
 }

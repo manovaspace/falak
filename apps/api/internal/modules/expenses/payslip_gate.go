@@ -1,6 +1,8 @@
 package expenses
 
 import (
+	"context"
+	"errors"
 	"strconv"
 
 	"github.com/gofiber/fiber/v3"
@@ -24,42 +26,61 @@ func NewPayslipGate(store *PostgresStore) PayslipGate {
 
 // CheckEntryPermission requires an organization-level finance permission. A
 // site-scoped caller holds no organization-level grant, so it is refused.
-func (g PayslipGate) CheckEntryPermission(c fiber.Ctx, perm authorization.Permission) error {
-	if allowed, err := identity.ContextHasPermission(c.Context(), perm); err != nil || !allowed {
-		return identity.ContextForbiddenError(c.Context(), perm)
+func (g PayslipGate) CheckEntryPermission(ctx context.Context, perm authorization.Permission) error {
+	if allowed, err := identity.ContextHasPermission(ctx, perm); err != nil || !allowed {
+		return identity.ContextForbiddenError(ctx, perm)
 	}
 	return nil
 }
 
 // CheckPayslipPayment checks the method, the account and finance.payments.record
 // on the account's site for the net amount. It runs before anything is written.
-func (g PayslipGate) CheckPayslipPayment(c fiber.Ctx, accountID uuid.UUID, amountMinor int64, method string) error {
+func (g PayslipGate) CheckPayslipPayment(ctx context.Context, accountID uuid.UUID, amountMinor int64, method string) error {
 	if !ValidClosedPaymentMethod(method) {
 		return apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidMethod, ErrPaymentClosedMethodInvalid.Error())
 	}
-	account, err := g.store.MoneyAccount(c.Context(), accountID)
+	account, err := g.store.MoneyAccount(ctx, accountID)
 	if err != nil {
 		return paymentError(err, "unable to verify money account")
 	}
 	if !account.IsActive {
 		return apierr.New(fiber.StatusBadRequest, apierr.AccountUnavailable, "money account is inactive")
 	}
-	if err := requireSitePermission(c.Context(), account.SiteID, identity.PermFinancePaymentsRecord); err != nil {
+	if err := requireSitePermission(ctx, account.SiteID, identity.PermFinancePaymentsRecord); err != nil {
 		return err
 	}
-	if err := requireAmountLimit(c.Context(), account.SiteID, identity.PermFinancePaymentsRecord, strconv.FormatInt(amountMinor, 10)); err != nil {
-		return respondAmountLimit(c, err)
+	if err := requireAmountLimit(ctx, account.SiteID, identity.PermFinancePaymentsRecord, strconv.FormatInt(amountMinor, 10)); err != nil {
+		return payslipAmountLimitError(ctx, err)
 	}
 	return nil
+}
+
+func payslipAmountLimitError(ctx context.Context, err error) error {
+	var exceeded *amountLimitExceededError
+	if errors.As(err, &exceeded) {
+		var limitOut any = exceeded.Limit.String()
+		if exceeded.Limit.IsInt64() {
+			limitOut = exceeded.Limit.Int64()
+		}
+		return &apierr.Failure{
+			Status:          fiber.StatusForbidden,
+			Code:            apierr.AmountLimitExceeded,
+			Message:         exceeded.Error(),
+			Reason:          "amount_limit_exceeded",
+			LimitMinorUnits: limitOut,
+			FixableBy:       identity.ContextFixableByRoles(ctx, exceeded.Permission),
+		}
+	}
+	return err
 }
 
 // CheckPayslipPaymentVoid applies the finance payment void rules to the payslip's
 // payment: finance.payments.void on the payment's site and on the sites of the
 // entries it settles, the same check a finance payment void makes.
-func (g PayslipGate) CheckPayslipPaymentVoid(c fiber.Ctx, paymentID uuid.UUID) error {
-	payment, err := g.store.GetFinancePayment(c.Context(), paymentID)
+func (g PayslipGate) CheckPayslipPaymentVoid(ctx context.Context, paymentID uuid.UUID) error {
+	payment, err := g.store.GetFinancePayment(ctx, paymentID)
 	if err != nil {
 		return paymentError(err, "unable to load payment")
 	}
-	return requireVoidFinancePaymentPermissions(c.Context(), Handler{Store: g.store}, payment)
+	return requireVoidFinancePaymentPermissions(ctx, Handler{Store: g.store}, payment)
 }
