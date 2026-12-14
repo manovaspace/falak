@@ -6,7 +6,12 @@ import { useRouter } from "next/navigation";
 import webPackage from "../../package.json";
 import LanguageSettings from "../components/LanguageSettings";
 import { useShellOrg } from "../components/shell-org";
-import { AccountActions, ProfilePage, SignInMethods } from "../features/me";
+import {
+  AccountActions,
+  ConnectedAssistants,
+  ProfilePage,
+  SignInMethods,
+} from "../features/me";
 import { useAuthState, useCurrentUser } from "../lib/auth";
 import { signOut, updateDisplayName } from "../lib/auth-client";
 import { useI18n } from "../lib/i18n";
@@ -34,6 +39,7 @@ export default function MeScreen() {
           onBack={() => router.back()}
         />
         <SignInMethods slug={tenant?.slug ?? null} />
+        {org && <ConnectedAssistants />}
         <section aria-label={t("language")}>
           {/* LanguageSettings renders its own "language" heading. */}
           <LanguageSettings />

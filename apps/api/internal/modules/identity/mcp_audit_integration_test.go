@@ -114,8 +114,10 @@ func TestMCPAuditAppendOnlyRLSAndListEndpoint(t *testing.T) {
 	// Delegated OAuth token is rejected on /api/v1/iam/mcp-audit too.
 	delegatedTok := jwt.NewWithClaims(jwt.SigningMethodRS256, &orbittoken.AccessClaims{
 		RegisteredClaims: jwt.RegisteredClaims{
+			Issuer:    orbittoken.Issuer,
 			Subject:   "iam-admin",
 			Audience:  jwt.ClaimStrings{"https://mcp.falak.demo.manova.space/mcp"},
+			IssuedAt:  jwt.NewNumericDate(time.Now().Add(-time.Minute)),
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
 		},
 		OrgID:        testutil.OrgID.String(),

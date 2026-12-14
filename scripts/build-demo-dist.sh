@@ -8,6 +8,7 @@
 #   dist/api/falak-identity   split identity service
 #   dist/api/falak-expenses   split expenses service
 #   dist/api/falak-inventory  split inventory service
+#   dist/api/falak-mcp        read-only MCP server
 #   dist/console/apps/console/server.js
 #                             Next.js standalone server for the staff console (port 10103)
 #   dist/console/node_modules traced runtime dependencies of the standalone build
@@ -87,6 +88,7 @@ start_job "falak-storage-reconcile" build_go "$dist/api/falak-storage-reconcile"
 start_job "falak-identity" build_go "$dist/api/falak-identity" ./cmd/identity
 start_job "falak-expenses" build_go "$dist/api/falak-expenses" ./cmd/expenses
 start_job "falak-inventory" build_go "$dist/api/falak-inventory" ./cmd/inventory
+start_job "falak-mcp" build_go "$dist/api/falak-mcp" ./cmd/mcp
 start_job "console" build_console
 
 failed=0

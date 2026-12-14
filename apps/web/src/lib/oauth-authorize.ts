@@ -189,3 +189,111 @@ export class OAuthConsentError extends Error {
     this.kind = kind;
   }
 }
+
+export type OAuthConnection = {
+  id: string;
+  user_id: string;
+  org_id: string;
+  client_id: string;
+  client_name: string;
+  scopes: string[];
+  created_at: string;
+  last_used_at?: string;
+  revoked_at?: string;
+};
+
+export async function listOAuthConnections(params?: {
+  scope?: "self" | "org";
+  userId?: string;
+}): Promise<OAuthConnection[]> {
+  const search = new URLSearchParams();
+  if (params?.scope === "org") {
+    search.set("scope", "org");
+    if (params.userId) search.set("user_id", params.userId);
+  }
+  const qs = search.toString();
+  const response = await authenticatedRequest(
+    qs ? `/oauth/connections?${qs}` : "/oauth/connections",
+  );
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+  const body = (await response.json()) as {
+    connections?: OAuthConnection[];
+  };
+  return Array.isArray(body.connections) ? body.connections : [];
+}
+
+export async function revokeOAuthConnection(
+  connectionId: string,
+  reason = "revoked",
+): Promise<void> {
+  const response = await authenticatedRequest(
+    `/oauth/connections/${encodeURIComponent(connectionId)}?reason=${encodeURIComponent(reason)}`,
+    { method: "DELETE" },
+  );
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+}
+
+export type McpAuditEntry = {
+  id: string;
+  org_id: string;
+  subject: string;
+  client_id: string;
+  connection_id: string;
+  tool_name: string;
+  arguments_digest: string;
+  scopes: string[];
+  decision: "allowed" | "denied";
+  deny_reason?: string;
+  unmasked_categories: string[];
+  row_count: number;
+  duration_ms: number;
+  created_at: string;
+};
+
+export type McpAuditPage = {
+  items: McpAuditEntry[];
+  page: number;
+  page_size: number;
+  total: number;
+  next_cursor?: string;
+};
+
+export async function listMcpAudit(params?: {
+  cursor?: string;
+  decision?: "allowed" | "denied";
+  subject?: string;
+  tool_name?: string;
+  page_size?: number;
+}): Promise<McpAuditPage> {
+  const search = new URLSearchParams();
+  if (params?.cursor) search.set("cursor", params.cursor);
+  if (params?.decision) search.set("decision", params.decision);
+  if (params?.subject) search.set("subject", params.subject);
+  if (params?.tool_name) search.set("tool_name", params.tool_name);
+  if (params?.page_size) search.set("page_size", String(params.page_size));
+  const qs = search.toString();
+  const response = await authenticatedRequest(
+    qs ? `/iam/mcp-audit?${qs}` : "/iam/mcp-audit",
+  );
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+  return (await response.json()) as McpAuditPage;
+}
+
+export async function requestMcpAccess(note?: string): Promise<void> {
+  const response = await authenticatedRequest("/me/access-requests", {
+    method: "POST",
+    body: JSON.stringify({
+      permission: "settings.mcp.use",
+      note: note ?? "AI assistant connection access (MCP)",
+    }),
+  });
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+}

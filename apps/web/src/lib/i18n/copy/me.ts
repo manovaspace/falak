@@ -43,6 +43,24 @@ export const me = {
     leaveBody:
       "دسترسی شما به این سازمان از بین می‌رود. برای برگشت باید دوباره دعوت شوید.",
     leaveConfirm: "ترک سازمان",
+    mcpAssistantsTitle: "دستیارهای هوش مصنوعی متصل",
+    mcpAssistantsSubtitle:
+      "برنامه‌هایی که با اجازهٔ شما دسترسی فقط‌خواندنی به داده‌های مجاز سازمان دارند.",
+    mcpAssistantsEmpty: "هیچ دستیار هوش مصنوعی متصلی وجود ندارد.",
+    mcpAssistantsLoadFailed: "فهرست دستیارهای متصل بارگذاری نشد.",
+    mcpAssistantsRevoke: "لغو دسترسی",
+    mcpAssistantsRevokeTitle: "دسترسی {client} قطع شود؟",
+    mcpAssistantsRevokeBody:
+      "این دستیار بلافاصله دسترسی خواندن را از دست می‌دهد و برای اتصال دوباره به تأیید جدید نیاز دارد.",
+    mcpAssistantsRevoked: "دسترسی دستیار متصل قطع شد.",
+    mcpAssistantsRevokeFailed: "لغو دسترسی انجام نشد؛ دوباره امتحان کنید.",
+    mcpAssistantsConnectedAt: "متصل‌شده در {date}",
+    mcpAssistantsLastUsed: "آخرین استفاده: {date}",
+    mcpAssistantsNoAccessNotice:
+      "مجوز اتصال دستیار هوش مصنوعی (settings.mcp.use) برای شما فعال نیست.",
+    mcpRequestAccess: "درخواست دسترسی از مدیر",
+    mcpRequestAccessSent: "درخواست دسترسی برای مدیران سازمان ارسال شد.",
+    mcpRequestAccessFailed: "ارسال درخواست انجام نشد؛ دوباره امتحان کنید.",
   },
   en: {
     profileNameHint:
@@ -87,5 +105,23 @@ export const me = {
     leaveBody:
       "Your access to this organization ends. You need a new invitation to come back.",
     leaveConfirm: "Leave organization",
+    mcpAssistantsTitle: "Connected AI assistants",
+    mcpAssistantsSubtitle:
+      "Apps granted read-only access to the organization data your roles allow.",
+    mcpAssistantsEmpty: "No connected AI assistants.",
+    mcpAssistantsLoadFailed: "Could not load connected AI assistants.",
+    mcpAssistantsRevoke: "Revoke access",
+    mcpAssistantsRevokeTitle: "Revoke access for {client}?",
+    mcpAssistantsRevokeBody:
+      "This assistant loses read access immediately and will need fresh authorization to reconnect.",
+    mcpAssistantsRevoked: "Assistant access revoked.",
+    mcpAssistantsRevokeFailed: "Could not revoke access. Try again.",
+    mcpAssistantsConnectedAt: "Connected {date}",
+    mcpAssistantsLastUsed: "Last used: {date}",
+    mcpAssistantsNoAccessNotice:
+      "AI assistant access (settings.mcp.use) is not enabled for your roles.",
+    mcpRequestAccess: "Request access from manager",
+    mcpRequestAccessSent: "Access request sent to organization managers.",
+    mcpRequestAccessFailed: "Could not submit access request. Try again.",
   },
 } as const;

@@ -29,6 +29,7 @@ Invite people into the organization, change their tier, suspend or remove them, 
 6. Resend creates a new invitation with the same tier and role. A member invitation without a role opens the form pre-filled so I can pick one.
 7. Revoke asks for confirmation, then deletes the invitation.
 8. Row actions: change tier (owner only, options from `tierChangeOptions`), suspend («این عضو تعلیق شود؟» / «تعلیق»), reactivate, remove («حذف از سازمان؟» / «حذف عضو»), and «roles» to open the account access sheet (Falak role assignments, see `org/roles.md`).
+9. Connected AI assistants (`GET /api/v1/oauth/connections?scope=org`, gated by `iam.roles.read`) and AI assistant activity log (`GET /api/v1/iam/mcp-audit`, gated by `iam.audit.read`): inspect members' delegated MCP connections, revoke according to the hierarchy rule (owners can revoke anyone; admins can revoke plain members only), and filter MCP tool calls by decision (`allowed` / `denied`).
 
 ## States
 - **Empty:** «هنوز عضوی نیست» (no members yet).

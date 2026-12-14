@@ -45,6 +45,7 @@ import {
 } from "../api/members";
 import { AccessRequestsSection } from "./AccessRequestsSection";
 import { useLocationOptions } from "./location-options";
+import { McpConnectionsSection } from "./McpConnectionsSection";
 import type { MemberAction } from "./MemberActionsSheet";
 import { MemberListTable } from "./MemberListTable";
 import { MembersOverlays } from "./MembersOverlays";
@@ -365,6 +366,7 @@ export function MembersPage() {
           />
         )}
         <AccessRequestsSection />
+        <McpConnectionsSection />
       </AppListPage>
 
       <MembersOverlays

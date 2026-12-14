@@ -124,6 +124,10 @@ export const auth = {
       "نقش شما در این سازمان اجازهٔ اتصال دستیار هوش مصنوعی را ندارد.",
     oauthApproveFailed: "اتصال برقرار نشد. دوباره امتحان کنید.",
     oauthSignInSubtitle: "برای اتصال {client} ابتدا وارد حساب فلک خود شوید.",
+    oauthRequestAccess: "درخواست دسترسی اتصال دستیار",
+    oauthRequestAccessSent: "درخواست دسترسی به دستیار هوشمند ثبت شد.",
+    oauthRequestAccessFailed:
+      "ثبت درخواست دسترسی انجام نشد. دوباره امتحان کنید.",
   },
   en: {
     loginTitle: "Sign in to Falak",
@@ -249,5 +253,9 @@ export const auth = {
     oauthApproveFailed: "Could not complete the connection. Try again.",
     oauthSignInSubtitle:
       "Sign in to your Falak account first to connect {client}.",
+    oauthRequestAccess: "Request AI assistant access",
+    oauthRequestAccessSent:
+      "Access request submitted to organization managers.",
+    oauthRequestAccessFailed: "Could not submit access request. Try again.",
   },
 } as const;

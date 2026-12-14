@@ -189,6 +189,18 @@ func (h AuthHandler) oauthRevokeConnection(c fiber.Ctx) error {
 	if _, err := uuid.Parse(connID); err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidRequest, "invalid connection_id")
 	}
+	targetUserID, err := h.lookupOrgConnectionOwner(c, principal.OrgID, connID)
+	if err != nil {
+		return err
+	}
+	if targetUserID != principal.Subject {
+		if !HasPermission(c, PermIAMMembersSuspend) && !HasPermission(c, PermIAMAssignmentsManage) {
+			return apierr.NewForbidden(apierr.Forbidden, "insufficient permission", "forbidden", string(PermIAMMembersSuspend), nil)
+		}
+		if err := h.requireCanActOnConnectionOwner(c, principal.OrgID, targetUserID); err != nil {
+			return err
+		}
+	}
 	reason := strings.TrimSpace(c.Query("reason"))
 	if reason == "" {
 		reason = "revoked"
@@ -219,6 +231,56 @@ func (h AuthHandler) oauthRevokeConnection(c fiber.Ctx) error {
 		}
 	}
 	return forwardOAuthGatewayResponse(c, response, "oauth connection not found")
+}
+
+func (h AuthHandler) lookupOrgConnectionOwner(c fiber.Ctx, orgID uuid.UUID, connID string) (string, error) {
+	query := url.Values{}
+	query.Set("org_id", orgID.String())
+	resp, err := h.requestWith(c, http.MethodGet, "/api/v1/oauth/connections?"+query.Encode(), nil, true)
+	if err != nil {
+		return "", apierr.New(fiber.StatusBadGateway, apierr.UpstreamUnavailable, "Orbit Auth is unavailable")
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", gatewayStatusError(resp.StatusCode, "oauth connection not found")
+	}
+	var payload struct {
+		Connections []struct {
+			ID     string `json:"id"`
+			UserID string `json:"user_id"`
+		} `json:"connections"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(&payload); err != nil {
+		return "", apierr.New(fiber.StatusBadGateway, apierr.UpstreamUnavailable, "invalid Orbit Auth response")
+	}
+	for _, conn := range payload.Connections {
+		if conn.ID == connID {
+			return conn.UserID, nil
+		}
+	}
+	return "", apierr.New(fiber.StatusNotFound, apierr.NotFound, "oauth connection not found")
+}
+
+func (h AuthHandler) requireCanActOnConnectionOwner(c fiber.Ctx, orgID uuid.UUID, targetUserID string) error {
+	if h.Authenticator.Repository.Store == nil && h.Authenticator.Repository.Roles == nil {
+		return nil
+	}
+	orgCtx := tenancy.WithOrg(c.Context(), orgID)
+	roles, err := h.Authenticator.Repository.roles(orgCtx, targetUserID)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to inspect member roles")
+	}
+	for _, r := range roles {
+		switch r {
+		case RoleDeveloper:
+			return apierr.NewForbidden(apierr.AdminAssignmentForbidden, "cannot manage developer assistant connections", "forbidden", string(PermUsersAdminsManage), nil)
+		case RoleOwner, RoleAdmin:
+			if !HasPermission(c, PermUsersAdminsManage) {
+				return apierr.NewForbidden(apierr.AdminAssignmentForbidden, "insufficient privilege to revoke admin or owner connection", "forbidden", string(PermUsersAdminsManage), []string{string(RoleOwner)})
+			}
+		}
+	}
+	return nil
 }
 
 func forwardOAuthGatewayResponse(c fiber.Ctx, response *http.Response, notFoundMsg string) error {

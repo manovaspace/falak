@@ -219,7 +219,9 @@ type MCPAuthorizer struct {
 // connection in Orbit Auth, checks provisioning, lifecycle states, entitlements,
 // the global read-only cap, settings.mcp.use, and the target Falak permission/scopes.
 func (a MCPAuthorizer) Authorize(ctx context.Context, rawToken string, req MCPAuthRequest) (MCPAuthDecision, error) {
-	if !IsAllowedMCPReadPermission(req.RequiredPermission) || (req.AlternatePerm != "" && !IsAllowedMCPReadPermission(req.AlternatePerm)) {
+	altAllowed := req.AlternatePerm == "" || IsAllowedMCPReadPermission(req.AlternatePerm) ||
+		(req.ToolName == "stock_levels" && CanonicalPermission(req.AlternatePerm) == PermInventoryWrite)
+	if !IsAllowedMCPReadPermission(req.RequiredPermission) || !altAllowed {
 		return MCPAuthDecision{}, &MCPAuthError{
 			HTTPStatus: fiber.StatusForbidden,
 			Code:       apierr.Forbidden,

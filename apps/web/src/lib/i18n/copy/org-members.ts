@@ -148,6 +148,18 @@ export const orgMembers = {
       "برای دیدن و تغییر دسترسی‌ها به مجوز مدیریت دسترسی نیاز دارید.",
     iamAssignmentNeedsRoles:
       "برای دیدن فهرست نقش‌ها به مجوز خواندن نقش‌ها نیاز دارید.",
+    orgMcpConnectionsTitle: "اتصال‌های دستیار هوش مصنوعی (MCP)",
+    orgMcpConnectionsEmpty: "هیچ اتصال فعالی در این سازمان ثبت نشده است.",
+    orgMcpConnectionsLoadFailed: "فهرست اتصال‌های هوش مصنوعی بارگذاری نشد.",
+    orgMcpRevokeForbidden:
+      "فقط مالک سازمان می‌تواند اتصال مالک یا مدیران دیگر را لغو کند.",
+    orgMcpAuditTitle: "گزارش استفادهٔ دستیار هوش مصنوعی",
+    orgMcpAuditEmpty: "هنوز فراخوانی دستیار هوش مصنوعی ثبت نشده است.",
+    orgMcpAuditLoadFailed: "گزارش استفاده بارگذاری نشد.",
+    orgMcpAuditFilterAll: "همه تصمیم‌ها",
+    orgMcpAuditAllowed: "مجاز",
+    orgMcpAuditDenied: "ردشده",
+    orgMcpAuditUnmasked: "فیلد حساس: {fields}",
   },
   en: {
     profileNamePlaceholder: "Full name",
@@ -300,5 +312,18 @@ export const orgMembers = {
     iamAssignmentNoAccess:
       "Reading and changing grants needs the access-management permission.",
     iamAssignmentNeedsRoles: "Listing roles needs the role-reading permission.",
+    orgMcpConnectionsTitle: "Connected AI assistants (MCP)",
+    orgMcpConnectionsEmpty:
+      "No active assistant connections in this organization.",
+    orgMcpConnectionsLoadFailed: "Could not load assistant connections.",
+    orgMcpRevokeForbidden:
+      "Only an organization owner can revoke an owner or admin connection.",
+    orgMcpAuditTitle: "AI assistant activity log",
+    orgMcpAuditEmpty: "No AI assistant tool calls recorded yet.",
+    orgMcpAuditLoadFailed: "Could not load assistant activity log.",
+    orgMcpAuditFilterAll: "All decisions",
+    orgMcpAuditAllowed: "Allowed",
+    orgMcpAuditDenied: "Denied",
+    orgMcpAuditUnmasked: "Unmasked: {fields}",
   },
 } as const;
