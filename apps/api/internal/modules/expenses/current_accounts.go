@@ -244,7 +244,7 @@ func restrictCurrentAccountTitles(rows []CurrentAccountRawMovement, canRead func
 // restrictCurrentAccountMovements applies restrictCurrentAccountTitles with the
 // caller's entry read rule.
 func restrictCurrentAccountMovements(c fiber.Ctx, h Handler, rows []CurrentAccountRawMovement) {
-	eval := newActionEvaluator(c, h)
+	eval := newActionEvaluator(c.Context(), h)
 	restrictCurrentAccountTitles(rows, func(siteID *uuid.UUID, ownerSubject string) bool {
 		return entryReadableByEval(eval, uuidPtrString(siteID), ownerSubject)
 	})

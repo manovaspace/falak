@@ -18,6 +18,8 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/app"
 	"github.com/manovaspace/falak/apps/api/internal/httpapi"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
+	"github.com/manovaspace/falak/apps/api/internal/modules/assets"
+	"github.com/manovaspace/falak/apps/api/internal/modules/discrepancies"
 	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
 	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
@@ -95,6 +97,7 @@ func TestMCP8RoleScopeMaskingAndEntitlementParity(t *testing.T) {
 		entitlements.ModuleFinance,
 		entitlements.ModulePeople,
 		entitlements.ModuleSales,
+		entitlements.ModuleAssets,
 	}, "pilot")
 	if err := provStore.ProvisionOrg(context.Background(), orgID); err != nil {
 		t.Fatalf("ProvisionOrg: %v", err)
@@ -104,6 +107,9 @@ func TestMCP8RoleScopeMaskingAndEntitlementParity(t *testing.T) {
 	}
 	if err := entitlementsStore.Enable(context.Background(), orgID, entitlements.ModuleFinance, "test"); err != nil {
 		t.Fatalf("enable finance: %v", err)
+	}
+	if err := entitlementsStore.Enable(context.Background(), orgID, entitlements.ModuleAssets, "test"); err != nil {
+		t.Fatalf("enable assets: %v", err)
 	}
 	if err := identity.SyncSystemRoles(context.Background(), db, orgID); err != nil {
 		t.Fatalf("SyncSystemRoles: %v", err)
@@ -171,6 +177,8 @@ func TestMCP8RoleScopeMaskingAndEntitlementParity(t *testing.T) {
 		StructureStore:    structureStore,
 		PartyStore:        partyStore,
 		SalesStore:        sales.NewPostgresStore(db),
+		AssetStore:        assets.NewPostgresStore(db),
+		DiscrepancyStore:  discrepancies.NewPostgresStore(db),
 		Entitlements:      entitlementsStore,
 		Subscriptions:     entitlementsStore,
 		RatesStore:        ratesStore,
@@ -645,8 +653,20 @@ func TestMCP8RoleScopeMaskingAndEntitlementParity(t *testing.T) {
 		"amount":          50000,
 		"title":           "Parity coffee",
 	})
-	if createdDraftRes.IsError || !strings.Contains(rawCreatedDraft, "/finance/expenses?action=expense&draft=") {
+	if createdDraftRes.IsError {
 		t.Fatalf("create_expense_draft failed: %s", rawCreatedDraft)
+	}
+	createdDraft, ok := createdDraftRes.StructuredContent.(map[string]any)
+	if !ok {
+		t.Fatalf("create_expense_draft structuredContent = %#v", createdDraftRes.StructuredContent)
+	}
+	createdData, ok := createdDraft["data"].(map[string]any)
+	if !ok {
+		t.Fatalf("create_expense_draft data = %#v", createdDraft["data"])
+	}
+	confirmationURL, _ := createdData["confirmation_url"].(string)
+	if !strings.Contains(confirmationURL, "/finance/expenses?action=expense&draft=") {
+		t.Fatalf("confirmation_url = %q, want expense draft deep link", confirmationURL)
 	}
 	// Exact idempotent replay succeeds.
 	_, replayRes, rawReplay := callMCP("u-owner-write", "create_expense_draft", map[string]any{

@@ -1,6 +1,7 @@
 package expenses
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"database/sql"
@@ -42,6 +43,10 @@ func newCategoryTestServer(t *testing.T) categoryTestServer {
 		}
 	}
 
+	if err := identity.SyncSystemRoles(context.Background(), db, testutil.OrgID); err != nil {
+		t.Fatal(err)
+	}
+
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)
@@ -57,7 +62,7 @@ func newCategoryTestServer(t *testing.T) categoryTestServer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	evaluator, err := identity.NewEvaluator()
+	authorizer, err := identity.NewAuthorizer(identity.NewPostgresAuthorizationStore(db))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +70,7 @@ func newCategoryTestServer(t *testing.T) categoryTestServer {
 		FallbackOrg: testutil.OrgID,
 		Verifier:    verifier,
 		Repository:  identity.Repository{Store: identity.NewPostgresAccessStore(db)},
-		Evaluator:   evaluator,
+		Authorizer:  authorizer,
 	}
 	objects := &memoryObjectStore{objects: make(map[string][]byte)}
 	app := newTestApp()

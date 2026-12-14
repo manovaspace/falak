@@ -606,7 +606,9 @@ func TestRevisionHistoryMasksSensitiveFields(t *testing.T) {
 		payrollOnlyChecker := &fakePermChecker{allowed: tc.perms}
 		payrollOnlyApp.Use(func(c fiber.Ctx) error {
 			c.Locals("checker", payrollOnlyChecker)
-			c.Locals("principal", identity.Principal{OrgID: testutil.OrgID, Subject: "payroll-only"})
+			principal := identity.Principal{OrgID: testutil.OrgID, Subject: "payroll-only"}
+			c.Locals("principal", principal)
+			c.SetContext(identity.WithAuthorization(c.Context(), payrollOnlyChecker, principal.AuthorizationPrincipal()))
 			return c.Next()
 		})
 		payrollOnlyApp.Get("/revisions/:revision", func(c fiber.Ctx) error {
@@ -643,7 +645,9 @@ func TestRevisionHistoryMasksSensitiveFields(t *testing.T) {
 	testApp := newTestApp()
 	testApp.Use(func(c fiber.Ctx) error {
 		c.Locals("checker", checker)
-		c.Locals("principal", identity.Principal{OrgID: testutil.OrgID, Subject: "unmasker"})
+		principal := identity.Principal{OrgID: testutil.OrgID, Subject: "unmasker"}
+		c.Locals("principal", principal)
+		c.SetContext(identity.WithAuthorization(c.Context(), checker, principal.AuthorizationPrincipal()))
 		return c.Next()
 	})
 	testApp.Get("/revisions/:revision", func(c fiber.Ctx) error {

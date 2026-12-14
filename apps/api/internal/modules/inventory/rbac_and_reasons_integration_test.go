@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
@@ -124,15 +125,18 @@ func TestRBACEndpointScopingAndProtection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	evaluator, err := identity.NewEvaluator()
+	if err := identity.SyncSystemRoles(context.Background(), db, testutil.OrgID); err != nil {
+		t.Fatal(err)
+	}
+	authorizer, err := identity.NewAuthorizer(identity.NewPostgresAuthorizationStore(db))
 	if err != nil {
 		t.Fatal(err)
 	}
 	authenticator := identity.Authenticator{
 		FallbackOrg: testutil.OrgID,
 		Verifier:    verifier,
-		Repository:  identity.Repository{Store: identity.NewPostgresAccessStore(db), Evaluator: evaluator},
-		Evaluator:   evaluator,
+		Repository:  identity.Repository{Store: identity.NewPostgresAccessStore(db)},
+		Authorizer:  authorizer,
 	}
 
 	app := newErrorEnvelopeApp()
