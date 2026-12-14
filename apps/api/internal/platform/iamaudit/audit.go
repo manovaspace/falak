@@ -37,6 +37,7 @@ const (
 	ActionOffboardingHandover   = "member.offboarding_handover"
 	ActionMCPConnectionCreated  = "mcp.connection.created"
 	ActionMCPConnectionRevoked  = "mcp.connection.revoked"
+	ActionMCPSettingsUpdated    = "mcp.settings.updated"
 )
 
 // ActionSubscriptionChanged names a plan subscription change for an organization.

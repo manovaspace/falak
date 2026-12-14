@@ -251,8 +251,43 @@ export type McpAuditEntry = {
   unmasked_categories: string[];
   row_count: number;
   duration_ms: number;
+  entity_type?: string;
+  entity_id?: string;
+  idempotency_key?: string;
+  confirmation_ref?: string;
+  amount_minor_units?: number | null;
   created_at: string;
 };
+
+export type McpSettings = {
+  writes_enabled: boolean;
+  max_write_amount_minor_units: number | null;
+  updated_by?: string;
+  updated_at?: string;
+};
+
+export async function getMcpSettings(): Promise<McpSettings> {
+  const response = await authenticatedRequest("/iam/mcp-settings");
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+  return (await response.json()) as McpSettings;
+}
+
+export async function updateMcpSettings(input: {
+  writes_enabled: boolean;
+  max_write_amount_minor_units: number | null;
+  reason?: string;
+}): Promise<McpSettings> {
+  const response = await authenticatedRequest("/iam/mcp-settings", {
+    method: "PUT",
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+  return (await response.json()) as McpSettings;
+}
 
 export type McpAuditPage = {
   items: McpAuditEntry[];

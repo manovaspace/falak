@@ -218,10 +218,28 @@ function ConsentContent({ request }: { request: OAuthAuthorizeRequest }) {
           <CardContent className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-medium">{client.clientName}</span>
-              <Badge variant="secondary">{t("oauthScopeMcpRead")}</Badge>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(client.scopes.length > 0
+                  ? client.scopes
+                  : request.scopes
+                ).map((scope) => (
+                  <Badge key={scope} variant="secondary">
+                    {scope === "mcp:write"
+                      ? t("oauthScopeMcpWrite")
+                      : scope === "mcp:read"
+                        ? t("oauthScopeMcpRead")
+                        : scope}
+                  </Badge>
+                ))}
+              </div>
             </div>
             <p className="text-sm text-muted-foreground">
-              {t("oauthReadOnlyNotice")}
+              {(client.scopes.length > 0
+                ? client.scopes
+                : request.scopes
+              ).includes("mcp:write")
+                ? t("oauthReadWriteNotice")
+                : t("oauthReadOnlyNotice")}
             </p>
           </CardContent>
         </Card>

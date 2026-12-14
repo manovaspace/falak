@@ -29,8 +29,9 @@ func TestLatestVersionIncludesCurrentModuleMigrations(t *testing.T) {
 	// 00114 adds object lifecycle accounting. 00115 adds item logo references.
 	// 00116 hides unused core fields in restaurant-template expense categories (#1343).
 	// 00117 adds identity.mcp_audit for delegated MCP tool call auditing (#1357).
-	if version != 117 {
-		t.Fatalf("latestVersion() = %d, want 117", version)
+	// 00118 adds identity.mcp_settings and write audit columns on identity.mcp_audit (#1371).
+	if version != 118 {
+		t.Fatalf("latestVersion() = %d, want 118", version)
 	}
 }
 

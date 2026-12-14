@@ -3,6 +3,7 @@ package identity
 import (
 	"context"
 	"errors"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -236,11 +237,11 @@ func TestMCPAuthorizerDecisions(t *testing.T) {
 			Scope:            MCPScopeRead,
 			ConnectionID:     "conn-site-mgr",
 		},
-		"write-scope-token": {
+		"disallowed-scope-token": {
 			RegisteredClaims: jwt.RegisteredClaims{Subject: "site-mgr-mcp", Audience: jwt.ClaimStrings{resource}},
 			OrgID:            orgID.String(),
 			ClientID:         "chatgpt-mcp",
-			Scope:            "mcp:read mcp:write",
+			Scope:            "mcp:read mcp:admin",
 			ConnectionID:     "conn-site-mgr",
 		},
 	}
@@ -333,7 +334,7 @@ func TestMCPAuthorizerDecisions(t *testing.T) {
 			code   apierr.Code
 		}{
 			{"wrong aud", "wrong-aud-token", MCPAuthRequest{ToolName: "whoami"}, http.StatusUnauthorized, apierr.InvalidToken},
-			{"write scope", "write-scope-token", MCPAuthRequest{ToolName: "whoami"}, http.StatusForbidden, apierr.Forbidden},
+			{"disallowed scope", "disallowed-scope-token", MCPAuthRequest{ToolName: "whoami"}, http.StatusForbidden, apierr.Forbidden},
 			{"missing mcp.use", "no-mcp-token", MCPAuthRequest{ToolName: "whoami"}, http.StatusForbidden, apierr.Forbidden},
 			{"disabled module", "site-mgr-token", MCPAuthRequest{ToolName: "profit_and_loss", RequiredPermission: PermReportsRead, Module: "reports"}, http.StatusForbidden, apierr.ModuleNotEnabled},
 		} {
@@ -397,5 +398,153 @@ func TestGRPCMCPConnectionChecker(t *testing.T) {
 	})
 	if _, err := unavailChecker.CheckConnection(ctx, "conn-down"); err == nil {
 		t.Fatal("expected error when gRPC upstream is unavailable")
+	}
+}
+
+type fakeMCPSettingsReader struct {
+	settings MCPSettings
+	err      error
+}
+
+func (f fakeMCPSettingsReader) GetMCPSettings(context.Context) (MCPSettings, error) {
+	return f.settings, f.err
+}
+
+type fakeAmountLimitAuthorizer struct {
+	authorization.Authorizer
+	limits map[string]int64
+}
+
+func (f fakeAmountLimitAuthorizer) ResolveMaxAmountLimit(ctx context.Context, principal authorization.Principal, permission authorization.Permission, resource authorization.Resource) (bool, bool, *big.Int, error) {
+	dec, err := f.Check(ctx, principal, permission, resource)
+	if err != nil || !dec.Allowed {
+		return false, false, nil, err
+	}
+	if lim, ok := f.limits[principal.Subject]; ok {
+		return true, false, big.NewInt(lim), nil
+	}
+	return true, true, nil, nil
+}
+
+func TestMCPAuthorizerWriteChecks(t *testing.T) {
+	orgID := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	const resource = "https://mcp.falak.demo.manova.space/mcp"
+
+	store := memstore.New()
+	store.SetRoles(orgID.String(), SystemRoles())
+	store.AddAssignment(authorization.Assignment{OrgID: orgID.String(), Subject: "owner-mcp", RoleKey: string(RoleAdmin)})
+	store.AddAssignment(authorization.Assignment{OrgID: orgID.String(), Subject: "limited-mgr", RoleKey: string(RoleSiteManager)})
+	store.AddAssignment(authorization.Assignment{OrgID: orgID.String(), Subject: "limited-mgr", RoleKey: string(RoleMCPUser)})
+
+	authorizer, err := NewAuthorizer(store)
+	if err != nil {
+		t.Fatalf("NewAuthorizer() error = %v", err)
+	}
+	limitAuthz := fakeAmountLimitAuthorizer{
+		Authorizer: authorizer,
+		limits:     map[string]int64{"limited-mgr": 500_000},
+	}
+
+	verifier := mapTokenVerifier{
+		"read-only-token": {
+			RegisteredClaims: jwt.RegisteredClaims{Subject: "owner-mcp", Audience: jwt.ClaimStrings{resource}},
+			OrgID:            orgID.String(),
+			ClientID:         "chatgpt-mcp",
+			Scope:            MCPScopeRead,
+			ConnectionID:     "conn-write",
+		},
+		"write-token": {
+			RegisteredClaims: jwt.RegisteredClaims{Subject: "owner-mcp", Audience: jwt.ClaimStrings{resource}},
+			OrgID:            orgID.String(),
+			ClientID:         "chatgpt-mcp",
+			Scope:            MCPScopeRead + " " + MCPScopeWrite,
+			ConnectionID:     "conn-write",
+		},
+		"limited-write-token": {
+			RegisteredClaims: jwt.RegisteredClaims{Subject: "limited-mgr", Audience: jwt.ClaimStrings{resource}},
+			OrgID:            orgID.String(),
+			ClientID:         "chatgpt-mcp",
+			Scope:            MCPScopeRead + " " + MCPScopeWrite,
+			ConnectionID:     "conn-limited",
+		},
+	}
+
+	checker := fakeMCPConnectionChecker{
+		statuses: map[string]MCPConnectionStatus{
+			"conn-write":   {Active: true, UserID: "owner-mcp", OrgID: orgID.String(), ClientID: "chatgpt-mcp", Resource: resource, Scopes: []string{MCPScopeRead, MCPScopeWrite}},
+			"conn-limited": {Active: true, UserID: "limited-mgr", OrgID: orgID.String(), ClientID: "chatgpt-mcp", Resource: resource, Scopes: []string{MCPScopeRead, MCPScopeWrite}},
+		},
+	}
+
+	baseAuthz := MCPAuthorizer{
+		Verifier:          verifier,
+		ExpectedResource:  resource,
+		ConnectionChecker: checker,
+		Provisioning:      stubOAuthProvisioning(true),
+		States:            &fakeAccessStates{},
+		Modules:           fakeMCPModules{"finance": true},
+		Authorizer:        limitAuthz,
+		Settings:          fakeMCPSettingsReader{settings: MCPSettings{WritesEnabled: true}},
+	}
+
+	amtSmall := int64(250_000)
+	amtOverOrg := int64(400_000)
+	amtOverRole := int64(600_000)
+
+	writeReq := MCPAuthRequest{
+		ToolName:           "create_expense_draft",
+		RequiredScope:      MCPScopeWrite,
+		IsWrite:            true,
+		RequiredPermission: PermFinanceEntriesWrite,
+		AlternatePerm:      PermFinanceEntriesWriteOwn,
+		Module:             "finance",
+		AmountMinorUnits:   &amtSmall,
+	}
+
+	// 1. Read-only token rejected for write tool.
+	if _, err := baseAuthz.Authorize(context.Background(), "read-only-token", writeReq); err == nil {
+		t.Fatal("expected read-only token to be rejected for write tool")
+	}
+
+	// 2. Writes disabled in org settings (or nil Settings) -> 403 mcp_writes_disabled.
+	disabledAuthz := baseAuthz
+	disabledAuthz.Settings = nil
+	_, err = disabledAuthz.Authorize(context.Background(), "write-token", writeReq)
+	var authErr *MCPAuthError
+	if !errors.As(err, &authErr) || authErr.Reason != "mcp_writes_disabled" {
+		t.Fatalf("nil settings err = %v, want mcp_writes_disabled", err)
+	}
+
+	// 3. Org ceiling lower than role limit -> enforces min(role, org) = 300_000.
+	orgLimit := int64(300_000)
+	orgCappedAuthz := baseAuthz
+	orgCappedAuthz.Settings = fakeMCPSettingsReader{settings: MCPSettings{WritesEnabled: true, MaxWriteAmountMinorUnits: &orgLimit}}
+
+	overOrgReq := writeReq
+	overOrgReq.AmountMinorUnits = &amtOverOrg
+	_, err = orgCappedAuthz.Authorize(context.Background(), "limited-write-token", overOrgReq)
+	if !errors.As(err, &authErr) || authErr.Code != apierr.AmountLimitExceeded || authErr.LimitMinorUnits == nil || *authErr.LimitMinorUnits != orgLimit {
+		t.Fatalf("over org limit err = %+v, want amount_limit_exceeded with limit=%d", err, orgLimit)
+	}
+
+	// 4. Role limit lower than org ceiling -> enforces min(role, org) = 500_000.
+	highOrgLimit := int64(1_000_000)
+	roleCappedAuthz := baseAuthz
+	roleCappedAuthz.Settings = fakeMCPSettingsReader{settings: MCPSettings{WritesEnabled: true, MaxWriteAmountMinorUnits: &highOrgLimit}}
+
+	overRoleReq := writeReq
+	overRoleReq.AmountMinorUnits = &amtOverRole
+	_, err = roleCappedAuthz.Authorize(context.Background(), "limited-write-token", overRoleReq)
+	if !errors.As(err, &authErr) || authErr.Code != apierr.AmountLimitExceeded || authErr.LimitMinorUnits == nil || *authErr.LimitMinorUnits != 500_000 {
+		t.Fatalf("over role limit err = %+v, want amount_limit_exceeded with limit=500000", err)
+	}
+
+	// 5. Allowed write returns effective ceiling.
+	dec, err := roleCappedAuthz.Authorize(context.Background(), "limited-write-token", writeReq)
+	if err != nil {
+		t.Fatalf("allowed write err = %v", err)
+	}
+	if dec.EffectiveMaxAmountMinorUnits == nil || *dec.EffectiveMaxAmountMinorUnits != 500_000 {
+		t.Fatalf("EffectiveMaxAmountMinorUnits = %v, want 500000", dec.EffectiveMaxAmountMinorUnits)
 	}
 }

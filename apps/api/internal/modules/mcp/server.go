@@ -90,9 +90,9 @@ func (s *Server) protectedResourceMetadata(c fiber.Ctx) error {
 	return c.JSON(map[string]any{
 		"resource":                 strings.TrimSpace(s.Config.ResourceURL),
 		"authorization_servers":    []string{strings.TrimRight(strings.TrimSpace(s.Config.AuthIssuerURL), "/")},
-		"scopes_supported":         []string{identity.MCPScopeRead},
+		"scopes_supported":         []string{identity.MCPScopeRead, identity.MCPScopeWrite},
 		"bearer_methods_supported": []string{"header"},
-		"resource_name":            "Falak MCP (Read-Only)",
+		"resource_name":            "Falak MCP",
 	})
 }
 
@@ -105,7 +105,7 @@ func (s *Server) resourceMetadataURL() string {
 }
 
 func (s *Server) respondUnauthorized(c fiber.Ctx, errCode, msg string) error {
-	header := fmt.Sprintf(`Bearer resource_metadata=%q, scope="%s", error="%s"`, s.resourceMetadataURL(), identity.MCPScopeRead, errCode)
+	header := fmt.Sprintf(`Bearer resource_metadata=%q, scope="%s %s", error="%s"`, s.resourceMetadataURL(), identity.MCPScopeRead, identity.MCPScopeWrite, errCode)
 	c.Set(fiber.HeaderWWWAuthenticate, header)
 	return apierr.New(fiber.StatusUnauthorized, apierr.InvalidToken, msg)
 }
@@ -292,16 +292,20 @@ func (s *Server) handleToolCall(c fiber.Ctx, req RPCRequest) (RPCResponse, int, 
 			if aerr.HTTPStatus == http.StatusServiceUnavailable {
 				return RPCResponse{}, 0, apierr.New(fiber.StatusServiceUnavailable, aerr.Code, aerr.Message)
 			}
+			refusal := RefusalPayload{
+				Code:              string(aerr.Code),
+				Reason:            aerr.Reason,
+				Message:           aerr.Message,
+				MissingPermission: aerr.MissingPermission,
+				FixableBy:         aerr.FixableBy,
+			}
+			if aerr.LimitMinorUnits != nil {
+				refusal.LimitMinorUnits = *aerr.LimitMinorUnits
+			}
 			return RPCResponse{
 				JSONRPC: "2.0",
 				ID:      req.ID,
-				Result: refusalResult(RefusalPayload{
-					Code:              string(aerr.Code),
-					Reason:            aerr.Reason,
-					Message:           aerr.Message,
-					MissingPermission: aerr.MissingPermission,
-					FixableBy:         aerr.FixableBy,
-				}),
+				Result:  refusalResult(refusal),
 			}, http.StatusOK, nil
 		}
 		return RPCResponse{}, 0, apierr.New(fiber.StatusUnauthorized, apierr.InvalidToken, "authorization failed")
@@ -365,7 +369,7 @@ func (s *Server) handleToolCall(c fiber.Ctx, req RPCRequest) (RPCResponse, int, 
 		}, http.StatusOK, nil
 	}
 
-	s.recordAudit(c.Context(), decision.OrgID, identity.MCPAuditEntry{
+	auditEntry := identity.MCPAuditEntry{
 		Subject:            decision.Subject,
 		ClientID:           decision.ClientID,
 		ConnectionID:       decision.ConnectionID,
@@ -376,7 +380,15 @@ func (s *Server) handleToolCall(c fiber.Ctx, req RPCRequest) (RPCResponse, int, 
 		UnmaskedCategories: decision.UnmaskedCategories,
 		RowCount:           rows,
 		DurationMS:         int(time.Since(started).Milliseconds()),
-	})
+	}
+	if env.Audit != nil {
+		auditEntry.EntityType = env.Audit.EntityType
+		auditEntry.EntityID = env.Audit.EntityID
+		auditEntry.IdempotencyKey = env.Audit.IdempotencyKey
+		auditEntry.ConfirmationRef = env.Audit.ConfirmationRef
+		auditEntry.AmountMinorUnits = env.Audit.AmountMinorUnits
+	}
+	s.recordAudit(c.Context(), decision.OrgID, auditEntry)
 	return RPCResponse{
 		JSONRPC: "2.0",
 		ID:      req.ID,

@@ -100,3 +100,73 @@ func TestParseAPIErrorRefusalPreservesLimitMinorUnits(t *testing.T) {
 		t.Fatalf("FixableBy = %v, want [owner admin]", got.FixableBy)
 	}
 }
+
+func TestCreateExpenseDraftAndDoJSONAllowlist(t *testing.T) {
+	var capturedPath string
+	var capturedBody string
+	app := fiber.New()
+	app.Post("/api/v1/expenses/drafts", func(c fiber.Ctx) error {
+		capturedPath = c.Path()
+		capturedBody = string(c.Body())
+		return c.Status(http.StatusCreated).JSON(map[string]any{"id": "draft-1", "status": "draft", "revision": 1})
+	})
+	verifier := &InternalAccessVerifier{Base: staticVerifier{}}
+	d := &InternalDispatcher{
+		App:               app,
+		Verifier:          verifier,
+		TenantURLTemplate: "https://{slug}.falak.demo.manova.space",
+		TenantSlug: func(context.Context, uuid.UUID) (string, error) {
+			return "acme", nil
+		},
+	}
+
+	orgID := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	caller := CallContext{Subject: "owner-1", OrgID: orgID, ClientID: "chatgpt-mcp"}
+
+	// Disallowed POST route is refused.
+	_, _, refusal, err := d.DoJSON(context.Background(), caller, http.MethodPost, "/api/v1/expenses", map[string]any{})
+	if err != nil || refusal == nil || refusal.Reason != "route_not_allowed" {
+		t.Fatalf("disallowed POST = (%+v, %v), want route_not_allowed", refusal, err)
+	}
+
+	dec := identity.MCPAuthDecision{
+		Subject:      "owner-1",
+		OrgID:        orgID,
+		ClientID:     "chatgpt-mcp",
+		ConnectionID: "conn-1",
+		AllScopes:    true,
+	}
+
+	// Non-multiple-of-10 IRR amount is refused.
+	_, refusal, _, err = runCreateExpenseDraft(context.Background(), d, dec, map[string]any{
+		"idempotency_key": "k-1",
+		"unit":            "IRR",
+		"amount":          float64(125),
+		"title":           "Coffee beans",
+	})
+	if err != nil || refusal == nil || refusal.Reason != "invalid_amount" {
+		t.Fatalf("non-10 IRR = (%+v, %v), want invalid_amount", refusal, err)
+	}
+
+	// Valid TOMAN draft creates step 2 wizard draft and returns tenant deep link + audit meta.
+	env, refusal, rows, err := runCreateExpenseDraft(context.Background(), d, dec, map[string]any{
+		"idempotency_key": "idem-coffee-1",
+		"unit":            "TOMAN",
+		"amount":          float64(50000),
+		"title":           "Coffee beans",
+	})
+	if err != nil || refusal != nil || rows != 1 {
+		t.Fatalf("runCreateExpenseDraft = (refusal=%+v, rows=%d, err=%v)", refusal, rows, err)
+	}
+	if capturedPath != "/api/v1/expenses/drafts" || capturedBody == "" {
+		t.Fatalf("captured = (%q, %q)", capturedPath, capturedBody)
+	}
+	data := env.Data.(map[string]any)
+	wantPrefix := "https://acme.falak.demo.manova.space/finance/expenses?action=expense&draft="
+	if gotURL, _ := data["confirmation_url"].(string); !slices.Contains([]bool{true}, len(gotURL) > len(wantPrefix) && gotURL[:len(wantPrefix)] == wantPrefix) {
+		t.Fatalf("confirmation_url = %q, want prefix %q", gotURL, wantPrefix)
+	}
+	if env.Audit == nil || env.Audit.EntityType != "expense_draft" || env.Audit.IdempotencyKey != "idem-coffee-1" || env.Audit.AmountMinorUnits == nil || *env.Audit.AmountMinorUnits != 500_000 {
+		t.Fatalf("unexpected AuditMeta = %+v", env.Audit)
+	}
+}

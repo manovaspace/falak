@@ -680,8 +680,21 @@ func (h Handler) deleteObjectBestEffort(ctx context.Context, key *string) {
 	_ = h.Storage.Delete(cleanupCtx, *key)
 }
 
+func hasTopLevelJSONField(body []byte, field string) bool {
+	trimmed := bytes.TrimSpace(body)
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return false
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(trimmed, &fields); err != nil {
+		return false
+	}
+	_, ok := fields[field]
+	return ok
+}
+
 func (h Handler) createDraft(c fiber.Ctx) error {
-	if !isMultipartRequest(c) && bytes.Contains(c.Body(), []byte(`"wizard_state"`)) {
+	if !isMultipartRequest(c) && hasTopLevelJSONField(c.Body(), "wizard_state") {
 		return h.createWizardDraft(c)
 	}
 	patch, err := h.parseDraftPatch(c)

@@ -154,6 +154,23 @@ export const orgMembers = {
     orgMcpRevokeForbidden:
       "فقط مالک سازمان می‌تواند اتصال مالک یا مدیران دیگر را لغو کند.",
     orgMcpAuditTitle: "گزارش استفادهٔ دستیار هوش مصنوعی",
+    orgMcpSettingsTitle: "تنظیمات نوشتن دستیار هوشمند (MCP)",
+    orgMcpSettingsDescription:
+      "با فعال‌سازی، دستیارهای دارای دسترسی نوشتن (mcp:write) فقط می‌توانند پیش‌نویس قابل بازگشت هزینه بسازند؛ ثبت نهایی همچنان نیازمند تأیید انسانی در فلک است.",
+    orgMcpWritesEnabledLabel: "اجازهٔ ایجاد پیش‌نویس توسط دستیار هوشمند",
+    orgMcpWritesDisabledBadge: "غیرفعال (فقط خواندن)",
+    orgMcpWritesEnabledBadge: "فعال (فقط پیش‌نویس)",
+    orgMcpMaxWriteAmountLabel: "سقف مبلغ سازمان برای هر پیش‌نویس (تومان)",
+    orgMcpMaxWriteAmountHint:
+      "خالی گذاشتن این فیلد به معنای نداشتن سقف سازمانی است؛ در هر حال کمترین مقدار بین سقف نقش کاربر و سقف سازمان اعمال می‌شود.",
+    orgMcpSettingsSave: "ذخیرهٔ تنظیمات MCP",
+    orgMcpSettingsSaved: "تنظیمات نوشتن MCP ذخیره شد.",
+    orgMcpSettingsSaveFailed: "ذخیرهٔ تنظیمات نوشتن MCP انجام نشد.",
+    orgMcpSettingsInvalidAmount:
+      "سقف مبلغ باید یک عدد صحیح نامنفی (به تومان) یا خالی باشد.",
+    orgMcpAuditEntity: "موجودیت: {entity}",
+    orgMcpAuditAmount: "مبلغ: {amount} تومان",
+    orgMcpAuditOpenDraft: "باز کردن پیش‌نویس",
     orgMcpAuditEmpty: "هنوز فراخوانی دستیار هوش مصنوعی ثبت نشده است.",
     orgMcpAuditLoadFailed: "گزارش استفاده بارگذاری نشد.",
     orgMcpAuditFilterAll: "همه تصمیم‌ها",
@@ -319,6 +336,23 @@ export const orgMembers = {
     orgMcpRevokeForbidden:
       "Only an organization owner can revoke an owner or admin connection.",
     orgMcpAuditTitle: "AI assistant activity log",
+    orgMcpSettingsTitle: "AI assistant write controls (MCP)",
+    orgMcpSettingsDescription:
+      "When enabled, assistants with mcp:write scope can stage reversible expense drafts; ledger posting always requires human confirmation in Falak.",
+    orgMcpWritesEnabledLabel: "Allow AI assistants to stage drafts",
+    orgMcpWritesDisabledBadge: "Disabled (read-only)",
+    orgMcpWritesEnabledBadge: "Enabled (drafts only)",
+    orgMcpMaxWriteAmountLabel: "Organization ceiling per draft (Toman)",
+    orgMcpMaxWriteAmountHint:
+      "Leave blank for no organization ceiling; the tighter of the user's role limit and this ceiling always applies.",
+    orgMcpSettingsSave: "Save MCP settings",
+    orgMcpSettingsSaved: "MCP write settings saved.",
+    orgMcpSettingsSaveFailed: "Could not save MCP write settings.",
+    orgMcpSettingsInvalidAmount:
+      "Ceiling must be a non-negative whole Toman amount or blank.",
+    orgMcpAuditEntity: "Entity: {entity}",
+    orgMcpAuditAmount: "Amount: {amount} Toman",
+    orgMcpAuditOpenDraft: "Open draft",
     orgMcpAuditEmpty: "No AI assistant tool calls recorded yet.",
     orgMcpAuditLoadFailed: "Could not load assistant activity log.",
     orgMcpAuditFilterAll: "All decisions",

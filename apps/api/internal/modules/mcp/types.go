@@ -95,6 +95,16 @@ type DataEnvelope struct {
 	Data                any            `json:"data"`
 	Warnings            []string       `json:"warnings,omitempty"`
 	Meta                map[string]any `json:"meta,omitempty"`
+	Audit               *AuditMeta     `json:"-"`
+}
+
+// AuditMeta carries optional write-audit metadata populated by staging write tools.
+type AuditMeta struct {
+	EntityType       string
+	EntityID         string
+	IdempotencyKey   string
+	ConfirmationRef  string
+	AmountMinorUnits *int64
 }
 
 func successResult(payload DataEnvelope) ToolCallResult {

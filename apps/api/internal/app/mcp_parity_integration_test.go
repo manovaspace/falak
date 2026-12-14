@@ -214,10 +214,20 @@ func TestMCP8RoleScopeMaskingAndEntitlementParity(t *testing.T) {
 			Modules:           parityEntitlementAdapter{store: entitlementsStore},
 			Authorizer:        authorizer,
 			Store:             accessStore,
+			Settings:          accessStore,
 		},
-		Dispatcher: &mcp.InternalDispatcher{App: apiRouter, Verifier: internalVerifier},
-		Audit:      accessStore,
-		Limiter:    mcp.NewMemoryRateLimiter(),
+		Dispatcher: &mcp.InternalDispatcher{
+			App:               apiRouter,
+			Verifier:          internalVerifier,
+			TenantURLTemplate: "https://{slug}.falak.demo.manova.space",
+			TenantSlug: func(ctx context.Context, oid uuid.UUID) (string, error) {
+				var slug string
+				err := db.QueryRowContext(ctx, `SELECT slug FROM provisioning.orgs WHERE org_id = $1`, oid).Scan(&slug)
+				return slug, err
+			},
+		},
+		Audit:   accessStore,
+		Limiter: mcp.NewMemoryRateLimiter(),
 	}
 	mcpApp := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	mcpSrv.Register(mcpApp)
@@ -558,6 +568,91 @@ func TestMCP8RoleScopeMaskingAndEntitlementParity(t *testing.T) {
 	revokedStatus, _, _ := callMCP("u-admin", "whoami", map[string]any{})
 	if revokedStatus != http.StatusUnauthorized {
 		t.Fatalf("revoked connection status = %d, want 401", revokedStatus)
+	}
+
+	// 7b. Controlled MCP write gating: mcp:write scope -> org writes_enabled -> org ceiling -> wizard draft + idempotency + 409 conflict.
+	_, readOnlyWriteRes, rawReadOnlyWrite := callMCP("u-owner", "create_expense_draft", map[string]any{
+		"idempotency_key": "parity-draft-1",
+		"unit":            "TOMAN",
+		"amount":          50000,
+		"title":           "Parity coffee",
+	})
+	if !readOnlyWriteRes.IsError || !strings.Contains(rawReadOnlyWrite, "insufficient_scope") {
+		t.Fatalf("expected insufficient_scope with mcp:read token, got %s", rawReadOnlyWrite)
+	}
+	connChecker.statuses["conn-u-owner"] = identity.MCPConnectionStatus{
+		Active: true, UserID: "u-owner", OrgID: orgID.String(), ClientID: "chatgpt-mcp", Resource: resource,
+		Scopes: []string{identity.MCPScopeRead, identity.MCPScopeWrite},
+	}
+	writeTokObj := jwt.NewWithClaims(jwt.SigningMethodRS256, &orbittoken.AccessClaims{
+		RegisteredClaims: jwt.RegisteredClaims{
+			Issuer:    orbittoken.Issuer,
+			Subject:   "u-owner",
+			Audience:  jwt.ClaimStrings{resource},
+			IssuedAt:  jwt.NewNumericDate(time.Now().Add(-time.Minute)),
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
+		},
+		OrgID:        orgID.String(),
+		ClientID:     "chatgpt-mcp",
+		Scope:        identity.MCPScopeRead + " " + identity.MCPScopeWrite,
+		ConnectionID: "conn-u-owner",
+	})
+	writeTokObj.Header["kid"] = "parity-key"
+	writeTok, err := writeTokObj.SignedString(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tokens["u-owner-write"] = writeTok
+	_, disabledWriteRes, rawDisabledWrite := callMCP("u-owner-write", "create_expense_draft", map[string]any{
+		"idempotency_key": "parity-draft-1",
+		"unit":            "TOMAN",
+		"amount":          50000,
+		"title":           "Parity coffee",
+	})
+	if !disabledWriteRes.IsError || !strings.Contains(rawDisabledWrite, "mcp_writes_disabled") {
+		t.Fatalf("expected mcp_writes_disabled before org enablement, got %s", rawDisabledWrite)
+	}
+	enableResp := ownerHTTP.jsonRequest(t, http.MethodPut, "/api/v1/iam/mcp-settings", `{"writes_enabled":true,"max_write_amount_minor_units":1000000}`)
+	if enableResp.StatusCode != http.StatusOK {
+		t.Fatalf("PUT /api/v1/iam/mcp-settings = %d", enableResp.StatusCode)
+	}
+	_, overCapRes, rawOverCap := callMCP("u-owner-write", "create_expense_draft", map[string]any{
+		"idempotency_key": "parity-draft-over",
+		"unit":            "TOMAN",
+		"amount":          200000,
+		"title":           "Over ceiling",
+	})
+	if !overCapRes.IsError || !strings.Contains(rawOverCap, "amount_limit_exceeded") {
+		t.Fatalf("expected amount_limit_exceeded, got %s", rawOverCap)
+	}
+	_, createdDraftRes, rawCreatedDraft := callMCP("u-owner-write", "create_expense_draft", map[string]any{
+		"idempotency_key": "parity-draft-1",
+		"unit":            "TOMAN",
+		"amount":          50000,
+		"title":           "Parity coffee",
+	})
+	if createdDraftRes.IsError || !strings.Contains(rawCreatedDraft, "/finance/expenses?action=expense&draft=") {
+		t.Fatalf("create_expense_draft failed: %s", rawCreatedDraft)
+	}
+	// Exact idempotent replay succeeds.
+	_, replayRes, rawReplay := callMCP("u-owner-write", "create_expense_draft", map[string]any{
+		"idempotency_key": "parity-draft-1",
+		"unit":            "TOMAN",
+		"amount":          50000,
+		"title":           "Parity coffee",
+	})
+	if replayRes.IsError {
+		t.Fatalf("idempotent replay failed: %s", rawReplay)
+	}
+	// Conflicting payload with same idempotency_key returns conflict.
+	_, conflictRes, rawConflict := callMCP("u-owner-write", "create_expense_draft", map[string]any{
+		"idempotency_key": "parity-draft-1",
+		"unit":            "TOMAN",
+		"amount":          60000,
+		"title":           "Changed amount",
+	})
+	if !conflictRes.IsError || !strings.Contains(rawConflict, "conflict") {
+		t.Fatalf("expected conflict on mismatched replay, got %s", rawConflict)
 	}
 
 	// 8. Disabled finance module blocks finance tools while inventory still succeeds.

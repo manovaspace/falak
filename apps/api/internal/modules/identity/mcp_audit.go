@@ -40,6 +40,11 @@ type MCPAuditEntry struct {
 	UnmaskedCategories []string  `json:"unmasked_categories"`
 	RowCount           int       `json:"row_count"`
 	DurationMS         int       `json:"duration_ms"`
+	EntityType         string    `json:"entity_type,omitempty"`
+	EntityID           string    `json:"entity_id,omitempty"`
+	IdempotencyKey     string    `json:"idempotency_key,omitempty"`
+	ConfirmationRef    string    `json:"confirmation_ref,omitempty"`
+	AmountMinorUnits   *int64    `json:"amount_minor_units,omitempty"`
 	CreatedAt          time.Time `json:"created_at"`
 }
 
@@ -110,8 +115,9 @@ func (s *PostgresAccessStore) RecordMCPAudit(ctx context.Context, orgID uuid.UUI
 		INSERT INTO identity.mcp_audit (
 			org_id, subject, client_id, connection_id, tool_name,
 			arguments_digest, scopes, decision, deny_reason,
-			unmasked_categories, row_count, duration_ms
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+			unmasked_categories, row_count, duration_ms,
+			entity_type, entity_id, idempotency_key, confirmation_ref, amount_minor_units
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 	`,
 		orgID,
 		entry.Subject,
@@ -125,6 +131,11 @@ func (s *PostgresAccessStore) RecordMCPAudit(ctx context.Context, orgID uuid.UUI
 		unmasked,
 		entry.RowCount,
 		entry.DurationMS,
+		entry.EntityType,
+		entry.EntityID,
+		entry.IdempotencyKey,
+		entry.ConfirmationRef,
+		entry.AmountMinorUnits,
 	)
 	if err != nil {
 		return err
@@ -168,7 +179,8 @@ func (s *PostgresAccessStore) ListMCPAuditEntries(ctx context.Context, query MCP
 	limitParam := len(args)
 	listQuery := `SELECT id, org_id, subject, client_id, connection_id, tool_name,
 		arguments_digest, scopes, decision, deny_reason, unmasked_categories,
-		row_count, duration_ms, created_at
+		row_count, duration_ms, entity_type, entity_id, idempotency_key, confirmation_ref,
+		amount_minor_units, created_at
 		FROM identity.mcp_audit WHERE ` + where + `
 		ORDER BY created_at DESC, id DESC LIMIT $` + fmt.Sprint(limitParam)
 	if query.Cursor == nil && query.Offset > 0 {
@@ -201,6 +213,11 @@ func (s *PostgresAccessStore) ListMCPAuditEntries(ctx context.Context, query MCP
 			m.SQLScanner(&unmasked),
 			&entry.RowCount,
 			&entry.DurationMS,
+			&entry.EntityType,
+			&entry.EntityID,
+			&entry.IdempotencyKey,
+			&entry.ConfirmationRef,
+			&entry.AmountMinorUnits,
 			&entry.CreatedAt,
 		); err != nil {
 			return nil, 0, err

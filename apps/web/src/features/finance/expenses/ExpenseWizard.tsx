@@ -51,9 +51,11 @@ export type ExpenseWizardProps = {
   orgId: string | null;
   /** The signed-in account; kept for wizard caller parity. */
   userId: string;
+  /** Optional explicit draft UUID (e.g. from an MCP confirmation deep link). */
+  draftId?: string | null;
 };
 
-export function ExpenseWizard({ onClose, orgId }: ExpenseWizardProps) {
+export function ExpenseWizard({ onClose, orgId, draftId }: ExpenseWizardProps) {
   const { t } = useI18n();
   const dialog = useDialog();
   const can = useCan();
@@ -63,7 +65,7 @@ export function ExpenseWizard({ onClose, orgId }: ExpenseWizardProps) {
   const allowedEntryTypes = allowedCreateEntryTypes(can);
   const defaultEntryType: CreateEntryKind = allowedEntryTypes[0] ?? "out";
   const canWriteDrafts = Boolean(orgId) && allowedEntryTypes.length > 0;
-  const latestDraftQuery = useLatestExpenseDraft(canWriteDrafts);
+  const latestDraftQuery = useLatestExpenseDraft(canWriteDrafts, draftId);
   const actions = useWizardDraftActions();
 
   const [entryType, setEntryType] = useState<CreateEntryKind>(defaultEntryType);
