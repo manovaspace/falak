@@ -18,6 +18,7 @@ import { useI18n } from "../../../lib/i18n";
 import type { Expense } from "../../../lib/store";
 import { EntryEditExtraPickers } from "./EntryEditExtraPickers";
 import { ExpenseSiteField } from "./ExpenseSiteField";
+import { salesCorrectionHintNode } from "./SalesCorrectionHint";
 import type { ExpenseEditOptions } from "./use-expense-edit-options";
 
 /** The picker sheet open over the form, if any. */
@@ -167,6 +168,10 @@ export function ExpenseEditFields({
                 label={t("expenseCategory")}
                 htmlFor="expense-edit-category"
                 required
+                hint={salesCorrectionHintNode(
+                  options.selectedCategory,
+                  expense.type === "in" ? "in" : "out",
+                )}
                 error={errors.categoryId ? t(errors.categoryId) : undefined}
               >
                 <PickerTrigger

@@ -55,7 +55,9 @@ If the selected category requires an attachment, show an inline warning when non
 Fields appear in this order when relevant to the transaction type and category:
 
 - Transaction date and time use `WheelDateTimePicker`. Default to now in `Asia/Tehran`. «امروز» and «دیروز» preserve the selected time.
-- Category opens a searchable picker and defaults to the first active category. Transfers do not require a category.
+- Category opens a searchable picker and defaults to the first active category. Transfers do not require a category. When «اصلاح فروش» (`sales_correction`) is selected, show an informational two-line hint under the category (`role="status"`, never blocks saving):
+  - `in`: «فقط برای اصلاح فروش قبلی یا بازگشت کسر پلتفرم.» and «اشتباه تایپی را با «ابطال ثبت» و ثبت دوباره اصلاح کنید.»
+  - `out`: «برای بازپرداخت به مشتری یا کسر پلتفرم.» and «اشتباه تایپی را با «ابطال ثبت» و ثبت دوباره اصلاح کنید.»
 - Title is optional. Invoice/reference number is optional and unique per `(org_id, counterparty_party_id)` for non-void entries.
 - Amount uses whole «تومان» digits.
 - Account and provider pickers offer an explicit empty choice. Inline creation selects the new record. Transfers require distinct source and destination accounts.

@@ -1142,4 +1142,69 @@ describe("ExpenseWizard behaviour and composition", () => {
     assert.equal(posted, true);
     assert.deepEqual(updatedState?.itemLines, []);
   });
+
+  it("shows sales_correction hint for both in and out directions and hides it for other categories", async () => {
+    const salesCorrectionCategory: ExpenseCategory = {
+      ...SAMPLE_CATEGORY,
+      id: "cat-sales-corr",
+      nature: "sales",
+      slug: "sales-correction",
+      name_fa: "اصلاح فروش",
+      name_en: "Sales Correction",
+      standard_category_code: "sales_correction",
+    };
+
+    const openStep3WithDirection = (
+      typeButtonLabel: string,
+      categories: ExpenseCategory[],
+    ) => {
+      renderWizard({
+        permissions: ["finance.entries.read", "finance.entries.write"],
+        categories,
+      });
+      const dialog = screen.getByRole("dialog");
+      fireEvent.click(
+        within(dialog).getByRole("button", {
+          name: messages.fa.continueWithoutImage,
+        }),
+      );
+      fireEvent.click(
+        within(dialog).getByRole("radio", {
+          name: new RegExp(typeButtonLabel),
+        }),
+      );
+      fireEvent.click(
+        within(dialog).getByRole("button", { name: messages.fa.continue }),
+      );
+      return dialog;
+    };
+
+    const inDialog = openStep3WithDirection(messages.fa.entryTypeIn, [
+      salesCorrectionCategory,
+    ]);
+    assert.ok(within(inDialog).getByText(messages.fa.salesCorrectionHintIn));
+    assert.ok(
+      within(inDialog).getByText(messages.fa.salesCorrectionTypingMistakeHint),
+    );
+    cleanup();
+
+    const outDialog = openStep3WithDirection(messages.fa.entryTypeOut, [
+      salesCorrectionCategory,
+    ]);
+    assert.ok(within(outDialog).getByText(messages.fa.salesCorrectionHintOut));
+    assert.ok(
+      within(outDialog).getByText(messages.fa.salesCorrectionTypingMistakeHint),
+    );
+    cleanup();
+
+    const otherDialog = openStep3WithDirection(messages.fa.entryTypeOut, [
+      SAMPLE_CATEGORY,
+    ]);
+    assert.equal(
+      within(otherDialog).queryByText(
+        messages.fa.salesCorrectionTypingMistakeHint,
+      ),
+      null,
+    );
+  });
 });

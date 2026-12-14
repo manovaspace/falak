@@ -28,6 +28,7 @@ import {
 } from "./ExpenseWizardDetailFields";
 import type { ExpenseWizardInstallmentsProps } from "./ExpenseWizardInstallmentsSection";
 import { categoryIcons } from "./expense-wizard-category-icons";
+import { salesCorrectionHintNode } from "./SalesCorrectionHint";
 import type { ExpenseWizardFields } from "./use-expense-wizard-fields";
 import type { ExpenseWizardPickers } from "./use-expense-wizard-pickers";
 
@@ -206,6 +207,7 @@ export function ExpenseWizardFieldsStep({
               label={t("expenseCategory")}
               htmlFor="wizard-expense-category"
               required
+              hint={salesCorrectionHintNode(selectedCategory, entryType)}
             >
               {(field) => (
                 <PickerTrigger
