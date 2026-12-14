@@ -1,4 +1,5 @@
 import {
+  isAuthProductHost,
   productHost,
   tenantHostForSlug,
   tenantSlugFromHost,
@@ -84,6 +85,13 @@ export async function decideTenant(
   if (product) {
     if (product.kind === "bare" && pathname === "/") {
       return { kind: "product-home" };
+    }
+    if (
+      product.kind === "reserved" &&
+      isAuthProductHost(host) &&
+      pathname === "/oauth/authorize"
+    ) {
+      return { kind: "pass" };
     }
     return {
       kind: "redirect",

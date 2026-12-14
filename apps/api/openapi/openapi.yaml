@@ -236,6 +236,36 @@ paths:
         "401": { $ref: "#/components/responses/ApiError", description: Session or access token is missing, invalid or expired }
         "404": { $ref: "#/components/responses/ApiError", description: Organization not found or not accessible }
         "502": { $ref: "#/components/responses/ApiError", description: Orbit Auth is unavailable or returned an invalid response }
+  /api/v1/oauth/clients/resolve:
+    post:
+      operationId: oauthResolveClient
+      summary: Resolve an OAuth 2.1 client for delegated MCP consent
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200": { description: Validated client metadata and scopes }
+  /api/v1/oauth/codes:
+    post:
+      operationId: oauthCreateCode
+      summary: Issue an organization-scoped PKCE authorization code after consent
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200": { description: Single-use PKCE authorization code and connection id }
+  /api/v1/oauth/connections:
+    get:
+      operationId: oauthListConnections
+      summary: List delegated MCP OAuth connections in the active organization
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200": { description: Active delegated OAuth connections }
+  /api/v1/oauth/connections/{connection_id}:
+    parameters:
+      - { name: connection_id, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      operationId: oauthRevokeConnection
+      summary: Revoke a delegated MCP OAuth connection
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200": { description: Connection revoked }
   /api/v1/categories:
     get:
       operationId: listCategories

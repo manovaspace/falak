@@ -17,6 +17,7 @@ Copy `docs/flows/_template.md` to `docs/flows/<module>/<flow>.md`. Set `id` to `
 | --- | --- | --- |
 | Sign-in (ورود) | [auth/sign-in](auth/sign-in.md) | `/login`, `/` |
 | Accept invitation (پذیرفتن دعوت‌نامه) | [auth/invite-accept](auth/invite-accept.md) | `/invite` |
+| Connect AI assistant (اتصال دستیار هوش مصنوعی) | [auth/oauth-authorize](auth/oauth-authorize.md) | `/oauth/authorize` |
 
 ### Workspace
 

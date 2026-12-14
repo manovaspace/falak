@@ -104,6 +104,26 @@ export const auth = {
     workspaceAddressInvalid:
       "این نشانی درست نیست. فقط حروف انگلیسی کوچک، رقم و خط تیره.",
     workspaceOpenButton: "باز کردن",
+    oauthAuthorizeTitle: "اتصال دستیار هوش مصنوعی",
+    oauthAuthorizeTitleWithClient: "اتصال {client} به فلک",
+    oauthAuthorizeSubtitle:
+      "فقط دسترسی خواندن به اطلاعات سازمانی که انتخاب می‌کنید.",
+    oauthValidatingClient: "در حال بررسی درخواست اتصال…",
+    oauthInvalidRequest:
+      "درخواست اتصال معتبر نیست یا پارامترهای امنیتی ناقص است.",
+    oauthOrgLabel: "انتخاب سازمان",
+    oauthNoOrgs: "این حساب در هیچ سازمان فعالی عضو نیست.",
+    oauthReadOnlyNotice:
+      "این دسترسی فقط‌خواندنی است. دستیار می‌تواند بر اساس نقش شما گزارش‌ها، موجودی و طرف‌حساب‌ها را ببیند و هیچ تغییری ثبت نمی‌کند.",
+    oauthScopeMcpRead: "خواندن داده‌های مجاز سازمان (فقط‌خواندنی)",
+    oauthApprove: "تأیید و اتصال",
+    oauthApproving: "در حال اتصال…",
+    oauthDeny: "انصراف",
+    oauthSwitchAccount: "ورود با حساب دیگر",
+    oauthForbidden:
+      "نقش شما در این سازمان اجازهٔ اتصال دستیار هوش مصنوعی را ندارد.",
+    oauthApproveFailed: "اتصال برقرار نشد. دوباره امتحان کنید.",
+    oauthSignInSubtitle: "برای اتصال {client} ابتدا وارد حساب فلک خود شوید.",
   },
   en: {
     loginTitle: "Sign in to Falak",
@@ -209,5 +229,25 @@ export const auth = {
     workspaceAddressInvalid:
       "This address is not valid. Use only lowercase English letters, digits and hyphens.",
     workspaceOpenButton: "Open",
+    oauthAuthorizeTitle: "Connect AI assistant",
+    oauthAuthorizeTitleWithClient: "Connect {client} to Falak",
+    oauthAuthorizeSubtitle: "Read-only access to the organization you choose.",
+    oauthValidatingClient: "Checking the connection request…",
+    oauthInvalidRequest:
+      "This connection request is invalid or missing required security parameters.",
+    oauthOrgLabel: "Select organization",
+    oauthNoOrgs: "This account does not belong to any active organization.",
+    oauthReadOnlyNotice:
+      "This access is read-only. The assistant sees reports, stock and contacts allowed by your role, and can never make changes.",
+    oauthScopeMcpRead: "Read allowed organization data (read-only)",
+    oauthApprove: "Approve and connect",
+    oauthApproving: "Connecting…",
+    oauthDeny: "Cancel",
+    oauthSwitchAccount: "Sign in with another account",
+    oauthForbidden:
+      "Your role in this organization does not allow connecting an AI assistant.",
+    oauthApproveFailed: "Could not complete the connection. Try again.",
+    oauthSignInSubtitle:
+      "Sign in to your Falak account first to connect {client}.",
   },
 } as const;

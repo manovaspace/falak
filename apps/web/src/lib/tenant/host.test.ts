@@ -47,6 +47,7 @@ describe("tenant slug from host", () => {
       "admin",
       "demo",
       "login",
+      "mcp",
       "falak",
       "a",
       "ab",

@@ -60,6 +60,10 @@ type AuthHandler struct {
 	Client        *http.Client
 	CookieSecure  bool
 	Authenticator Authenticator
+	Audit         IAMAuditRecorder
+	// MCPAllowance optionally verifies product-level MCP permission before
+	// issuing a delegated OAuth authorization code.
+	MCPAllowance func(ctx context.Context, subject string, orgID uuid.UUID) error
 	// Modules lists the enabled modules for the session response. A nil
 	// lister keeps older tests working and returns an empty list.
 	Modules ModuleLister
@@ -200,6 +204,7 @@ func (h AuthHandler) Register(app fiber.Router) {
 	// entitlement.
 	app.Get("/orgs", h.Authenticator.MiddlewareVerified(), h.listOrgs)
 	app.Post("/session/org", h.Authenticator.MiddlewareVerified(), h.sessionOrg)
+	h.registerOAuth(app)
 }
 
 func (h AuthHandler) requestOTP(c fiber.Ctx) error {

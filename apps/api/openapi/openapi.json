@@ -30139,6 +30139,73 @@
         "summary": "Count inventory operations per time bucket"
       }
     },
+    "/api/v1/oauth/clients/resolve": {
+      "post": {
+        "operationId": "oauthResolveClient",
+        "responses": {
+          "200": {
+            "description": "Validated client metadata and scopes"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Resolve an OAuth 2.1 client for delegated MCP consent"
+      }
+    },
+    "/api/v1/oauth/codes": {
+      "post": {
+        "operationId": "oauthCreateCode",
+        "responses": {
+          "200": {
+            "description": "Single-use PKCE authorization code and connection id"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Issue an organization-scoped PKCE authorization code after consent"
+      }
+    },
+    "/api/v1/oauth/connections": {
+      "get": {
+        "operationId": "oauthListConnections",
+        "responses": {
+          "200": {
+            "description": "Active delegated OAuth connections"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "List delegated MCP OAuth connections in the active organization"
+      }
+    },
+    "/api/v1/oauth/connections/{connection_id}": {
+      "delete": {
+        "operationId": "oauthRevokeConnection",
+        "responses": {
+          "200": {
+            "description": "Connection revoked"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "summary": "Revoke a delegated MCP OAuth connection"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "connection_id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
     "/api/v1/orgs": {
       "get": {
         "description": "Proxies Orbit Auth GET /api/v1/orgs with the caller's bearer token. Requires a verified access token but no active organization, provisioning or Falak role, so an account can list organizations before selecting one.",

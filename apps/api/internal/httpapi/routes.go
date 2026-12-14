@@ -243,9 +243,11 @@ func (p itemPort) GetItem(ctx context.Context, id uuid.UUID) (*expenses.Inventor
 func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 	auth := withCapabilityAuthenticator(dependencies)
 	v1 := app.Group("/api/v1")
+	auditRecorder, _ := dependencies.AccessStore.(identity.IAMAuditRecorder)
 	identity.AuthHandler{
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
 		CookieSecure: dependencies.CookieSecure, Authenticator: auth,
+		Audit:             auditRecorder,
 		Modules:           moduleLister(dependencies.Entitlements),
 		SwitchableModules: switchableModuleNames(),
 		Plan:              planLister(dependencies.Entitlements),
