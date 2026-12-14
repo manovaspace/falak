@@ -835,8 +835,8 @@ func buildFrytoLedgerAt(qaren, salman uuid.UUID, partyByKey map[string]FrytoPart
 			SiteID:              &qaren,
 			UploaderSubject:     demoFinanceSubject,
 			Attachments: []FrytoAttachmentSpec{
-				frytoAtt("fryto|qaren|chicken-w1", "inv", AttachmentKindReceipt, "فاکتور اصلی پروتئین پگاه", "invoice-w1.jpg", "image/jpeg", 184320, 0),
-				frytoAtt("fryto|qaren|chicken-w1", "scale", AttachmentKindOther, "برگه باسکول تحویل سردخانه", "scale-w1.jpg", "image/jpeg", 92160, 1),
+				frytoAtt("fryto|qaren|chicken-w1", "inv", AttachmentKindReceipt, "فاکتور اصلی پروتئین پگاه", "فاکتور-پروتئین-پگاه.jpg", "image/jpeg", 184320, 0),
+				frytoAtt("fryto|qaren|chicken-w1", "scale", AttachmentKindOther, "برگه باسکول تحویل سردخانه", "برگه-باسکول.jpg", "image/jpeg", 92160, 1),
 			},
 			ImmediatePayment: frytoImmPay("fryto|qaren|chicken-w1", "bank-saman", &qaren, "9500000", "bank_transfer", demoTehranInstant(30, 11, 0), demoStrPtr("TRF-1001"), nil, demoFinanceSubject),
 		},
@@ -873,8 +873,8 @@ func buildFrytoLedgerAt(qaren, salman uuid.UUID, partyByKey map[string]FrytoPart
 			SiteID:              &qaren,
 			UploaderSubject:     demoFinanceSubject,
 			Attachments: []FrytoAttachmentSpec{
-				frytoAtt("fryto|qaren|chicken-w3", "inv", AttachmentKindReceipt, "فاکتور خرید هفته سوم", "invoice-w3.pdf", "application/pdf", 215040, 0),
-				frytoAtt("fryto|qaren|chicken-w3", "qc", AttachmentKindOther, "برگه کنترل دما هنگام تحویل", "temp-w3.jpg", "image/jpeg", 78400, 1),
+				frytoAtt("fryto|qaren|chicken-w3", "inv", AttachmentKindReceipt, "فاکتور خرید هفته سوم", "فاکتور-خرید-هفته-سوم.pdf", "application/pdf", 215040, 0),
+				frytoAtt("fryto|qaren|chicken-w3", "qc", AttachmentKindOther, "برگه کنترل دما هنگام تحویل", "برگه-کنترل-دما.jpg", "image/jpeg", 78400, 1),
 			},
 		},
 		// 4. Open bill #2 for spread payment (Salman, supplier-protein).
@@ -893,7 +893,7 @@ func buildFrytoLedgerAt(qaren, salman uuid.UUID, partyByKey map[string]FrytoPart
 			SiteID:              &salman,
 			UploaderSubject:     demoFinanceSubject,
 			Attachments: []FrytoAttachmentSpec{
-				frytoAtt("fryto|salman|chicken-w4", "inv", AttachmentKindReceipt, "فاکتور پروتئین پگاه شعبه سلمان", "invoice-w4.jpg", "image/jpeg", 165000, 0),
+				frytoAtt("fryto|salman|chicken-w4", "inv", AttachmentKindReceipt, "فاکتور پروتئین پگاه شعبه سلمان", "فاکتور-پروتئین-سلمان.jpg", "image/jpeg", 165000, 0),
 			},
 		},
 		// 5. Unpaid future-due bill (Qaren, no receipt).
@@ -928,7 +928,7 @@ func buildFrytoLedgerAt(qaren, salman uuid.UUID, partyByKey map[string]FrytoPart
 			SiteID:              &qaren,
 			UploaderSubject:     demoSeedSubject,
 			Attachments: []FrytoAttachmentSpec{
-				frytoAtt("fryto|qaren|produce-prepay-bill", "rec", AttachmentKindReceipt, "رسید بار بازار روز", "produce-1.jpg", "image/jpeg", 112000, 0),
+				frytoAtt("fryto|qaren|produce-prepay-bill", "rec", AttachmentKindReceipt, "رسید بار بازار روز", "رسید-بار-بازار-روز.jpg", "image/jpeg", 112000, 0),
 			},
 		},
 		// 7. Produce bill with voided payment + replacement payment (Salman, supplier-bazaar).
@@ -980,8 +980,8 @@ func buildFrytoLedgerAt(qaren, salman uuid.UUID, partyByKey map[string]FrytoPart
 			SiteID:              &qaren,
 			UploaderSubject:     demoFinanceSubject,
 			Attachments: []FrytoAttachmentSpec{
-				frytoAtt("fryto|qaren|pack-owner-personal", "inv", AttachmentKindReceipt, "فاکتور بسته‌بندی نوین", "pack-inv.jpg", "image/jpeg", 142000, 0),
-				frytoAtt("fryto|qaren|pack-owner-personal", "c2c", AttachmentKindOther, "رسید انتقال کارت به کارت شخصی", "pack-c2c.jpg", "image/jpeg", 64000, 1),
+				frytoAtt("fryto|qaren|pack-owner-personal", "inv", AttachmentKindReceipt, "فاکتور بسته‌بندی نوین", "فاکتور-بسته-بندی-نوین.jpg", "image/jpeg", 142000, 0),
+				frytoAtt("fryto|qaren|pack-owner-personal", "c2c", AttachmentKindOther, "رسید انتقال کارت به کارت شخصی", "رسید-کارت-به-کارت.jpg", "image/jpeg", 64000, 1),
 			},
 			ImmediatePayment: frytoImmPay("fryto|qaren|pack-owner-personal", "personal-owner-ali", &qaren, "4200000", "card_to_card", demoTehranInstant(14, 15, 10), demoStrPtr("C2C-2002"), nil, demoFinanceSubject),
 		},
@@ -1089,7 +1089,7 @@ func buildFrytoLedgerAt(qaren, salman uuid.UUID, partyByKey map[string]FrytoPart
 			SiteID:          &qaren,
 			UploaderSubject: demoFinanceSubject,
 			Attachments: []FrytoAttachmentSpec{
-				frytoAtt("fryto|qaren|salary-mehdi", "slip", AttachmentKindReceipt, "فیش حقوقی تاییدشده مهرماه", "salary-mehdi.pdf", "application/pdf", 128000, 0),
+				frytoAtt("fryto|qaren|salary-mehdi", "slip", AttachmentKindReceipt, "فیش حقوقی تاییدشده مهرماه", "فیش-حقوقی-مهرماه.pdf", "application/pdf", 128000, 0),
 			},
 			ImmediatePayment: frytoImmPay("fryto|qaren|salary-mehdi", "bank-saman", &qaren, "22000000", "bank_transfer", demoTehranInstant(2, 11, 15), demoStrPtr("PAY-SAL-01"), nil, demoFinanceSubject),
 		},
@@ -1140,8 +1140,8 @@ func buildFrytoLedgerAt(qaren, salman uuid.UUID, partyByKey map[string]FrytoPart
 			SiteID:              &qaren,
 			UploaderSubject:     demoFinanceSubject,
 			Attachments: []FrytoAttachmentSpec{
-				frytoAtt("fryto|qaren|rent-oct", "trf", AttachmentKindReceipt, "رسید واریز پایا اجاره قارن", "rent-oct.pdf", "application/pdf", 198000, 0),
-				frytoAtt("fryto|qaren|rent-oct", "note", AttachmentKindOther, "توافق‌نامه تمدید قرارداد", "rent-memo.jpg", "image/jpeg", 145000, 1),
+				frytoAtt("fryto|qaren|rent-oct", "trf", AttachmentKindReceipt, "رسید واریز پایا اجاره قارن", "رسید-اجاره-قارن.pdf", "application/pdf", 198000, 0),
+				frytoAtt("fryto|qaren|rent-oct", "note", AttachmentKindOther, "توافق‌نامه تمدید قرارداد", "توافق-نامه-تمدید.jpg", "image/jpeg", 145000, 1),
 			},
 			ImmediatePayment: frytoImmPay("fryto|qaren|rent-oct", "bank-saman", &qaren, "45000000", "bank_transfer", demoTehranInstant(24, 10, 30), demoStrPtr("TRF-RENT-OCT"), nil, demoFinanceSubject),
 		},
@@ -1233,8 +1233,8 @@ func buildFrytoLedgerAt(qaren, salman uuid.UUID, partyByKey map[string]FrytoPart
 			SiteID:              &qaren,
 			UploaderSubject:     demoFinanceSubject,
 			Attachments: []FrytoAttachmentSpec{
-				frytoAtt("fryto|qaren|repairs-hood", "inv", AttachmentKindReceipt, "فاکتور سرویس هود آرتا", "hood-inv.jpg", "image/jpeg", 153600, 0),
-				frytoAtt("fryto|qaren|repairs-hood", "chk", AttachmentKindOther, "تصویر چک تسویه", "hood-chq.jpg", "image/jpeg", 104200, 1),
+				frytoAtt("fryto|qaren|repairs-hood", "inv", AttachmentKindReceipt, "فاکتور سرویس هود آرتا", "فاکتور-سرویس-هود.jpg", "image/jpeg", 153600, 0),
+				frytoAtt("fryto|qaren|repairs-hood", "chk", AttachmentKindOther, "تصویر چک تسویه", "تصویر-چک-تسویه.jpg", "image/jpeg", 104200, 1),
 			},
 			ImmediatePayment: frytoImmPay("fryto|qaren|repairs-hood", "bank-saman", &qaren, "6500000", "cheque", demoTehranInstant(13, 14, 30), demoStrPtr("CHQ-7701"), demoStrPtr("چک صیادی سررسید ۱۰ روزه"), demoFinanceSubject),
 		},
@@ -1251,7 +1251,7 @@ func buildFrytoLedgerAt(qaren, salman uuid.UUID, partyByKey map[string]FrytoPart
 			UploaderSubject: demoSeedSubject,
 			Attachments: []FrytoAttachmentSpec{
 				// Only kind='other' -> still counts as no-receipt for receipt presence checks.
-				frytoAtt("fryto|salman|cleaning", "list", AttachmentKindOther, "لیست اقلام خریداری‌شده انبار", "cleaning-list.jpg", "image/jpeg", 51200, 0),
+				frytoAtt("fryto|salman|cleaning", "list", AttachmentKindOther, "لیست اقلام خریداری‌شده انبار", "لیست-اقلام-انبار.jpg", "image/jpeg", 51200, 0),
 			},
 			ImmediatePayment: frytoImmPay("fryto|salman|cleaning", "petty-salman", &salman, "1600000", "cash", demoTehranInstant(6, 11, 15), nil, nil, demoSeedSubject),
 		},
@@ -1300,8 +1300,8 @@ func buildFrytoLedgerAt(qaren, salman uuid.UUID, partyByKey map[string]FrytoPart
 			SiteID:              &salman,
 			UploaderSubject:     demoFinanceSubject,
 			Attachments: []FrytoAttachmentSpec{
-				frytoAtt("fryto|salman|asset-fryer", "inv", AttachmentKindReceipt, "فاکتور رسمی تجهیزات آرتا", "fryer-inv.pdf", "application/pdf", 310000, 0),
-				frytoAtt("fryto|salman|asset-fryer", "war", AttachmentKindOther, "برگه گارانتی ۱۸ ماهه", "fryer-warranty.pdf", "application/pdf", 142000, 1),
+				frytoAtt("fryto|salman|asset-fryer", "inv", AttachmentKindReceipt, "فاکتور رسمی تجهیزات آرتا", "فاکتور-تجهیزات-آرتا.pdf", "application/pdf", 310000, 0),
+				frytoAtt("fryto|salman|asset-fryer", "war", AttachmentKindOther, "برگه گارانتی ۱۸ ماهه", "برگه-گارانتی.pdf", "application/pdf", 142000, 1),
 			},
 			ImmediatePayment: frytoImmPay("fryto|salman|asset-fryer", "bank-saman", &salman, "18000000", "bank_transfer", demoTehranInstant(21, 14, 20), demoStrPtr("TRF-ASSET-01"), demoStrPtr("پیش‌پرداخت تجهیز"), demoFinanceSubject),
 		},
@@ -1541,9 +1541,9 @@ func buildFrytoLedgerAt(qaren, salman uuid.UUID, partyByKey map[string]FrytoPart
 			SiteID:          &qaren,
 			UploaderSubject: demoFinanceSubject,
 			Attachments: []FrytoAttachmentSpec{
-				frytoAtt("fryto|qaren|three-attachments-out", "inv", AttachmentKindReceipt, "فاکتور اصلی تعمیرکار", "repair-inv.pdf", "application/pdf", 180000, 0),
-				frytoAtt("fryto|qaren|three-attachments-out", "before", AttachmentKindOther, "عکس قبل از تعمیر", "repair-before.jpg", "image/jpeg", 95000, 1),
-				frytoAtt("fryto|qaren|three-attachments-out", "after", AttachmentKindOther, "عکس بعد از تعمیر", "repair-after.jpg", "image/jpeg", 98000, 2),
+				frytoAtt("fryto|qaren|three-attachments-out", "inv", AttachmentKindReceipt, "فاکتور اصلی تعمیرکار", "فاکتور-تعمیرکار.pdf", "application/pdf", 180000, 0),
+				frytoAtt("fryto|qaren|three-attachments-out", "before", AttachmentKindOther, "عکس قبل از تعمیر", "عکس-قبل-از-تعمیر.jpg", "image/jpeg", 95000, 1),
+				frytoAtt("fryto|qaren|three-attachments-out", "after", AttachmentKindOther, "عکس بعد از تعمیر", "عکس-بعد-از-تعمیر.jpg", "image/jpeg", 98000, 2),
 			},
 			ImmediatePayment: frytoImmPay("fryto|qaren|three-attachments-out", "bank-saman", &qaren, "2900000", "bank_transfer", demoTehranInstant(3, 12, 10), demoStrPtr("TRF-ATT3-01"), nil, demoFinanceSubject),
 		},
@@ -1687,12 +1687,19 @@ func buildFrytoLedgerAt(qaren, salman uuid.UUID, partyByKey map[string]FrytoPart
 }
 
 func frytoAtt(entryKey, suffix, kind, caption, filename, mediaType string, sizeBytes int64, position int) FrytoAttachmentSpec {
+	ext := ""
+	for i := len(filename) - 1; i >= 0; i-- {
+		if filename[i] == '.' {
+			ext = filename[i:]
+			break
+		}
+	}
 	return FrytoAttachmentSpec{
 		ID:               demoSeedID("attachment", entryKey, suffix),
 		Key:              entryKey + "|" + suffix,
 		Kind:             kind,
 		Caption:          caption,
-		ObjectKey:        "seed/fryto/" + demoSeedID("att-obj", entryKey, suffix).String() + "-" + filename,
+		ObjectKey:        "seed/fryto/" + demoSeedID("att-obj", entryKey, suffix).String() + "-" + suffix + ext,
 		OriginalFilename: filename,
 		MediaType:        mediaType,
 		SizeBytes:        sizeBytes,

@@ -920,7 +920,7 @@ func validInt32(value int) sql.NullInt32 {
 
 func formatDayCloseVoidReason(reason string) string {
 	trimmed := strings.TrimSpace(reason)
-	full := "day_close reopen: " + trimmed
+	full := "بازگشایی مجدد بست روز: " + trimmed
 	if utf8.RuneCountInString(full) <= 200 {
 		return full
 	}

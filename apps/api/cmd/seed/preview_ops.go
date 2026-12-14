@@ -122,8 +122,8 @@ func seedPreviewOps(
 		}
 		return false
 	}
-	if !hasDiscKind(discrepancies.KindQuantityShort) && !hasDiscKind(discrepancies.KindCashOverShort) && !hasDiscKind(discrepancies.KindPriceVariance) {
-		dueSoon := ref.AddDate(0, 0, 2)
+	dueSoon := ref.AddDate(0, 0, 2)
+	if !hasDiscKind(discrepancies.KindQuantityShort) {
 		det1 := ref.AddDate(0, 0, -2)
 		if _, err := discStore.Open(ctx, discrepancies.OpenInput{
 			SiteID:       &sites.QarenID,
@@ -131,7 +131,7 @@ func seedPreviewOps(
 			Expected:     "215",
 			Actual:       "202",
 			Difference:   "-13",
-			Unit:         "kg",
+			Unit:         "کیلوگرم",
 			DetectedAt:   &det1,
 			AssignedRole: "site_manager",
 			DueOn:        &dueSoon,
@@ -145,6 +145,8 @@ func seedPreviewOps(
 			return fmt.Errorf("open quantity_short discrepancy: %w", err)
 		}
 
+	}
+	if !hasDiscKind(discrepancies.KindCashOverShort) {
 		det2 := ref.AddDate(0, 0, -1)
 		if _, err := discStore.Open(ctx, discrepancies.OpenInput{
 			SiteID:       &sites.SalmanID,
@@ -152,7 +154,7 @@ func seedPreviewOps(
 			Expected:     "34000000",
 			Actual:       "33650000",
 			Difference:   "-350000",
-			Unit:         "IRR",
+			Unit:         "ریال",
 			DetectedAt:   &det2,
 			AssignedRole: "accountant",
 			DueOn:        &dueSoon,
@@ -166,6 +168,8 @@ func seedPreviewOps(
 			return fmt.Errorf("open cash_over_short discrepancy: %w", err)
 		}
 
+	}
+	if !hasDiscKind(discrepancies.KindPriceVariance) {
 		det3 := ref.AddDate(0, 0, -6)
 		dResolved, err := discStore.Open(ctx, discrepancies.OpenInput{
 			SiteID:       &sites.QarenID,
@@ -173,7 +177,7 @@ func seedPreviewOps(
 			Expected:     "400000",
 			Actual:       "435000",
 			Difference:   "35000",
-			Unit:         "IRR",
+			Unit:         "ریال",
 			DetectedAt:   &det3,
 			AssignedRole: "owner",
 			Note:         strPtr("تغییر نرخ روز فیله مرغ در بازار"),

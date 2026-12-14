@@ -809,7 +809,7 @@ func (s *PostgresStore) ReopenDayClose(ctx context.Context, id uuid.UUID, input 
 	if discWriter != nil {
 		sourceRef := refs.Ref{Module: "sales", Type: "day_close", ID: id, Version: int64(closedVersion)}
 		closingRef := refs.Ref{Module: "sales", Type: "day_close", ID: id, Version: int64(res.Version)}
-		if _, err := discWriter.CloseBySource(txCtx, sourceRef, closingRef, input.ActorSubject, "day_close reopened: "+reason); err != nil {
+		if _, err := discWriter.CloseBySource(txCtx, sourceRef, closingRef, input.ActorSubject, "بازگشایی مجدد بست روز: "+reason); err != nil {
 			return DayClose{}, err
 		}
 	}

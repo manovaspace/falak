@@ -75,7 +75,7 @@ func TestPayslipEntryAndPaymentKeepRialWorkPay(t *testing.T) {
 	}
 	var paidMinor int64
 	if err := h.db.QueryRowContext(orgCtx, `SELECT amount_minor_units::bigint FROM expenses.payments
-		WHERE org_id=$1 AND reference = $2 AND voided_at IS NULL`, testutil.OrgID, "payslip "+payslipID.String()).Scan(&paidMinor); err != nil {
+		WHERE org_id=$1 AND reference = $2 AND voided_at IS NULL`, testutil.OrgID, "فیش حقوقی "+payslipID.String()).Scan(&paidMinor); err != nil {
 		t.Fatal(err)
 	}
 	if paidMinor != payslipTotal {

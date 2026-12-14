@@ -108,7 +108,7 @@ func (l *PayslipLedger) PostEntryTx(ctx context.Context, tx *sql.Tx, in PayslipE
 	}
 	party := in.PartyID
 	entryID := uuid.New()
-	title := "Payslip " + in.Period
+	title := "فیش حقوقی " + in.Period
 	insert := EntryInsert{
 		ID:                  entryID,
 		Type:                EntryTypeOut,
@@ -151,7 +151,7 @@ func (l *PayslipLedger) PayTx(ctx context.Context, tx *sql.Tx, in PayslipPayment
 	}
 	key := fmt.Sprintf("people:payslip:%s:pay:%d", in.PayslipID, attempts+1)
 	hash := fmt.Sprintf("payslip=%s;entry=%s;account=%s;amount=%d", in.PayslipID, in.EntryID, in.MoneyAccountID, in.AmountMinor)
-	reference := "payslip " + in.PayslipID.String()
+	reference := "فیش حقوقی " + in.PayslipID.String()
 	accountID := in.MoneyAccountID
 	return l.store.createFinancePaymentTx(ctx, tx, orgID, FinancePaymentCreateInput{
 		ID:                  uuid.New(),

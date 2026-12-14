@@ -5,16 +5,20 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/httpapi"
+	"github.com/manovaspace/falak/apps/api/internal/modules/discrepancies"
 	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/parties"
 	"github.com/manovaspace/falak/apps/api/internal/modules/sales"
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
 	"github.com/manovaspace/falak/apps/api/internal/platform/businessday"
+	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/rates"
+	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
 )
 
 func seedPreviewSales(
@@ -26,7 +30,8 @@ func seedPreviewSales(
 	subjects expenses.DemoSubjectPort,
 	ref time.Time,
 ) error {
-	salesStore := sales.NewPostgresStore(db)
+	discStore := discrepancies.NewPostgresStore(db)
+	salesStore := sales.NewPostgresStore(db).WithDiscrepancies(seedSalesDiscrepancyAdapter{port: discrepancies.NewPort(discStore)})
 	expStore := expenses.NewPostgresStore(db, subjects).
 		WithPartyReader(seedPartyReader{store: partyStore}).
 		WithRates(httpapi.NewRatePort(rateStore))
@@ -111,27 +116,55 @@ func seedPreviewSales(
 	qarenPOSID := accByLabel["کارتخوان پذیرش قارن"]
 	salmanCashID := accByLabel["صندوق نقدی سلمان"]
 	salmanPOSID := accByLabel["کارتخوان پذیرش سلمان"]
-	if samanID == uuid.Nil || qarenCashID == uuid.Nil || qarenPOSID == uuid.Nil || salmanCashID == uuid.Nil || salmanPOSID == uuid.Nil {
+	if samanID == uuid.Nil || snappAccID == uuid.Nil || qarenCashID == uuid.Nil || qarenPOSID == uuid.Nil || salmanCashID == uuid.Nil || salmanPOSID == uuid.Nil {
 		return errors.New("preview sales: required money accounts not found")
 	}
 
 	// 4. Configure payment method -> money account mappings for Qaren & Salman.
 	mktChID := byKind[sales.KindMarketplace].ID
 	ensureMappings := func(siteID, cashID, posID uuid.UUID) error {
+		desired := []sales.PaymentMethodAccountInput{
+			{PaymentMethod: "cash", MoneyAccountID: cashID},
+			{PaymentMethod: "card_on_pos", MoneyAccountID: posID},
+			{PaymentMethod: "card_to_card", MoneyAccountID: samanID},
+			{PaymentMethod: "bank_transfer", MoneyAccountID: samanID},
+			{PaymentMethod: "cheque", MoneyAccountID: samanID},
+			{PaymentMethod: "online_gateway", MoneyAccountID: samanID},
+			{PaymentMethod: "wallet", MoneyAccountID: samanID},
+			{PaymentMethod: "other", MoneyAccountID: samanID},
+			{PaymentMethod: "marketplace", ChannelID: &mktChID, MoneyAccountID: snappAccID},
+		}
 		existing, err := salesStore.ListPaymentMethodAccounts(ctx, siteID)
 		if err != nil {
 			return err
 		}
-		if len(existing) > 0 {
-			return nil
+		keyOf := func(method string, channelID *uuid.UUID) string {
+			if channelID == nil || *channelID == uuid.Nil {
+				return method + "|"
+			}
+			return method + "|" + channelID.String()
 		}
-		_, err = salesStore.ReplacePaymentMethodAccounts(ctx, siteID, []sales.PaymentMethodAccountInput{
-			{PaymentMethod: "cash", MoneyAccountID: cashID},
-			{PaymentMethod: "card_on_pos", MoneyAccountID: posID},
-			{PaymentMethod: "card_to_card", MoneyAccountID: samanID},
-			{PaymentMethod: "online_gateway", MoneyAccountID: samanID},
-			{PaymentMethod: "marketplace", ChannelID: &mktChID, MoneyAccountID: snappAccID},
-		})
+		want := make(map[string]uuid.UUID, len(desired))
+		for _, d := range desired {
+			want[keyOf(d.PaymentMethod, d.ChannelID)] = d.MoneyAccountID
+		}
+		have := make(map[string]uuid.UUID, len(existing))
+		for _, e := range existing {
+			have[keyOf(e.PaymentMethod, e.ChannelID)] = e.MoneyAccountID
+		}
+		if len(have) == len(want) {
+			same := true
+			for k, v := range want {
+				if have[k] != v {
+					same = false
+					break
+				}
+			}
+			if same {
+				return nil
+			}
+		}
+		_, err = salesStore.ReplacePaymentMethodAccounts(ctx, siteID, desired)
 		return err
 	}
 	if err := ensureMappings(sites.QarenID, qarenCashID, qarenPOSID); err != nil {
@@ -165,29 +198,41 @@ func seedPreviewSales(
 	ownDelivID := byKind[sales.KindOwnDelivery].ID
 
 	staffMehdiID := previewExpensesSeedID("party", "staff-mehdi")
+	staffNedaID := previewExpensesSeedID("party", "staff-neda")
 	courierRezaID := previewExpensesSeedID("party", "courier-reza")
 
-	// Closed day closes: 4 days at Qaren, 4 days at Salman.
+	// Day closes across both sites covering closed, mismatch, reopened and open states.
 	type dcSpec struct {
-		siteID  uuid.UUID
-		daysAgo int
-		posAmt  int64 // minor units (IRR)
-		cashAmt int64
-		mktAmt  int64
-		tipAmt  int64
-		close   bool
+		siteID      uuid.UUID
+		daysAgo     int
+		posAmt      int64 // minor units (IRR)
+		cashAmt     int64
+		mktAmt      int64
+		tipAmt      int64
+		cashDiff    int64
+		difference  string
+		close       bool
+		reopen      bool
+		reopenNote  string
+		personTipID *uuid.UUID
+		personTip   int64
 	}
+	mehdiPersonTip := &staffMehdiID
 	specs := []dcSpec{
-		{sites.QarenID, 8, 125_000_000, 32_000_000, 48_000_000, 6_000_000, true},
-		{sites.QarenID, 6, 142_000_000, 38_000_000, 52_000_000, 7_500_000, true},
-		{sites.QarenID, 4, 136_000_000, 35_000_000, 44_000_000, 6_500_000, true},
-		{sites.QarenID, 2, 158_000_000, 41_000_000, 59_000_000, 8_000_000, true},
+		{sites.QarenID, 9, 118_000_000, 30_000_000, 44_000_000, 5_500_000, -250_000, "کسری صندوق نقدی و ثبت‌نشده در شب", true, false, "", nil, 0},
+		{sites.QarenID, 8, 125_000_000, 32_000_000, 48_000_000, 6_000_000, 0, "", true, false, "", nil, 0},
+		{sites.QarenID, 6, 142_000_000, 38_000_000, 52_000_000, 7_500_000, 0, "", true, false, "", nil, 0},
+		{sites.QarenID, 4, 136_000_000, 35_000_000, 44_000_000, 6_500_000, 0, "", true, false, "", nil, 0},
+		{sites.QarenID, 3, 121_000_000, 31_000_000, 41_000_000, 5_800_000, 0, "", true, true, "اصلاح فروش نقدی ثبت‌نشده و بازبینی دسته چک", nil, 0},
+		{sites.QarenID, 2, 158_000_000, 41_000_000, 59_000_000, 8_000_000, 0, "", true, false, "", mehdiPersonTip, 2_500_000},
 		// Yesterday open day close at Qaren (lights up Needs-Attention!).
-		{sites.QarenID, 1, 134_000_000, 29_000_000, 45_000_000, 5_000_000, false},
+		{sites.QarenID, 1, 134_000_000, 29_000_000, 45_000_000, 5_000_000, 0, "", false, false, "", nil, 0},
 		// Salman closed day closes.
-		{sites.SalmanID, 7, 108_000_000, 26_000_000, 39_000_000, 4_500_000, true},
-		{sites.SalmanID, 5, 118_000_000, 31_000_000, 42_000_000, 5_000_000, true},
-		{sites.SalmanID, 3, 129_000_000, 34_000_000, 46_000_000, 5_500_000, true},
+		{sites.SalmanID, 7, 108_000_000, 26_000_000, 39_000_000, 4_500_000, 0, "", true, false, "", nil, 0},
+		{sites.SalmanID, 5, 118_000_000, 31_000_000, 42_000_000, 5_000_000, 150_000, "اضافه پرداخت مشتری و اصلاح صندوق", true, false, "", nil, 0},
+		{sites.SalmanID, 3, 129_000_000, 34_000_000, 46_000_000, 5_500_000, 0, "", true, false, "", nil, 0},
+		// Yesterday open day close at Salman.
+		{sites.SalmanID, 1, 112_000_000, 27_000_000, 40_000_000, 4_000_000, 0, "", false, false, "", nil, 0},
 	}
 
 	for _, sp := range specs {
@@ -195,12 +240,9 @@ func seedPreviewSales(
 		bDate := businessday.NewDate(d.Year(), d.Month(), d.Day())
 		key := sp.siteID.String() + "|" + bDate.String()
 		dc, exists := hasDC[key]
-		if exists && (!sp.close || dc.Status == sales.DayCloseStatusClosed) {
-			continue
-		}
 		if !exists {
 			openCash := int64(20_000_000)
-			countedCash := openCash + sp.cashAmt
+			countedCash := openCash + sp.cashAmt + sp.cashDiff
 			ordersPOS := int32(42)
 			ordersCash := int32(16)
 			ordersDeliv := int32(12)
@@ -213,12 +255,12 @@ func seedPreviewSales(
 					AmountMinor:   sp.tipAmt,
 				},
 			}
-			if sp.siteID == sites.QarenID && sp.daysAgo == 2 {
+			if sp.personTipID != nil && sp.personTip > 0 {
 				tips = append(tips, sales.DayCloseTipInput{
 					PaymentMethod: "card_on_pos",
 					SplitMode:     sales.TipSplitPerson,
-					PersonPartyID: &staffMehdiID,
-					AmountMinor:   2_500_000,
+					PersonPartyID: sp.personTipID,
+					AmountMinor:   sp.personTip,
 				})
 			}
 
@@ -242,42 +284,98 @@ func seedPreviewSales(
 			}
 		}
 		if sp.close {
-			occAt := time.Date(d.Year(), d.Month(), d.Day(), 23, 30, 0, 0, tehranLoc()).UTC()
-			winStart := time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, tehranLoc()).UTC()
-			winEnd := winStart.Add(24 * time.Hour)
-			if _, err := salesStore.CloseDayClose(ctx, dc.ID, sales.CloseDayCloseInput{
-				ExpectedVersion: &dc.Version,
-				DifferenceNote:  strPtr("تطبیق صندوق پایان شیفت"),
-				OccurredAt:      occAt,
-				WindowStart:     winStart,
-				WindowEnd:       winEnd,
-				ActorSubject:    "seed-finance",
-				ChannelNames:    channelNames,
-				Boxes:           boxes,
-				Poster:          poster,
-			}); err != nil {
-				return fmt.Errorf("close day close %s: %w", key, err)
+			if dc.Status == sales.DayCloseStatusOpen {
+				alreadyReopened := sp.reopen && dc.ReopenedAt != nil
+				if !alreadyReopened {
+					occAt := time.Date(d.Year(), d.Month(), d.Day(), 23, 30, 0, 0, tehranLoc()).UTC()
+					winStart := time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, tehranLoc()).UTC()
+					winEnd := winStart.Add(24 * time.Hour)
+					diffNote := "تطبیق صندوق پایان شیفت"
+					if sp.difference != "" {
+						diffNote = sp.difference
+					}
+					dc, err = salesStore.CloseDayClose(ctx, dc.ID, sales.CloseDayCloseInput{
+						ExpectedVersion: &dc.Version,
+						DifferenceNote:  strPtr(diffNote),
+						OccurredAt:      occAt,
+						WindowStart:     winStart,
+						WindowEnd:       winEnd,
+						ActorSubject:    "seed-finance",
+						ChannelNames:    channelNames,
+						Boxes:           boxes,
+						Poster:          poster,
+					})
+					if err != nil {
+						return fmt.Errorf("close day close %s: %w", key, err)
+					}
+				}
+			}
+			if sp.reopen && dc.Status == sales.DayCloseStatusClosed {
+				reason := sp.reopenNote
+				if reason == "" {
+					reason = "بازبینی مجدد فروش"
+				}
+				dc, err = salesStore.ReopenDayClose(ctx, dc.ID, sales.ReopenDayCloseInput{
+					ExpectedVersion: &dc.Version,
+					Reason:          reason,
+					ActorSubject:    "seed-finance",
+					Poster:          poster,
+				})
+				if err != nil {
+					return fmt.Errorf("reopen day close %s: %w", key, err)
+				}
 			}
 		}
 	}
 
-	// 6. Tip payout on Qaren (idempotent by IdempotencyKey).
+	// 6. Tip payouts across shared and person pools (idempotent by IdempotencyKey).
 	tipFin := seedTipPayoutFinance{poster: expStore}
-	_, _, err = salesStore.PayTips(ctx, sales.TipPayoutRequest{
-		SiteID:         sites.QarenID,
-		Pool:           sales.TipPoolShared,
-		Kind:           sales.TipPayoutKindCash,
-		SplitMode:      sales.TipSplitEqual,
-		IdempotencyKey: "seed:preview|tip-payout|qaren-1",
-		Recipients: []sales.TipRecipient{
-			{PartyID: staffMehdiID},
-			{PartyID: courierRezaID},
+	courierHosseinID := previewExpensesSeedID("party", "courier-hossein")
+	tipPayouts := []sales.TipPayoutRequest{
+		{
+			SiteID:         sites.QarenID,
+			Pool:           sales.TipPoolShared,
+			Kind:           sales.TipPayoutKindCash,
+			SplitMode:      sales.TipSplitEqual,
+			IdempotencyKey: "seed:preview|tip-payout|qaren-1",
+			Recipients: []sales.TipRecipient{
+				{PartyID: staffMehdiID},
+				{PartyID: courierRezaID},
+			},
+			ActorSubject: "seed-finance",
+			OccurredAt:   ref.AddDate(0, 0, -1).UTC(),
 		},
-		ActorSubject: "seed-finance",
-		OccurredAt:   ref.AddDate(0, 0, -1).UTC(),
-	}, tipFin)
-	if err != nil {
-		return fmt.Errorf("pay preview tips: %w", err)
+		{
+			SiteID:         sites.SalmanID,
+			Pool:           sales.TipPoolShared,
+			Kind:           sales.TipPayoutKindCash,
+			SplitMode:      sales.TipSplitEqual,
+			IdempotencyKey: "seed:preview|tip-payout|salman-1",
+			Recipients: []sales.TipRecipient{
+				{PartyID: staffNedaID},
+				{PartyID: courierHosseinID},
+			},
+			ActorSubject: "seed-finance",
+			OccurredAt:   ref.AddDate(0, 0, -1).UTC(),
+		},
+		{
+			SiteID:         sites.QarenID,
+			Pool:           sales.TipPoolPerson,
+			PersonPartyID:  &staffMehdiID,
+			Kind:           sales.TipPayoutKindCash,
+			SplitMode:      sales.TipSplitDirect,
+			IdempotencyKey: "seed:preview|tip-payout|qaren-person-mehdi-1",
+			Recipients: []sales.TipRecipient{
+				{PartyID: staffMehdiID},
+			},
+			ActorSubject: "seed-finance",
+			OccurredAt:   ref.AddDate(0, 0, -1).UTC(),
+		},
+	}
+	for _, req := range tipPayouts {
+		if _, _, err := salesStore.PayTips(ctx, req, tipFin); err != nil {
+			return fmt.Errorf("pay preview tips %s: %w", req.IdempotencyKey, err)
+		}
 	}
 
 	return nil
@@ -423,4 +521,54 @@ func (f seedTipPayoutFinance) PostTipPayout(ctx context.Context, input sales.Tip
 		OccurredAt:     input.OccurredAt,
 		ActorSubject:   input.ActorSubject,
 	})
+}
+
+type seedSalesDiscrepancyAdapter struct{ port discrepancies.Port }
+
+func (a seedSalesDiscrepancyAdapter) OpenCashOverShortDiscrepancy(ctx context.Context, input sales.CashOverShortDiscrepancyInput) (uuid.UUID, error) {
+	tx, ok := database.TxFrom(ctx)
+	if !ok {
+		return uuid.Nil, fmt.Errorf("missing transaction in context")
+	}
+	detectedAt := input.OccurredAt.UTC()
+	siteID := input.SiteID
+	created, err := a.port.OpenTx(ctx, tx, discrepancies.OpenInput{
+		SiteID:       &siteID,
+		Kind:         discrepancies.KindCashOverShort,
+		SourceRefs:   []refs.Ref{{Module: "sales", Type: "day_close", ID: input.DayCloseID, Version: int64(input.Version)}},
+		Expected:     strconv.FormatInt(input.ExpectedMinor, 10),
+		Actual:       strconv.FormatInt(input.ActualMinor, 10),
+		Difference:   strconv.FormatInt(input.OverShortMinor, 10),
+		Unit:         input.Unit,
+		DetectedAt:   &detectedAt,
+		AssignedRole: "site_manager",
+	})
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return created.ID, nil
+}
+
+func (a seedSalesDiscrepancyAdapter) CloseBySource(ctx context.Context, source, closingRef refs.Ref, actor, note string) (int, error) {
+	tx, ok := database.TxFrom(ctx)
+	if !ok {
+		return 0, fmt.Errorf("missing transaction in context")
+	}
+	return a.port.CloseBySourceTx(ctx, tx, source, closingRef, actor, note)
+}
+
+func (a seedSalesDiscrepancyAdapter) DiscrepanciesByDayClose(ctx context.Context, dayCloseIDs []uuid.UUID) ([]sales.DayCloseDiscrepancyRef, error) {
+	raw, err := a.port.DiscrepanciesBySourceRecords(ctx, "sales", "day_close", dayCloseIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]sales.DayCloseDiscrepancyRef, len(raw))
+	for i, r := range raw {
+		out[i] = sales.DayCloseDiscrepancyRef{
+			DiscrepancyID: r.DiscrepancyID,
+			DayCloseID:    r.SourceRecordID,
+			Version:       r.SourceVersion,
+		}
+	}
+	return out, nil
 }
