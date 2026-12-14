@@ -149,6 +149,10 @@ export const financeExpenses = {
     expenseEditCategoryRequired: "یک دسته انتخاب کنید.",
     expenseEditNotesTooLong: "یادداشت نمی‌تواند بیشتر از ۱۰۰۰۰ نویسه باشد.",
     expenseEditAccountLockedHint: "بعد از ثبت پرداخت، حساب رو نمی‌شه خالی کرد.",
+    salesCorrectionHintIn: "فقط برای اصلاح فروش قبلی یا بازگشت کسر پلتفرم.",
+    salesCorrectionHintOut: "برای بازپرداخت به مشتری یا کسر پلتفرم.",
+    salesCorrectionTypingMistakeHint:
+      "اشتباه تایپی را با «ابطال ثبت» و ثبت دوباره اصلاح کنید.",
     expenseHistory: "تاریخچه",
     expenseHistoryTitle: "تاریخچه نسخه‌ها",
     expenseHistoryActionCreated: "ایجاد شد",
@@ -413,6 +417,12 @@ export const financeExpenses = {
       "The amount cannot be less than the amount already paid.",
     expenseEditCategoryRequired: "Choose a category.",
     expenseEditNotesTooLong: "Notes can be at most 10,000 characters.",
+    salesCorrectionHintIn:
+      "Only for an upward correction of past sales or a recovered platform deduction.",
+    salesCorrectionHintOut:
+      "For customer refunds or platform payout deductions.",
+    salesCorrectionTypingMistakeHint:
+      'Fix a typing mistake with "Void entry" and re-entry.',
     expenseEditAccountLockedHint:
       "An account cannot be cleared after a payment is recorded.",
     expenseHistory: "History",

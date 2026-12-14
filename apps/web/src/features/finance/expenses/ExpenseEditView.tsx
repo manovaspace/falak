@@ -42,7 +42,10 @@ export function ExpenseEditView({
 }: ExpenseEditViewProps) {
   const { t } = useI18n();
   const update = useUpdateEntry();
-  const options = useExpenseEditOptions(expense);
+  const [selectedCategoryId, setSelectedCategoryId] = useState(
+    expense.categoryId,
+  );
+  const options = useExpenseEditOptions(expense, selectedCategoryId);
   const schema = useMemo(
     () => expenseEditFormSchema(expense, options.selectedCategory),
     [expense, options.selectedCategory],
@@ -61,6 +64,7 @@ export function ExpenseEditView({
   useEffect(() => {
     if (!reloadOnNextExpense.current) return;
     reloadOnNextExpense.current = false;
+    setSelectedCategoryId(expense.categoryId);
     rhf.reset(entryEditFormFrom(expense));
   }, [expense, rhf]);
 
@@ -76,6 +80,9 @@ export function ExpenseEditView({
     value: ExpenseEditForm[K],
   ) {
     rhf.setValue(key, value as never);
+    if (key === "categoryId" && typeof value === "string") {
+      setSelectedCategoryId(value);
+    }
     rhf.clearErrors("root");
   }
 

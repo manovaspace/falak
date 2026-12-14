@@ -56,7 +56,10 @@ function providerOption(provider: Provider): EntityPickerOption {
  * entry direction (or current category); money accounts, counterparties and
  * people are active ones plus the entry's current selection if inactive.
  */
-export function useExpenseEditOptions(expense: Expense): ExpenseEditOptions {
+export function useExpenseEditOptions(
+  expense: Expense,
+  selectedCategoryId?: string,
+): ExpenseEditOptions {
   const { locale } = useI18n();
   const can = useCan();
   const canReadParties = can("parties.names.read") || can("parties.read");
@@ -82,9 +85,10 @@ export function useExpenseEditOptions(expense: Expense): ExpenseEditOptions {
     enabled: providerSearch !== "",
   });
 
+  const activeCategoryId = selectedCategoryId ?? expense.categoryId;
   const selectedCategory = useMemo(
-    () => (categories.data ?? []).find((cat) => cat.id === expense.categoryId),
-    [categories.data, expense.categoryId],
+    () => (categories.data ?? []).find((cat) => cat.id === activeCategoryId),
+    [categories.data, activeCategoryId],
   );
 
   const categoryRows = useMemo<EntityPickerOption[]>(() => {
