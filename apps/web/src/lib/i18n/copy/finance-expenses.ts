@@ -197,6 +197,8 @@ export const financeExpenses = {
     viewFullImage: "مشاهده بزرگ تصویر",
     downloadImage: "دانلود تصویر",
     expenseSite: "مرکز",
+    activeSiteMismatchWarning:
+      "ثبت برای {chosen}، در حالی که مرکز فعال شما {active} است.",
     noAccount: "بدون حساب",
     selectProvider: "انتخاب تامین‌کننده",
     noProvider: "بدون تامین‌کننده",
@@ -468,6 +470,8 @@ export const financeExpenses = {
     viewFullImage: "View full size image",
     downloadImage: "Download image",
     expenseSite: "Site",
+    activeSiteMismatchWarning:
+      "Recording for {chosen}, while your active site is {active}.",
     noAccount: "No account",
     selectProvider: "Select provider",
     noProvider: "No provider",

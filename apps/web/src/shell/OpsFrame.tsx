@@ -43,6 +43,7 @@ import { useHostTenant } from "../lib/tenant/use-host-tenant";
 import { useCapabilities } from "../shared/capabilities";
 import { KitLocaleBridge } from "../shared/kit-locale";
 import { queryClient } from "../shared/query-client";
+import { ShellActiveSiteProvider } from "./ActiveSiteSwitcher";
 import AppShell from "./AppShell";
 import AccessBlocked from "./access-blocked";
 import ModuleUnavailable from "./ModuleUnavailable";
@@ -302,53 +303,59 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
 
   return (
     <ShellOrgProvider org={sessionOrg} orgs={orgs} onSwitchOrg={runSwitch}>
-      <OperationsContext.Provider
-        value={{
-          openAction: handleAction,
-          closeAction,
-          activeAction,
-        }}
+      <ShellActiveSiteProvider
+        orgId={activeOrgId}
+        subject={user.id}
+        enabled={authStatus === "authenticated"}
       >
-        <AppShell
-          user={user}
-          store={store}
-          modules={modules}
-          org={sessionOrg}
-          orgs={orgs}
-          onSwitchOrg={runSwitch}
-          onOpenInventory={handleOpenInventory}
-          onLogout={handleLogout}
-          notice={<AppVersionToast locale={locale} />}
+        <OperationsContext.Provider
+          value={{
+            openAction: handleAction,
+            closeAction,
+            activeAction,
+          }}
         >
-          {children}
-        </AppShell>
-        {activeAction &&
-          (activeAction === "adjust" ? (
-            <AdjustWizard
-              store={store}
-              user={user}
-              onSubmit={setActualBalance}
-              onClose={closeAction}
-            />
-          ) : activeAction === "expense" ? (
-            <ExpenseWizard
-              orgId={sessionOrg?.id ?? null}
-              userId={user.id}
-              onSubmit={async (draft) => {
-                await createExpense(draft);
-              }}
-              onClose={closeAction}
-            />
-          ) : (
-            <MovementWizard
-              type={activeAction}
-              store={store}
-              user={user}
-              onSubmit={addTransaction}
-              onClose={closeAction}
-            />
-          ))}
-      </OperationsContext.Provider>
+          <AppShell
+            user={user}
+            store={store}
+            modules={modules}
+            org={sessionOrg}
+            orgs={orgs}
+            onSwitchOrg={runSwitch}
+            onOpenInventory={handleOpenInventory}
+            onLogout={handleLogout}
+            notice={<AppVersionToast locale={locale} />}
+          >
+            {children}
+          </AppShell>
+          {activeAction &&
+            (activeAction === "adjust" ? (
+              <AdjustWizard
+                store={store}
+                user={user}
+                onSubmit={setActualBalance}
+                onClose={closeAction}
+              />
+            ) : activeAction === "expense" ? (
+              <ExpenseWizard
+                orgId={sessionOrg?.id ?? null}
+                userId={user.id}
+                onSubmit={async (draft) => {
+                  await createExpense(draft);
+                }}
+                onClose={closeAction}
+              />
+            ) : (
+              <MovementWizard
+                type={activeAction}
+                store={store}
+                user={user}
+                onSubmit={addTransaction}
+                onClose={closeAction}
+              />
+            ))}
+        </OperationsContext.Provider>
+      </ShellActiveSiteProvider>
     </ShellOrgProvider>
   );
 }

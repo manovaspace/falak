@@ -531,6 +531,20 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `docs/flows/finance/expense-create.md`, the expense wizard state and draft hooks, attachment components, typed API contracts, and expense draft/attachment stores under `apps/api/internal/modules/expenses/`.
 - **Source:** owner-approved attachment reliability plan, 2026-12-12, manovaspace/falak#1320. These decisions supersede the in-memory retry mechanism in the preceding 2026-12-12 entry for #1317. The owner did not provide separate answers for each implementation detail.
 
+### 2026-12-14 · App-wide active «مرکز» selector and transaction form default
+- **Decision:** Add a shell-wide active site selector (`ActiveSiteSwitcher`) in the desktop header and mobile drawer (`AppDrawer`), backed by per-device `localStorage` (`falak-active-site:${orgId}:${subject}`), and wire it to `ExpenseWizard`:
+  1. **Storage:** Per device in browser `localStorage`, scoped by organization and user subject.
+  2. **Scope:** Transaction creation (`ExpenseWizard`) only; other modules (inventory, sales day close, assets, people) keep their existing local/URL filters for now.
+  3. **Create vs edit:** Applies to new transactions in `ExpenseWizard` only; «ویرایش» (`ExpenseEditView`) preserves the entry's saved site.
+  4. **Lists and reports:** Does not pre-filter lists or reports.
+  5. **Initial default:** None («کل کسب‌وکار» / `""`) on first use until the user picks a site.
+  6. **Transfers and hidden-site categories:** Transfers and categories with `field_toggles.site = "hidden"` (such as «برداشت مدیر» and «آورده شرکا») never auto-fill `siteId` and clear any existing `siteId`.
+  7. **Permissions and drafts:** Single-site tenants and users whose grants cover at most one active site see no selector. `ExpenseWizard` never auto-fills a site the user may not write to (`finance.entries.write` or `finance.entries.write.own`), and draft restore preserves the draft's saved `siteId`.
+  8. **Override warning:** When the user overrides `siteId` in `ExpenseWizard` to differ from the active site, `ExpenseSiteField` shows an inline `role="status"` warning («ثبت برای {chosen}، در حالی که مرکز فعال شما {active} است.»).
+- **Why:** Eliminates repetitive branch selection in multi-site tenants while preserving server-side draft state, site-scoped permissions, and hidden-site category invariants.
+- **Where applied:** `apps/web/src/lib/active-site.tsx`, `apps/web/src/shell/ActiveSiteSwitcher.tsx`, `apps/web/src/shell/OpsFrame.tsx`, `apps/web/src/shell/AppShell.tsx`, `apps/web/src/shell/AppDrawer.tsx`, `apps/web/src/features/finance/expenses/ExpenseWizard.tsx`, `ExpenseSiteField.tsx`, `docs/flows/workspace/active-site-selector.md`, `docs/flows/finance/expense-create.md`.
+- **Source:** manovaspace/falak#1354 (2026-12-14).
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.

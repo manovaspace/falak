@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { OpsApiError } from "@falak/core";
 import { DialogProvider } from "../../../components/Dialog";
+import { ActiveSiteProvider } from "../../../lib/active-site";
+import type { CapabilityManifest } from "../../../lib/capabilities";
 import { entryCoreFieldErrors } from "../../../lib/entry-rules";
 import { messages } from "../../../lib/i18n";
 import { opsApi } from "../../../shared/api";
@@ -1206,5 +1208,203 @@ describe("ExpenseWizard behaviour and composition", () => {
       ),
       null,
     );
+  });
+
+  it("auto-fills active site in ExpenseWizard, respects hidden-site categories, write scope, drafts, and warns on override", async () => {
+    const multiSites = [
+      { id: "s1", name: "مرکز الف", active: true },
+      { id: "s2", name: "مرکز ب", active: true },
+    ];
+    const orgId = "org-active-site";
+    window.localStorage.setItem(`falak-active-site:${orgId}:u1`, "s1");
+
+    const openStep3 = (
+      permissions: string[],
+      categories: ExpenseCategory[],
+      manifestPermissions: CapabilityManifest["permissions"],
+      latestDraft?: unknown,
+    ) => {
+      seedTestSession(permissions);
+      const queryClient = setupClient(categories);
+      if (latestDraft) {
+        queryClient.setQueryData(expenseKeys.latestDraft, latestDraft);
+        opsApi.listExpenseDrafts = async () => ({
+          items: [latestDraft as never],
+          page: 1,
+          page_size: 20,
+          total: 1,
+        });
+      }
+      queryClient.setQueryData(iamKeys.sites, multiSites);
+      opsApi.listSites = async () =>
+        multiSites as unknown as Awaited<ReturnType<typeof opsApi.listSites>>;
+
+      const manifest: CapabilityManifest = {
+        org_id: orgId,
+        version: "1",
+        modules: ["finance"],
+        permissions: manifestPermissions,
+        fields: {},
+      };
+
+      return renderWithProviders(
+        <DialogProvider>
+          <ActiveSiteProvider
+            orgId={orgId}
+            subject="u1"
+            sites={multiSites}
+            manifest={manifest}
+            canReadSites
+          >
+            <ExpenseWizard
+              onSubmit={async () => {}}
+              onClose={() => {}}
+              orgId={orgId}
+              userId="u1"
+            />
+          </ActiveSiteProvider>
+        </DialogProvider>,
+        { queryClient },
+      );
+    };
+
+    // 1. Auto-fills active site when category shows site and user can write to s1.
+    openStep3(
+      ["finance.entries.read", "finance.entries.write", "structure.sites.read"],
+      [SAMPLE_CATEGORY],
+      {
+        "structure.sites.read": { scope: "org" },
+        "finance.entries.write": { scope: "org" },
+      },
+    );
+    let dialog = screen.getByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: messages.fa.continueWithoutImage,
+      }),
+    );
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: messages.fa.continue }),
+    );
+    const siteTrigger = within(dialog).getByRole("combobox", {
+      name: messages.fa.expenseSite,
+    });
+    assert.ok(siteTrigger.textContent?.includes("مرکز الف"));
+    cleanup();
+
+    // 2. Does not auto-fill when category hides site.
+    const hiddenSiteCat: ExpenseCategory = {
+      ...SAMPLE_CATEGORY,
+      id: "cat-hidden-site",
+      field_toggles: { ...SAMPLE_CATEGORY.field_toggles, site: "hidden" },
+    };
+    openStep3(
+      ["finance.entries.read", "finance.entries.write", "structure.sites.read"],
+      [hiddenSiteCat],
+      {
+        "structure.sites.read": { scope: "org" },
+        "finance.entries.write": { scope: "org" },
+      },
+    );
+    dialog = screen.getByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: messages.fa.continueWithoutImage,
+      }),
+    );
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: messages.fa.continue }),
+    );
+    assert.equal(
+      within(dialog).queryByRole("combobox", {
+        name: messages.fa.expenseSite,
+      }),
+      null,
+    );
+    cleanup();
+
+    // 3. Restored draft preserves its saved site ("") instead of overwriting with active site.
+    openStep3(
+      ["finance.entries.read", "finance.entries.write", "structure.sites.read"],
+      [SAMPLE_CATEGORY],
+      {
+        "structure.sites.read": { scope: "org" },
+        "finance.entries.write": { scope: "org" },
+      },
+      {
+        id: "draft-keep-site",
+        draft_revision: 1,
+        amount: 0,
+        category_id: SAMPLE_CATEGORY.id,
+        title: "پیش‌نویس",
+        occurred_at: "2026-04-08T12:00:00Z",
+        money_account_id: null,
+        counterparty_party_id: null,
+        person_party_id: null,
+        period_from: null,
+        period_to: null,
+        site_id: null,
+        reference_no: null,
+        notes: null,
+        uploader_name: "User",
+        original_filename: null,
+        media_type: null,
+        file_size: null,
+        attachment_count: 0,
+        has_receipt: false,
+        stale: false,
+        is_older_than_30_days: false,
+        created_at: "2026-04-08T12:00:00Z",
+        updated_at: "2026-04-08T12:00:00Z",
+        attachments: [],
+        wizard_state: {
+          version: 1,
+          entryType: "out",
+          step: 2,
+          form: {
+            amount: "",
+            categoryId: SAMPLE_CATEGORY.id,
+            title: "پیش‌نویس",
+            purchaseAt: "2026-04-08T12:00:00Z",
+            accountId: "",
+            toMoneyAccountId: "",
+            providerId: "",
+            personPartyId: "",
+            periodFrom: "",
+            periodTo: "",
+            siteId: "",
+            paidAmount: "",
+            paidAll: false,
+            paymentMethod: "cash",
+            paidAt: "2026-04-08T12:00:00Z",
+            dueOn: "",
+            referenceNo: "",
+            notes: "",
+          },
+          itemLines: [],
+          installmentsEnabled: false,
+          installments: [],
+          defaults: { kind: "receipt", caption: "" },
+          attachments: [],
+          paymentMethodManual: false,
+          paidAtManual: false,
+        },
+      },
+    );
+    dialog = screen.getByRole("dialog");
+    const restoredTrigger = await within(dialog).findByRole("combobox", {
+      name: messages.fa.expenseSite,
+    });
+    assert.ok(
+      restoredTrigger.textContent?.includes(messages.fa.expenseSiteWholeOrg),
+    );
+    assert.ok(
+      within(dialog).getByText(
+        messages.fa.activeSiteMismatchWarning
+          .replace("{chosen}", messages.fa.expenseSiteWholeOrg)
+          .replace("{active}", "مرکز الف"),
+      ),
+    );
+    window.localStorage.clear();
   });
 });

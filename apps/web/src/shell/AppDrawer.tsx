@@ -9,6 +9,7 @@ import { useI18n } from "../lib/i18n";
 import { sessionRoleLabels } from "../lib/members/access";
 import type { User } from "../lib/store";
 import type { ModuleManifest, ModuleSection } from "../modules/types";
+import ActiveSiteSwitcher from "./ActiveSiteSwitcher";
 
 export type AppDrawerProps = {
   open: boolean;
@@ -148,6 +149,12 @@ export default function AppDrawer({
         }
       >
         <nav className="flex flex-col gap-1 p-3" aria-label={t("menu")}>
+          <div className="mb-2 empty:hidden">
+            <ActiveSiteSwitcher
+              fullWidth
+              onSelected={() => onOpenChange(false)}
+            />
+          </div>
           {currentModule && sections.length > 0 && (
             <div className="flex flex-col gap-1">
               {sections.map((section) => (
