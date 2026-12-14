@@ -29,6 +29,7 @@ import {
   useRevokeOrgMcpConnection,
 } from "../api/mcp";
 import { useMemberScan, useSelfMember } from "../api/members";
+import { McpWriteSettingsCard } from "./McpWriteSettingsCard";
 
 /** Admin/owner panel on `/org/members` to inspect and revoke connected AI assistants and view MCP activity. */
 export function McpConnectionsSection() {
@@ -36,6 +37,7 @@ export function McpConnectionsSection() {
   const permissions = usePermissions();
   const { session } = useAuthState();
   const canViewConnections = permissions.has("iam.roles.read");
+  const canManageMcpSettings = permissions.has("iam.assignments.manage");
   const canViewAudit = permissions.has("iam.audit.read");
   const canRevokeOthers =
     permissions.has("iam.members.suspend") ||
@@ -108,6 +110,9 @@ export function McpConnectionsSection() {
 
   return (
     <div className="mt-6 grid gap-6">
+      {canViewConnections && (
+        <McpWriteSettingsCard canManage={canManageMcpSettings} />
+      )}
       {canViewConnections && (
         <section id="org-mcp-connections">
           <Card>
@@ -267,6 +272,38 @@ export function McpConnectionsSection() {
                               )}
                             </span>
                           )}
+                          {entry.entity_type && (
+                            <span>
+                              {t("orgMcpAuditEntity").replace(
+                                "{entity}",
+                                entry.entity_type,
+                              )}
+                            </span>
+                          )}
+                          {entry.amount_minor_units != null && (
+                            <span className="tabular-nums">
+                              {t("orgMcpAuditAmount").replace(
+                                "{amount}",
+                                localizeDigits(
+                                  Math.round(
+                                    entry.amount_minor_units / 10,
+                                  ).toLocaleString(),
+                                ),
+                              )}
+                            </span>
+                          )}
+                          {entry.confirmation_ref &&
+                            (entry.confirmation_ref.startsWith("/") ||
+                              entry.confirmation_ref.startsWith(
+                                "https://",
+                              )) && (
+                              <a
+                                href={entry.confirmation_ref}
+                                className="text-primary underline underline-offset-2"
+                              >
+                                {t("orgMcpAuditOpenDraft")}
+                              </a>
+                            )}
                         </div>
                       </div>
                       <span className="shrink-0 tabular-nums text-muted-foreground">

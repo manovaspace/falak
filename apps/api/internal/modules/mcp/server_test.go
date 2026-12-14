@@ -167,7 +167,7 @@ func TestMCPProtectedResourceAndStreamableHTTPEndpoints(t *testing.T) {
 		t.Fatalf("unauthenticated tools/list = (%d, %q)", unauthResp.StatusCode, unauthResp.Header.Get(fiber.HeaderWWWAuthenticate))
 	}
 
-	// tools/list with valid bearer returns all 13 v1 read-only tools.
+	// tools/list with valid bearer returns all 14 tools (13 read-only + create_expense_draft).
 	listReq := httptest.NewRequest(http.MethodPost, "/mcp", bytes.NewBufferString(`{"jsonrpc":"2.0","id":3,"method":"tools/list"}`))
 	listReq.Header.Set(fiber.HeaderAuthorization, "Bearer good-tok")
 	listResp, _ := app.Test(listReq)
@@ -178,12 +178,18 @@ func TestMCPProtectedResourceAndStreamableHTTPEndpoints(t *testing.T) {
 	_ = json.NewDecoder(listResp.Body).Decode(&rpcList)
 	resultMap := rpcList.Result.(map[string]any)
 	tools := resultMap["tools"].([]any)
-	if len(tools) != 13 {
-		t.Fatalf("tools/list count = %d, want 13", len(tools))
+	if len(tools) != 14 {
+		t.Fatalf("tools/list count = %d, want 14", len(tools))
 	}
 	for _, rawTool := range tools {
 		toolObj := rawTool.(map[string]any)
 		ann := toolObj["annotations"].(map[string]any)
+		if toolObj["name"] == "create_expense_draft" {
+			if ann["readOnlyHint"] != false || ann["destructiveHint"] != false || ann["idempotentHint"] != true {
+				t.Fatalf("create_expense_draft annotations = %+v", ann)
+			}
+			continue
+		}
 		if ann["readOnlyHint"] != true || ann["destructiveHint"] != false {
 			t.Fatalf("tool %v missing readOnlyHint/destructiveHint: %+v", toolObj["name"], ann)
 		}

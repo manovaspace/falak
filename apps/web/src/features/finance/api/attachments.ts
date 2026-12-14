@@ -183,11 +183,17 @@ export function useExpenseFile(id: string, enabled = true) {
   return { url, loading: query.isLoading, failed: query.isError, retry };
 }
 
-/** Author's latest open server draft, fetched fresh each time the wizard opens. */
-export function useLatestExpenseDraft(enabled = true) {
+/** Author's latest open server draft (or a specific draft when draftId is given), fetched fresh each time the wizard opens. */
+export function useLatestExpenseDraft(enabled = true, draftId?: string | null) {
+  const trimmedDraftId = draftId?.trim() || "";
   return useQuery<ApiExpenseDraft | null>({
-    queryKey: expenseKeys.latestDraft,
+    queryKey: trimmedDraftId
+      ? [...expenseKeys.latestDraft, trimmedDraftId]
+      : expenseKeys.latestDraft,
     queryFn: async () => {
+      if (trimmedDraftId) {
+        return await opsApi.getExpenseDraft(trimmedDraftId);
+      }
       const page = await opsApi.listExpenseDrafts({
         wizard: true,
         mine: true,

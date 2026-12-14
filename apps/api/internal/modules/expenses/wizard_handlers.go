@@ -167,7 +167,12 @@ func (h Handler) updateWizardDraft(c fiber.Ctx, record wizardRecord) error {
 		return err
 	}
 	store, _ := h.wizardStore()
-	_, err = store.mutateWizard(c.Context(), record.ID, identity.Subject(c), expected, op, "save", wizardFingerprint(req), func(ctx context.Context, tx *sql.Tx, q *sqlcgen.Queries, locked wizardRecord) error {
+	saveHash := wizardFingerprint(struct {
+		Expected int64        `json:"expected"`
+		Op       string       `json:"op"`
+		State    *WizardState `json:"state"`
+	}{Expected: expected, Op: op.String(), State: state})
+	_, err = store.mutateWizard(c.Context(), record.ID, identity.Subject(c), expected, op, "save", saveHash, func(ctx context.Context, tx *sql.Tx, q *sqlcgen.Queries, locked wizardRecord) error {
 		if wizardFingerprint(record.State) != wizardFingerprint(locked.State) {
 			return ErrWizardConflict
 		}

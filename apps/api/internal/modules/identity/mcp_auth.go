@@ -22,8 +22,10 @@ import (
 )
 
 const (
-	// MCPScopeRead is the sole OAuth scope supported by the v1 read-only MCP server.
+	// MCPScopeRead is the OAuth scope for read-only MCP tool access.
 	MCPScopeRead = "mcp:read"
+	// MCPScopeWrite is the OAuth scope for controlled staging MCP write tools.
+	MCPScopeWrite = "mcp:write"
 )
 
 // allowedMCPReadPermissions enumerates the read-only permissions any v1 MCP
@@ -53,6 +55,27 @@ var allowedMCPReadPermissions = map[authorization.Permission]struct{}{
 func IsAllowedMCPReadPermission(permission authorization.Permission) bool {
 	_, ok := allowedMCPReadPermissions[CanonicalPermission(permission)]
 	return ok
+}
+
+var allowedMCPWritePermissions = map[authorization.Permission]struct{}{
+	PermFinanceEntriesWrite:    {},
+	PermFinanceEntriesWriteOwn: {},
+}
+
+// IsAllowedMCPWritePermission reports whether permission is in the explicit
+// controlled MCP write permission allowlist.
+func IsAllowedMCPWritePermission(permission authorization.Permission) bool {
+	_, ok := allowedMCPWritePermissions[CanonicalPermission(permission)]
+	return ok
+}
+
+// IsAllowedMCPPermission reports whether permission is allowed for the given
+// read or write MCP tool mode.
+func IsAllowedMCPPermission(permission authorization.Permission, isWrite bool) bool {
+	if IsAllowedMCPReadPermission(permission) {
+		return true
+	}
+	return isWrite && IsAllowedMCPWritePermission(permission)
 }
 
 // MCPConnectionStatus mirrors Orbit Auth's live OAuth connection status for an
@@ -160,6 +183,9 @@ type MCPSensitivityCheck struct {
 // MCPAuthRequest describes one MCP tool authorization check.
 type MCPAuthRequest struct {
 	ToolName           string
+	RequiredScope      string
+	IsWrite            bool
+	AmountMinorUnits   *int64
 	RequiredPermission authorization.Permission
 	AlternatePerm      authorization.Permission // e.g., finance.entries.read.own or parties.names.read
 	Module             string
@@ -171,17 +197,18 @@ type MCPAuthRequest struct {
 // MCPAuthDecision holds the resolved caller context and authorized scopes for one
 // allowed MCP tool call.
 type MCPAuthDecision struct {
-	Subject            string
-	OrgID              uuid.UUID
-	ClientID           string
-	ConnectionID       string
-	TokenScopes        []string
-	RequestedScopes    []string
-	AllScopes          bool
-	AllowedScopeIDs    []string
-	GrantedPermission  authorization.Permission
-	AllowedSensitive   map[string]bool
-	UnmaskedCategories []string
+	Subject                      string
+	OrgID                        uuid.UUID
+	ClientID                     string
+	ConnectionID                 string
+	TokenScopes                  []string
+	RequestedScopes              []string
+	AllScopes                    bool
+	AllowedScopeIDs              []string
+	GrantedPermission            authorization.Permission
+	EffectiveMaxAmountMinorUnits *int64
+	AllowedSensitive             map[string]bool
+	UnmaskedCategories           []string
 }
 
 // MCPAuthError carries HTTP + MCP structured refusal details from Authorize.
@@ -192,6 +219,7 @@ type MCPAuthError struct {
 	Reason            string
 	MissingPermission string
 	FixableBy         []string
+	LimitMinorUnits   *int64
 	Subject           string
 	OrgID             uuid.UUID
 	ClientID          string
@@ -213,19 +241,40 @@ type MCPAuthorizer struct {
 	Modules           MCPModuleChecker
 	Authorizer        authorization.Authorizer
 	Store             AccessStore
+	Settings          MCPSettingsReader
 }
 
 // Authorize validates a delegated OAuth 2.1 bearer token, verifies the live
 // connection in Orbit Auth, checks provisioning, lifecycle states, entitlements,
-// the global read-only cap, settings.mcp.use, and the target Falak permission/scopes.
+// the read/write capability gate, settings.mcp.use, and the target Falak permission/scopes.
 func (a MCPAuthorizer) Authorize(ctx context.Context, rawToken string, req MCPAuthRequest) (MCPAuthDecision, error) {
-	altAllowed := req.AlternatePerm == "" || IsAllowedMCPReadPermission(req.AlternatePerm) ||
-		(req.ToolName == "stock_levels" && CanonicalPermission(req.AlternatePerm) == PermInventoryWrite)
-	if !IsAllowedMCPReadPermission(req.RequiredPermission) || !altAllowed {
+	requiredScope := strings.TrimSpace(req.RequiredScope)
+	if requiredScope == "" {
+		requiredScope = MCPScopeRead
+	}
+	if requiredScope != MCPScopeRead && requiredScope != MCPScopeWrite {
 		return MCPAuthDecision{}, &MCPAuthError{
 			HTTPStatus: fiber.StatusForbidden,
 			Code:       apierr.Forbidden,
-			Message:    "tool operation exceeds read-only MCP capability",
+			Message:    "requested MCP scope is not supported",
+			Reason:     "unsupported_scope",
+		}
+	}
+	if req.IsWrite && requiredScope != MCPScopeWrite {
+		return MCPAuthDecision{}, &MCPAuthError{
+			HTTPStatus: fiber.StatusForbidden,
+			Code:       apierr.Forbidden,
+			Message:    "write MCP tool requires mcp:write scope",
+			Reason:     "insufficient_scope",
+		}
+	}
+	altAllowed := req.AlternatePerm == "" || IsAllowedMCPPermission(req.AlternatePerm, req.IsWrite) ||
+		(req.ToolName == "stock_levels" && CanonicalPermission(req.AlternatePerm) == PermInventoryWrite)
+	if !IsAllowedMCPPermission(req.RequiredPermission, req.IsWrite) || !altAllowed {
+		return MCPAuthDecision{}, &MCPAuthError{
+			HTTPStatus: fiber.StatusForbidden,
+			Code:       apierr.Forbidden,
+			Message:    "tool operation exceeds allowed MCP capability",
 			Reason:     "read_only_cap",
 		}
 	}
@@ -272,11 +321,11 @@ func (a MCPAuthorizer) Authorize(ctx context.Context, rawToken string, req MCPAu
 			ConnectionID: claims.ConnectionID,
 		}
 	}
-	if !claims.HasScope(MCPScopeRead) {
+	if !claims.HasScope(requiredScope) {
 		return MCPAuthDecision{}, &MCPAuthError{
 			HTTPStatus:   fiber.StatusForbidden,
 			Code:         apierr.Forbidden,
-			Message:      "token lacks mcp:read scope",
+			Message:      "token lacks " + requiredScope + " scope",
 			Reason:       "insufficient_scope",
 			Subject:      claims.Subject,
 			OrgID:        orgID,
@@ -284,11 +333,11 @@ func (a MCPAuthorizer) Authorize(ctx context.Context, rawToken string, req MCPAu
 			ConnectionID: claims.ConnectionID,
 		}
 	}
-	if !tokenScopesReadOnly(claims.Scope) {
+	if !tokenScopesSupported(claims.Scope) {
 		return MCPAuthDecision{}, &MCPAuthError{
 			HTTPStatus:   fiber.StatusForbidden,
 			Code:         apierr.Forbidden,
-			Message:      "token carries disallowed non-read scope",
+			Message:      "token carries disallowed MCP scope",
 			Reason:       "read_only_cap",
 			Subject:      claims.Subject,
 			OrgID:        orgID,
@@ -326,7 +375,7 @@ func (a MCPAuthorizer) Authorize(ctx context.Context, rawToken string, req MCPAu
 		connStatus.UserID != claims.Subject ||
 		connStatus.OrgID != orgID.String() ||
 		connStatus.ClientID != claims.ClientID ||
-		!slices.Contains(connStatus.Scopes, MCPScopeRead) ||
+		!slices.Contains(connStatus.Scopes, requiredScope) ||
 		(connStatus.Resource != "" && strings.TrimRight(connStatus.Resource, "/") != expectedResource) {
 		reason := "connection_revoked"
 		if strings.TrimSpace(connStatus.RevokedReason) != "" {
@@ -528,6 +577,88 @@ func (a MCPAuthorizer) Authorize(ctx context.Context, rawToken string, req MCPAu
 		decision.AllowedScopeIDs = scopeIDs
 	}
 
+	if req.IsWrite {
+		settingsReader := a.Settings
+		if settingsReader == nil {
+			if sr, ok := a.Store.(MCPSettingsReader); ok {
+				settingsReader = sr
+			}
+		}
+		if settingsReader == nil {
+			return MCPAuthDecision{}, &MCPAuthError{
+				HTTPStatus:   fiber.StatusForbidden,
+				Code:         apierr.Forbidden,
+				Message:      "MCP write tools are disabled for this organization.",
+				Reason:       "mcp_writes_disabled",
+				Subject:      claims.Subject,
+				OrgID:        orgID,
+				ClientID:     claims.ClientID,
+				ConnectionID: claims.ConnectionID,
+			}
+		}
+		settings, err := settingsReader.GetMCPSettings(orgCtx)
+		if err != nil {
+			return MCPAuthDecision{}, &MCPAuthError{
+				HTTPStatus:   fiber.StatusInternalServerError,
+				Code:         apierr.InternalError,
+				Message:      "unable to check organization MCP write settings",
+				Reason:       "mcp_settings_error",
+				Subject:      claims.Subject,
+				OrgID:        orgID,
+				ClientID:     claims.ClientID,
+				ConnectionID: claims.ConnectionID,
+			}
+		}
+		if !settings.WritesEnabled {
+			return MCPAuthDecision{}, &MCPAuthError{
+				HTTPStatus:   fiber.StatusForbidden,
+				Code:         apierr.Forbidden,
+				Message:      "MCP write tools are disabled for this organization.",
+				Reason:       "mcp_writes_disabled",
+				Subject:      claims.Subject,
+				OrgID:        orgID,
+				ClientID:     claims.ClientID,
+				ConnectionID: claims.ConnectionID,
+			}
+		}
+		effectiveLimit := cloneInt64Ptr(settings.MaxWriteAmountMinorUnits)
+		if resolver, ok := a.Authorizer.(AmountLimitResolver); ok && decision.GrantedPermission != "" {
+			allowed, unlimited, roleLimit, err := resolver.ResolveMaxAmountLimit(orgCtx, principal, decision.GrantedPermission, authorization.Resource{OrgID: orgID.String(), Scopes: req.Scopes})
+			if err != nil {
+				return MCPAuthDecision{}, &MCPAuthError{
+					HTTPStatus:   fiber.StatusInternalServerError,
+					Code:         apierr.InternalError,
+					Message:      "unable to resolve role amount limit",
+					Reason:       "authz_check_failed",
+					Subject:      claims.Subject,
+					OrgID:        orgID,
+					ClientID:     claims.ClientID,
+					ConnectionID: claims.ConnectionID,
+				}
+			}
+			if allowed && !unlimited && roleLimit != nil && roleLimit.IsInt64() {
+				roleVal := roleLimit.Int64()
+				if effectiveLimit == nil || roleVal < *effectiveLimit {
+					effectiveLimit = &roleVal
+				}
+			}
+		}
+		decision.EffectiveMaxAmountMinorUnits = effectiveLimit
+		if req.AmountMinorUnits != nil && effectiveLimit != nil && *req.AmountMinorUnits > *effectiveLimit {
+			return MCPAuthDecision{}, &MCPAuthError{
+				HTTPStatus:      fiber.StatusForbidden,
+				Code:            apierr.AmountLimitExceeded,
+				Message:         "requested amount exceeds the effective MCP write ceiling",
+				Reason:          "amount_limit_exceeded",
+				LimitMinorUnits: cloneInt64Ptr(effectiveLimit),
+				Subject:         claims.Subject,
+				OrgID:           orgID,
+				ClientID:        claims.ClientID,
+				ConnectionID:    claims.ConnectionID,
+			}
+		}
+	}
+
 	for _, sc := range req.SensitivityChecks {
 		if sc.Permission == "" || !IsAllowedMCPReadPermission(sc.Permission) {
 			continue
@@ -658,13 +789,13 @@ func (a MCPAuthorizer) checkSensitivity(ctx context.Context, principal authoriza
 	return false, nil
 }
 
-func tokenScopesReadOnly(rawScope string) bool {
+func tokenScopesSupported(rawScope string) bool {
 	fields := strings.Fields(rawScope)
 	if len(fields) == 0 {
 		return false
 	}
 	for _, s := range fields {
-		if s != MCPScopeRead {
+		if s != MCPScopeRead && s != MCPScopeWrite {
 			return false
 		}
 	}

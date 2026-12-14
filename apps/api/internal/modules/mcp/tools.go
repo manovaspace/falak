@@ -3,18 +3,24 @@ package mcp
 import (
 	"context"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 )
 
+var mcpExpenseDraftNamespace = uuid.MustParse("c3e9d8d2-5a7f-4a47-9d4f-8a5e0c3a4b19")
+
 type toolDef struct {
 	Descriptor        ToolDescriptor
+	RequiredScope     string
+	IsWrite           bool
 	Module            string
 	RequiredPerm      authorization.Permission
 	AlternatePerm     authorization.Permission
@@ -325,6 +331,46 @@ func buildToolCatalog() []toolDef {
 			},
 			Run: runFindParty,
 		},
+		{
+			Descriptor: ToolDescriptor{
+				Name:        "create_expense_draft",
+				Description: "Stage a reversible expense wizard draft (never posts to the ledger) and return a Falak confirmation link for human review and posting.",
+				InputSchema: objectSchema(map[string]any{
+					"idempotency_key": strProp("Required client idempotency key (1-200 chars) to make retries safe and conflict-checked."),
+					"unit":            enumProp("Currency unit for amount (TOMAN or IRR).", []string{"TOMAN", "IRR"}),
+					"amount":          map[string]any{"type": "number", "description": "Positive expense amount in the requested unit (whole Tomans)."},
+					"title":           strProp("Short expense title (1-200 chars)."),
+					"draft_id":        strProp("Optional explicit draft UUID; derived deterministically from idempotency_key when omitted."),
+					"site_id":         strProp("Optional site UUID scope."),
+					"account_id":      strProp("Optional money account UUID."),
+					"category_id":     strProp("Optional expense category UUID."),
+					"party_id":        strProp("Optional provider/party UUID."),
+					"occurred_on":     strProp("Optional YYYY-MM-DD expense date."),
+					"notes":           strProp("Optional notes/memo."),
+				}, []string{"idempotency_key", "unit", "amount", "title"}),
+				Annotations: writeAnnotations("Create expense draft"),
+			},
+			RequiredScope: identity.MCPScopeWrite,
+			IsWrite:       true,
+			Module:        "finance",
+			RequiredPerm:  identity.PermFinanceEntriesWrite,
+			AlternatePerm: identity.PermFinanceEntriesWriteOwn,
+			AuthRequestFor: func(args map[string]any) identity.MCPAuthRequest {
+				req := identity.MCPAuthRequest{
+					ToolName:           "create_expense_draft",
+					RequiredScope:      identity.MCPScopeWrite,
+					IsWrite:            true,
+					RequiredPermission: identity.PermFinanceEntriesWrite,
+					AlternatePerm:      identity.PermFinanceEntriesWriteOwn,
+					Module:             "finance",
+				}
+				if _, minorIRR, err := parseDraftAmount(args); err == nil {
+					req.AmountMinorUnits = &minorIRR
+				}
+				return req
+			},
+			Run: runCreateExpenseDraft,
+		},
 	}
 }
 
@@ -335,6 +381,8 @@ func (t toolDef) authRequest(args map[string]any) identity.MCPAuthRequest {
 	} else {
 		req = identity.MCPAuthRequest{
 			ToolName:           t.Descriptor.Name,
+			RequiredScope:      t.RequiredScope,
+			IsWrite:            t.IsWrite,
 			RequiredPermission: t.RequiredPerm,
 			AlternatePerm:      t.AlternatePerm,
 			Module:             t.Module,
@@ -775,6 +823,147 @@ func intProp(desc string) map[string]any {
 
 func enumProp(desc string, values []string) map[string]any {
 	return map[string]any{"type": "string", "description": desc, "enum": values}
+}
+
+func writeAnnotations(title string) ToolAnnotations {
+	return ToolAnnotations{
+		Title:           title,
+		ReadOnlyHint:    false,
+		DestructiveHint: false,
+		IdempotentHint:  true,
+		OpenWorldHint:   false,
+	}
+}
+
+func parseDraftAmount(args map[string]any) (toman int64, minorIRR int64, err error) {
+	unit := strings.ToUpper(strings.TrimSpace(strArg(args, "unit")))
+	if unit != "TOMAN" && unit != "IRR" {
+		return 0, 0, fmt.Errorf("unit must be TOMAN or IRR")
+	}
+	raw, ok := args["amount"]
+	if !ok {
+		return 0, 0, fmt.Errorf("amount is required")
+	}
+	val, ok := raw.(float64)
+	if !ok || math.IsNaN(val) || math.IsInf(val, 0) || val <= 0 {
+		return 0, 0, fmt.Errorf("amount must be a positive number")
+	}
+	if unit == "TOMAN" {
+		rounded := math.Round(val)
+		if math.Abs(val-rounded) > 1e-6 || rounded > 1e14 {
+			return 0, 0, fmt.Errorf("TOMAN amount must be a positive whole number")
+		}
+		toman = int64(rounded)
+		return toman, toman * 10, nil
+	}
+	rounded := math.Round(val)
+	if math.Abs(val-rounded) > 1e-6 || rounded > 1e15 {
+		return 0, 0, fmt.Errorf("IRR amount must be a positive whole number")
+	}
+	minorIRR = int64(rounded)
+	if minorIRR%10 != 0 {
+		return 0, 0, fmt.Errorf("IRR amount for expense draft must be a multiple of 10 rials")
+	}
+	return minorIRR / 10, minorIRR, nil
+}
+
+func runCreateExpenseDraft(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuthDecision, args map[string]any) (DataEnvelope, *RefusalPayload, int, error) {
+	idemKey := strings.TrimSpace(strArg(args, "idempotency_key"))
+	if idemKey == "" || len(idemKey) > 200 {
+		return DataEnvelope{}, &RefusalPayload{Code: "invalid_body", Reason: "invalid_idempotency_key", Message: "idempotency_key (1-200 chars) is required"}, 0, nil
+	}
+	title := strings.TrimSpace(strArg(args, "title"))
+	if title == "" || len([]rune(title)) > 200 {
+		return DataEnvelope{}, &RefusalPayload{Code: "invalid_body", Reason: "invalid_title", Message: "title (1-200 chars) is required"}, 0, nil
+	}
+	toman, minorIRR, err := parseDraftAmount(args)
+	if err != nil {
+		return DataEnvelope{}, &RefusalPayload{Code: "invalid_amount", Reason: "invalid_amount", Message: err.Error()}, 0, nil
+	}
+
+	var draftID uuid.UUID
+	if rawDraftID := strArg(args, "draft_id"); rawDraftID != "" {
+		parsed, err := uuid.Parse(rawDraftID)
+		if err != nil || parsed == uuid.Nil {
+			return DataEnvelope{}, &RefusalPayload{Code: "invalid_id", Reason: "invalid_draft_id", Message: "draft_id must be a valid non-nil UUID"}, 0, nil
+		}
+		draftID = parsed
+	} else {
+		draftID = uuid.NewSHA1(mcpExpenseDraftNamespace, []byte(dec.OrgID.String()+":"+dec.Subject+":"+idemKey))
+	}
+
+	wizardState := map[string]any{
+		"version":   1,
+		"entryType": "expense",
+		"step":      2,
+		"form": map[string]any{
+			"amount":           strconv.FormatInt(toman, 10),
+			"categoryId":       strArg(args, "category_id"),
+			"title":            title,
+			"purchaseAt":       strArg(args, "occurred_on"),
+			"accountId":        strArg(args, "account_id"),
+			"toMoneyAccountId": "",
+			"providerId":       strArg(args, "party_id"),
+			"personPartyId":    "",
+			"periodFrom":       "",
+			"periodTo":         "",
+			"siteId":           strArg(args, "site_id"),
+			"paidAmount":       "",
+			"paidAll":          false,
+			"paymentMethod":    "",
+			"paidAt":           "",
+			"dueOn":            "",
+			"referenceNo":      "",
+			"notes":            strArg(args, "notes"),
+		},
+		"itemLines":           []any{},
+		"installmentsEnabled": false,
+		"installments":        []any{},
+		"defaults":            map[string]any{},
+		"attachments":         []any{},
+		"paymentMethodManual": false,
+		"paidAtManual":        false,
+	}
+
+	payload := map[string]any{
+		"draft_id":     draftID.String(),
+		"wizard_state": wizardState,
+	}
+	caller := CallContext{Subject: dec.Subject, OrgID: dec.OrgID, ClientID: dec.ClientID}
+	_, body, refusal, err := d.DoJSON(ctx, caller, http.MethodPost, "/api/v1/expenses/drafts", payload)
+	if err != nil || refusal != nil {
+		return DataEnvelope{}, refusal, 0, err
+	}
+
+	relPath := "/finance/expenses?action=expense&draft=" + draftID.String()
+	confirmationURL := relPath
+	if base := d.TenantBaseURL(ctx, dec.OrgID); base != "" {
+		confirmationURL = base + relPath
+	}
+
+	out := map[string]any{
+		"draft_id":                    draftID.String(),
+		"status":                      "draft",
+		"step":                        2,
+		"title":                       title,
+		"amount_toman":                toman,
+		"amount_irr":                  minorIRR,
+		"idempotency_key":             idemKey,
+		"confirmation_url":            confirmationURL,
+		"requires_human_confirmation": true,
+		"next_step":                   "Open confirmation_url in Falak to review and post this expense draft.",
+		"draft":                       body,
+	}
+	unit := strings.ToUpper(strings.TrimSpace(strArg(args, "unit")))
+	env := baseEnvelope("create_expense_draft", dec, out, unit)
+	env.Audit = &AuditMeta{
+		EntityType:       "expense_draft",
+		EntityID:         draftID.String(),
+		IdempotencyKey:   idemKey,
+		ConfirmationRef:  confirmationURL,
+		AmountMinorUnits: &minorIRR,
+	}
+	return env, nil, 1, nil
 }
 
 // Keep unused-import guard clean.

@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -58,8 +59,24 @@ func (v *InternalAccessVerifier) registerCall(subject string, orgID uuid.UUID) (
 // InternalDispatcher executes strictly read-only GET requests against Falak's
 // in-process Fiber HTTP router on behalf of an already-authorized MCP caller.
 type InternalDispatcher struct {
-	App      *fiber.App
-	Verifier *InternalAccessVerifier
+	App               *fiber.App
+	Verifier          *InternalAccessVerifier
+	TenantURLTemplate string
+	TenantSlug        func(ctx context.Context, orgID uuid.UUID) (string, error)
+}
+
+// TenantBaseURL resolves the tenant's web origin (e.g. https://<slug>.falak.<env>)
+// when TenantURLTemplate and TenantSlug are configured.
+func (d *InternalDispatcher) TenantBaseURL(ctx context.Context, orgID uuid.UUID) string {
+	if d == nil || strings.TrimSpace(d.TenantURLTemplate) == "" || d.TenantSlug == nil {
+		return ""
+	}
+	slug, err := d.TenantSlug(ctx, orgID)
+	slug = strings.TrimSpace(slug)
+	if err != nil || slug == "" {
+		return ""
+	}
+	return strings.TrimRight(strings.ReplaceAll(strings.TrimSpace(d.TenantURLTemplate), "{slug}", slug), "/")
 }
 
 // CallContext identifies the authorized principal and OAuth client for internal dispatch.
@@ -71,18 +88,27 @@ type CallContext struct {
 
 // GetJSON executes one GET /api/v1/... request against App, returning status code,
 // parsed JSON body (or raw error), and refusal payload when upstream rejects.
-func (d *InternalDispatcher) GetJSON(_ context.Context, caller CallContext, pathAndQuery string) (int, any, *RefusalPayload, error) {
+// GetJSON dispatches a GET request through the internal API router.
+func (d *InternalDispatcher) GetJSON(ctx context.Context, caller CallContext, pathAndQuery string) (int, any, *RefusalPayload, error) {
+	return d.DoJSON(ctx, caller, http.MethodGet, pathAndQuery, nil)
+}
+
+// DoJSON dispatches an allowlisted internal API request through the in-process
+// Fiber router using the caller's delegated subject and organization context.
+func (d *InternalDispatcher) DoJSON(_ context.Context, caller CallContext, method, pathAndQuery string, payload any) (int, any, *RefusalPayload, error) {
 	if d == nil || d.App == nil || d.Verifier == nil {
 		return http.StatusServiceUnavailable, nil, &RefusalPayload{
 			Code:    "service_unavailable",
 			Message: "Falak internal API router is unavailable",
 		}, nil
 	}
-	if !strings.HasPrefix(pathAndQuery, "/api/v1/") {
+	allowed := (method == http.MethodGet && strings.HasPrefix(pathAndQuery, "/api/v1/")) ||
+		(method == http.MethodPost && pathAndQuery == "/api/v1/expenses/drafts")
+	if !allowed {
 		return http.StatusForbidden, nil, &RefusalPayload{
 			Code:    "forbidden",
-			Reason:  "read_only_cap",
-			Message: "route is outside allowed read-only API prefix",
+			Reason:  "route_not_allowed",
+			Message: "route is outside allowed MCP API surface",
 		}, nil
 	}
 	nonce, cleanup, err := d.Verifier.registerCall(caller.Subject, caller.OrgID)
@@ -91,9 +117,23 @@ func (d *InternalDispatcher) GetJSON(_ context.Context, caller CallContext, path
 	}
 	defer cleanup()
 
-	req := httptest.NewRequest(http.MethodGet, pathAndQuery, nil)
+	var bodyReader io.Reader
+	if payload != nil {
+		encoded, err := json.Marshal(payload)
+		if err != nil {
+			return http.StatusBadRequest, nil, &RefusalPayload{
+				Code:    "invalid_body",
+				Message: "unable to encode request payload",
+			}, nil
+		}
+		bodyReader = bytes.NewReader(encoded)
+	}
+	req := httptest.NewRequest(method, pathAndQuery, bodyReader)
 	req.Header.Set(fiber.HeaderAuthorization, "Bearer "+nonce)
 	req.Header.Set("X-Falak-Channel", "mcp:"+caller.ClientID)
+	if payload != nil {
+		req.Header.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
+	}
 	resp, err := d.App.Test(req)
 	if err != nil {
 		return http.StatusBadGateway, nil, nil, err

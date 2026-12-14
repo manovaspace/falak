@@ -34,6 +34,7 @@ const (
 	AuditActionOffboardingHandover = iamaudit.ActionOffboardingHandover
 	AuditActionMCPCreated          = iamaudit.ActionMCPConnectionCreated
 	AuditActionMCPRevoked          = iamaudit.ActionMCPConnectionRevoked
+	AuditActionMCPSettingsUpdated  = iamaudit.ActionMCPSettingsUpdated
 )
 
 // Audit actors that are not a signed-in subject.

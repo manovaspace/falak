@@ -49,10 +49,7 @@ func (s *PostgresStore) createWizard(ctx context.Context, id uuid.UUID, actor st
 	if err != nil {
 		return err
 	}
-	if saved.Actor != actor || saved.Discarded {
-		return ErrExpenseNotFound
-	}
-	if saved.CreationHash != hash {
+	if saved.State == nil || saved.Status != "draft" || saved.Discarded || saved.Actor != actor || saved.CreationHash != hash {
 		return ErrWizardReplayConflict
 	}
 	return nil

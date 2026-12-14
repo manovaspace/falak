@@ -122,10 +122,17 @@ func RunMCP() error {
 			Modules:           entitlementsModuleAdapter{store: bundle.entitlementsStore},
 			Authorizer:        bundle.dependencies.Authenticator.Authorizer,
 			Store:             bundle.dependencies.AccessStore,
+			Settings:          bundle.pgAccess,
 		},
 		Dispatcher: &mcp.InternalDispatcher{
-			App:      internalRouter,
-			Verifier: internalVerifier,
+			App:               internalRouter,
+			Verifier:          internalVerifier,
+			TenantURLTemplate: cfg.TenantURLTemplate,
+			TenantSlug: func(ctx context.Context, orgID uuid.UUID) (string, error) {
+				var slug string
+				err := db.QueryRowContext(ctx, `SELECT slug FROM provisioning.orgs WHERE org_id = $1`, orgID).Scan(&slug)
+				return slug, err
+			},
 		},
 		Audit:   bundle.pgAccess,
 		Limiter: limiter,

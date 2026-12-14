@@ -122,6 +122,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
     can,
     modules,
   );
+  const activeDraftId = searchParams.get("draft");
 
   useEffect(() => {
     if (gate === "anonymous") router.replace("/login");
@@ -155,14 +156,9 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
   );
 
   const closeAction = useCallback(() => {
-    router.replace(
-      withOperationParam(
-        pathname,
-        new URLSearchParams(searchParams.toString()),
-        null,
-      ),
-      { scroll: false },
-    );
+    const next = new URLSearchParams(searchParams.toString());
+    next.delete("draft");
+    router.replace(withOperationParam(pathname, next, null), { scroll: false });
   }, [pathname, searchParams, router]);
 
   // One organization switch: adopt the token, drop cached data, go home.
@@ -340,6 +336,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
               <ExpenseWizard
                 orgId={sessionOrg?.id ?? null}
                 userId={user.id}
+                draftId={activeDraftId}
                 onSubmit={async (draft) => {
                   await createExpense(draft);
                 }}
