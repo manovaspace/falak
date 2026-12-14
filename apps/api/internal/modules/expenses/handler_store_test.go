@@ -13,6 +13,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/modules/identity/identitytest"
 	"github.com/manovaspace/orbit-auth/authorization"
 )
 
@@ -123,7 +124,11 @@ func TestCategoriesIncludeInactiveWithPermission(t *testing.T) {
 	}}}
 	app := newTestApp()
 	app.Get("/expense-categories", func(c fiber.Ctx) error {
-		c.Locals("principal", identity.Principal{Roles: []authorization.Role{identity.RoleAdmin}})
+		identitytest.Attach(
+			c,
+			identity.Principal{Subject: "admin-1", OrgID: uuid.New(), Roles: []authorization.Role{identity.RoleAdmin}},
+			identitytest.Stub{Grants: []identitytest.Grant{{Permission: identity.PermFinanceCategoriesManage}}},
+		)
 		return handler.categories(c)
 	})
 
@@ -180,7 +185,7 @@ func TestListStoreFailuresMapTo500(t *testing.T) {
 func TestCreateRejectsInvalidCategoryBeforeTheStore(t *testing.T) {
 	handler := Handler{}
 	app := newTestApp()
-	app.Post("/expenses", handler.create)
+	app.Post("/expenses", withTestPrincipal(handler.create))
 
 	request := httptest.NewRequest(http.MethodPost, "/expenses", strings.NewReader("category_id=not-a-uuid&amount=1"))
 	request.Header.Set(fiber.HeaderContentType, fiber.MIMEApplicationForm)

@@ -213,7 +213,7 @@ func (h Handler) createGuarantee(c fiber.Ctx) error {
 		}
 	}
 
-	if err := requireSitePermission(c, effectiveSiteID, identity.PermFinanceGuaranteesManage); err != nil {
+	if err := requireSitePermission(c.Context(), effectiveSiteID, identity.PermFinanceGuaranteesManage); err != nil {
 		return err
 	}
 	if err := h.validateSiteExists(c.Context(), siteID); err != nil {
@@ -248,7 +248,7 @@ func (h Handler) createGuarantee(c fiber.Ctx) error {
 	if err != nil {
 		return guaranteeStoreError(err, "unable to create guarantee")
 	}
-	return c.Status(fiber.StatusCreated).JSON(h.populateGuaranteeAllowedActions(c, created))
+	return c.Status(fiber.StatusCreated).JSON(h.populateGuaranteeAllowedActions(c.Context(), created))
 }
 
 func (h Handler) listGuarantees(c fiber.Ctx) error {
@@ -301,7 +301,7 @@ func (h Handler) listGuarantees(c fiber.Ctx) error {
 	filter.PageSize = page.PageSize
 	filter.Offset = page.Offset()
 
-	scope, err := siteScopeFor(c, identity.PermFinanceGuaranteesManage)
+	scope, err := siteScopeFor(c.Context(), identity.PermFinanceGuaranteesManage)
 	if err != nil {
 		return err
 	}
@@ -316,7 +316,7 @@ func (h Handler) listGuarantees(c fiber.Ctx) error {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list guarantees")
 	}
 	return c.JSON(pagination.Result[Guarantee]{
-		Items:    h.populateGuaranteesAllowedActions(c, items),
+		Items:    h.populateGuaranteesAllowedActions(c.Context(), items),
 		Page:     page.Page,
 		PageSize: page.PageSize,
 		Total:    total,
@@ -332,10 +332,10 @@ func (h Handler) getGuarantee(c fiber.Ctx) error {
 	if err != nil {
 		return guaranteeStoreError(err, "unable to load guarantee")
 	}
-	if err := requireSitePermission(c, g.SiteID, identity.PermFinanceGuaranteesManage); err != nil {
+	if err := requireSitePermission(c.Context(), g.SiteID, identity.PermFinanceGuaranteesManage); err != nil {
 		return err
 	}
-	return c.JSON(h.populateGuaranteeAllowedActions(c, g))
+	return c.JSON(h.populateGuaranteeAllowedActions(c.Context(), g))
 }
 
 func (h Handler) transitionGuarantee(c fiber.Ctx) error {
@@ -376,7 +376,7 @@ func (h Handler) transitionGuarantee(c fiber.Ctx) error {
 	if err != nil {
 		return guaranteeStoreError(err, "unable to load guarantee")
 	}
-	if err := requireSitePermission(c, g.SiteID, identity.PermFinanceGuaranteesManage); err != nil {
+	if err := requireSitePermission(c.Context(), g.SiteID, identity.PermFinanceGuaranteesManage); err != nil {
 		return err
 	}
 	if moneyAccountID != nil {
@@ -387,7 +387,7 @@ func (h Handler) transitionGuarantee(c fiber.Ctx) error {
 		if !acc.IsActive {
 			return apierr.New(fiber.StatusBadRequest, apierr.AccountUnavailable, "money account is inactive")
 		}
-		if err := requireSitePermission(c, acc.SiteID, identity.PermFinanceGuaranteesManage); err != nil {
+		if err := requireSitePermission(c.Context(), acc.SiteID, identity.PermFinanceGuaranteesManage); err != nil {
 			return err
 		}
 		if g.SiteID != nil && acc.SiteID != nil && *g.SiteID != *acc.SiteID {
@@ -408,5 +408,5 @@ func (h Handler) transitionGuarantee(c fiber.Ctx) error {
 	if err != nil {
 		return guaranteeStoreError(err, "unable to transition guarantee")
 	}
-	return c.JSON(h.populateGuaranteeAllowedActions(c, updated))
+	return c.JSON(h.populateGuaranteeAllowedActions(c.Context(), updated))
 }

@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -8,18 +9,42 @@ import (
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
+	"github.com/manovaspace/orbit-auth/authorization/memstore"
 )
 
 // The dashboard shows every operator's work only with movements.read.all, and
 // stock severity only with inventory.balance.read. A scoped caller without a
-// subject fails closed instead of falling through to all operators.
+// subject or authorization context fails closed instead of falling through to
+// all operators.
 func TestDashboardScope(t *testing.T) {
-	evaluator, err := identity.NewEvaluator()
+	catalog, err := identity.NewCatalog()
 	if err != nil {
-		t.Fatalf("new evaluator: %v", err)
+		t.Fatalf("new catalog: %v", err)
 	}
+	orgID := uuid.NewString()
+	store := memstore.New()
+	store.SetRoles(orgID, identity.SystemRoles())
+	store.SetAssignments(orgID, "staff-subject", []authorization.Assignment{
+		{OrgID: orgID, Subject: "staff-subject", RoleKey: string(identity.RoleStaff)},
+	})
+	store.SetAssignments(orgID, "supervisor-subject", []authorization.Assignment{
+		{OrgID: orgID, Subject: "supervisor-subject", RoleKey: string(identity.RoleSupervisor)},
+	})
+	store.SetAssignments(orgID, "admin-subject", []authorization.Assignment{
+		{OrgID: orgID, Subject: "admin-subject", RoleKey: string(identity.RoleAdmin)},
+	})
+	store.SetAssignments(orgID, "developer-subject", []authorization.Assignment{
+		{OrgID: orgID, Subject: "developer-subject", RoleKey: string(identity.RoleDeveloper)},
+	})
+	authz := authorization.NewRBAC(catalog, store)
+
+	if _, err := dashboardScope(context.Background()); err == nil {
+		t.Fatal("dashboardScope(background) = nil error, want forbidden")
+	}
+
 	const subject = "staff-subject"
 	cases := []struct {
 		name           string
@@ -30,22 +55,21 @@ func TestDashboardScope(t *testing.T) {
 		wantStatus     int
 	}{
 		{"staff", identity.RoleStaff, subject, subject, false, http.StatusOK},
-		{"supervisor", identity.RoleSupervisor, subject, "", true, http.StatusOK},
-		{"admin", identity.RoleAdmin, subject, "", true, http.StatusOK},
-		{"developer", identity.RoleDeveloper, subject, "", true, http.StatusOK},
-		{"no role", "", subject, subject, false, http.StatusOK},
+		{"supervisor", identity.RoleSupervisor, "supervisor-subject", "", true, http.StatusOK},
+		{"admin", identity.RoleAdmin, "admin-subject", "", true, http.StatusOK},
+		{"developer", identity.RoleDeveloper, "developer-subject", "", true, http.StatusOK},
+		{"no role", "", "no-role-subject", "no-role-subject", false, http.StatusOK},
 		{"staff without subject", identity.RoleStaff, "", "", false, http.StatusForbidden},
 	}
 
 	app := newErrorEnvelopeApp()
 	app.Get("/dashboard", func(c fiber.Ctx) error {
-		var roles []authorization.Role
-		if role := c.Query("role"); role != "" {
-			roles = []authorization.Role{authorization.Role(role)}
-		}
-		c.Locals("principal", identity.Principal{Subject: c.Query("subject"), Roles: roles})
-		c.Locals("evaluator", evaluator)
-		scope, err := dashboardScope(c)
+		subject := c.Query("subject")
+		c.SetContext(identity.WithAuthorization(c.Context(), authz, authorization.Principal{
+			Subject: subject,
+			OrgID:   orgID,
+		}))
+		scope, err := dashboardScope(c.Context())
 		if err != nil {
 			return err
 		}

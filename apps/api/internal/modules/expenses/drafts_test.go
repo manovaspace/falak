@@ -12,6 +12,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/modules/identity/identitytest"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 	"github.com/manovaspace/orbit-auth/authorization"
 )
@@ -98,7 +99,11 @@ func TestDraftAuthorizationIsolation(t *testing.T) {
 		}}
 		app := newTestApp()
 		app.Get("/expenses/drafts", func(c fiber.Ctx) error {
-			c.Locals("principal", identity.Principal{Subject: "author-1"})
+			identitytest.Attach(
+				c,
+				identity.Principal{Subject: "author-1", OrgID: uuid.New()},
+				identitytest.Stub{Grants: []identitytest.Grant{{Permission: identity.PermFinanceEntriesReadOwn}}},
+			)
 			return handler.listDrafts(c)
 		})
 		res, err := app.Test(httptest.NewRequest(http.MethodGet, "/expenses/drafts", nil), fiber.TestConfig{Timeout: 0})
@@ -124,10 +129,15 @@ func TestDraftAuthorizationIsolation(t *testing.T) {
 		}}
 		app := newTestApp()
 		app.Get("/expenses/drafts", func(c fiber.Ctx) error {
-			c.Locals("principal", identity.Principal{
-				Subject: "manager-1",
-				Roles:   []authorization.Role{identity.RoleAdmin},
-			})
+			identitytest.Attach(
+				c,
+				identity.Principal{
+					Subject: "manager-1",
+					OrgID:   uuid.New(),
+					Roles:   []authorization.Role{identity.RoleAdmin},
+				},
+				identitytest.Stub{Grants: []identitytest.Grant{{Permission: identity.PermFinanceEntriesRead}}},
+			)
 			return handler.listDrafts(c)
 		})
 
@@ -165,7 +175,20 @@ func TestDraftAuthorizationIsolation(t *testing.T) {
 		runAs := func(subject string, roles []authorization.Role, method, path, body string) int {
 			app := newTestApp()
 			app.Use(func(c fiber.Ctx) error {
-				c.Locals("principal", identity.Principal{Subject: subject, Roles: roles})
+				var grants []identitytest.Grant
+				if subject == "author-1" {
+					grants = append(grants,
+						identitytest.Grant{Permission: identity.PermFinanceEntriesReadOwn},
+						identitytest.Grant{Permission: identity.PermFinanceEntriesWriteOwn},
+					)
+				}
+				if len(roles) > 0 {
+					grants = append(grants,
+						identitytest.Grant{Permission: identity.PermFinanceEntriesRead},
+						identitytest.Grant{Permission: identity.PermFinanceEntriesWrite},
+					)
+				}
+				identitytest.Attach(c, identity.Principal{Subject: subject, OrgID: uuid.New(), Roles: roles}, identitytest.Stub{Grants: grants})
 				return c.Next()
 			})
 			app.Get("/expenses/drafts/:id", handler.getDraft)
@@ -261,7 +284,7 @@ func TestPostDraftValidationParity(t *testing.T) {
 				account:   Account{ID: accountID, IsActive: true},
 			}}
 			app := newTestApp()
-			app.Post("/expenses/drafts/:id/post", handler.postDraft)
+			app.Post("/expenses/drafts/:id/post", withTestPrincipal(handler.postDraft))
 			res, err := app.Test(httptest.NewRequest(http.MethodPost, "/expenses/drafts/"+draftID+"/post", nil), fiber.TestConfig{Timeout: 0})
 			if err != nil {
 				t.Fatal(err)

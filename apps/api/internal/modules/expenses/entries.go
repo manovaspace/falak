@@ -215,7 +215,7 @@ func (h Handler) listEntries(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
 	}
-	scope, err := entryReadScopeFor(c, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
+	scope, err := entryReadScopeFor(c.Context(), identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
 	if err != nil {
 		return err
 	}
@@ -240,7 +240,7 @@ func (h Handler) listEntries(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list entries")
 	}
-	items = maskEntriesForCaller(c, h.populateEntriesAllowedActions(c, items))
+	items = maskEntriesForCaller(c.Context(), h.populateEntriesAllowedActions(c.Context(), items))
 	return c.JSON(pagination.Result[Entry]{Items: items, Page: page.Page, PageSize: page.PageSize, Total: total})
 }
 
@@ -260,19 +260,19 @@ func (h Handler) findEntry(c fiber.Ctx) (Entry, error) {
 
 func requireEntryReadAccess(c fiber.Ctx, item Entry) error {
 	if item.Type == EntryTypeTransfer {
-		return requireTransferSitesAccess(c, item.fromAccountSiteID, item.toAccountSiteID, item.UploaderSubject, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
+		return requireTransferSitesAccess(c.Context(), item.fromAccountSiteID, item.toAccountSiteID, item.UploaderSubject, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
 	}
-	return requireSiteEntryAccess(c, item.SiteID, item.UploaderSubject, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
+	return requireSiteEntryAccess(c.Context(), item.SiteID, item.UploaderSubject, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
 }
 
-func requireTransferSitesAccess(c fiber.Ctx, fromSiteID, toSiteID *string, ownerSubject string, fullPerm, ownPerm authorization.Permission) error {
-	if hasSitePermission(c, fromSiteID, fullPerm) && hasSitePermission(c, toSiteID, fullPerm) {
+func requireTransferSitesAccess(ctx context.Context, fromSiteID, toSiteID *string, ownerSubject string, fullPerm, ownPerm authorization.Permission) error {
+	if hasSitePermission(ctx, fromSiteID, fullPerm) && hasSitePermission(ctx, toSiteID, fullPerm) {
 		return nil
 	}
-	if identity.CheckerFromCtx(c) != nil &&
-		hasSiteAnyPermission(c, fromSiteID, fullPerm, ownPerm) &&
-		hasSiteAnyPermission(c, toSiteID, fullPerm, ownPerm) {
-		if ownerSubject == identity.Subject(c) {
+	if identity.HasAuthorization(ctx) &&
+		hasSiteAnyPermission(ctx, fromSiteID, fullPerm, ownPerm) &&
+		hasSiteAnyPermission(ctx, toSiteID, fullPerm, ownPerm) {
+		if ownerSubject == identity.ContextSubject(ctx) {
 			return nil
 		}
 		return apierr.New(fiber.StatusNotFound, apierr.ExpenseNotFound, "entry not found")
@@ -280,7 +280,7 @@ func requireTransferSitesAccess(c fiber.Ctx, fromSiteID, toSiteID *string, owner
 	var scopes []authorization.Scope
 	scopes = append(scopes, siteScopesForID(fromSiteID)...)
 	scopes = append(scopes, siteScopesForID(toSiteID)...)
-	return identity.ForbiddenAnyError(c, scopes, fullPerm, ownPerm)
+	return identity.ContextForbiddenAnyError(ctx, scopes, fullPerm, ownPerm)
 }
 
 func (h Handler) getEntry(c fiber.Ctx) error {
@@ -291,7 +291,7 @@ func (h Handler) getEntry(c fiber.Ctx) error {
 	if err := requireEntryReadAccess(c, item); err != nil {
 		return err
 	}
-	return c.JSON(maskEntryForCaller(c, h.populateEntryAllowedActions(c, item)))
+	return c.JSON(maskEntryForCaller(c.Context(), h.populateEntryAllowedActions(c.Context(), item)))
 }
 
 type createEntryRequest struct {
@@ -463,7 +463,7 @@ func (h Handler) createEntry(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load created entry")
 	}
-	return c.Status(fiber.StatusCreated).JSON(maskEntryForCaller(c, h.populateEntryAllowedActions(c, created)))
+	return c.Status(fiber.StatusCreated).JSON(maskEntryForCaller(c.Context(), h.populateEntryAllowedActions(c.Context(), created)))
 }
 
 func (h Handler) createTransfer(c fiber.Ctx) error {
@@ -510,10 +510,10 @@ func (h Handler) createTransfer(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireSitePermission(c, fromAcc.SiteID, identity.PermFinanceTransfersRecord); err != nil {
+	if err := requireSitePermission(c.Context(), fromAcc.SiteID, identity.PermFinanceTransfersRecord); err != nil {
 		return err
 	}
-	if err := requireSitePermission(c, toAcc.SiteID, identity.PermFinanceTransfersRecord); err != nil {
+	if err := requireSitePermission(c.Context(), toAcc.SiteID, identity.PermFinanceTransfersRecord); err != nil {
 		return err
 	}
 	minorUnits, err := toMinorUnits(strings.TrimSpace(request.Amount))
@@ -555,7 +555,7 @@ func (h Handler) createTransfer(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load created transfer")
 	}
-	return c.Status(fiber.StatusCreated).JSON(maskEntryForCaller(c, h.populateEntryAllowedActions(c, created)))
+	return c.Status(fiber.StatusCreated).JSON(maskEntryForCaller(c.Context(), h.populateEntryAllowedActions(c.Context(), created)))
 }
 
 func (h Handler) updateEntry(c fiber.Ctx) error {
@@ -676,13 +676,13 @@ func (h Handler) updateEntry(c fiber.Ctx) error {
 	}
 
 	if current.Type == EntryTypeTransfer {
-		if err := requireTransferSitesAccess(c, current.fromAccountSiteID, current.toAccountSiteID, current.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+		if err := requireTransferSitesAccess(c.Context(), current.fromAccountSiteID, current.toAccountSiteID, current.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 			return err
 		}
-		if err := requireSitePermission(c, current.fromAccountSiteID, identity.PermFinanceTransfersRecord); err != nil {
+		if err := requireSitePermission(c.Context(), current.fromAccountSiteID, identity.PermFinanceTransfersRecord); err != nil {
 			return err
 		}
-		if err := requireSitePermission(c, current.toAccountSiteID, identity.PermFinanceTransfersRecord); err != nil {
+		if err := requireSitePermission(c.Context(), current.toAccountSiteID, identity.PermFinanceTransfersRecord); err != nil {
 			return err
 		}
 		if request.CategoryID != nil || len(request.ProviderID) > 0 || len(request.CounterpartyPartyID) > 0 ||
@@ -709,7 +709,7 @@ func (h Handler) updateEntry(c fiber.Ctx) error {
 			if err != nil {
 				return err
 			}
-			if err := requireSitePermission(c, acc.SiteID, identity.PermFinanceTransfersRecord); err != nil {
+			if err := requireSitePermission(c.Context(), acc.SiteID, identity.PermFinanceTransfersRecord); err != nil {
 				return err
 			}
 			newFromID = &parsed
@@ -731,7 +731,7 @@ func (h Handler) updateEntry(c fiber.Ctx) error {
 			if err != nil {
 				return err
 			}
-			if err := requireSitePermission(c, acc.SiteID, identity.PermFinanceTransfersRecord); err != nil {
+			if err := requireSitePermission(c.Context(), acc.SiteID, identity.PermFinanceTransfersRecord); err != nil {
 				return err
 			}
 			newToID = &parsed
@@ -763,11 +763,11 @@ func (h Handler) updateEntry(c fiber.Ctx) error {
 		if err != nil {
 			return err
 		}
-		return c.JSON(maskEntryForCaller(c, h.populateEntryAllowedActions(c, updated)))
+		return c.JSON(maskEntryForCaller(c.Context(), h.populateEntryAllowedActions(c.Context(), updated)))
 	}
 
 	// Standard in/out entry update.
-	if err := requireSiteEntryAccess(c, current.SiteID, current.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+	if err := requireSiteEntryAccess(c.Context(), current.SiteID, current.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 		return err
 	}
 	var catID *uuid.UUID
@@ -839,7 +839,7 @@ func (h Handler) updateEntry(c fiber.Ctx) error {
 		} else if accountID, err = h.activeAccount(c, raw); err != nil {
 			return err
 		}
-		if err := h.requireAccountChange(c, current.AccountID, accountID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+		if err := h.requireAccountChange(c.Context(), current.AccountID, accountID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 			return err
 		}
 	}
@@ -873,7 +873,7 @@ func (h Handler) updateEntry(c fiber.Ctx) error {
 			return err
 		}
 		if !sameOptionalUUID(current.SiteID, uuidText(siteID)) {
-			if err := requireSiteAnyPermission(c, uuidText(siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+			if err := requireSiteAnyPermission(c.Context(), uuidText(siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 				return err
 			}
 		}
@@ -983,7 +983,7 @@ func (h Handler) updateEntry(c fiber.Ctx) error {
 	if !sameOptionalUUID(current.SiteID, effectiveSitePtr) && current.SiteID != nil && *current.SiteID != "" {
 		effectiveScopes = append(effectiveScopes, identity.SiteScope(*current.SiteID))
 	}
-	if err := requireEntryWriteAmountLimitScopes(c, effectiveScopes, current.UploaderSubject, false, minorUnits); err != nil {
+	if err := requireEntryWriteAmountLimitScopes(c.Context(), effectiveScopes, current.UploaderSubject, false, minorUnits); err != nil {
 		return respondAmountLimit(c, err)
 	}
 
@@ -1032,7 +1032,7 @@ func (h Handler) updateEntry(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(maskEntryForCaller(c, h.populateEntryAllowedActions(c, updated)))
+	return c.JSON(maskEntryForCaller(c.Context(), h.populateEntryAllowedActions(c.Context(), updated)))
 }
 
 func (h Handler) voidEntry(c fiber.Ctx) error {
@@ -1065,7 +1065,7 @@ func (h Handler) voidEntry(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireVoidEntryPermissions(c, current); err != nil {
+	if err := requireVoidEntryPermissions(c.Context(), current); err != nil {
 		return err
 	}
 	if current.RecordStatus == "void" {
@@ -1083,7 +1083,7 @@ func (h Handler) voidEntry(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(maskEntryForCaller(c, h.populateEntryAllowedActions(c, updated)))
+	return c.JSON(maskEntryForCaller(c.Context(), h.populateEntryAllowedActions(c.Context(), updated)))
 }
 
 func (h Handler) requireTransferAccount(c fiber.Ctx, id uuid.UUID) (MoneyAccount, error) {
@@ -1139,7 +1139,7 @@ func (h Handler) validateAllocationSet(c fiber.Ctx, items []EntryAllocation) err
 		}
 		sum += alloc.BasisPoints
 		siteStr := siteUUID.String()
-		if err := requireSiteAnyPermission(c, &siteStr, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+		if err := requireSiteAnyPermission(c.Context(), &siteStr, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 			return err
 		}
 		if err := h.validateSiteExists(c.Context(), &siteUUID); err != nil {
@@ -1177,7 +1177,7 @@ func (h Handler) parseAndValidateEntryLines(c fiber.Ctx, raw json.RawMessage) ([
 				return nil, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid line site_id")
 			}
 			siteStr := siteUUID.String()
-			if err := requireSiteAnyPermission(c, &siteStr, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+			if err := requireSiteAnyPermission(c.Context(), &siteStr, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 				return nil, err
 			}
 			if err := h.validateSiteExists(c.Context(), &siteUUID); err != nil {
@@ -1592,7 +1592,7 @@ func (h Handler) prepareEntry(c fiber.Ctx, request createEntryRequest, hasAttach
 		return EntryInsert{}, apierr.New(fiber.StatusBadRequest, apierr.EntryAllocationInvalid, "cannot combine site_id with entry-level allocations")
 	}
 	if len(allocs) == 0 {
-		if err := requireSiteAnyPermission(c, uuidText(siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+		if err := requireSiteAnyPermission(c.Context(), uuidText(siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 			return EntryInsert{}, err
 		}
 		if err := h.validateSiteExists(c.Context(), siteID); err != nil {
@@ -1666,7 +1666,7 @@ func (h Handler) prepareEntry(c fiber.Ctx, request createEntryRequest, hasAttach
 		if err != nil {
 			return EntryInsert{}, err
 		}
-		if err := h.requireAccountIDSiteAccess(c, accountID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+		if err := h.requireAccountIDSiteAccess(c.Context(), accountID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 			return EntryInsert{}, err
 		}
 	}
@@ -1713,11 +1713,11 @@ func (h Handler) prepareEntry(c fiber.Ctx, request createEntryRequest, hasAttach
 		return EntryInsert{}, err
 	}
 	entryScopes := collectSiteScopes(siteID, allocs, lines)
-	if err := requireEntryWriteAmountLimitScopes(c, entryScopes, "", true, minorUnits); err != nil {
+	if err := requireEntryWriteAmountLimitScopes(c.Context(), entryScopes, "", true, minorUnits); err != nil {
 		return EntryInsert{}, err
 	}
 	if immediatePayment != nil {
-		if err := requireImmediatePaymentAmountLimit(c, uuidText(immediatePayment.SiteID), immediatePayment.AmountMinorUnits); err != nil {
+		if err := requireImmediatePaymentAmountLimit(c.Context(), uuidText(immediatePayment.SiteID), immediatePayment.AmountMinorUnits); err != nil {
 			return EntryInsert{}, err
 		}
 	}

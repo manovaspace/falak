@@ -2,6 +2,7 @@ package parties
 
 import (
 	"bytes"
+	"context"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
@@ -79,7 +80,7 @@ func (h Handler) list(c fiber.Ctx) error {
 	if err != nil {
 		return partyError(err)
 	}
-	items = h.populatePartiesAllowedActions(c, MaskParties(items, canUnmaskSensitiveFiber(c)))
+	items = h.populatePartiesAllowedActions(c.Context(), MaskParties(items, canUnmaskSensitive(c.Context())))
 	return c.JSON(pagination.Result[Party]{
 		Items:    items,
 		Page:     filter.Page,
@@ -100,7 +101,7 @@ func (h Handler) exportCSV(c fiber.Ctx) error {
 	if err != nil {
 		return partyError(err)
 	}
-	unmasked := canUnmaskSensitiveFiber(c)
+	unmasked := canUnmaskSensitive(c.Context())
 	items = MaskParties(items, unmasked)
 
 	var buf bytes.Buffer
@@ -157,7 +158,7 @@ func (h Handler) get(c fiber.Ctx) error {
 	if err != nil {
 		return partyError(err)
 	}
-	scope, err := siteScopeFor(c, identity.PermPartiesRead)
+	scope, err := siteScopeFor(c.Context(), identity.PermPartiesRead)
 	if err != nil {
 		return err
 	}
@@ -170,7 +171,7 @@ func (h Handler) get(c fiber.Ctx) error {
 		}
 		party.Engagements = filtered
 	}
-	return c.JSON(h.populatePartyAllowedActions(c, MaskParty(party, canUnmaskSensitiveFiber(c))))
+	return c.JSON(h.populatePartyAllowedActions(c.Context(), MaskParty(party, canUnmaskSensitive(c.Context()))))
 }
 
 func (h Handler) create(c fiber.Ctx) error {
@@ -182,7 +183,7 @@ func (h Handler) create(c fiber.Ctx) error {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid party body")
 	}
 	for _, eg := range input.Engagements {
-		if err := requireEngagementSitePerm(c, eg.SiteID, identity.PermPartiesWrite); err != nil {
+		if err := requireEngagementSitePerm(c.Context(), eg.SiteID, identity.PermPartiesWrite); err != nil {
 			return err
 		}
 	}
@@ -191,7 +192,7 @@ func (h Handler) create(c fiber.Ctx) error {
 	if err != nil {
 		return partyError(err)
 	}
-	return c.Status(fiber.StatusCreated).JSON(h.populatePartyAllowedActions(c, MaskParty(created, canUnmaskSensitiveFiber(c))))
+	return c.Status(fiber.StatusCreated).JSON(h.populatePartyAllowedActions(c.Context(), MaskParty(created, canUnmaskSensitive(c.Context()))))
 }
 
 func (h Handler) update(c fiber.Ctx) error {
@@ -216,7 +217,7 @@ func (h Handler) update(c fiber.Ctx) error {
 	if err != nil {
 		return partyError(err)
 	}
-	return c.JSON(h.populatePartyAllowedActions(c, MaskParty(updated, canUnmaskSensitiveFiber(c))))
+	return c.JSON(h.populatePartyAllowedActions(c.Context(), MaskParty(updated, canUnmaskSensitive(c.Context()))))
 }
 
 func (h Handler) linkMember(c fiber.Ctx) error {
@@ -237,7 +238,7 @@ func (h Handler) linkMember(c fiber.Ctx) error {
 	if err != nil {
 		return partyError(err)
 	}
-	return c.JSON(h.populatePartyAllowedActions(c, MaskParty(linked, canUnmaskSensitiveFiber(c))))
+	return c.JSON(h.populatePartyAllowedActions(c.Context(), MaskParty(linked, canUnmaskSensitive(c.Context()))))
 }
 
 func (h Handler) merge(c fiber.Ctx) error {
@@ -257,7 +258,7 @@ func (h Handler) merge(c fiber.Ctx) error {
 	if err != nil {
 		return partyError(err)
 	}
-	return c.JSON(h.populatePartyAllowedActions(c, MaskParty(merged, canUnmaskSensitiveFiber(c))))
+	return c.JSON(h.populatePartyAllowedActions(c.Context(), MaskParty(merged, canUnmaskSensitive(c.Context()))))
 }
 
 func (h Handler) addRole(c fiber.Ctx) error {
@@ -310,7 +311,7 @@ func (h Handler) listPaymentDetails(c fiber.Ctx) error {
 	if err != nil {
 		return partyError(err)
 	}
-	return c.JSON(MaskPaymentDetails(items, canUnmaskSensitiveFiber(c)))
+	return c.JSON(MaskPaymentDetails(items, canUnmaskSensitive(c.Context())))
 }
 
 func (h Handler) addPaymentDetail(c fiber.Ctx) error {
@@ -330,7 +331,7 @@ func (h Handler) addPaymentDetail(c fiber.Ctx) error {
 	if err != nil {
 		return partyError(err)
 	}
-	return c.Status(fiber.StatusCreated).JSON(MaskPaymentDetail(detail, canUnmaskSensitiveFiber(c)))
+	return c.Status(fiber.StatusCreated).JSON(MaskPaymentDetail(detail, canUnmaskSensitive(c.Context())))
 }
 
 func (h Handler) replacePaymentDetail(c fiber.Ctx) error {
@@ -354,7 +355,7 @@ func (h Handler) replacePaymentDetail(c fiber.Ctx) error {
 	if err != nil {
 		return partyError(err)
 	}
-	return c.JSON(MaskPaymentDetail(detail, canUnmaskSensitiveFiber(c)))
+	return c.JSON(MaskPaymentDetail(detail, canUnmaskSensitive(c.Context())))
 }
 
 func (h Handler) deactivatePaymentDetail(c fiber.Ctx) error {
@@ -387,7 +388,7 @@ func (h Handler) listEngagements(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	scope, err := siteScopeFor(c, identity.PermPartiesRead)
+	scope, err := siteScopeFor(c.Context(), identity.PermPartiesRead)
 	if err != nil {
 		return err
 	}
@@ -410,7 +411,7 @@ func (h Handler) addEngagement(c fiber.Ctx) error {
 	if err := c.Bind().Body(&input); err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid engagement body")
 	}
-	if err := requireEngagementSitePerm(c, input.SiteID, identity.PermPartiesWrite); err != nil {
+	if err := requireEngagementSitePerm(c.Context(), input.SiteID, identity.PermPartiesWrite); err != nil {
 		return err
 	}
 	input.ActorSubject = identity.Subject(c)
@@ -447,11 +448,11 @@ func (h Handler) updateEngagement(c fiber.Ctx) error {
 	if err != nil {
 		return partyError(err)
 	}
-	if err := requireEngagementSitePerm(c, current.SiteID, identity.PermPartiesWrite); err != nil {
+	if err := requireEngagementSitePerm(c.Context(), current.SiteID, identity.PermPartiesWrite); err != nil {
 		return err
 	}
 	if input.SetSiteID {
-		if err := requireEngagementSitePerm(c, input.SiteID, identity.PermPartiesWrite); err != nil {
+		if err := requireEngagementSitePerm(c.Context(), input.SiteID, identity.PermPartiesWrite); err != nil {
 			return err
 		}
 	}
@@ -475,7 +476,7 @@ func (h Handler) listRevisions(c fiber.Ctx) error {
 	if err != nil {
 		return partyError(err)
 	}
-	unmasked := canUnmaskSensitiveFiber(c)
+	unmasked := canUnmaskSensitive(c.Context())
 	for i := range items {
 		items[i] = MaskRevision(items[i], unmasked)
 	}
@@ -498,7 +499,7 @@ func (h Handler) getRevision(c fiber.Ctx) error {
 	if err != nil {
 		return partyError(err)
 	}
-	return c.JSON(MaskRevision(item, canUnmaskSensitiveFiber(c)))
+	return c.JSON(MaskRevision(item, canUnmaskSensitive(c.Context())))
 }
 
 func parseListFilter(c fiber.Ctx, withPaging bool) (ListPartiesFilter, error) {
@@ -556,11 +557,11 @@ func parseBoolQuery(c fiber.Ctx, name string) (bool, error) {
 	return parsed, nil
 }
 
-func siteScopeFor(c fiber.Ctx, perm authorization.Permission) (SiteScopeFilter, error) {
-	if identity.CheckerFromCtx(c) == nil {
-		return SiteScopeFilter{}, nil
+func siteScopeFor(ctx context.Context, perm authorization.Permission) (SiteScopeFilter, error) {
+	if !identity.HasAuthorization(ctx) {
+		return SiteScopeFilter{Restrict: true, SiteIDs: []uuid.UUID{}}, nil
 	}
-	all, values, err := identity.AllowedSites(c.Context(), perm)
+	all, values, err := identity.AllowedSites(ctx, perm)
 	if err != nil {
 		return SiteScopeFilter{}, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve site access")
 	}
@@ -577,18 +578,23 @@ func siteScopeFor(c fiber.Ctx, perm authorization.Permission) (SiteScopeFilter, 
 	return SiteScopeFilter{Restrict: true, SiteIDs: ids}, nil
 }
 
-func requireEngagementSitePerm(c fiber.Ctx, siteID *uuid.UUID, perm authorization.Permission) error {
-	if identity.CheckerFromCtx(c) == nil {
-		return nil
+func requireEngagementSitePerm(ctx context.Context, siteID *uuid.UUID, perm authorization.Permission) error {
+	if !identity.HasAuthorization(ctx) {
+		if siteID != nil && *siteID != uuid.Nil {
+			return identity.ContextForbiddenError(ctx, perm, identity.SiteScope(siteID.String()))
+		}
+		return identity.ContextForbiddenError(ctx, perm)
 	}
 	if siteID != nil && *siteID != uuid.Nil {
-		if !identity.HasPermissionOn(c, perm, identity.SiteScope(siteID.String())) {
-			return identity.ForbiddenError(c, perm, identity.SiteScope(siteID.String()))
+		allowed, err := identity.ContextHasPermission(ctx, perm, identity.SiteScope(siteID.String()))
+		if err != nil || !allowed {
+			return identity.ContextForbiddenError(ctx, perm, identity.SiteScope(siteID.String()))
 		}
 		return nil
 	}
-	if !identity.HasPermission(c, perm) {
-		return identity.ForbiddenError(c, perm)
+	allowed, err := identity.ContextHasPermission(ctx, perm)
+	if err != nil || !allowed {
+		return identity.ContextForbiddenError(ctx, perm)
 	}
 	return nil
 }

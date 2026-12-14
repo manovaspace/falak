@@ -88,7 +88,7 @@ func (h Handler) listEntryValuations(c fiber.Ctx) error {
 	if err != nil {
 		return paymentError(err, "unable to load entry valuations")
 	}
-	if isPayrollEntry(item) && !canUnmaskPayroll(c) {
+	if isPayrollEntry(item) && !canUnmaskPayroll(c.Context()) {
 		items = maskValuationHistoryForPayroll(items)
 	}
 	if !canViewOverrideActor(c, item) {
@@ -108,7 +108,7 @@ func entryOverrideSites(item Entry) []*string {
 
 func canViewOverrideActor(c fiber.Ctx, item Entry) bool {
 	for _, siteID := range entryOverrideSites(item) {
-		if !hasSitePermission(c, siteID, identity.PermFinanceRatesOverride) {
+		if !hasSitePermission(c.Context(), siteID, identity.PermFinanceRatesOverride) {
 			return false
 		}
 	}
@@ -127,7 +127,7 @@ func (h Handler) overrideEntryValuation(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := requireOverrideEntryRatePermissions(c, current); err != nil {
+	if err := requireOverrideEntryRatePermissions(c.Context(), current); err != nil {
 		return err
 	}
 	if current.RecordStatus == "void" {

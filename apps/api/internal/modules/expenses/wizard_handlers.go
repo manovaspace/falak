@@ -61,7 +61,7 @@ func (h Handler) wizardStore() (wizardPersistence, error) {
 }
 func (h Handler) authorizeWizard(c fiber.Ctx, state *WizardState) error {
 	if state.EntryType == EntryTypeTransfer {
-		if !identity.HasPermission(c, identity.PermFinanceTransfersRecord) && identity.CheckerFromCtx(c) == nil {
+		if !identity.HasAuthorization(c.Context()) {
 			return apierr.New(403, apierr.Forbidden, "transfer permission required")
 		}
 		for _, raw := range []string{state.Form.AccountID, state.Form.ToMoneyAccountID} {
@@ -76,17 +76,17 @@ func (h Handler) authorizeWizard(c fiber.Ctx, state *WizardState) error {
 			if err != nil {
 				return err
 			}
-			if err = requireSitePermission(c, account.SiteID, identity.PermFinanceTransfersRecord); err != nil {
+			if err = requireSitePermission(c.Context(), account.SiteID, identity.PermFinanceTransfersRecord); err != nil {
 				return err
 			}
 		}
 		// Empty transfers still require permission in at least one admitted site.
-		if !identity.HasPermission(c, identity.PermFinanceTransfersRecord) && !wizardHasTransferPermission(c) {
+		if allowed, err := identity.ContextHasPermission(c.Context(), identity.PermFinanceTransfersRecord); (err != nil || !allowed) && !wizardHasTransferPermission(c.Context()) {
 			return apierr.New(403, apierr.Forbidden, "transfer permission required")
 		}
 		return nil
 	}
-	if err := requireSiteAnyPermission(c, optionalTrim(state.Form.SiteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+	if err := requireSiteAnyPermission(c.Context(), optionalTrim(state.Form.SiteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 		return err
 	}
 	for _, raw := range []string{state.Form.AccountID} {
@@ -95,7 +95,7 @@ func (h Handler) authorizeWizard(c fiber.Ctx, state *WizardState) error {
 			if err != nil {
 				return apierr.New(400, apierr.InvalidID, "invalid account")
 			}
-			if err = h.requireAccountIDSiteAccess(c, &id, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+			if err = h.requireAccountIDSiteAccess(c.Context(), &id, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 				return err
 			}
 		}
@@ -219,8 +219,11 @@ func (h Handler) listWizardDrafts(c fiber.Ctx) error {
 	}
 	return c.JSON(fiber.Map{"items": items, "page": 1, "page_size": 100, "total": len(items)})
 }
-func wizardHasTransferPermission(c fiber.Ctx) bool {
-	all, sites, err := identity.AllowedSites(c.Context(), identity.PermFinanceTransfersRecord)
+func wizardHasTransferPermission(ctx context.Context) bool {
+	if !identity.HasAuthorization(ctx) {
+		return false
+	}
+	all, sites, err := identity.AllowedSites(ctx, identity.PermFinanceTransfersRecord)
 	return err == nil && (all || len(sites) > 0)
 }
 

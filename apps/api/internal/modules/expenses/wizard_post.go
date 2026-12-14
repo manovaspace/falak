@@ -126,7 +126,7 @@ func (h Handler) prepareWizardTransfer(c fiber.Ctx, state *WizardState) (Transfe
 		if err != nil {
 			return TransferInsert{}, err
 		}
-		if err = requireSitePermission(c, acc.SiteID, identity.PermFinanceTransfersRecord); err != nil {
+		if err = requireSitePermission(c.Context(), acc.SiteID, identity.PermFinanceTransfersRecord); err != nil {
 			return TransferInsert{}, err
 		}
 	}
@@ -283,7 +283,7 @@ func (h Handler) postWizardDraft(c fiber.Ctx, record wizardRecord) error {
 	if err != nil {
 		return wizardError(err)
 	}
-	return c.JSON(maskEntryForCaller(c, h.populateEntryAllowedActions(c, posted)))
+	return c.JSON(maskEntryForCaller(c.Context(), h.populateEntryAllowedActions(c.Context(), posted)))
 }
 
 func (h Handler) deleteWizardDraft(c fiber.Ctx, record wizardRecord) error {

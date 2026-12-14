@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
@@ -45,8 +44,8 @@ type cachedAmountLimit struct {
 }
 
 type actionEvaluator struct {
-	c fiber.Ctx
-	h Handler
+	ctx context.Context
+	h   Handler
 
 	sitePermCache           map[sitePermKey]bool
 	amountLimitCache        map[sitePermKey]cachedAmountLimit
@@ -58,10 +57,10 @@ type actionEvaluator struct {
 	organizationOwner       *bool
 }
 
-func newActionEvaluator(c fiber.Ctx, h Handler) *actionEvaluator {
+func newActionEvaluator(ctx context.Context, h Handler) *actionEvaluator {
 	return &actionEvaluator{
-		c: c,
-		h: h,
+		ctx: ctx,
+		h:   h,
 	}
 }
 
@@ -87,17 +86,17 @@ func scopesCacheKey(scopes []authorization.Scope) string {
 	return strings.Join(targets, ",")
 }
 
-// noPermissionChecker reports whether the request carries no permission checker.
+// noPermissionChecker reports whether the context carries no authorization.
 // Allowed actions fail closed then: nothing is advertised.
 func (e *actionEvaluator) noPermissionChecker() bool {
-	return identity.CheckerFromCtx(e.c) == nil
+	return !identity.HasAuthorization(e.ctx)
 }
 
 // isOrganizationOwner reports the owner role once per request, so a list does not
 // re-check it for every row.
 func (e *actionEvaluator) isOrganizationOwner() bool {
 	if e.organizationOwner == nil {
-		owner := identity.IsOrganizationOwner(e.c)
+		owner := identity.ContextIsOrganizationOwner(e.ctx)
 		e.organizationOwner = &owner
 	}
 	return *e.organizationOwner
@@ -111,7 +110,7 @@ func (e *actionEvaluator) hasSitePerm(perm authorization.Permission, siteID *str
 	if cached, ok := e.sitePermCache[key]; ok {
 		return cached
 	}
-	allowed := hasSitePermission(e.c, siteID, perm)
+	allowed := hasSitePermission(e.ctx, siteID, perm)
 	e.sitePermCache[key] = allowed
 	return allowed
 }
@@ -129,26 +128,23 @@ func (e *actionEvaluator) canAccessRecord(siteID *string, ownerSubject string, f
 	if e.hasSitePerm(fullPerm, siteID) {
 		return true
 	}
-	return identity.CheckerFromCtx(e.c) != nil &&
+	return identity.HasAuthorization(e.ctx) &&
 		e.hasSitePerm(ownPerm, siteID) &&
-		ownerSubject == identity.Subject(e.c)
+		ownerSubject == identity.ContextSubject(e.ctx)
 }
 
 func (e *actionEvaluator) canAccessDraftRecord(siteID *string, ownerSubject string, fullPerm, ownPerm authorization.Permission) bool {
-	if identity.CheckerFromCtx(e.c) != nil {
-		return e.canAccessRecord(siteID, ownerSubject, fullPerm, ownPerm)
-	}
-	return ownerSubject == identity.Subject(e.c) || identity.HasPermission(e.c, fullPerm)
+	return e.canAccessRecord(siteID, ownerSubject, fullPerm, ownPerm)
 }
 
 func (e *actionEvaluator) canAccessTransferRecord(fromSiteID, toSiteID *string, ownerSubject string, fullPerm, ownPerm authorization.Permission) bool {
 	if e.hasSitePerm(fullPerm, fromSiteID) && e.hasSitePerm(fullPerm, toSiteID) {
 		return true
 	}
-	return identity.CheckerFromCtx(e.c) != nil &&
+	return identity.HasAuthorization(e.ctx) &&
 		e.hasSiteAnyPerm(fromSiteID, fullPerm, ownPerm) &&
 		e.hasSiteAnyPerm(toSiteID, fullPerm, ownPerm) &&
-		ownerSubject == identity.Subject(e.c)
+		ownerSubject == identity.ContextSubject(e.ctx)
 }
 
 func (e *actionEvaluator) maxAmountLimitScopes(perm authorization.Permission, scopes []authorization.Scope) cachedAmountLimit {
@@ -159,7 +155,7 @@ func (e *actionEvaluator) maxAmountLimitScopes(perm authorization.Permission, sc
 	if cached, ok := e.amountLimitCache[key]; ok {
 		return cached
 	}
-	allowed, unlimited, limit, err := identity.MaxAmountLimitOn(e.c, perm, scopes...)
+	allowed, unlimited, limit, err := identity.ContextMaxAmountLimit(e.ctx, perm, scopes...)
 	res := cachedAmountLimit{allowed: allowed, unlimited: unlimited, limit: limit, err: err}
 	e.amountLimitCache[key] = res
 	return res
@@ -173,21 +169,21 @@ func (e *actionEvaluator) contextMaxAmountLimit(perm authorization.Permission, s
 	if cached, ok := e.contextLimitCache[key]; ok {
 		return cached
 	}
-	allowed, unlimited, limit, err := identity.ContextMaxAmountLimit(e.c.Context(), perm, siteScopesForID(siteID)...)
+	allowed, unlimited, limit, err := identity.ContextMaxAmountLimit(e.ctx, perm, siteScopesForID(siteID)...)
 	res := cachedAmountLimit{allowed: allowed, unlimited: unlimited, limit: limit, err: err}
 	e.contextLimitCache[key] = res
 	return res
 }
 
 func (e *actionEvaluator) entryWriteWithinLimitScopes(scopes []authorization.Scope, ownerSubject string, isCreate bool, minorUnits string) bool {
-	if identity.CheckerFromCtx(e.c) == nil {
-		return true
+	if !identity.HasAuthorization(e.ctx) {
+		return false
 	}
 	amountBig, ok := new(big.Int).SetString(strings.TrimSpace(minorUnits), 10)
 	if !ok {
 		return true
 	}
-	perm := entryWriteLimitPerm(e.c, ownerSubject, isCreate)
+	perm := entryWriteLimitPerm(e.ctx, ownerSubject, isCreate)
 	res := e.maxAmountLimitScopes(perm, scopes)
 	if res.err != nil || !res.allowed {
 		return false
@@ -196,8 +192,8 @@ func (e *actionEvaluator) entryWriteWithinLimitScopes(scopes []authorization.Sco
 }
 
 func (e *actionEvaluator) immediatePaymentWithinLimit(siteID *string, minorUnits string) bool {
-	if identity.CheckerFromCtx(e.c) == nil {
-		return true
+	if !identity.HasAuthorization(e.ctx) {
+		return false
 	}
 	amountBig, ok := new(big.Int).SetString(strings.TrimSpace(minorUnits), 10)
 	if !ok {
@@ -217,8 +213,8 @@ func (e *actionEvaluator) paymentRecordAllowed(siteID *string) bool {
 	if !e.hasSitePerm(identity.PermFinancePaymentsRecord, siteID) {
 		return false
 	}
-	if identity.CheckerFromCtx(e.c) == nil {
-		return true
+	if !identity.HasAuthorization(e.ctx) {
+		return false
 	}
 	res := e.maxAmountLimitScopes(identity.PermFinancePaymentsRecord, siteScopesForID(siteID))
 	if res.err != nil || !res.allowed {
@@ -245,7 +241,7 @@ func (e *actionEvaluator) isPeriodClosed(at time.Time) bool {
 	if cached, hit := e.periodClosedCache[key]; hit {
 		return cached
 	}
-	closed, err := reader.IsPeriodClosed(e.c.Context(), at)
+	closed, err := reader.IsPeriodClosed(e.ctx, at)
 	if err != nil {
 		closed = false
 	}
@@ -261,7 +257,7 @@ func (e *actionEvaluator) preloadCategories() {
 	if _, isPG := e.h.Store.(*PostgresStore); !isPG {
 		return
 	}
-	cats, err := e.h.Store.Categories(e.c.Context(), true)
+	cats, err := e.h.Store.Categories(e.ctx, true)
 	if err != nil {
 		return
 	}
@@ -286,7 +282,7 @@ func (e *actionEvaluator) categoryAllowsAttachment(categoryID *string) bool {
 			return ValidateCategoryCoreFieldsUpdate(cat.FieldToggles, CoreFieldPresence{Attachment: true}, CoreFieldPresence{Attachment: true}) == nil
 		}
 	}
-	cat, err := e.h.Store.Category(e.c.Context(), catUUID)
+	cat, err := e.h.Store.Category(e.ctx, catUUID)
 	if err != nil {
 		return true
 	}
@@ -414,12 +410,12 @@ func computeEntryAllowedActionsWithEval(e *actionEvaluator, item Entry) []string
 }
 
 // ComputeEntryAllowedActions returns the server-computed permitted actions for one entry.
-func (h Handler) ComputeEntryAllowedActions(c fiber.Ctx, item Entry) []string {
-	return computeEntryAllowedActionsWithEval(newActionEvaluator(c, h), item)
+func (h Handler) ComputeEntryAllowedActions(ctx context.Context, item Entry) []string {
+	return computeEntryAllowedActionsWithEval(newActionEvaluator(ctx, h), item)
 }
 
-func (h Handler) populateEntryAllowedActions(c fiber.Ctx, item Entry) Entry {
-	eval := newActionEvaluator(c, h)
+func (h Handler) populateEntryAllowedActions(ctx context.Context, item Entry) Entry {
+	eval := newActionEvaluator(ctx, h)
 	item.AllowedActions = computeEntryAllowedActionsWithEval(eval, item)
 	for i := range item.Payments {
 		item.Payments[i].AllowedActions = computeEntryPaymentAllowedActionsWithEval(eval, item.SiteID, item.RecordStatus, item.Payments[i])
@@ -430,11 +426,11 @@ func (h Handler) populateEntryAllowedActions(c fiber.Ctx, item Entry) Entry {
 	return item
 }
 
-func (h Handler) populateEntriesAllowedActions(c fiber.Ctx, items []Entry) []Entry {
+func (h Handler) populateEntriesAllowedActions(ctx context.Context, items []Entry) []Entry {
 	if len(items) == 0 {
 		return items
 	}
-	eval := newActionEvaluator(c, h)
+	eval := newActionEvaluator(ctx, h)
 	eval.shouldPreloadCategories = true
 	for i := range items {
 		items[i].AllowedActions = computeEntryAllowedActionsWithEval(eval, items[i])
@@ -489,12 +485,12 @@ func computeExpenseAllowedActionsWithEval(e *actionEvaluator, item Expense) []st
 }
 
 // ComputeExpenseAllowedActions returns the server-computed permitted actions for one expense.
-func (h Handler) ComputeExpenseAllowedActions(c fiber.Ctx, item Expense) []string {
-	return computeExpenseAllowedActionsWithEval(newActionEvaluator(c, h), item)
+func (h Handler) ComputeExpenseAllowedActions(ctx context.Context, item Expense) []string {
+	return computeExpenseAllowedActionsWithEval(newActionEvaluator(ctx, h), item)
 }
 
-func (h Handler) populateExpenseAllowedActions(c fiber.Ctx, item Expense) Expense {
-	eval := newActionEvaluator(c, h)
+func (h Handler) populateExpenseAllowedActions(ctx context.Context, item Expense) Expense {
+	eval := newActionEvaluator(ctx, h)
 	item.AllowedActions = computeExpenseAllowedActionsWithEval(eval, item)
 	for i := range item.Payments {
 		item.Payments[i].AllowedActions = computePaymentAllowedActionsWithEval(eval, item.SiteID, item.RecordStatus, item.Payments[i])
@@ -505,11 +501,11 @@ func (h Handler) populateExpenseAllowedActions(c fiber.Ctx, item Expense) Expens
 	return item
 }
 
-func (h Handler) populateExpensesAllowedActions(c fiber.Ctx, items []Expense) []Expense {
+func (h Handler) populateExpensesAllowedActions(ctx context.Context, items []Expense) []Expense {
 	if len(items) == 0 {
 		return items
 	}
-	eval := newActionEvaluator(c, h)
+	eval := newActionEvaluator(ctx, h)
 	eval.shouldPreloadCategories = true
 	for i := range items {
 		items[i].AllowedActions = computeExpenseAllowedActionsWithEval(eval, items[i])
@@ -573,20 +569,20 @@ func draftCanPost(e *actionEvaluator, draft ExpenseDraft) bool {
 }
 
 // ComputeDraftAllowedActions returns the server-computed permitted actions for one expense draft.
-func (h Handler) ComputeDraftAllowedActions(c fiber.Ctx, draft ExpenseDraft) []string {
-	return computeDraftAllowedActionsWithEval(newActionEvaluator(c, h), draft)
+func (h Handler) ComputeDraftAllowedActions(ctx context.Context, draft ExpenseDraft) []string {
+	return computeDraftAllowedActionsWithEval(newActionEvaluator(ctx, h), draft)
 }
 
-func (h Handler) populateDraftAllowedActions(c fiber.Ctx, draft ExpenseDraft) ExpenseDraft {
-	draft.AllowedActions = computeDraftAllowedActionsWithEval(newActionEvaluator(c, h), draft)
+func (h Handler) populateDraftAllowedActions(ctx context.Context, draft ExpenseDraft) ExpenseDraft {
+	draft.AllowedActions = computeDraftAllowedActionsWithEval(newActionEvaluator(ctx, h), draft)
 	return draft
 }
 
-func (h Handler) populateDraftsAllowedActions(c fiber.Ctx, items []ExpenseDraft) []ExpenseDraft {
+func (h Handler) populateDraftsAllowedActions(ctx context.Context, items []ExpenseDraft) []ExpenseDraft {
 	if len(items) == 0 {
 		return items
 	}
-	eval := newActionEvaluator(c, h)
+	eval := newActionEvaluator(ctx, h)
 	eval.shouldPreloadCategories = true
 	for i := range items {
 		items[i].AllowedActions = computeDraftAllowedActionsWithEval(eval, items[i])
@@ -631,8 +627,8 @@ func computeFinancePaymentAllowedActionsWithEval(e *actionEvaluator, item Financ
 }
 
 // ComputeFinancePaymentAllowedActions returns the server-computed permitted actions for one payment.
-func (h Handler) ComputeFinancePaymentAllowedActions(c fiber.Ctx, item FinancePayment) []string {
-	return computeFinancePaymentAllowedActionsWithEval(newActionEvaluator(c, h), item)
+func (h Handler) ComputeFinancePaymentAllowedActions(ctx context.Context, item FinancePayment) []string {
+	return computeFinancePaymentAllowedActionsWithEval(newActionEvaluator(ctx, h), item)
 }
 
 // entryReadableByEval reports whether the caller may read one entry: full read
@@ -642,7 +638,7 @@ func entryReadableByEval(e *actionEvaluator, siteID *string, ownerSubject string
 	if e.hasSitePerm(identity.PermFinanceEntriesRead, siteID) {
 		return true
 	}
-	return identity.CheckerFromCtx(e.c) != nil && e.hasSitePerm(identity.PermFinanceEntriesReadOwn, siteID) && ownerSubject == identity.Subject(e.c)
+	return identity.HasAuthorization(e.ctx) && e.hasSitePerm(identity.PermFinanceEntriesReadOwn, siteID) && ownerSubject == identity.ContextSubject(e.ctx)
 }
 
 // restrictFinancePaymentAllocations hides the entry details of every allocation
@@ -670,8 +666,8 @@ func restrictFinancePaymentAllocations(e *actionEvaluator, item FinancePayment) 
 // populateFinancePaymentAllowedActions is the single response path for one
 // finance payment: it restricts allocations the caller cannot read, then
 // computes the allowed actions.
-func (h Handler) populateFinancePaymentAllowedActions(c fiber.Ctx, item FinancePayment) FinancePayment {
-	eval := newActionEvaluator(c, h)
+func (h Handler) populateFinancePaymentAllowedActions(ctx context.Context, item FinancePayment) FinancePayment {
+	eval := newActionEvaluator(ctx, h)
 	item = restrictFinancePaymentAllocations(eval, item)
 	item.AllowedActions = computeFinancePaymentAllowedActionsWithEval(eval, item)
 	return item
@@ -679,11 +675,11 @@ func (h Handler) populateFinancePaymentAllowedActions(c fiber.Ctx, item FinanceP
 
 // populateFinancePaymentsAllowedActions is the list counterpart of
 // populateFinancePaymentAllowedActions.
-func (h Handler) populateFinancePaymentsAllowedActions(c fiber.Ctx, items []FinancePayment) []FinancePayment {
+func (h Handler) populateFinancePaymentsAllowedActions(ctx context.Context, items []FinancePayment) []FinancePayment {
 	if len(items) == 0 {
 		return items
 	}
-	eval := newActionEvaluator(c, h)
+	eval := newActionEvaluator(ctx, h)
 	for i := range items {
 		items[i] = restrictFinancePaymentAllocations(eval, items[i])
 		items[i].AllowedActions = computeFinancePaymentAllowedActionsWithEval(eval, items[i])
@@ -708,8 +704,8 @@ func computePaymentAllowedActionsWithEval(e *actionEvaluator, parentSiteID *stri
 	return append(actions, ActionVoid)
 }
 
-func (h Handler) populatePaymentAllowedActions(c fiber.Ctx, parentSiteID *string, parentStatus string, item Payment) Payment {
-	item.AllowedActions = computePaymentAllowedActionsWithEval(newActionEvaluator(c, h), parentSiteID, parentStatus, item)
+func (h Handler) populatePaymentAllowedActions(ctx context.Context, parentSiteID *string, parentStatus string, item Payment) Payment {
+	item.AllowedActions = computePaymentAllowedActionsWithEval(newActionEvaluator(ctx, h), parentSiteID, parentStatus, item)
 	return item
 }
 
@@ -745,20 +741,20 @@ func computeMoneyAccountAllowedActionsWithEval(e *actionEvaluator, acc MoneyAcco
 }
 
 // ComputeMoneyAccountAllowedActions returns the server-computed permitted actions for one money account.
-func (h Handler) ComputeMoneyAccountAllowedActions(c fiber.Ctx, acc MoneyAccount) []string {
-	return computeMoneyAccountAllowedActionsWithEval(newActionEvaluator(c, h), acc)
+func (h Handler) ComputeMoneyAccountAllowedActions(ctx context.Context, acc MoneyAccount) []string {
+	return computeMoneyAccountAllowedActionsWithEval(newActionEvaluator(ctx, h), acc)
 }
 
-func (h Handler) populateMoneyAccountAllowedActions(c fiber.Ctx, acc MoneyAccount) MoneyAccount {
-	acc.AllowedActions = computeMoneyAccountAllowedActionsWithEval(newActionEvaluator(c, h), acc)
+func (h Handler) populateMoneyAccountAllowedActions(ctx context.Context, acc MoneyAccount) MoneyAccount {
+	acc.AllowedActions = computeMoneyAccountAllowedActionsWithEval(newActionEvaluator(ctx, h), acc)
 	return acc
 }
 
-func (h Handler) populateMoneyAccountsAllowedActions(c fiber.Ctx, items []MoneyAccount) []MoneyAccount {
+func (h Handler) populateMoneyAccountsAllowedActions(ctx context.Context, items []MoneyAccount) []MoneyAccount {
 	if len(items) == 0 {
 		return items
 	}
-	eval := newActionEvaluator(c, h)
+	eval := newActionEvaluator(ctx, h)
 	for i := range items {
 		items[i].AllowedActions = computeMoneyAccountAllowedActionsWithEval(eval, items[i])
 	}
@@ -767,8 +763,8 @@ func (h Handler) populateMoneyAccountsAllowedActions(c fiber.Ctx, items []MoneyA
 
 // Shared guard helpers used by both route handlers and allowed_actions so they stay aligned.
 
-func entryWriteLimitPerm(c fiber.Ctx, ownerSubject string, isCreate bool) authorization.Permission {
-	if isCreate || (ownerSubject != "" && ownerSubject == identity.Subject(c)) {
+func entryWriteLimitPerm(ctx context.Context, ownerSubject string, isCreate bool) authorization.Permission {
+	if isCreate || (ownerSubject != "" && ownerSubject == identity.ContextSubject(ctx)) {
 		// PermFinanceEntriesWrite implies PermFinanceEntriesWriteOwn, so checking
 		// WriteOwn resolves the maximum limit across both Write and WriteOwn grants.
 		return identity.PermFinanceEntriesWriteOwn
@@ -776,7 +772,7 @@ func entryWriteLimitPerm(c fiber.Ctx, ownerSubject string, isCreate bool) author
 	return identity.PermFinanceEntriesWrite
 }
 
-func requireVoidEntryPermissions(c fiber.Ctx, item Entry) error {
+func requireVoidEntryPermissions(ctx context.Context, item Entry) error {
 	if item.Type == EntryTypeTransfer {
 		for _, pair := range []struct {
 			site *string
@@ -787,26 +783,26 @@ func requireVoidEntryPermissions(c fiber.Ctx, item Entry) error {
 			{item.fromAccountSiteID, identity.PermFinanceTransfersRecord},
 			{item.toAccountSiteID, identity.PermFinanceTransfersRecord},
 		} {
-			if err := requireSitePermission(c, pair.site, pair.perm); err != nil {
+			if err := requireSitePermission(ctx, pair.site, pair.perm); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
-	return requireSitePermission(c, item.SiteID, identity.PermFinanceEntriesVoid)
+	return requireSitePermission(ctx, item.SiteID, identity.PermFinanceEntriesVoid)
 }
 
-func requireOverrideEntryRatePermissions(c fiber.Ctx, item Entry) error {
+func requireOverrideEntryRatePermissions(ctx context.Context, item Entry) error {
 	for _, siteID := range entryOverrideSites(item) {
-		if err := requireSitePermission(c, siteID, identity.PermFinanceRatesOverride); err != nil {
+		if err := requireSitePermission(ctx, siteID, identity.PermFinanceRatesOverride); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func requireVoidFinancePaymentPermissions(c fiber.Ctx, h Handler, existing FinancePayment) error {
-	if err := requireSitePermission(c, existing.SiteID, identity.PermFinancePaymentsVoid); err != nil {
+func requireVoidFinancePaymentPermissions(ctx context.Context, h Handler, existing FinancePayment) error {
+	if err := requireSitePermission(ctx, existing.SiteID, identity.PermFinancePaymentsVoid); err != nil {
 		return err
 	}
 	if len(existing.Allocations) == 0 {
@@ -815,7 +811,7 @@ func requireVoidFinancePaymentPermissions(c fiber.Ctx, h Handler, existing Finan
 	var missingSiteIDs []uuid.UUID
 	for _, alloc := range existing.Allocations {
 		if alloc.entrySiteLoaded {
-			if err := requireSitePermission(c, alloc.entrySiteID, identity.PermFinancePaymentsVoid); err != nil {
+			if err := requireSitePermission(ctx, alloc.entrySiteID, identity.PermFinancePaymentsVoid); err != nil {
 				return err
 			}
 			continue
@@ -825,7 +821,7 @@ func requireVoidFinancePaymentPermissions(c fiber.Ctx, h Handler, existing Finan
 		}
 	}
 	if len(missingSiteIDs) > 0 {
-		return h.requireEntrySitesPermission(c, missingSiteIDs, identity.PermFinancePaymentsVoid)
+		return h.requireEntrySitesPermission(ctx, missingSiteIDs, identity.PermFinancePaymentsVoid)
 	}
 	return nil
 }
@@ -857,16 +853,16 @@ func computeChequeAllowedActionsWithEval(e *actionEvaluator, item Cheque) []stri
 	return actions
 }
 
-func (h Handler) populateChequeAllowedActions(c fiber.Ctx, item Cheque) Cheque {
-	item.AllowedActions = computeChequeAllowedActionsWithEval(newActionEvaluator(c, h), item)
+func (h Handler) populateChequeAllowedActions(ctx context.Context, item Cheque) Cheque {
+	item.AllowedActions = computeChequeAllowedActionsWithEval(newActionEvaluator(ctx, h), item)
 	return item
 }
 
-func (h Handler) populateChequesAllowedActions(c fiber.Ctx, items []Cheque) []Cheque {
+func (h Handler) populateChequesAllowedActions(ctx context.Context, items []Cheque) []Cheque {
 	if len(items) == 0 {
 		return items
 	}
-	eval := newActionEvaluator(c, h)
+	eval := newActionEvaluator(ctx, h)
 	for i := range items {
 		items[i].AllowedActions = computeChequeAllowedActionsWithEval(eval, items[i])
 	}
@@ -892,16 +888,16 @@ func computeGuaranteeAllowedActionsWithEval(e *actionEvaluator, item Guarantee) 
 	return actions
 }
 
-func (h Handler) populateGuaranteeAllowedActions(c fiber.Ctx, item Guarantee) Guarantee {
-	item.AllowedActions = computeGuaranteeAllowedActionsWithEval(newActionEvaluator(c, h), item)
+func (h Handler) populateGuaranteeAllowedActions(ctx context.Context, item Guarantee) Guarantee {
+	item.AllowedActions = computeGuaranteeAllowedActionsWithEval(newActionEvaluator(ctx, h), item)
 	return item
 }
 
-func (h Handler) populateGuaranteesAllowedActions(c fiber.Ctx, items []Guarantee) []Guarantee {
+func (h Handler) populateGuaranteesAllowedActions(ctx context.Context, items []Guarantee) []Guarantee {
 	if len(items) == 0 {
 		return items
 	}
-	eval := newActionEvaluator(c, h)
+	eval := newActionEvaluator(ctx, h)
 	for i := range items {
 		items[i].AllowedActions = computeGuaranteeAllowedActionsWithEval(eval, items[i])
 	}

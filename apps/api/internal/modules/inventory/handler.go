@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -151,13 +152,13 @@ func (h *Handler) GetLocations(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	stock, err := stockScopeFor(c, nil)
+	stock, err := stockScopeFor(c.Context(), nil)
 	if err != nil {
 		return err
 	}
 	// The item-count orders read the same counts as the item_count field.
 	if !stock.Visible && isLocationItemSort(sort) {
-		return identity.PermissionRequiredError(c, "inventory.balance.read is required to sort locations by item count", identity.PermInventoryBalanceRead)
+		return identity.ContextPermissionRequiredError(c.Context(), "inventory.balance.read is required to sort locations by item count", identity.PermInventoryBalanceRead)
 	}
 	items, err := h.store.GetLocations(c.Context(), page, LocationFilters{IsActive: active, Q: q, Sort: sort, SiteID: siteID, IDs: ids, Stock: stock})
 	if err != nil {
@@ -172,7 +173,7 @@ func (h *Handler) GetLocation(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	stock, err := stockScopeFor(c, nil)
+	stock, err := stockScopeFor(c.Context(), nil)
 	if err != nil {
 		return err
 	}
@@ -237,20 +238,20 @@ func (h *Handler) GetItems(c fiber.Ctx) error {
 	if effectiveStockLocation == nil {
 		effectiveStockLocation = stockLocationID
 	}
-	stock, err := stockScopeFor(c, effectiveStockLocation)
+	stock, err := stockScopeFor(c.Context(), effectiveStockLocation)
 	if err != nil {
 		return err
 	}
 	// Stock filters and sorts read the same totals as the stock fields, so a
 	// caller without balance access is refused rather than given a silent order.
 	if !stock.Visible && (inStock || isStockSort(sort)) {
-		return identity.PermissionRequiredError(c, "inventory.balance.read is required to filter or sort items by stock", identity.PermInventoryBalanceRead)
+		return identity.ContextPermissionRequiredError(c.Context(), "inventory.balance.read is required to filter or sort items by stock", identity.PermInventoryBalanceRead)
 	}
 	items, err := h.store.GetItems(c.Context(), page, ItemFilters{Q: q, CategoryID: categoryID, LocationID: locationID, StockLocationID: stockLocationID, IsActive: active, Status: status, Sort: sort, IDs: ids, Stock: stock, InStock: inStock})
 	if err != nil {
 		return inventoryError(err)
 	}
-	items.Items = maskItemsForCaller(items.Items, canReadInventoryCost(c))
+	items.Items = maskItemsForCaller(items.Items, canReadInventoryCost(c.Context()))
 	return c.JSON(items)
 }
 
@@ -260,7 +261,7 @@ func (h *Handler) GetItem(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	stock, err := stockScopeFor(c, nil)
+	stock, err := stockScopeFor(c.Context(), nil)
 	if err != nil {
 		return err
 	}
@@ -273,7 +274,7 @@ func (h *Handler) GetItem(c fiber.Ctx) error {
 	if len(result.Items) == 0 {
 		return apierr.New(fiber.StatusNotFound, apierr.ItemNotFound, "item not found")
 	}
-	return c.JSON(maskItemForCaller(result.Items[0], canReadInventoryCost(c)))
+	return c.JSON(maskItemForCaller(result.Items[0], canReadInventoryCost(c.Context())))
 }
 func (h *Handler) GetLocationSettings(c fiber.Ctx) error {
 	page, err := collectionPage(c)
@@ -288,7 +289,7 @@ func (h *Handler) GetLocationSettings(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	all, allowed, err := allowedLocations(c, identity.PermInventoryCatalogRead)
+	all, allowed, err := allowedLocations(c.Context(), identity.PermInventoryCatalogRead)
 	if err != nil {
 		return errorFromLocationScope(err)
 	}
@@ -320,15 +321,15 @@ func (h *Handler) GetBalances(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	stock, err := stockScopeFor(c, locationID)
+	stock, err := stockScopeFor(c.Context(), locationID)
 	if err != nil {
 		return err
 	}
 	if !stock.Visible {
 		if locationID != nil {
-			return identity.PermissionRequiredError(c, "inventory.balance.read is required to read balances at this location", identity.PermInventoryBalanceRead, identity.LocationScope(locationID.String()))
+			return identity.ContextPermissionRequiredError(c.Context(), "inventory.balance.read is required to read balances at this location", identity.PermInventoryBalanceRead, identity.LocationScope(locationID.String()))
 		}
-		return identity.PermissionRequiredError(c, "inventory.balance.read is required to read balances across locations", identity.PermInventoryBalanceRead)
+		return identity.ContextPermissionRequiredError(c.Context(), "inventory.balance.read is required to read balances across locations", identity.PermInventoryBalanceRead)
 	}
 	filter := BalanceFilters{Q: q, ItemID: itemID, LocationID: locationID, RestrictLocations: stock.RestrictLocations, AllowedLocations: stock.AllowedLocations}
 	status := strings.TrimSpace(c.Query("status"))
@@ -408,7 +409,7 @@ func (h *Handler) GetMovements(c fiber.Ctx) error {
 		return err
 	}
 	operatorID := strings.TrimSpace(c.Query("operator_id"))
-	visibility, err := movementVisibility(c)
+	visibility, err := movementVisibility(c.Context())
 	if err != nil {
 		return errorFromLocationScope(err)
 	}
@@ -475,21 +476,19 @@ func movementBatchScopesForRequest(request models.MovementBatchRequest) []author
 
 // movementVisibility derives per-location movement read visibility from the
 // caller's movements.read.all and movements.read.own permissions.
-func movementVisibility(c fiber.Ctx) (MovementVisibility, error) {
+func movementVisibility(ctx context.Context) (MovementVisibility, error) {
 	vis := MovementVisibility{
 		Restrict:      true,
-		CallerSubject: identity.Subject(c),
+		CallerSubject: identity.ContextSubject(ctx),
 	}
-	if identity.CheckerFromCtx(c) == nil {
-		vis.AllLocationsAll = identity.HasPermission(c, identity.PermMovementsReadAll)
-		vis.AllLocationsOwn = identity.HasPermission(c, identity.PermMovementsReadOwn)
+	if !identity.HasAuthorization(ctx) {
 		return vis, nil
 	}
-	allReadAll, readAllLocs, err := allowedLocations(c, identity.PermMovementsReadAll)
+	allReadAll, readAllLocs, err := allowedLocations(ctx, identity.PermMovementsReadAll)
 	if err != nil {
 		return MovementVisibility{}, err
 	}
-	allReadOwn, readOwnLocs, err := allowedLocations(c, identity.PermMovementsReadOwn)
+	allReadOwn, readOwnLocs, err := allowedLocations(ctx, identity.PermMovementsReadOwn)
 	if err != nil {
 		return MovementVisibility{}, err
 	}
@@ -515,7 +514,7 @@ func (h *Handler) GetMovementOperators(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	visibility, err := movementVisibility(c)
+	visibility, err := movementVisibility(c.Context())
 	if err != nil {
 		return errorFromLocationScope(err)
 	}
@@ -565,7 +564,7 @@ func (h *Handler) GetMovementSummary(c fiber.Ctx) error {
 	if _, err := time.LoadLocation(timezone); err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidTimezone, "timezone must be an IANA timezone name")
 	}
-	visibility, err := movementVisibility(c)
+	visibility, err := movementVisibility(c.Context())
 	if err != nil {
 		return errorFromLocationScope(err)
 	}
@@ -597,7 +596,7 @@ func (h *Handler) GetDashboardSummary(c fiber.Ctx) error {
 		}
 		limit = parsed
 	}
-	scope, err := dashboardScope(c)
+	scope, err := dashboardScope(c.Context())
 	if err != nil {
 		return err
 	}
@@ -646,23 +645,14 @@ func queryActive(c fiber.Ctx) (*bool, error) {
 // dashboardScope applies the dashboard visibility rules from permissions:
 // movements are global only with movements.read.all, and stock severity counts
 // only with inventory.balance.read. A caller without movements.read.all sees
-// only their own movements, so an empty subject fails closed instead of falling
-// through to every operator.
-func dashboardScope(c fiber.Ctx) (DashboardScope, error) {
-	if identity.CheckerFromCtx(c) == nil {
-		scope := DashboardScope{IncludeSeverity: identity.HasPermission(c, identity.PermInventoryBalanceRead)}
-		if identity.HasPermission(c, identity.PermMovementsReadAll) {
-			return scope, nil
-		}
-		subject := strings.TrimSpace(identity.Subject(c))
-		if subject == "" {
-			return DashboardScope{}, identity.PermissionRequiredError(c, "movements.read.all or an identified subject is required to read the dashboard", identity.PermMovementsReadAll)
-		}
-		scope.OperatorID = subject
-		return scope, nil
+// only their own movements, so an empty subject or missing authorization
+// context fails closed instead of falling through to every operator.
+func dashboardScope(ctx context.Context) (DashboardScope, error) {
+	if !identity.HasAuthorization(ctx) {
+		return DashboardScope{}, identity.ContextPermissionRequiredError(ctx, "movements.read.all or an identified subject is required to read the dashboard", identity.PermMovementsReadAll)
 	}
 
-	allBal, balLocs, err := allowedLocations(c, identity.PermInventoryBalanceRead)
+	allBal, balLocs, err := allowedLocations(ctx, identity.PermInventoryBalanceRead)
 	if err != nil {
 		return DashboardScope{}, errorFromLocationScope(err)
 	}
@@ -672,7 +662,7 @@ func dashboardScope(c fiber.Ctx) (DashboardScope, error) {
 		SeverityLocations:         balLocs,
 	}
 
-	allMovAll, movAllLocs, err := allowedLocations(c, identity.PermMovementsReadAll)
+	allMovAll, movAllLocs, err := allowedLocations(ctx, identity.PermMovementsReadAll)
 	if err != nil {
 		return DashboardScope{}, errorFromLocationScope(err)
 	}
@@ -685,12 +675,12 @@ func dashboardScope(c fiber.Ctx) (DashboardScope, error) {
 		return scope, nil
 	}
 
-	subject := strings.TrimSpace(identity.Subject(c))
+	subject := strings.TrimSpace(identity.ContextSubject(ctx))
 	if subject == "" {
-		return DashboardScope{}, identity.PermissionRequiredError(c, "movements.read.all or an identified subject is required to read the dashboard", identity.PermMovementsReadAll)
+		return DashboardScope{}, identity.ContextPermissionRequiredError(ctx, "movements.read.all or an identified subject is required to read the dashboard", identity.PermMovementsReadAll)
 	}
 	scope.OperatorID = subject
-	allMovOwn, movOwnLocs, err := allowedLocations(c, identity.PermMovementsReadOwn)
+	allMovOwn, movOwnLocs, err := allowedLocations(ctx, identity.PermMovementsReadOwn)
 	if err != nil {
 		return DashboardScope{}, errorFromLocationScope(err)
 	}
@@ -702,13 +692,16 @@ func dashboardScope(c fiber.Ctx) (DashboardScope, error) {
 }
 
 // allowedLocations unions the locations where any of the permissions is held.
-// It asks the identity port once per permission, never once per row. A legacy
-// organization-wide decision returns all=true.
-func allowedLocations(c fiber.Ctx, permissions ...authorization.Permission) (bool, []uuid.UUID, error) {
+// It asks the identity port once per permission, never once per row, and fails
+// closed when ctx has no authorization attached.
+func allowedLocations(ctx context.Context, permissions ...authorization.Permission) (bool, []uuid.UUID, error) {
+	if !identity.HasAuthorization(ctx) {
+		return false, []uuid.UUID{}, nil
+	}
 	seen := make(map[uuid.UUID]struct{})
 	ids := make([]uuid.UUID, 0)
 	for _, permission := range permissions {
-		all, values, err := identity.AllowedLocations(c.Context(), permission)
+		all, values, err := identity.AllowedLocations(ctx, permission)
 		if err != nil {
 			return false, nil, err
 		}
@@ -743,15 +736,15 @@ func errorFromLocationScope(err error) error {
 //   - Without a location filter, inventory.balance.read on the whole
 //     organization covers every location. A scoped grant of balance read or
 //     write covers its allowed locations only; with none, nothing is visible.
-//   - The legacy evaluator has no scopes and keeps the organization-wide rule.
-func stockScopeFor(c fiber.Ctx, locationID *uuid.UUID) (StockScope, error) {
+//   - Without an authorization context, it fails closed (nothing visible).
+func stockScopeFor(ctx context.Context, locationID *uuid.UUID) (StockScope, error) {
 	if locationID != nil {
-		return StockScope{Visible: balancesReadAllowed(c, locationID)}, nil
+		return StockScope{Visible: balancesReadAllowed(ctx, locationID)}, nil
 	}
-	if identity.CheckerFromCtx(c) == nil {
-		return StockScope{Visible: balancesReadAllowed(c, nil)}, nil
+	if !identity.HasAuthorization(ctx) {
+		return StockScope{}, nil
 	}
-	all, allowed, err := allowedLocations(c, identity.PermInventoryBalanceRead, identity.PermInventoryWrite)
+	all, allowed, err := allowedLocations(ctx, identity.PermInventoryBalanceRead, identity.PermInventoryWrite)
 	if err != nil {
 		return StockScope{}, errorFromLocationScope(err)
 	}
@@ -789,13 +782,18 @@ func queryInStock(c fiber.Ctx) (bool, error) {
 // balancesReadAllowed reports whether the caller may read the requested slice
 // of the balance table: the whole table with inventory.balance.read, or the
 // balances of one location with inventory.write.
-func balancesReadAllowed(c fiber.Ctx, locationID *uuid.UUID) bool {
+func balancesReadAllowed(ctx context.Context, locationID *uuid.UUID) bool {
 	if locationID != nil {
 		scope := identity.LocationScope(locationID.String())
-		return identity.HasPermissionOn(c, identity.PermInventoryBalanceRead, scope) ||
-			identity.HasPermissionOn(c, identity.PermInventoryWrite, scope)
+		balOK, balErr := identity.ContextHasPermission(ctx, identity.PermInventoryBalanceRead, scope)
+		if balErr == nil && balOK {
+			return true
+		}
+		writeOK, writeErr := identity.ContextHasPermission(ctx, identity.PermInventoryWrite, scope)
+		return writeErr == nil && writeOK
 	}
-	return identity.HasPermission(c, identity.PermInventoryBalanceRead)
+	allowed, err := identity.ContextHasPermission(ctx, identity.PermInventoryBalanceRead)
+	return err == nil && allowed
 }
 
 func queryID(c fiber.Ctx, name string) (*uuid.UUID, error) {
@@ -1019,11 +1017,11 @@ func (h *Handler) SaveItem(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	canReadCost := canReadInventoryCost(c)
+	canReadCost := canReadInventoryCost(c.Context())
 	if !canReadCost && extrasHasCostKey(input.Extras) {
-		return identity.PermissionRequiredError(c, "inventory.cost.read is required to set item cost or supplier price fields", identity.PermInventoryCostRead)
+		return identity.ContextPermissionRequiredError(c.Context(), "inventory.cost.read is required to set item cost or supplier price fields", identity.PermInventoryCostRead)
 	}
-	if err := h.validateItemExtras(c, input.Extras, canReadCost); err != nil {
+	if err := h.validateItemExtras(c.Context(), input.Extras, canReadCost); err != nil {
 		return err
 	}
 	if !canReadCost && id != uuid.Nil {
@@ -1050,8 +1048,8 @@ func (h *Handler) SaveItem(c fiber.Ctx) error {
 // validateItemExtras checks the optional fields against the organization's
 // allowlist before the item write (ADR-053). Unknown keys are a caller error,
 // never a silent drop.
-func (h *Handler) validateItemExtras(c fiber.Ctx, extras map[string]any, canReadCost bool) error {
-	config, err := h.store.GetFieldConfig(c.Context())
+func (h *Handler) validateItemExtras(ctx context.Context, extras map[string]any, canReadCost bool) error {
+	config, err := h.store.GetFieldConfig(ctx)
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load item field configuration")
 	}
@@ -1085,7 +1083,7 @@ func (h *Handler) GetFieldConfig(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load item field configuration")
 	}
-	return c.JSON(filterFieldConfigForCaller(config, canReadInventoryCost(c)))
+	return c.JSON(filterFieldConfigForCaller(config, canReadInventoryCost(c.Context())))
 }
 
 func (h *Handler) SaveFieldConfig(c fiber.Ctx) error {
@@ -1143,12 +1141,12 @@ func (h *Handler) CreateMovementBatch(c fiber.Ctx) error {
 	if err := c.Bind().Body(&request); err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid movement batch body")
 	}
-	canAdjust := identity.HasPermissionOnEvery(c, identity.PermInventoryAdjust, movementBatchScopesForRequest(request)...)
-	result, err := h.batches.Create(c.Context(), request, identity.Subject(c), canAdjust)
+	canAdjust, _ := identity.ContextHasPermission(c.Context(), identity.PermInventoryAdjust, movementBatchScopesForRequest(request)...)
+	result, err := h.batches.Create(c.Context(), request, identity.ContextSubject(c.Context()), canAdjust)
 	if err != nil {
 		var coded *codedError
 		if errors.As(err, &coded) && coded.status == fiber.StatusForbidden && coded.perm != "" {
-			return identity.PermissionRequiredError(c, coded.message, coded.perm, movementBatchScopesForRequest(request)...)
+			return identity.ContextPermissionRequiredError(c.Context(), coded.message, coded.perm, movementBatchScopesForRequest(request)...)
 		}
 		return inventoryError(err)
 	}

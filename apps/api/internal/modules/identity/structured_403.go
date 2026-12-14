@@ -109,13 +109,20 @@ func fixableByFromStoreOrFallback(ctx context.Context, store AccessStore, permis
 	return FixableByRolesForPermission(roles, catalog, permission)
 }
 
+// ContextFixableByRoles returns the non-developer role keys that can grant
+// permission for the authorization context on ctx.
+func ContextFixableByRoles(ctx context.Context, permission authorization.Permission) []string {
+	return fixableByFromStoreOrFallback(ctx, roleStoreFromContext(ctx), permission)
+}
+
 // FixableByRoles returns the non-developer role keys that can grant permission
 // for the current Fiber request context.
 func FixableByRoles(c fiber.Ctx, permission authorization.Permission) []string {
-	var store AccessStore
 	if c != nil {
-		store, _ = c.Locals("role_store").(AccessStore)
-		return fixableByFromStoreOrFallback(c.Context(), store, permission)
+		if store, ok := c.Locals("role_store").(AccessStore); ok && store != nil {
+			return fixableByFromStoreOrFallback(c.Context(), store, permission)
+		}
+		return ContextFixableByRoles(c.Context(), permission)
 	}
 	return fixableByFromStoreOrFallback(context.Background(), nil, permission)
 }
@@ -173,10 +180,34 @@ func firstNonEmptyPermission(permissions ...authorization.Permission) authorizat
 	return ""
 }
 
-func forbiddenErrorWithCode(c fiber.Ctx, code apierr.Code, message string, scopes []authorization.Scope, perms ...authorization.Permission) error {
+func contextForbiddenErrorWithCode(ctx context.Context, code apierr.Code, message string, scopes []authorization.Scope, perms ...authorization.Permission) error {
 	missingPerm := firstNonEmptyPermission(perms...)
 	reason := "forbidden"
-	if len(scopes) > 0 && c != nil {
+	if len(scopes) > 0 && ctx != nil {
+		if authorizer, principal, ok := authorizationFromContext(ctx); ok {
+			if lister, isLister := authorizer.(ScopeLister); isLister {
+				if held, matched := holdsAnyPermissionAnywhere(ctx, lister, principal, perms...); held {
+					reason = "scope"
+					if matched != "" {
+						missingPerm = matched
+					}
+				}
+			}
+		}
+	}
+	return apierr.NewForbidden(code, message, reason, string(missingPerm), ContextFixableByRoles(ctx, missingPerm))
+}
+
+func forbiddenErrorWithCode(c fiber.Ctx, code apierr.Code, message string, scopes []authorization.Scope, perms ...authorization.Permission) error {
+	if c == nil {
+		return contextForbiddenErrorWithCode(context.Background(), code, message, scopes, perms...)
+	}
+	if CheckerFromCtx(c) == nil {
+		return contextForbiddenErrorWithCode(c.Context(), code, message, scopes, perms...)
+	}
+	missingPerm := firstNonEmptyPermission(perms...)
+	reason := "forbidden"
+	if len(scopes) > 0 {
 		if lister, ok := CheckerFromCtx(c).(ScopeLister); ok {
 			principal := PrincipalFromCtx(c).AuthorizationPrincipal()
 			if held, matched := holdsAnyPermissionAnywhere(c.Context(), lister, principal, perms...); held {
@@ -188,6 +219,26 @@ func forbiddenErrorWithCode(c fiber.Ctx, code apierr.Code, message string, scope
 		}
 	}
 	return apierr.NewForbidden(code, message, reason, string(missingPerm), FixableByRoles(c, missingPerm))
+}
+
+// ContextForbiddenError builds a structured 403 apierr.Forbidden failure
+// carrying reason ("scope" when held elsewhere, else "forbidden"),
+// missing_permission, and fixable_by from ctx.
+func ContextForbiddenError(ctx context.Context, perm authorization.Permission, scopes ...authorization.Scope) error {
+	return contextForbiddenErrorWithCode(ctx, apierr.Forbidden, "insufficient permission", scopes, perm)
+}
+
+// ContextForbiddenAnyError builds a structured 403 apierr.Forbidden failure for
+// operations that accept any of perms, detecting "scope" when the caller on ctx
+// holds at least one of perms in another scope.
+func ContextForbiddenAnyError(ctx context.Context, scopes []authorization.Scope, perms ...authorization.Permission) error {
+	return contextForbiddenErrorWithCode(ctx, apierr.Forbidden, "insufficient permission", scopes, perms...)
+}
+
+// ContextPermissionRequiredError builds a structured 403 apierr.PermissionRequired
+// failure carrying reason, missing_permission, and fixable_by from ctx.
+func ContextPermissionRequiredError(ctx context.Context, message string, perm authorization.Permission, scopes ...authorization.Scope) error {
+	return contextForbiddenErrorWithCode(ctx, apierr.PermissionRequired, message, scopes, perm)
 }
 
 // ForbiddenError builds a structured 403 apierr.Forbidden failure carrying

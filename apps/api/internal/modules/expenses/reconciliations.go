@@ -32,7 +32,7 @@ func (h Handler) createReconciliation(c fiber.Ctx) error {
 	if err != nil {
 		return mapMoneyAccountStoreError(err, "unable to load money account")
 	}
-	if err := requireSitePermission(c, account.SiteID, identity.PermFinanceAccountsReconcile); err != nil {
+	if err := requireSitePermission(c.Context(), account.SiteID, identity.PermFinanceAccountsReconcile); err != nil {
 		return err
 	}
 	if account.IsTipBox {
@@ -65,7 +65,7 @@ func (h Handler) listReconciliations(c fiber.Ctx) error {
 	if err != nil {
 		return mapMoneyAccountStoreError(err, "unable to load money account")
 	}
-	if err := requireSitePermission(c, account.SiteID, identity.PermFinanceAccountsRead); err != nil {
+	if err := requireSitePermission(c.Context(), account.SiteID, identity.PermFinanceAccountsRead); err != nil {
 		return err
 	}
 

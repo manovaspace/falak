@@ -299,7 +299,7 @@ func (h Handler) createCheque(c fiber.Ctx) error {
 		}
 		accountSiteID = acc.SiteID
 	}
-	if err := requireSitePermission(c, accountSiteID, identity.PermFinanceChequesWrite); err != nil {
+	if err := requireSitePermission(c.Context(), accountSiteID, identity.PermFinanceChequesWrite); err != nil {
 		return err
 	}
 	if replacesChequeID != nil {
@@ -310,7 +310,7 @@ func (h Handler) createCheque(c fiber.Ctx) error {
 		if oldCh.Purpose != ChequePurposePayment {
 			return chequeStoreError(ErrChequeNotFound, "cheque not found")
 		}
-		if err := requireSitePermission(c, oldCh.SiteID, identity.PermFinanceChequesSettle); err != nil {
+		if err := requireSitePermission(c.Context(), oldCh.SiteID, identity.PermFinanceChequesSettle); err != nil {
 			return err
 		}
 	}
@@ -348,7 +348,7 @@ func (h Handler) createCheque(c fiber.Ctx) error {
 	if err != nil {
 		return chequeStoreError(err, "unable to create cheque")
 	}
-	return c.Status(fiber.StatusCreated).JSON(h.populateChequeAllowedActions(c, created))
+	return c.Status(fiber.StatusCreated).JSON(h.populateChequeAllowedActions(c.Context(), created))
 }
 
 const (
@@ -470,7 +470,7 @@ func (h Handler) listCheques(c fiber.Ctx) error {
 		return err
 	}
 
-	scope, err := siteScopeFor(c, identity.PermFinanceChequesRead)
+	scope, err := siteScopeFor(c.Context(), identity.PermFinanceChequesRead)
 	if err != nil {
 		return err
 	}
@@ -494,7 +494,7 @@ func (h Handler) listCheques(c fiber.Ctx) error {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list cheques")
 	}
 	return c.JSON(pagination.Result[Cheque]{
-		Items:    h.populateChequesAllowedActions(c, items),
+		Items:    h.populateChequesAllowedActions(c.Context(), items),
 		Page:     page.Page,
 		PageSize: page.PageSize,
 		Total:    total,
@@ -513,10 +513,10 @@ func (h Handler) getCheque(c fiber.Ctx) error {
 	if ch.Purpose != ChequePurposePayment {
 		return chequeStoreError(ErrChequeNotFound, "cheque not found")
 	}
-	if err := requireSitePermission(c, ch.SiteID, identity.PermFinanceChequesRead); err != nil {
+	if err := requireSitePermission(c.Context(), ch.SiteID, identity.PermFinanceChequesRead); err != nil {
 		return err
 	}
-	return c.JSON(h.populateChequeAllowedActions(c, ch))
+	return c.JSON(h.populateChequeAllowedActions(c.Context(), ch))
 }
 
 type parsedBounceOptions struct {
@@ -603,7 +603,7 @@ func (h Handler) parseAndValidateBounceOptions(
 		if !acc.IsActive {
 			return out, apierr.New(fiber.StatusBadRequest, apierr.AccountUnavailable, "money account is inactive")
 		}
-		if err := requireSitePermission(c, acc.SiteID, identity.PermFinanceChequesSettle); err != nil {
+		if err := requireSitePermission(c.Context(), acc.SiteID, identity.PermFinanceChequesSettle); err != nil {
 			return out, err
 		}
 	}
@@ -668,7 +668,7 @@ func (h Handler) transitionCheque(c fiber.Ctx) error {
 	if ch.Purpose != ChequePurposePayment {
 		return chequeStoreError(ErrChequeNotFound, "cheque not found")
 	}
-	if err := requireSitePermission(c, ch.SiteID, perm); err != nil {
+	if err := requireSitePermission(c.Context(), ch.SiteID, perm); err != nil {
 		return err
 	}
 
@@ -680,7 +680,7 @@ func (h Handler) transitionCheque(c fiber.Ctx) error {
 		if !acc.IsActive {
 			return apierr.New(fiber.StatusBadRequest, apierr.AccountUnavailable, "money account is inactive")
 		}
-		if err := requireSitePermission(c, acc.SiteID, perm); err != nil {
+		if err := requireSitePermission(c.Context(), acc.SiteID, perm); err != nil {
 			return err
 		}
 	}
@@ -731,10 +731,10 @@ func (h Handler) transitionCheque(c fiber.Ctx) error {
 		return chequeStoreError(err, "unable to transition cheque")
 	}
 	if updated.SupplierPayment != nil {
-		populated := h.populateFinancePaymentAllowedActions(c, maskFinancePaymentForCaller(c, *updated.SupplierPayment))
+		populated := h.populateFinancePaymentAllowedActions(c.Context(), maskFinancePaymentForCaller(c.Context(), *updated.SupplierPayment))
 		updated.SupplierPayment = &populated
 	}
-	return c.JSON(h.populateChequeAllowedActions(c, updated))
+	return c.JSON(h.populateChequeAllowedActions(c.Context(), updated))
 }
 
 func (h Handler) parseTransferSupplierPayment(
@@ -744,7 +744,7 @@ func (h Handler) parseTransferSupplierPayment(
 	partyIDPtr **uuid.UUID,
 	occurredAt time.Time,
 ) (*ChequeTransferSupplierPaymentInput, error) {
-	if err := requireSitePermission(c, ch.SiteID, identity.PermFinancePaymentsRecord); err != nil {
+	if err := requireSitePermission(c.Context(), ch.SiteID, identity.PermFinancePaymentsRecord); err != nil {
 		return nil, err
 	}
 
@@ -800,7 +800,7 @@ func (h Handler) parseTransferSupplierPayment(
 		minorStr = parsedMinorStr
 	}
 
-	if err := requireAmountLimit(c, ch.SiteID, identity.PermFinancePaymentsRecord, minorStr); err != nil {
+	if err := requireAmountLimit(c.Context(), ch.SiteID, identity.PermFinancePaymentsRecord, minorStr); err != nil {
 		return nil, err
 	}
 
@@ -883,7 +883,7 @@ func (h Handler) reverseBounceCheque(c fiber.Ctx) error {
 	if ch.Purpose != ChequePurposePayment {
 		return chequeStoreError(ErrChequeNotFound, "cheque not found")
 	}
-	if err := requireSitePermission(c, ch.SiteID, identity.PermFinanceChequesSettle); err != nil {
+	if err := requireSitePermission(c.Context(), ch.SiteID, identity.PermFinanceChequesSettle); err != nil {
 		return err
 	}
 	isOwner := identity.IsOrganizationOwner(c)
@@ -918,7 +918,7 @@ func (h Handler) reverseBounceCheque(c fiber.Ctx) error {
 	if err != nil {
 		return chequeStoreError(err, "unable to reverse cleared cheque")
 	}
-	return c.JSON(h.populateChequeAllowedActions(c, updated))
+	return c.JSON(h.populateChequeAllowedActions(c.Context(), updated))
 }
 
 func (h Handler) updateChequeFollowUp(c fiber.Ctx) error {
@@ -983,16 +983,16 @@ func (h Handler) updateChequeFollowUp(c fiber.Ctx) error {
 	if ch.Purpose != ChequePurposePayment {
 		return chequeStoreError(ErrChequeNotFound, "cheque not found")
 	}
-	if !hasSitePermission(c, ch.SiteID, identity.PermFinanceChequesSettle) &&
-		!hasSitePermission(c, ch.SiteID, identity.PermFinanceChequesWrite) {
-		return requireSitePermission(c, ch.SiteID, identity.PermFinanceChequesSettle)
+	if !hasSitePermission(c.Context(), ch.SiteID, identity.PermFinanceChequesSettle) &&
+		!hasSitePermission(c.Context(), ch.SiteID, identity.PermFinanceChequesWrite) {
+		return requireSitePermission(c.Context(), ch.SiteID, identity.PermFinanceChequesSettle)
 	}
 
 	updated, err := h.Store.UpdateChequeFollowUp(c.Context(), in)
 	if err != nil {
 		return chequeStoreError(err, "unable to update cheque follow-up")
 	}
-	return c.JSON(h.populateChequeAllowedActions(c, updated))
+	return c.JSON(h.populateChequeAllowedActions(c.Context(), updated))
 }
 
 func (h Handler) listChequeEvents(c fiber.Ctx) error {
@@ -1007,7 +1007,7 @@ func (h Handler) listChequeEvents(c fiber.Ctx) error {
 	if ch.Purpose != ChequePurposePayment {
 		return chequeStoreError(ErrChequeNotFound, "cheque not found")
 	}
-	if err := requireSitePermission(c, ch.SiteID, identity.PermFinanceChequesRead); err != nil {
+	if err := requireSitePermission(c.Context(), ch.SiteID, identity.PermFinanceChequesRead); err != nil {
 		return err
 	}
 	items, err := h.Store.ListChequeEvents(c.Context(), id)
@@ -1079,14 +1079,14 @@ func (h Handler) getChequeCalendar(c fiber.Ctx) error {
 		if accErr != nil {
 			return chequeStoreError(accErr, "unable to load money account")
 		}
-		if err := requireSitePermission(c, acc.SiteID, identity.PermFinanceChequesRead); err != nil {
+		if err := requireSitePermission(c.Context(), acc.SiteID, identity.PermFinanceChequesRead); err != nil {
 			return err
 		}
 		if siteIDStr != nil && (acc.SiteID == nil || *acc.SiteID != *siteIDStr) {
 			return apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "site_id does not match money_account_id")
 		}
 	} else if siteID != nil {
-		if err := requireSitePermission(c, siteIDStr, identity.PermFinanceChequesRead); err != nil {
+		if err := requireSitePermission(c.Context(), siteIDStr, identity.PermFinanceChequesRead); err != nil {
 			return err
 		}
 		if err := h.validateSiteExists(c.Context(), siteID); err != nil {
@@ -1094,7 +1094,7 @@ func (h Handler) getChequeCalendar(c fiber.Ctx) error {
 		}
 	}
 
-	scope, err := siteScopeFor(c, identity.PermFinanceChequesRead)
+	scope, err := siteScopeFor(c.Context(), identity.PermFinanceChequesRead)
 	if err != nil {
 		return err
 	}
@@ -1135,7 +1135,7 @@ func (h Handler) getChequeReminders(c fiber.Ctx) error {
 		s := parsed.String()
 		siteID = &parsed
 		siteIDStr = &s
-		if err := requireSitePermission(c, siteIDStr, identity.PermFinanceChequesRead); err != nil {
+		if err := requireSitePermission(c.Context(), siteIDStr, identity.PermFinanceChequesRead); err != nil {
 			return err
 		}
 		if err := h.validateSiteExists(c.Context(), siteID); err != nil {
@@ -1143,7 +1143,7 @@ func (h Handler) getChequeReminders(c fiber.Ctx) error {
 		}
 	}
 
-	chequeScope, err := siteScopeFor(c, identity.PermFinanceChequesRead)
+	chequeScope, err := siteScopeFor(c.Context(), identity.PermFinanceChequesRead)
 	if err != nil {
 		return err
 	}
@@ -1179,11 +1179,11 @@ func (h Handler) getChequeReminders(c fiber.Ctx) error {
 		guarOmittedReason *string
 		overdueGuarantees *[]Guarantee
 	)
-	guarScope, err := siteScopeFor(c, identity.PermFinanceGuaranteesManage)
+	guarScope, err := siteScopeFor(c.Context(), identity.PermFinanceGuaranteesManage)
 	if err != nil {
 		return err
 	}
-	if identity.CheckerFromCtx(c) != nil && guarScope.Restrict {
+	if guarScope.Restrict {
 		if siteID != nil {
 			guarIncluded = slices.Contains(guarScope.SiteIDs, *siteID)
 		} else {

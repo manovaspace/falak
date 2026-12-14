@@ -210,7 +210,7 @@ func (h Handler) authorizeEntryAttachment(c fiber.Ctx, write bool) (attachmentTa
 		if err := refusePayrollEntryRead(c, item); err != nil {
 			return attachmentTarget{}, err
 		}
-		if item.Type == EntryTypeTransfer && item.UploaderSubject == identity.Subject(c) && hasSitePermission(c, item.fromAccountSiteID, identity.PermFinanceTransfersRecord) && hasSitePermission(c, item.toAccountSiteID, identity.PermFinanceTransfersRecord) {
+		if item.Type == EntryTypeTransfer && item.UploaderSubject == identity.Subject(c) && hasSitePermission(c.Context(), item.fromAccountSiteID, identity.PermFinanceTransfersRecord) && hasSitePermission(c.Context(), item.toAccountSiteID, identity.PermFinanceTransfersRecord) {
 			// Both transfer accounts remain authorized.
 		} else if err := requireEntryReadAccess(c, item); err != nil {
 			return attachmentTarget{}, err
@@ -246,7 +246,7 @@ func (h Handler) authorizeDraftAttachment(c fiber.Ctx, write bool) (attachmentTa
 		fullPerm = identity.PermFinanceEntriesWrite
 		ownPerm = identity.PermFinanceEntriesWriteOwn
 	}
-	if err := canAccessDraft(c, draft.UploaderSubject, draft.SiteID, fullPerm, ownPerm); err != nil {
+	if err := canAccessDraft(c.Context(), draft.UploaderSubject, draft.SiteID, fullPerm, ownPerm); err != nil {
 		return attachmentTarget{}, err
 	}
 	id, _ := uuid.Parse(draft.ID)
@@ -272,12 +272,12 @@ func (h Handler) authorizeChequeAttachment(c fiber.Ctx, write bool) (attachmentT
 		return attachmentTarget{}, chequeStoreError(ErrChequeNotFound, "cheque not found")
 	}
 	if write {
-		if !hasSitePermission(c, ch.SiteID, identity.PermFinanceChequesWrite) &&
-			!hasSitePermission(c, ch.SiteID, identity.PermFinanceChequesSettle) {
-			return attachmentTarget{}, requireSitePermission(c, ch.SiteID, identity.PermFinanceChequesWrite)
+		if !hasSitePermission(c.Context(), ch.SiteID, identity.PermFinanceChequesWrite) &&
+			!hasSitePermission(c.Context(), ch.SiteID, identity.PermFinanceChequesSettle) {
+			return attachmentTarget{}, requireSitePermission(c.Context(), ch.SiteID, identity.PermFinanceChequesWrite)
 		}
 	} else {
-		if err := requireSitePermission(c, ch.SiteID, identity.PermFinanceChequesRead); err != nil {
+		if err := requireSitePermission(c.Context(), ch.SiteID, identity.PermFinanceChequesRead); err != nil {
 			return attachmentTarget{}, err
 		}
 	}
@@ -289,12 +289,12 @@ func (h Handler) authorizeChequeAttachment(c fiber.Ctx, write bool) (attachmentT
 
 func requireEntryWriteAccess(c fiber.Ctx, item Entry) error {
 	if item.Type == EntryTypeTransfer {
-		if err := requireSitePermission(c, item.fromAccountSiteID, identity.PermFinanceTransfersRecord); err != nil {
+		if err := requireSitePermission(c.Context(), item.fromAccountSiteID, identity.PermFinanceTransfersRecord); err != nil {
 			return err
 		}
-		return requireSitePermission(c, item.toAccountSiteID, identity.PermFinanceTransfersRecord)
+		return requireSitePermission(c.Context(), item.toAccountSiteID, identity.PermFinanceTransfersRecord)
 	}
-	return requireSiteEntryAccess(c, item.SiteID, item.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn)
+	return requireSiteEntryAccess(c.Context(), item.SiteID, item.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn)
 }
 
 func (h Handler) addEntryAttachment(c fiber.Ctx) error {

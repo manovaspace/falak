@@ -138,7 +138,7 @@ var payrollExcludedCondition = sqlNonPayrollRowPredicate("r")
 // behind an attachment or a file. Payroll entries carry no files of their own, but
 // the check stays with the entry so a file attached later cannot be read around it.
 func refusePayrollEntryRead(c fiber.Ctx, item Entry) error {
-	if !isPayrollEntry(item) || canUnmaskPayroll(c) {
+	if !isPayrollEntry(item) || canUnmaskPayroll(c.Context()) {
 		return nil
 	}
 	return identity.ForbiddenError(c, identity.PermPeoplePayrollRead)

@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/modules/identity/identitytest"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
@@ -180,15 +181,15 @@ func TestApplyExpenseSiteScope(t *testing.T) {
 func TestSiteScopeFor(t *testing.T) {
 	siteA := uuid.MustParse("11111111-1111-4111-8111-111111111111")
 
-	t.Run("without checker preserves org-wide", func(t *testing.T) {
+	t.Run("without authorization fails closed", func(t *testing.T) {
 		app := newTestApp()
 		app.Get("/test", func(c fiber.Ctx) error {
-			scope, err := siteScopeFor(c, identity.PermFinanceEntriesRead)
+			scope, err := siteScopeFor(c.Context(), identity.PermFinanceEntriesRead)
 			if err != nil {
 				t.Fatalf("unexpected err: %v", err)
 			}
-			if scope.Restrict {
-				t.Fatalf("scope = %+v, want Restrict=false", scope)
+			if !scope.Restrict || len(scope.SiteIDs) != 0 {
+				t.Fatalf("scope = %+v, want Restrict=true SiteIDs=[]", scope)
 			}
 			return c.SendStatus(http.StatusOK)
 		})
@@ -211,7 +212,7 @@ func TestSiteScopeFor(t *testing.T) {
 		auth := testScopedAuthenticator(uuid.New(), checker)
 		app := newTestApp()
 		app.Get("/test", auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceEntriesRead), func(c fiber.Ctx) error {
-			scope, err := siteScopeFor(c, identity.PermFinanceEntriesRead)
+			scope, err := siteScopeFor(c.Context(), identity.PermFinanceEntriesRead)
 			if err != nil || scope.Restrict {
 				t.Fatalf("scope=%+v err=%v, want unrestricted", scope, err)
 			}
@@ -238,7 +239,7 @@ func TestSiteScopeFor(t *testing.T) {
 		auth := testScopedAuthenticator(uuid.New(), checker)
 		app := newTestApp()
 		app.Get("/test", auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceEntriesRead), func(c fiber.Ctx) error {
-			scope, err := siteScopeFor(c, identity.PermFinanceEntriesRead)
+			scope, err := siteScopeFor(c.Context(), identity.PermFinanceEntriesRead)
 			if err != nil {
 				t.Fatalf("unexpected err: %v", err)
 			}
@@ -270,7 +271,7 @@ func TestSiteScopeFor(t *testing.T) {
 		auth := testScopedAuthenticator(uuid.New(), checker)
 		app := newTestApp()
 		app.Get("/test", auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceEntriesRead), func(c fiber.Ctx) error {
-			_, err := siteScopeFor(c, identity.PermFinanceEntriesRead)
+			_, err := siteScopeFor(c.Context(), identity.PermFinanceEntriesRead)
 			return err
 		})
 		req := httptest.NewRequest(http.MethodGet, "/test", nil)
@@ -317,17 +318,16 @@ func TestHasSitePermissionAndSiteMoves(t *testing.T) {
 	t.Run("hasSitePermission distinguishes site vs org-wide grants", func(t *testing.T) {
 		app := newTestApp()
 		app.Get("/perm", func(c fiber.Ctx) error {
-			c.Locals("principal", identity.Principal{Subject: "u1", OrgID: uuid.New()})
-			c.Locals("checker", identity.Checker(onlySiteAChecker))
+			identitytest.Attach(c, identity.Principal{Subject: "u1", OrgID: uuid.New()}, onlySiteAChecker)
 			a := siteA.String()
 			b := siteB.String()
-			if !hasSitePermission(c, &a, identity.PermFinanceEntriesWrite) {
+			if !hasSitePermission(c.Context(), &a, identity.PermFinanceEntriesWrite) {
 				t.Fatal("expected true for siteA")
 			}
-			if hasSitePermission(c, &b, identity.PermFinanceEntriesWrite) {
+			if hasSitePermission(c.Context(), &b, identity.PermFinanceEntriesWrite) {
 				t.Fatal("expected false for siteB")
 			}
-			if hasSitePermission(c, nil, identity.PermFinanceEntriesWrite) {
+			if hasSitePermission(c.Context(), nil, identity.PermFinanceEntriesWrite) {
 				t.Fatal("expected false for nil (org-wide)")
 			}
 			return c.SendStatus(http.StatusOK)
@@ -357,8 +357,7 @@ func TestHasSitePermissionAndSiteMoves(t *testing.T) {
 			}
 			app := newTestApp()
 			app.Put("/expenses/:id", func(c fiber.Ctx) error {
-				c.Locals("principal", identity.Principal{Subject: "u1", OrgID: uuid.New()})
-				c.Locals("checker", checker)
+				identitytest.Attach(c, identity.Principal{Subject: "u1", OrgID: uuid.New()}, checker.(authorization.Authorizer))
 				return handler.update(c)
 			})
 			req := httptest.NewRequest(http.MethodPut, "/expenses/"+expenseID.String(), strings.NewReader(body))
@@ -410,8 +409,7 @@ func TestHasSitePermissionAndSiteMoves(t *testing.T) {
 		}
 		app := newTestApp()
 		app.Post("/expenses", func(c fiber.Ctx) error {
-			c.Locals("principal", identity.Principal{Subject: "u1", OrgID: uuid.New()})
-			c.Locals("checker", identity.Checker(orgChecker))
+			identitytest.Attach(c, identity.Principal{Subject: "u1", OrgID: uuid.New()}, orgChecker)
 			return handler.create(c)
 		})
 		req := httptest.NewRequest(http.MethodPost, "/expenses", strings.NewReader("category_id="+catID+"&amount=100&site_id="+unknownSite.String()))

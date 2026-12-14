@@ -91,11 +91,68 @@ func authorizationFromContext(ctx context.Context) (authorization.Authorizer, au
 	return value.authorizer, value.principal, true
 }
 
+type roleStoreContextKey struct{}
+
+func withRoleStore(ctx context.Context, store AccessStore) context.Context {
+	if store == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, roleStoreContextKey{}, store)
+}
+
+func roleStoreFromContext(ctx context.Context) AccessStore {
+	if ctx == nil {
+		return nil
+	}
+	store, _ := ctx.Value(roleStoreContextKey{}).(AccessStore)
+	return store
+}
+
 // HasAuthorization reports whether ctx carries an attached authorizer and
 // non-empty caller principal (for fail-closed internal ports such as Describer).
 func HasAuthorization(ctx context.Context) bool {
 	_, principal, ok := authorizationFromContext(ctx)
 	return ok && principal.Subject != "" && principal.OrgID != ""
+}
+
+type rolesContextKey struct{}
+
+func withRoles(ctx context.Context, roles []authorization.Role) context.Context {
+	if len(roles) == 0 {
+		return ctx
+	}
+	return context.WithValue(ctx, rolesContextKey{}, roles)
+}
+
+func rolesFromContext(ctx context.Context) []authorization.Role {
+	if ctx == nil {
+		return nil
+	}
+	roles, _ := ctx.Value(rolesContextKey{}).([]authorization.Role)
+	return roles
+}
+
+// ContextIsOrganizationOwner reports whether the caller attached to ctx holds
+// the organization-wide owner role.
+func ContextIsOrganizationOwner(ctx context.Context) bool {
+	if !HasAuthorization(ctx) {
+		return false
+	}
+	if !slices.Contains(rolesFromContext(ctx), RoleOwner) {
+		return false
+	}
+	allowed, err := ContextHasPermission(ctx, PermUsersAdminsManage)
+	return err == nil && allowed
+}
+
+// ContextSubject returns the authenticated caller subject attached to ctx, or
+// "" when no authorization context is present.
+func ContextSubject(ctx context.Context) string {
+	_, principal, ok := authorizationFromContext(ctx)
+	if !ok {
+		return ""
+	}
+	return principal.Subject
 }
 
 // ContextHasPermission reports whether the caller principal attached to ctx
@@ -485,6 +542,7 @@ func (a Authenticator) authorize(c fiber.Ctx, auth authenticatedRequest, scopes 
 	subject, orgID, roles := auth.subject, auth.orgID, auth.roles
 	if a.Repository.Store != nil {
 		c.Locals("role_store", a.Repository.Store)
+		c.SetContext(withRoleStore(c.Context(), a.Repository.Store))
 	}
 	if a.Authorizer == nil && len(roles) == 0 && requiresPermission(permissions) {
 		missingPerm := firstNonEmptyPermission(permissions...)
@@ -569,7 +627,7 @@ func (a Authenticator) authorize(c fiber.Ctx, auth authenticatedRequest, scopes 
 	c.Locals("principal", Principal{Subject: subject, OrgID: orgID, Roles: roles})
 	if a.Authorizer != nil {
 		c.Locals("checker", a.Authorizer)
-		c.SetContext(withAuthorization(c.Context(), a.Authorizer, principal))
+		c.SetContext(withRoles(withAuthorization(c.Context(), a.Authorizer, principal), roles))
 	}
 	if a.Evaluator != nil {
 		c.Locals("evaluator", a.Evaluator)

@@ -140,11 +140,9 @@ func moneyAccountQuerySiteScopes(c fiber.Ctx) []authorization.Scope {
 	return expenseQuerySiteScopes(c)
 }
 
-func canUnmaskMoneyAccountIdentifiers(c fiber.Ctx) bool {
-	if identity.CheckerFromCtx(c) == nil {
-		return true
-	}
-	return identity.HasPermission(c, identity.PermPartiesSensitiveRead)
+func canUnmaskMoneyAccountIdentifiers(ctx context.Context) bool {
+	allowed, err := identity.ContextHasPermission(ctx, identity.PermPartiesSensitiveRead)
+	return err == nil && allowed
 }
 
 func maskMoneyAccount(acc MoneyAccount, unmasked bool) MoneyAccount {
@@ -258,7 +256,7 @@ func (h Handler) listMoneyAccounts(c fiber.Ctx) error {
 			return apierr.New(fiber.StatusBadRequest, apierr.InvalidSort, "invalid sort value")
 		}
 	}
-	scope, err := siteScopeFor(c, identity.PermFinanceAccountsRead)
+	scope, err := siteScopeFor(c.Context(), identity.PermFinanceAccountsRead)
 	if err != nil {
 		return err
 	}
@@ -272,7 +270,7 @@ func (h Handler) listMoneyAccounts(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve money account names")
 	}
-	return c.JSON(h.populateMoneyAccountsAllowedActions(c, maskMoneyAccounts(list, canUnmaskMoneyAccountIdentifiers(c))))
+	return c.JSON(h.populateMoneyAccountsAllowedActions(c.Context(), maskMoneyAccounts(list, canUnmaskMoneyAccountIdentifiers(c.Context()))))
 }
 
 func (h Handler) getMoneyAccount(c fiber.Ctx) error {
@@ -284,7 +282,7 @@ func (h Handler) getMoneyAccount(c fiber.Ctx) error {
 	if err != nil {
 		return mapMoneyAccountStoreError(err, "unable to load money account")
 	}
-	if err := requireSitePermission(c, account.SiteID, identity.PermFinanceAccountsRead); err != nil {
+	if err := requireSitePermission(c.Context(), account.SiteID, identity.PermFinanceAccountsRead); err != nil {
 		return err
 	}
 	bal, err := DeriveAccountBalance(c.Context(), h.Store, id)
@@ -297,7 +295,7 @@ func (h Handler) getMoneyAccount(c fiber.Ctx) error {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to derive money account balance after due cheques")
 	}
 	account.BalanceAfterDueChequesMinorUnits = DeriveBalanceAfterDueCheques(bal, dueChequesByAcc[id], todayTehran(time.Now()))
-	scope, err := siteScopeFor(c, identity.PermFinanceAccountsRead)
+	scope, err := siteScopeFor(c.Context(), identity.PermFinanceAccountsRead)
 	if err != nil {
 		return err
 	}
@@ -310,7 +308,7 @@ func (h Handler) getMoneyAccount(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve money account names")
 	}
-	return c.JSON(h.populateMoneyAccountAllowedActions(c, maskMoneyAccount(account, canUnmaskMoneyAccountIdentifiers(c))))
+	return c.JSON(h.populateMoneyAccountAllowedActions(c.Context(), maskMoneyAccount(account, canUnmaskMoneyAccountIdentifiers(c.Context()))))
 }
 
 func (h Handler) createMoneyAccount(c fiber.Ctx) error {
@@ -376,7 +374,7 @@ func (h Handler) createMoneyAccount(c fiber.Ctx) error {
 	if err := validateMoneyAccountInvariants(kind, isTipBox, siteID, holderPartyID); err != nil {
 		return mapMoneyAccountStoreError(err, "invalid money account")
 	}
-	if err := requireSitePermission(c, uuidText(siteID), identity.PermFinanceAccountsManage); err != nil {
+	if err := requireSitePermission(c.Context(), uuidText(siteID), identity.PermFinanceAccountsManage); err != nil {
 		return err
 	}
 	if err := h.validateSiteExists(c.Context(), siteID); err != nil {
@@ -407,7 +405,7 @@ func (h Handler) createMoneyAccount(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve money account names")
 	}
-	return c.Status(fiber.StatusCreated).JSON(h.populateMoneyAccountAllowedActions(c, maskMoneyAccount(created, canUnmaskMoneyAccountIdentifiers(c))))
+	return c.Status(fiber.StatusCreated).JSON(h.populateMoneyAccountAllowedActions(c.Context(), maskMoneyAccount(created, canUnmaskMoneyAccountIdentifiers(c.Context()))))
 }
 
 func (h Handler) updateMoneyAccount(c fiber.Ctx) error {
@@ -419,7 +417,7 @@ func (h Handler) updateMoneyAccount(c fiber.Ctx) error {
 	if err != nil {
 		return mapMoneyAccountStoreError(err, "unable to load money account")
 	}
-	if err := requireSitePermission(c, current.SiteID, identity.PermFinanceAccountsManage); err != nil {
+	if err := requireSitePermission(c.Context(), current.SiteID, identity.PermFinanceAccountsManage); err != nil {
 		return err
 	}
 
@@ -435,7 +433,7 @@ func (h Handler) updateMoneyAccount(c fiber.Ctx) error {
 
 	if patch.SetSiteID {
 		if !sameOptionalUUID(current.SiteID, uuidText(patch.SiteID)) {
-			if err := requireSitePermission(c, uuidText(patch.SiteID), identity.PermFinanceAccountsManage); err != nil {
+			if err := requireSitePermission(c.Context(), uuidText(patch.SiteID), identity.PermFinanceAccountsManage); err != nil {
 				return err
 			}
 		}
@@ -457,7 +455,7 @@ func (h Handler) updateMoneyAccount(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve money account names")
 	}
-	return c.JSON(h.populateMoneyAccountAllowedActions(c, maskMoneyAccount(updated, canUnmaskMoneyAccountIdentifiers(c))))
+	return c.JSON(h.populateMoneyAccountAllowedActions(c.Context(), maskMoneyAccount(updated, canUnmaskMoneyAccountIdentifiers(c.Context()))))
 }
 
 func (h Handler) enrichMoneyAccount(ctx context.Context, item MoneyAccount) (MoneyAccount, error) {

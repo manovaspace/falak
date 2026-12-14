@@ -610,7 +610,7 @@ func TestRevisionHistoryMasksSensitiveFields(t *testing.T) {
 			return c.Next()
 		})
 		payrollOnlyApp.Get("/revisions/:revision", func(c fiber.Ctx) error {
-			return c.JSON(maskRevisionForCaller(c, Revision{
+			return c.JSON(maskRevisionForCaller(c.Context(), Revision{
 				Snapshot: map[string]any{
 					"amount": "25000000",
 					"extras": map[string]any{
@@ -647,7 +647,7 @@ func TestRevisionHistoryMasksSensitiveFields(t *testing.T) {
 		return c.Next()
 	})
 	testApp.Get("/revisions/:revision", func(c fiber.Ctx) error {
-		return c.JSON(maskRevisionForCaller(c, Revision{
+		return c.JSON(maskRevisionForCaller(c.Context(), Revision{
 			Snapshot: map[string]any{
 				"amount": "25000000",
 				"extras": map[string]any{

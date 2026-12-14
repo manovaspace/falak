@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
@@ -717,12 +716,13 @@ var payrollDocumentFieldRules = map[string]revisions.MaskMode{
 
 var partySensitiveFieldRules = revisions.PartySensitiveFieldRules()
 
-func canUnmaskPayroll(c fiber.Ctx) bool {
-	return identity.HasPermission(c, identity.PermPeoplePayrollRead)
+func canUnmaskPayroll(ctx context.Context) bool {
+	return canUnmaskPayrollContext(ctx)
 }
 
-func canUnmaskPartySensitive(c fiber.Ctx) bool {
-	return identity.HasPermission(c, identity.PermPartiesSensitiveRead)
+func canUnmaskPartySensitive(ctx context.Context) bool {
+	allowed, err := identity.ContextHasPermission(ctx, identity.PermPartiesSensitiveRead)
+	return err == nil && allowed
 }
 
 func mapSignalsPayroll(m map[string]any) bool {
@@ -775,15 +775,15 @@ func isPayrollRevision(item Revision, expenseIsPayroll bool) bool {
 	return false
 }
 
-func maskRulesForCaller(c fiber.Ctx, payrollDoc bool) map[string]revisions.MaskMode {
+func maskRulesForCaller(ctx context.Context, payrollDoc bool) map[string]revisions.MaskMode {
 	var sets []map[string]revisions.MaskMode
-	if !canUnmaskPayroll(c) {
+	if !canUnmaskPayroll(ctx) {
 		sets = append(sets, payrollSensitiveFieldRules)
 		if payrollDoc {
 			sets = append(sets, payrollDocumentFieldRules)
 		}
 	}
-	if !canUnmaskPartySensitive(c) {
+	if !canUnmaskPartySensitive(ctx) {
 		sets = append(sets, partySensitiveFieldRules)
 	}
 	if len(sets) == 0 {
@@ -792,8 +792,8 @@ func maskRulesForCaller(c fiber.Ctx, payrollDoc bool) map[string]revisions.MaskM
 	return revisions.MergeMaskRules(sets...)
 }
 
-func maskRevisionForCaller(c fiber.Ctx, item Revision, expenseIsPayroll bool) Revision {
-	rules := maskRulesForCaller(c, isPayrollRevision(item, expenseIsPayroll))
+func maskRevisionForCaller(ctx context.Context, item Revision, expenseIsPayroll bool) Revision {
+	rules := maskRulesForCaller(ctx, isPayrollRevision(item, expenseIsPayroll))
 	if len(rules) == 0 {
 		return item
 	}

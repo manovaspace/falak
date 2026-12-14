@@ -1,6 +1,7 @@
 package reports
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"time"
@@ -209,7 +210,7 @@ func (h Handler) buildCash(c fiber.Ctx) (CashReport, error) {
 		}
 		atPtr = &parsed
 	}
-	scope, err := siteScopeFor(c, identity.PermReportsRead)
+	scope, err := siteScopeFor(c.Context(), identity.PermReportsRead)
 	if err != nil {
 		return CashReport{}, err
 	}
@@ -348,7 +349,7 @@ func (h Handler) parsePeriodReportFilter(c fiber.Ctx, withUnit bool) (ReportFilt
 	if err != nil {
 		return ReportFilter{}, 0, err
 	}
-	scope, err := siteScopeFor(c, identity.PermReportsRead)
+	scope, err := siteScopeFor(c.Context(), identity.PermReportsRead)
 	if err != nil {
 		return ReportFilter{}, 0, err
 	}
@@ -368,7 +369,7 @@ func (h Handler) parsePeriodReportFilter(c fiber.Ctx, withUnit bool) (ReportFilt
 		SiteID:         siteID,
 		Unit:           unit,
 		SiteScope:      scope,
-		CanReadPayroll: canUnmaskPayroll(c),
+		CanReadPayroll: canUnmaskPayroll(c.Context()),
 	}, decimals, nil
 }
 
@@ -430,11 +431,11 @@ func parseFilterTime(value string, endOfDay bool, inclusiveEnd bool) (time.Time,
 	return instant.UTC(), nil
 }
 
-func siteScopeFor(c fiber.Ctx, perm authorization.Permission) (SiteScopeFilter, error) {
-	if identity.CheckerFromCtx(c) == nil {
-		return SiteScopeFilter{}, nil
+func siteScopeFor(ctx context.Context, perm authorization.Permission) (SiteScopeFilter, error) {
+	if !identity.HasAuthorization(ctx) {
+		return SiteScopeFilter{Restrict: true, SiteIDs: []uuid.UUID{}}, nil
 	}
-	all, values, err := identity.AllowedSites(c.Context(), perm)
+	all, values, err := identity.AllowedSites(ctx, perm)
 	if err != nil {
 		return SiteScopeFilter{}, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve site access")
 	}
@@ -457,8 +458,9 @@ func siteScopeFor(c fiber.Ctx, perm authorization.Permission) (SiteScopeFilter, 
 	return SiteScopeFilter{Restrict: true, SiteIDs: ids}, nil
 }
 
-func canUnmaskPayroll(c fiber.Ctx) bool {
-	return identity.HasPermission(c, identity.PermPeoplePayrollRead)
+func canUnmaskPayroll(ctx context.Context) bool {
+	allowed, err := identity.ContextHasPermission(ctx, identity.PermPeoplePayrollRead)
+	return err == nil && allowed
 }
 
 func mapComputeError(err error) error {

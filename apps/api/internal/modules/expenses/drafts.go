@@ -693,13 +693,13 @@ func (h Handler) createDraft(c fiber.Ctx) error {
 			return err
 		}
 	}
-	if err := requireSiteAnyPermission(c, uuidText(patch.siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+	if err := requireSiteAnyPermission(c.Context(), uuidText(patch.siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 		return err
 	}
 	if err := h.validateSiteExists(c.Context(), patch.siteID); err != nil {
 		return err
 	}
-	if err := h.requireAccountIDSiteAccess(c, patch.accountID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+	if err := h.requireAccountIDSiteAccess(c.Context(), patch.accountID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 		return err
 	}
 	if err := validateDraftQuantityPair(patch.quantity, patch.quantityUnit); err != nil {
@@ -768,7 +768,7 @@ func (h Handler) createDraft(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load expense draft")
 	}
-	return c.Status(fiber.StatusCreated).JSON(maskDraftForCaller(c, h.populateDraftAllowedActions(c, created)))
+	return c.Status(fiber.StatusCreated).JSON(maskDraftForCaller(c.Context(), h.populateDraftAllowedActions(c.Context(), created)))
 }
 
 func (h Handler) listDrafts(c fiber.Ctx) error {
@@ -788,16 +788,16 @@ func (h Handler) listDrafts(c fiber.Ctx) error {
 	default:
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidRequest, "type must be out or in")
 	}
-	scope, err := entryReadScopeFor(c, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
+	scope, err := entryReadScopeFor(c.Context(), identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn)
 	if err != nil {
 		return err
 	}
 	mine := strings.EqualFold(strings.TrimSpace(c.Query("mine")), "true")
 	staleOnly := strings.EqualFold(strings.TrimSpace(c.Query("stale")), "true")
 	authorOnly := mine
-	if identity.CheckerFromCtx(c) == nil && !identity.HasPermission(c, identity.PermFinanceEntriesRead) {
+	if !identity.HasAuthorization(c.Context()) {
 		authorOnly = true
-	} else if identity.CheckerFromCtx(c) != nil && scope.Restrict && len(scope.SiteIDs) == 0 {
+	} else if scope.Restrict && len(scope.SiteIDs) == 0 {
 		authorOnly = true
 	}
 	items, total, err := h.Store.ListDrafts(c.Context(), DraftListFilter{
@@ -812,7 +812,7 @@ func (h Handler) listDrafts(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to list expense drafts")
 	}
-	items = maskDraftsForCaller(c, h.populateDraftsAllowedActions(c, items))
+	items = maskDraftsForCaller(c.Context(), h.populateDraftsAllowedActions(c.Context(), items))
 	return c.JSON(pagination.Result[ExpenseDraft]{Items: items, Page: page.Page, PageSize: page.PageSize, Total: total})
 }
 
@@ -853,10 +853,10 @@ func (h Handler) getDraft(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := canAccessDraft(c, draft.UploaderSubject, draft.SiteID, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn); err != nil {
+	if err := canAccessDraft(c.Context(), draft.UploaderSubject, draft.SiteID, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn); err != nil {
 		return err
 	}
-	return c.JSON(maskDraftForCaller(c, h.populateDraftAllowedActions(c, draft)))
+	return c.JSON(maskDraftForCaller(c.Context(), h.populateDraftAllowedActions(c.Context(), draft)))
 }
 
 func (h Handler) downloadDraftFile(c fiber.Ctx) error {
@@ -870,7 +870,7 @@ func (h Handler) downloadDraftFile(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := canAccessDraft(c, draft.UploaderSubject, draft.SiteID, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn); err != nil {
+	if err := canAccessDraft(c.Context(), draft.UploaderSubject, draft.SiteID, identity.PermFinanceEntriesRead, identity.PermFinanceEntriesReadOwn); err != nil {
 		return err
 	}
 	if key == nil {
@@ -904,7 +904,7 @@ func (h Handler) updateDraft(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := canAccessDraft(c, existing.UploaderSubject, existing.SiteID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+	if err := canAccessDraft(c.Context(), existing.UploaderSubject, existing.SiteID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 		return err
 	}
 	patch, err := h.parseDraftPatch(c)
@@ -918,7 +918,7 @@ func (h Handler) updateDraft(c fiber.Ctx) error {
 	}
 	if patch.hasSiteID {
 		if !sameOptionalUUID(existing.SiteID, uuidText(patch.siteID)) {
-			if err := requireSiteAnyPermission(c, uuidText(patch.siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+			if err := requireSiteAnyPermission(c.Context(), uuidText(patch.siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 				return err
 			}
 		}
@@ -927,7 +927,7 @@ func (h Handler) updateDraft(c fiber.Ctx) error {
 		}
 	}
 	if patch.hasAccountID {
-		if err := h.requireAccountChange(c, existing.AccountID, patch.accountID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+		if err := h.requireAccountChange(c.Context(), existing.AccountID, patch.accountID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 			return err
 		}
 	}
@@ -1045,7 +1045,7 @@ func (h Handler) updateDraft(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(maskDraftForCaller(c, h.populateDraftAllowedActions(c, updated)))
+	return c.JSON(maskDraftForCaller(c.Context(), h.populateDraftAllowedActions(c.Context(), updated)))
 }
 
 func (h Handler) postDraft(c fiber.Ctx) error {
@@ -1076,10 +1076,10 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 				}
 				replayed, _, loadErr := h.Store.Expense(c.Context(), storedID)
 				if loadErr == nil {
-					if err := requireSiteEntryAccess(c, replayed.SiteID, replayed.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+					if err := requireSiteEntryAccess(c.Context(), replayed.SiteID, replayed.UploaderSubject, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 						return err
 					}
-					return c.JSON(maskExpenseForCaller(c, h.populateExpenseAllowedActions(c, replayed)))
+					return c.JSON(maskExpenseForCaller(c.Context(), h.populateExpenseAllowedActions(c.Context(), replayed)))
 				}
 			}
 		}
@@ -1088,7 +1088,7 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load expense draft")
 	}
-	if err := canAccessDraft(c, existing.UploaderSubject, existing.SiteID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+	if err := canAccessDraft(c.Context(), existing.UploaderSubject, existing.SiteID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 		return err
 	}
 	// Merge optional post overrides with stored draft fields, then run the exact
@@ -1205,7 +1205,7 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 	}
 	// Posting a draft uses its account, so the account's site applies whether
 	// or not this request changes it.
-	if err := h.requireAccountIDSiteAccess(c, accountID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+	if err := h.requireAccountIDSiteAccess(c.Context(), accountID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 		return err
 	}
 
@@ -1229,7 +1229,7 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 		}
 	}
 	if !sameOptionalUUID(existing.SiteID, uuidText(siteID)) {
-		if err := requireSiteAnyPermission(c, uuidText(siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+		if err := requireSiteAnyPermission(c.Context(), uuidText(siteID), identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 			return err
 		}
 	}
@@ -1324,11 +1324,11 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 			PaidAt:           resolvedPaidAt,
 		}
 	}
-	if err := requireEntryWriteAmountLimit(c, uuidText(siteID), existing.UploaderSubject, false, minorUnits); err != nil {
+	if err := requireEntryWriteAmountLimit(c.Context(), uuidText(siteID), existing.UploaderSubject, false, minorUnits); err != nil {
 		return respondAmountLimit(c, err)
 	}
 	if initialPayment != nil {
-		if err := requireImmediatePaymentAmountLimit(c, uuidText(siteID), initialPayment.AmountMinorUnits); err != nil {
+		if err := requireImmediatePaymentAmountLimit(c.Context(), uuidText(siteID), initialPayment.AmountMinorUnits); err != nil {
 			return respondAmountLimit(c, err)
 		}
 	}
@@ -1410,13 +1410,13 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 		if err != nil {
 			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load posted entry")
 		}
-		return c.JSON(maskEntryForCaller(c, h.populateEntryAllowedActions(c, entry)))
+		return c.JSON(maskEntryForCaller(c.Context(), h.populateEntryAllowedActions(c.Context(), entry)))
 	}
 	posted, _, err := h.Store.Expense(c.Context(), id.String())
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load posted expense")
 	}
-	return c.JSON(maskExpenseForCaller(c, h.populateExpenseAllowedActions(c, posted)))
+	return c.JSON(maskExpenseForCaller(c.Context(), h.populateExpenseAllowedActions(c.Context(), posted)))
 }
 
 func (h Handler) deleteDraft(c fiber.Ctx) error {
@@ -1434,7 +1434,7 @@ func (h Handler) deleteDraft(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := canAccessDraft(c, existing.UploaderSubject, existing.SiteID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
+	if err := canAccessDraft(c.Context(), existing.UploaderSubject, existing.SiteID, identity.PermFinanceEntriesWrite, identity.PermFinanceEntriesWriteOwn); err != nil {
 		return err
 	}
 	deletedKeys, err := h.Store.DeleteDraft(c.Context(), id, identity.Subject(c))
