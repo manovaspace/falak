@@ -135,6 +135,9 @@ export function ExpenseWizardImageStep({
       <FilePickerTrigger
         accept="image/jpeg,image/png"
         capture="environment"
+        aria-describedby={
+          !addMore ? "attachment-upload-format-hint" : undefined
+        }
         icon={<Icon name="camera" className="size-3.5" />}
         label={t("cameraTake")}
         onFilesChange={(files) => {
@@ -146,6 +149,9 @@ export function ExpenseWizardImageStep({
       <FilePickerTrigger
         accept="image/jpeg,image/png,application/pdf"
         multiple
+        aria-describedby={
+          !addMore ? "attachment-upload-format-hint" : undefined
+        }
         icon={<Icon name="plus" className="size-3.5" />}
         label={addMore ? t("addAttachment") : t("uploadFile")}
         onFilesChange={(files) => {
@@ -287,7 +293,10 @@ export function ExpenseWizardImageStep({
             <p className="m-0 text-sm font-semibold text-foreground">
               {t("uploadMobileHint")}
             </p>
-            <p className="text-xs text-muted-foreground mt-1 mb-4">
+            <p
+              id="attachment-upload-format-hint"
+              className="text-xs text-muted-foreground mt-1 mb-4"
+            >
               {t("uploadFormatHint")}
             </p>
             {uploadButtons(false)}

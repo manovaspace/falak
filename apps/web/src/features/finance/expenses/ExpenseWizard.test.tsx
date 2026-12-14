@@ -194,12 +194,14 @@ describe("ExpenseWizard behaviour and composition", () => {
     categories = [SAMPLE_CATEGORY],
     sites = [{ id: "s1", name: "Main", active: true }],
     latestDraft = null,
+    onClose = () => {},
   }: {
     orgId?: string | null;
     permissions?: string[];
     categories?: ExpenseCategory[];
     sites?: Array<{ id: string; name: string; active: boolean }>;
     latestDraft?: unknown;
+    onClose?: () => void;
   } = {}) {
     seedTestSession(permissions);
     const queryClient = setupClient(categories);
@@ -225,7 +227,7 @@ describe("ExpenseWizard behaviour and composition", () => {
       <DialogProvider>
         <ExpenseWizard
           onSubmit={async () => {}}
-          onClose={() => {}}
+          onClose={onClose}
           orgId={orgId}
           userId="u1"
         />
@@ -1406,5 +1408,47 @@ describe("ExpenseWizard behaviour and composition", () => {
       ),
     );
     window.localStorage.clear();
+  });
+
+  it("closes via X after an attachment upload failure when exit is confirmed", async () => {
+    mockDraftTransport();
+    let discarded = false;
+    opsApi.addExpenseDraftAttachment = async () => {
+      throw new OpsApiError("Upload failed", 500);
+    };
+    opsApi.deleteExpenseDraft = async () => {
+      discarded = true;
+    };
+
+    let closed = false;
+    renderWizard({
+      onClose: () => {
+        closed = true;
+      },
+    });
+    const dialog = screen.getByRole("dialog");
+    const fileInputs = dialog.querySelectorAll('input[type="file"]');
+    const file = new File(["%PDF-1.4"], "fail.pdf", {
+      type: "application/pdf",
+    });
+    fireEvent.change(fileInputs[fileInputs.length - 1]!, {
+      target: { files: [file] },
+    });
+
+    await within(dialog).findByRole("alert");
+
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: messages.fa.close }),
+    );
+    const confirmDialog = await screen.findByRole("alertdialog");
+    fireEvent.click(
+      within(confirmDialog).getByRole("button", { name: messages.fa.exit }),
+    );
+
+    for (let i = 0; i < 20 && !closed; i += 1) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    assert.equal(closed, true);
+    assert.equal(discarded, true);
   });
 });

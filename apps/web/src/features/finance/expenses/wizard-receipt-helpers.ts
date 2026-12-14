@@ -45,6 +45,15 @@ export function applyProcessedFile(
   };
 }
 
+function resolveMimeType(file: File): string {
+  if (file.type) return file.type;
+  const ext = file.name.split(".").pop()?.toLowerCase();
+  if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
+  if (ext === "png") return "image/png";
+  if (ext === "pdf") return "application/pdf";
+  return "";
+}
+
 /** Validate and build pending attachment placeholders for newly selected files. */
 export function preparePendingAttachments(
   incoming: FileList | readonly File[],
@@ -53,11 +62,19 @@ export function preparePendingAttachments(
   const pending: WizardAttachment[] = [];
   let slots = remainingAttachmentSlots(existingCount);
   let error: MessageKey | undefined;
-  for (const file of Array.from(incoming)) {
-    if (!ACCEPTED_TYPES.includes(file.type)) {
+  for (const rawFile of Array.from(incoming)) {
+    const mimeType = resolveMimeType(rawFile);
+    if (!ACCEPTED_TYPES.includes(mimeType)) {
       error ??= "expenseFileType";
       continue;
     }
+    const file =
+      rawFile.type === mimeType
+        ? rawFile
+        : new File([rawFile], rawFile.name, {
+            type: mimeType,
+            lastModified: rawFile.lastModified,
+          });
     if (slots === 0) {
       error ??= "attachmentsLimit";
       break;
