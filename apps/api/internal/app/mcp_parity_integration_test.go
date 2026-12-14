@@ -477,6 +477,12 @@ func TestMCP8RoleScopeMaskingAndEntitlementParity(t *testing.T) {
 		{"list_items", map[string]any{}},
 		{"recent_movements", map[string]any{"include_summary": true}},
 		{"find_party", map[string]any{"party_id": party.ID}},
+		{"list_sites", map[string]any{}},
+		{"list_locations", map[string]any{}},
+		{"sales_day_closes", map[string]any{}},
+		{"list_expense_drafts", map[string]any{}},
+		{"discrepancies", map[string]any{}},
+		{"assets", map[string]any{}},
 	}
 	for _, roleUser := range []string{"u-dev", "u-owner", "u-admin"} {
 		for _, tc := range allTools {
@@ -535,18 +541,26 @@ func TestMCP8RoleScopeMaskingAndEntitlementParity(t *testing.T) {
 	_, cashPnl, _ := callMCP("u-cashier", "profit_and_loss", map[string]any{})
 	_, cashBalOwn, _ := callMCP("u-cashier", "supplier_balances", map[string]any{})
 	_, cashBalDetail, _ := callMCP("u-cashier", "supplier_balances", map[string]any{"party_id": party.ID})
-	if !cashPnl.IsError || cashBalOwn.IsError || !cashBalDetail.IsError {
-		t.Fatalf("cashier parity mismatch: pnlErr=%v balOwnErr=%v balDetailErr=%v", cashPnl.IsError, cashBalOwn.IsError, cashBalDetail.IsError)
+	_, cashSites, rawCashSites := callMCP("u-cashier", "list_sites", map[string]any{})
+	_, cashDayClosesA, _ := callMCP("u-cashier", "sales_day_closes", map[string]any{"site_id": siteA.ID.String()})
+	_, cashDayClosesB, _ := callMCP("u-cashier", "sales_day_closes", map[string]any{"site_id": siteB.ID.String()})
+	_, cashDrafts, _ := callMCP("u-cashier", "list_expense_drafts", map[string]any{})
+	_, cashDisc, _ := callMCP("u-cashier", "discrepancies", map[string]any{})
+	_, cashAssets, _ := callMCP("u-cashier", "assets", map[string]any{})
+	if !cashPnl.IsError || cashBalOwn.IsError || !cashBalDetail.IsError || cashSites.IsError || !strings.Contains(rawCashSites, siteA.ID.String()) || strings.Contains(rawCashSites, siteB.ID.String()) || cashDayClosesA.IsError || !cashDayClosesB.IsError || cashDrafts.IsError || !cashDisc.IsError || !cashAssets.IsError {
+		t.Fatalf("cashier parity mismatch: pnlErr=%v balOwnErr=%v balDetailErr=%v sites=%s dcA=%v dcB=%v drafts=%v disc=%v assets=%v", cashPnl.IsError, cashBalOwn.IsError, cashBalDetail.IsError, rawCashSites, cashDayClosesA.IsError, cashDayClosesB.IsError, cashDrafts.IsError, cashDisc.IsError, cashAssets.IsError)
 	}
 
-	// 6. Supervisor (L1) & Staff (L1): inventory L1 ok, L2 denied, finance denied; org Supervisor sees list_items with cost masked.
+	// 6. Supervisor (L1) & Staff (L1): inventory L1 ok, L2 denied, list_locations & list_items scoped to L1, finance denied.
 	for _, invUser := range []string{"u-supervisor", "u-staff"} {
 		_, stockL1, rawSL1 := callMCP(invUser, "stock_levels", map[string]any{"location_id": locL1})
 		_, stockL2, rawSL2 := callMCP(invUser, "stock_levels", map[string]any{"location_id": locL2})
+		_, locsRes, rawLocs := callMCP(invUser, "list_locations", map[string]any{})
+		_, itemsRes, rawItems := callMCP(invUser, "list_items", map[string]any{"item_id": item.ID})
 		_, movL2, _ := callMCP(invUser, "recent_movements", map[string]any{"location_id": locL2})
 		_, finDenied, _ := callMCP(invUser, "cash_position", map[string]any{})
-		if stockL1.IsError || !stockL2.IsError || !movL2.IsError || !finDenied.IsError {
-			t.Fatalf("%s parity mismatch: l1Err=%v (%s) l2Err=%v (%s) movL2Err=%v finErr=%v", invUser, stockL1.IsError, rawSL1, stockL2.IsError, rawSL2, movL2.IsError, finDenied.IsError)
+		if stockL1.IsError || !stockL2.IsError || locsRes.IsError || !strings.Contains(rawLocs, locL1) || strings.Contains(rawLocs, locL2) || itemsRes.IsError || strings.Contains(rawItems, "55000") || !movL2.IsError || !finDenied.IsError {
+			t.Fatalf("%s parity mismatch: l1Err=%v (%s) l2Err=%v (%s) locs=%s items=%s movL2Err=%v finErr=%v", invUser, stockL1.IsError, rawSL1, stockL2.IsError, rawSL2, rawLocs, rawItems, movL2.IsError, finDenied.IsError)
 		}
 	}
 	_, supOrgItem, rawSupOrgItem := callMCP("u-supervisor-org", "list_items", map[string]any{"item_id": item.ID})

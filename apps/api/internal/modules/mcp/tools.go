@@ -262,8 +262,9 @@ func buildToolCatalog() []toolDef {
 				}, nil),
 				Annotations: readOnlyAnnotations("Inventory items catalog"),
 			},
-			Module:       "inventory",
-			RequiredPerm: identity.PermInventoryCatalogRead,
+			Module:          "inventory",
+			RequiredPerm:    identity.PermInventoryCatalogRead,
+			AcrossScopeType: "location",
 			SensitivityChecks: []identity.MCPSensitivityCheck{
 				{Category: "inventory_cost", Permission: identity.PermInventoryCostRead},
 			},
@@ -330,6 +331,121 @@ func buildToolCatalog() []toolDef {
 				}
 			},
 			Run: runFindParty,
+		},
+		{
+			Descriptor: ToolDescriptor{
+				Name:        "list_sites",
+				Description: "List organization sites (branches/hubs) permitted to the caller or inspect one site by UUID.",
+				InputSchema: objectSchema(map[string]any{
+					"site_id":          strProp("Optional site UUID to fetch one site."),
+					"include_inactive": boolProp("Include inactive sites."),
+				}, nil),
+				Annotations: readOnlyAnnotations("Permitted sites directory"),
+			},
+			RequiredPerm:    identity.PermStructureSitesRead,
+			AcrossScopeType: "site",
+			Run:             runListSites,
+		},
+		{
+			Descriptor: ToolDescriptor{
+				Name:        "list_locations",
+				Description: "List inventory storage locations permitted to the caller or inspect one location by UUID.",
+				InputSchema: objectSchema(map[string]any{
+					"location_id": strProp("Optional location UUID to fetch one location."),
+					"site_id":     strProp("Optional site UUID filter."),
+					"q":           strProp("Search term for location code or name."),
+					"is_active":   boolProp("Filter active or inactive locations."),
+					"page":        intProp("Page number starting at 1."),
+					"page_size":   intProp("Page size (max 50, default 20)."),
+				}, nil),
+				Annotations: readOnlyAnnotations("Permitted inventory locations"),
+			},
+			Module:          "inventory",
+			RequiredPerm:    identity.PermInventoryCatalogRead,
+			AcrossScopeType: "location",
+			Run:             runListLocations,
+		},
+		{
+			Descriptor: ToolDescriptor{
+				Name:        "sales_day_closes",
+				Description: "Read daily sales closes, summary, or site tip pool balances within permitted sites.",
+				InputSchema: objectSchema(map[string]any{
+					"day_close_id": strProp("Optional day-close UUID to fetch one record."),
+					"mode":         enumProp("Select list (default), summary, or tips_balances.", []string{"list", "summary", "tips_balances"}),
+					"site_id":      strProp("Optional site UUID filter."),
+					"status":       enumProp("Optional day-close status filter.", []string{"open", "closed", "reopened"}),
+					"from":         strProp("Optional start date YYYY-MM-DD."),
+					"to":           strProp("Optional end date YYYY-MM-DD."),
+					"page":         intProp("Page number starting at 1."),
+					"page_size":    intProp("Page size (max 50, default 20)."),
+				}, nil),
+				Annotations: readOnlyAnnotations("Sales day closes and tips"),
+			},
+			Module:          "sales",
+			RequiredPerm:    identity.PermSalesDayCloseRead,
+			AcrossScopeType: "site",
+			Run:             runSalesDayCloses,
+		},
+		{
+			Descriptor: ToolDescriptor{
+				Name:        "list_expense_drafts",
+				Description: "List open expense drafts visible to the caller (or fetch one draft by UUID) with Falak confirmation links.",
+				InputSchema: objectSchema(map[string]any{
+					"draft_id":   strProp("Optional draft UUID to fetch one draft."),
+					"mode":       enumProp("Select wizard (default, caller's own wizard drafts) or bill.", []string{"wizard", "bill"}),
+					"entry_type": enumProp("Optional wizard entry_type filter (out, in, transfer).", []string{"out", "in", "transfer"}),
+					"page":       intProp("Page number starting at 1."),
+					"page_size":  intProp("Page size (max 50, default 20)."),
+				}, nil),
+				Annotations: readOnlyAnnotations("Expense drafts"),
+			},
+			Module:          "finance",
+			RequiredPerm:    identity.PermFinanceEntriesRead,
+			AlternatePerm:   identity.PermFinanceEntriesReadOwn,
+			AcrossScopeType: "site",
+			Run:             runListExpenseDrafts,
+		},
+		{
+			Descriptor: ToolDescriptor{
+				Name:        "discrepancies",
+				Description: "Read cross-module discrepancies (stock counts, day closes, cheque bounces) or inspect one discrepancy.",
+				InputSchema: objectSchema(map[string]any{
+					"discrepancy_id":  strProp("Optional discrepancy UUID to fetch one item."),
+					"include_summary": boolProp("Also include /discrepancies/summary counts."),
+					"site_id":         strProp("Optional site UUID filter."),
+					"status":          enumProp("Optional status filter.", []string{"open", "resolved", "dismissed"}),
+					"source_module":   strProp("Optional source module filter."),
+					"page":            intProp("Page number starting at 1."),
+					"page_size":       intProp("Page size (max 50, default 20)."),
+				}, nil),
+				Annotations: readOnlyAnnotations("Discrepancies inbox"),
+			},
+			RequiredPerm:    identity.PermDiscrepanciesRead,
+			AcrossScopeType: "site",
+			Run:             runDiscrepancies,
+		},
+		{
+			Descriptor: ToolDescriptor{
+				Name:        "assets",
+				Description: "Read fixed assets, maintenance reminders, or asset counts within permitted sites; cost fields are masked unless assets.cost.read is held.",
+				InputSchema: objectSchema(map[string]any{
+					"asset_id":  strProp("Optional asset UUID to fetch one asset."),
+					"mode":      enumProp("Select list (default), reminders, or counts.", []string{"list", "reminders", "counts"}),
+					"site_id":   strProp("Optional site UUID filter."),
+					"status":    strProp("Optional asset status filter."),
+					"q":         strProp("Search term."),
+					"page":      intProp("Page number starting at 1."),
+					"page_size": intProp("Page size (max 50, default 20)."),
+				}, nil),
+				Annotations: readOnlyAnnotations("Assets and equipment"),
+			},
+			Module:          "assets",
+			RequiredPerm:    identity.PermAssetsRead,
+			AcrossScopeType: "site",
+			SensitivityChecks: []identity.MCPSensitivityCheck{
+				{Category: "assets_cost", Permission: identity.PermAssetsCostRead},
+			},
+			Run: runAssets,
 		},
 		{
 			Descriptor: ToolDescriptor{
@@ -424,6 +540,9 @@ func baseEnvelope(tool string, dec identity.MCPAuthDecision, data any, unit stri
 }
 
 func countRows(body any) int {
+	if arr, ok := body.([]any); ok {
+		return len(arr)
+	}
 	m, ok := body.(map[string]any)
 	if !ok {
 		return 1
@@ -779,6 +898,206 @@ func runFindParty(ctx context.Context, d *InternalDispatcher, dec identity.MCPAu
 		return DataEnvelope{}, refusal, 0, err
 	}
 	return baseEnvelope("find_party", dec, body, ""), nil, countRows(body), nil
+}
+
+func runListSites(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuthDecision, args map[string]any) (DataEnvelope, *RefusalPayload, int, error) {
+	caller := CallContext{Subject: dec.Subject, OrgID: dec.OrgID, ClientID: dec.ClientID}
+	if id := strArg(args, "site_id"); id != "" {
+		_, body, refusal, err := d.GetJSON(ctx, caller, "/api/v1/structure/sites/"+url.PathEscape(id))
+		if err != nil || refusal != nil {
+			return DataEnvelope{}, refusal, 0, err
+		}
+		return baseEnvelope("list_sites", dec, body, ""), nil, 1, nil
+	}
+	q := url.Values{}
+	if inc, ok := boolArg(args, "include_inactive"); ok {
+		q.Set("include_inactive", strconv.FormatBool(inc))
+	}
+	path := "/api/v1/structure/sites"
+	if enc := q.Encode(); enc != "" {
+		path += "?" + enc
+	}
+	_, body, refusal, err := d.GetJSON(ctx, caller, path)
+	if err != nil || refusal != nil {
+		return DataEnvelope{}, refusal, 0, err
+	}
+	return baseEnvelope("list_sites", dec, body, ""), nil, countRows(body), nil
+}
+
+func runListLocations(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuthDecision, args map[string]any) (DataEnvelope, *RefusalPayload, int, error) {
+	caller := CallContext{Subject: dec.Subject, OrgID: dec.OrgID, ClientID: dec.ClientID}
+	if id := strArg(args, "location_id"); id != "" {
+		_, body, refusal, err := d.GetJSON(ctx, caller, "/api/v1/locations/"+url.PathEscape(id))
+		if err != nil || refusal != nil {
+			return DataEnvelope{}, refusal, 0, err
+		}
+		return baseEnvelope("list_locations", dec, body, ""), nil, 1, nil
+	}
+	page, pageSize := clampPage(args)
+	q := url.Values{}
+	setIfNonEmpty(q, "site_id", strArg(args, "site_id"))
+	setIfNonEmpty(q, "q", strArg(args, "q"))
+	if active, ok := boolArg(args, "is_active"); ok {
+		q.Set("is_active", strconv.FormatBool(active))
+	}
+	q.Set("page", strconv.Itoa(page))
+	q.Set("page_size", strconv.Itoa(pageSize))
+	_, body, refusal, err := d.GetJSON(ctx, caller, "/api/v1/locations?"+q.Encode())
+	if err != nil || refusal != nil {
+		return DataEnvelope{}, refusal, 0, err
+	}
+	return baseEnvelope("list_locations", dec, body, ""), nil, countRows(body), nil
+}
+
+func runSalesDayCloses(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuthDecision, args map[string]any) (DataEnvelope, *RefusalPayload, int, error) {
+	caller := CallContext{Subject: dec.Subject, OrgID: dec.OrgID, ClientID: dec.ClientID}
+	if id := strArg(args, "day_close_id"); id != "" {
+		_, body, refusal, err := d.GetJSON(ctx, caller, "/api/v1/sales/day-closes/"+url.PathEscape(id))
+		if err != nil || refusal != nil {
+			return DataEnvelope{}, refusal, 0, err
+		}
+		return baseEnvelope("sales_day_closes", dec, body, ""), nil, 1, nil
+	}
+	mode := strArg(args, "mode")
+	q := url.Values{}
+	setIfNonEmpty(q, "site_id", strArg(args, "site_id"))
+	setIfNonEmpty(q, "from", strArg(args, "from"))
+	setIfNonEmpty(q, "to", strArg(args, "to"))
+	var path string
+	switch mode {
+	case "summary":
+		path = "/api/v1/sales/day-closes/summary"
+	case "tips_balances":
+		path = "/api/v1/sales/tips/balances"
+	default:
+		page, pageSize := clampPage(args)
+		setIfNonEmpty(q, "status", strArg(args, "status"))
+		q.Set("page", strconv.Itoa(page))
+		q.Set("page_size", strconv.Itoa(pageSize))
+		path = "/api/v1/sales/day-closes"
+	}
+	if enc := q.Encode(); enc != "" {
+		path += "?" + enc
+	}
+	_, body, refusal, err := d.GetJSON(ctx, caller, path)
+	if err != nil || refusal != nil {
+		return DataEnvelope{}, refusal, 0, err
+	}
+	return baseEnvelope("sales_day_closes", dec, body, ""), nil, countRows(body), nil
+}
+
+func runListExpenseDrafts(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuthDecision, args map[string]any) (DataEnvelope, *RefusalPayload, int, error) {
+	caller := CallContext{Subject: dec.Subject, OrgID: dec.OrgID, ClientID: dec.ClientID}
+	if id := strArg(args, "draft_id"); id != "" {
+		_, body, refusal, err := d.GetJSON(ctx, caller, "/api/v1/expenses/drafts/"+url.PathEscape(id))
+		if err != nil || refusal != nil {
+			return DataEnvelope{}, refusal, 0, err
+		}
+		return baseEnvelope("list_expense_drafts", dec, body, ""), nil, 1, nil
+	}
+	q := url.Values{}
+	if strArg(args, "mode") == "bill" {
+		page, pageSize := clampPage(args)
+		q.Set("page", strconv.Itoa(page))
+		q.Set("page_size", strconv.Itoa(pageSize))
+	} else {
+		q.Set("wizard", "true")
+		q.Set("mine", "true")
+		setIfNonEmpty(q, "entry_type", strArg(args, "entry_type"))
+	}
+	_, body, refusal, err := d.GetJSON(ctx, caller, "/api/v1/expenses/drafts?"+q.Encode())
+	if err != nil || refusal != nil {
+		return DataEnvelope{}, refusal, 0, err
+	}
+	if strArg(args, "mode") != "bill" {
+		if m, ok := body.(map[string]any); ok {
+			if items, ok := m["items"].([]any); ok {
+				base := d.TenantBaseURL(ctx, dec.OrgID)
+				for _, rawItem := range items {
+					if obj, ok := rawItem.(map[string]any); ok {
+						if id, _ := obj["id"].(string); id != "" {
+							rel := "/finance/expenses?action=expense&draft=" + id
+							if base != "" {
+								obj["confirmation_url"] = base + rel
+							} else {
+								obj["confirmation_url"] = rel
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	return baseEnvelope("list_expense_drafts", dec, body, ""), nil, countRows(body), nil
+}
+
+func runDiscrepancies(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuthDecision, args map[string]any) (DataEnvelope, *RefusalPayload, int, error) {
+	caller := CallContext{Subject: dec.Subject, OrgID: dec.OrgID, ClientID: dec.ClientID}
+	if id := strArg(args, "discrepancy_id"); id != "" {
+		_, body, refusal, err := d.GetJSON(ctx, caller, "/api/v1/discrepancies/"+url.PathEscape(id))
+		if err != nil || refusal != nil {
+			return DataEnvelope{}, refusal, 0, err
+		}
+		return baseEnvelope("discrepancies", dec, body, ""), nil, 1, nil
+	}
+	page, pageSize := clampPage(args)
+	q := url.Values{}
+	setIfNonEmpty(q, "site_id", strArg(args, "site_id"))
+	setIfNonEmpty(q, "status", strArg(args, "status"))
+	setIfNonEmpty(q, "source_module", strArg(args, "source_module"))
+	q.Set("page", strconv.Itoa(page))
+	q.Set("page_size", strconv.Itoa(pageSize))
+	_, listBody, refusal, err := d.GetJSON(ctx, caller, "/api/v1/discrepancies?"+q.Encode())
+	if err != nil || refusal != nil {
+		return DataEnvelope{}, refusal, 0, err
+	}
+	rows := countRows(listBody)
+	if inc, ok := boolArg(args, "include_summary"); ok && inc {
+		sq := url.Values{}
+		setIfNonEmpty(sq, "site_id", strArg(args, "site_id"))
+		sumPath := "/api/v1/discrepancies/summary"
+		if enc := sq.Encode(); enc != "" {
+			sumPath += "?" + enc
+		}
+		_, sumBody, sumRefusal, sumErr := d.GetJSON(ctx, caller, sumPath)
+		if sumErr != nil || sumRefusal != nil {
+			return DataEnvelope{}, sumRefusal, 0, sumErr
+		}
+		return baseEnvelope("discrepancies", dec, map[string]any{"discrepancies": listBody, "summary": sumBody}, ""), nil, rows, nil
+	}
+	return baseEnvelope("discrepancies", dec, listBody, ""), nil, rows, nil
+}
+
+func runAssets(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuthDecision, args map[string]any) (DataEnvelope, *RefusalPayload, int, error) {
+	caller := CallContext{Subject: dec.Subject, OrgID: dec.OrgID, ClientID: dec.ClientID}
+	if id := strArg(args, "asset_id"); id != "" {
+		_, body, refusal, err := d.GetJSON(ctx, caller, "/api/v1/assets/"+url.PathEscape(id))
+		if err != nil || refusal != nil {
+			return DataEnvelope{}, refusal, 0, err
+		}
+		return baseEnvelope("assets", dec, body, ""), nil, 1, nil
+	}
+	page, pageSize := clampPage(args)
+	q := url.Values{}
+	setIfNonEmpty(q, "site_id", strArg(args, "site_id"))
+	q.Set("page", strconv.Itoa(page))
+	q.Set("page_size", strconv.Itoa(pageSize))
+	var path string
+	switch strArg(args, "mode") {
+	case "reminders":
+		path = "/api/v1/assets/reminders"
+	case "counts":
+		path = "/api/v1/assets/counts"
+	default:
+		setIfNonEmpty(q, "status", strArg(args, "status"))
+		setIfNonEmpty(q, "q", strArg(args, "q"))
+		path = "/api/v1/assets"
+	}
+	_, body, refusal, err := d.GetJSON(ctx, caller, path+"?"+q.Encode())
+	if err != nil || refusal != nil {
+		return DataEnvelope{}, refusal, 0, err
+	}
+	return baseEnvelope("assets", dec, body, ""), nil, countRows(body), nil
 }
 
 func setIfNonEmpty(q url.Values, key, val string) {
