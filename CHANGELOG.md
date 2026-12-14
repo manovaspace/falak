@@ -1,5 +1,44 @@
 # Changelog
 
+## [0.54.0](https://github.com/manovaspace/falak/compare/v0.53.0...v0.54.0) (2026-12-14)
+
+
+### Features
+
+* **attachments:** add direct-to-R2 presigned uploads and client magic-byte/compression checks ([#1350](https://github.com/manovaspace/falak/issues/1350)) ([579d1bd](https://github.com/manovaspace/falak/commit/579d1bdfdcca114ad2e02c320a0fb956dfea11be))
+* **auth,mcp:** add OAuth 2.1 consent/org picker, mcp host reservation, and connection proxy ([#1363](https://github.com/manovaspace/falak/issues/1363)) ([060c732](https://github.com/manovaspace/falak/commit/060c732ee8f5e35e1f76360bdff3330ce8b7d1b6))
+* **finance:** hide unused category fields in restaurant template ([#1361](https://github.com/manovaspace/falak/issues/1361)) ([daed956](https://github.com/manovaspace/falak/commit/daed9565449ff99e6efef2e03ea14d13e0807411))
+* **finance:** hints for sales_correction and typing-mistake guidance ([#1362](https://github.com/manovaspace/falak/issues/1362)) ([3b25f73](https://github.com/manovaspace/falak/commit/3b25f73bacb4d8d49064e7ff9aa356386856fd91))
+* **identity:** add unified MCP authorization, mcp_user role, and mcp_audit ([#1365](https://github.com/manovaspace/falak/issues/1365)) ([c02424f](https://github.com/manovaspace/falak/commit/c02424fedee7902925b0f0f0287ebca5e3bc1eb1))
+* **mcp,web:** add read-only MCP server, parity tests, and Connected AI assistants UI ([#1366](https://github.com/manovaspace/falak/issues/1366)) ([992860e](https://github.com/manovaspace/falak/commit/992860e6e96afa7faf6dd31026dbc21046975d05))
+* **mcp,web:** controlled MCP write tools (create_expense_draft) ([#1377](https://github.com/manovaspace/falak/issues/1377)) ([96bf6fa](https://github.com/manovaspace/falak/commit/96bf6faa97eacb5476c665c8d38ce51c47da397c))
+* **mcp:** staff-specific site/location-scoped MCP tools ([#1378](https://github.com/manovaspace/falak/issues/1378)) ([89d9f83](https://github.com/manovaspace/falak/commit/89d9f83a1b05723d2159de3e66244b900dd17506))
+* **seed,admin:** generic time-relative seed data and factory reset ([c56d289](https://github.com/manovaspace/falak/commit/c56d2898d545c4f3538d8608eb37229dda8fa7db))
+* **seed,admin:** generic time-relative seed data and factory reset ([a384f63](https://github.com/manovaspace/falak/commit/a384f636ffcb3911cda41b5d3721ff4eee0dc03f))
+* **shell:** app-wide active site selector with form default ([#1364](https://github.com/manovaspace/falak/issues/1364)) ([8086f63](https://github.com/manovaspace/falak/commit/8086f63770a54ec6d06f7e3244f259ec10a97df1))
+
+
+### Bug Fixes
+
+* **api:** repair tenant factory reset table lists ([#1380](https://github.com/manovaspace/falak/issues/1380)) ([37bd7dd](https://github.com/manovaspace/falak/commit/37bd7dd146e6bb0d17d2c62b538fd1413e9923f2)), closes [#1379](https://github.com/manovaspace/falak/issues/1379)
+* **mcp,expenses:** preserve limit_minor_units in MCP refusals, hash postDraft overrides, and mark ADR-091 accepted ([#1376](https://github.com/manovaspace/falak/issues/1376)) ([9211b51](https://github.com/manovaspace/falak/commit/9211b51990cdc9273504dd8e5367630ac22a44fc))
+* **mcp:** align v1 tool schemas and query parameters with /api/v1 handlers ([#1375](https://github.com/manovaspace/falak/issues/1375)) ([ef921b3](https://github.com/manovaspace/falak/commit/ef921b3002151369813d24c302817e94c3a138f5))
+* **mcp:** omit disabled ObjectStore from /readyz health check ([#1367](https://github.com/manovaspace/falak/issues/1367)) ([0668846](https://github.com/manovaspace/falak/commit/0668846ec977c7dc4d14b46a9ca00f0d94d0e9a6))
+* repair release-check auth tests and MCP draft state ([3cdec37](https://github.com/manovaspace/falak/commit/3cdec372ec651345fa37a8ec1c27d50184ae5f1a))
+* repair release-check auth tests and MCP draft state ([cc794fb](https://github.com/manovaspace/falak/commit/cc794fb9f82cea54daa2ec2f38bae0c806cbbbf0))
+* **seed:** complete Persian demo data and tenant reset reload ([11d339d](https://github.com/manovaspace/falak/commit/11d339df3b0c611c42e4909efce79c8f7d75c4e6))
+* **seed:** complete Persian demo data and tenant reset reload ([759c740](https://github.com/manovaspace/falak/commit/759c740402e40d661a1f145fe759b33d1351160f))
+* **seed:** Persianize labels, seed providers, and reset provider rows ([7c2947f](https://github.com/manovaspace/falak/commit/7c2947f2343c9fb1bc2dea73da80229b6c6f96e6))
+* **seed:** Persianize labels, seed providers, and reset provider rows ([1bac102](https://github.com/manovaspace/falak/commit/1bac1026ac695498a00de98c6ce816b2a067bdab))
+* **seed:** remove unused asset slice ([c044816](https://github.com/manovaspace/falak/commit/c0448163dac48bb0c7aa5f2e3b879bd45bd29976))
+* **web:** update leftover expense UI copy to transaction terminology ([#1345](https://github.com/manovaspace/falak/issues/1345)) ([e438dc3](https://github.com/manovaspace/falak/commit/e438dc37822388ce00fe65dee52327360d81fc62))
+
+
+### Code Refactoring
+
+* **api:** migrate auth, scope, and masking helpers to context.Context ([#1372](https://github.com/manovaspace/falak/issues/1372)) ([c1b5af4](https://github.com/manovaspace/falak/commit/c1b5af4a553da7012285251de8605135986ec5ba))
+* **api:** migrate remaining modules to context auth helpers and fail-close AllowedSites/AllowedLocations ([#1374](https://github.com/manovaspace/falak/issues/1374)) ([2aef360](https://github.com/manovaspace/falak/commit/2aef3602d7f4b27211cfd6c28da97deb226eb3cf))
+
 ## [0.53.0](https://github.com/manovaspace/falak/compare/v0.52.0...v0.53.0) (2026-12-13)
 
 
