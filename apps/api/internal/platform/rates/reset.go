@@ -3,12 +3,11 @@ package rates
 import (
 	"context"
 	"database/sql"
-
-	"github.com/manovaspace/falak/apps/api/internal/platform/database"
-	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
-// ResetOrgData deletes all manual rate quotes for the organization in ctx.
+// ResetOrgData intentionally clears nothing: rates.rate_quotes and
+// rates.reference_units are global reference data with no org_id column,
+// so a per-tenant factory reset must preserve them.
 func ResetOrgData(ctx context.Context, tx *sql.Tx) error {
-	return database.DeleteOrgRows(ctx, tx, tenancy.MustOrg(ctx), "rates.rate_quotes")
+	return nil
 }
