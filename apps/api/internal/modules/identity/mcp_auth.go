@@ -48,6 +48,10 @@ var allowedMCPReadPermissions = map[authorization.Permission]struct{}{
 	PermPartiesNamesRead:      {},
 	PermPartiesSensitiveRead:  {},
 	PermStructureSitesRead:    {},
+	PermSalesDayCloseRead:     {},
+	PermDiscrepanciesRead:     {},
+	PermAssetsRead:            {},
+	PermAssetsCostRead:        {},
 }
 
 // IsAllowedMCPReadPermission reports whether permission falls within the v1

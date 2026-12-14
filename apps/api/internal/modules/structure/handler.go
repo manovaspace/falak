@@ -25,8 +25,8 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	settings.Patch("", h.Auth.Middleware(identity.PermStructureSitesManage), h.updateSettings)
 
 	sites := api.Group("/structure/sites")
-	sites.Get("", h.Auth.Middleware(identity.PermStructureSitesRead), h.list)
-	sites.Get("/:id", h.Auth.Middleware(identity.PermStructureSitesRead), h.get)
+	sites.Get("", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermStructureSitesRead), h.list)
+	sites.Get("/:id", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermStructureSitesRead), h.get)
 	sites.Post("", h.Auth.Middleware(identity.PermStructureSitesManage), h.create)
 	sites.Patch("/:id", h.Auth.Middleware(identity.PermStructureSitesManage), h.update)
 	sites.Patch("/:id/active", h.Auth.Middleware(identity.PermStructureSitesManage), h.setActive)
@@ -75,6 +75,25 @@ func (h Handler) list(c fiber.Ctx) error {
 	if err != nil {
 		return structureError(err)
 	}
+	if identity.HasAuthorization(c.Context()) {
+		all, allowedIDs, err := identity.AllowedSites(c.Context(), identity.PermStructureSitesRead)
+		if err != nil {
+			return structureError(err)
+		}
+		if !all {
+			allowedSet := make(map[string]struct{}, len(allowedIDs))
+			for _, id := range allowedIDs {
+				allowedSet[id] = struct{}{}
+			}
+			filtered := make([]Site, 0, len(sites))
+			for _, site := range sites {
+				if _, ok := allowedSet[site.ID.String()]; ok {
+					filtered = append(filtered, site)
+				}
+			}
+			sites = filtered
+		}
+	}
 	return c.JSON(sites)
 }
 
@@ -85,6 +104,15 @@ func (h Handler) get(c fiber.Ctx) error {
 	id, err := pathSiteID(c)
 	if err != nil {
 		return err
+	}
+	if identity.HasAuthorization(c.Context()) {
+		allowed, err := identity.ContextHasPermission(c.Context(), identity.PermStructureSitesRead, identity.SiteScope(id.String()))
+		if err != nil {
+			return structureError(err)
+		}
+		if !allowed {
+			return identity.ContextPermissionRequiredError(c.Context(), "structure.sites.read is required for this site", identity.PermStructureSitesRead, identity.SiteScope(id.String()))
+		}
 	}
 	site, err := h.Store.GetSite(c.Context(), id)
 	if err != nil {

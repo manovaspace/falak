@@ -260,7 +260,7 @@ func TestMCPAuthorizerDecisions(t *testing.T) {
 		ConnectionChecker: checker,
 		Provisioning:      stubOAuthProvisioning(true),
 		States:            &fakeAccessStates{},
-		Modules:           fakeMCPModules{"inventory": true, "finance": true, "reports": false},
+		Modules:           fakeMCPModules{"inventory": true, "finance": true, "assets": true, "sales": true, "reports": false},
 		Authorizer:        authorizer,
 	}
 
@@ -311,6 +311,34 @@ func TestMCPAuthorizerDecisions(t *testing.T) {
 		var authErr *MCPAuthError
 		if !errors.As(err, &authErr) || authErr.HTTPStatus != http.StatusForbidden || authErr.Reason != "scope" {
 			t.Fatalf("expected 403 scope refusal for locB, got %v", err)
+		}
+	})
+
+	t.Run("site_manager sees assets_cost unmasked while supervisor gets assets_cost masked", func(t *testing.T) {
+		dec, err := authz.Authorize(context.Background(), "site-mgr-token", MCPAuthRequest{
+			ToolName:           "assets",
+			RequiredPermission: PermAssetsRead,
+			Module:             "assets",
+			AcrossScopeType:    "site",
+			SensitivityChecks: []MCPSensitivityCheck{
+				{Category: "assets_cost", Permission: PermAssetsCostRead},
+			},
+		})
+		if err != nil {
+			t.Fatalf("site-mgr assets error = %v", err)
+		}
+		if !dec.AllowedSensitive["assets_cost"] || !slices.Equal(dec.UnmaskedCategories, []string{"assets_cost"}) {
+			t.Fatalf("expected unmasked assets_cost for site_manager, got %+v", dec.UnmaskedCategories)
+		}
+
+		// Location-scoped supervisor lacks site-scoped assets.read (locA != site).
+		if _, err := authz.Authorize(context.Background(), "supervisor-token", MCPAuthRequest{
+			ToolName:           "assets",
+			RequiredPermission: PermAssetsRead,
+			Module:             "assets",
+			AcrossScopeType:    "site",
+		}); err == nil {
+			t.Fatal("expected location-scoped supervisor to be denied site-scoped assets.read")
 		}
 	})
 

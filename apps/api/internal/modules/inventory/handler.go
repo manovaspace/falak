@@ -31,7 +31,7 @@ func NewHandler(store Store) *Handler {
 
 func (h *Handler) RegisterRoutes(app *fiber.App, auth identity.Authenticator) {
 	api := app.Group("/api/v1")
-	read := auth.Middleware(identity.PermInventoryCatalogRead)
+	read := auth.MiddlewareAnyScopedAcrossLocations(identity.LocationScopes, identity.PermInventoryCatalogRead)
 	catalog := auth.Middleware(identity.PermInventoryCatalogManage)
 	// A role that records movements may read the balance of the single location
 	// it moves stock from; GetBalances rejects reads across locations without
@@ -156,6 +156,33 @@ func (h *Handler) GetLocations(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	if identity.HasAuthorization(c.Context()) {
+		all, allowedIDs, err := identity.AllowedLocations(c.Context(), identity.PermInventoryCatalogRead)
+		if err != nil {
+			return errorFromLocationScope(err)
+		}
+		if !all {
+			allowedSet := make(map[uuid.UUID]struct{}, len(allowedIDs))
+			allowedList := make([]uuid.UUID, 0, len(allowedIDs))
+			for _, rawID := range allowedIDs {
+				if parsed, parseErr := uuid.Parse(rawID); parseErr == nil {
+					allowedSet[parsed] = struct{}{}
+					allowedList = append(allowedList, parsed)
+				}
+			}
+			if ids == nil {
+				ids = allowedList
+			} else {
+				filtered := make([]uuid.UUID, 0, len(ids))
+				for _, id := range ids {
+					if _, ok := allowedSet[id]; ok {
+						filtered = append(filtered, id)
+					}
+				}
+				ids = filtered
+			}
+		}
+	}
 	// The item-count orders read the same counts as the item_count field.
 	if !stock.Visible && isLocationItemSort(sort) {
 		return identity.ContextPermissionRequiredError(c.Context(), "inventory.balance.read is required to sort locations by item count", identity.PermInventoryBalanceRead)
@@ -172,6 +199,15 @@ func (h *Handler) GetLocation(c fiber.Ctx) error {
 	id, err := pathID(c)
 	if err != nil {
 		return err
+	}
+	if identity.HasAuthorization(c.Context()) {
+		allowed, err := identity.ContextHasPermission(c.Context(), identity.PermInventoryCatalogRead, identity.LocationScope(id.String()))
+		if err != nil {
+			return errorFromLocationScope(err)
+		}
+		if !allowed {
+			return identity.ContextPermissionRequiredError(c.Context(), "inventory.catalog.read is required for this location", identity.PermInventoryCatalogRead, identity.LocationScope(id.String()))
+		}
 	}
 	stock, err := stockScopeFor(c.Context(), nil)
 	if err != nil {
@@ -260,6 +296,15 @@ func (h *Handler) GetItem(c fiber.Ctx) error {
 	id, err := pathID(c)
 	if err != nil {
 		return err
+	}
+	if identity.HasAuthorization(c.Context()) {
+		allowed, err := identity.ContextHasPermission(c.Context(), identity.PermInventoryCatalogRead, identity.LocationScope(id.String()))
+		if err != nil {
+			return errorFromLocationScope(err)
+		}
+		if !allowed {
+			return identity.ContextPermissionRequiredError(c.Context(), "inventory.catalog.read is required for this location", identity.PermInventoryCatalogRead, identity.LocationScope(id.String()))
+		}
 	}
 	stock, err := stockScopeFor(c.Context(), nil)
 	if err != nil {

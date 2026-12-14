@@ -17,7 +17,7 @@ tags: [architecture, mcp, oauth, iam, authorization, audit]
 
 ## Status
 
-Accepted, 2026-12-14. Phases 1–3 (#1356–#1358), context-based auth/masking refactoring (#1359, #1368), and tool-schema alignment (#1373) are implemented on `main`. Option B transport-free use cases (#1369) are deferred until a non-HTTP caller requires them; staff tools (#1370) and controlled writes (#1371) remain separate `draft` issues. Records the investigation and design in [2026-12-14-mcp-unified-authorization.md](../design/2026-12-14-mcp-unified-authorization.md) for [manovaspace/falak#1355](https://github.com/manovaspace/falak/issues/1355).
+Accepted, 2026-12-14. Phases 1–3 (#1356–#1358), context-based auth/masking refactoring (#1359, #1368), tool-schema alignment (#1373), controlled MCP write staging (#1371), and staff-specific site/location-scoped MCP tools (#1370) are implemented on `main`. Option B transport-free use cases (#1369) remain deferred until a non-HTTP caller requires them. Records the investigation and design in [2026-12-14-mcp-unified-authorization.md](../design/2026-12-14-mcp-unified-authorization.md) for [manovaspace/falak#1355](https://github.com/manovaspace/falak/issues/1355).
 
 ## Context
 

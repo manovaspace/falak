@@ -170,3 +170,71 @@ func TestCreateExpenseDraftAndDoJSONAllowlist(t *testing.T) {
 		t.Fatalf("unexpected AuditMeta = %+v", env.Audit)
 	}
 }
+
+func TestStaffScopedToolsSchemasAndRouting(t *testing.T) {
+	registry := buildToolCatalog()
+	byName := make(map[string]toolDef, len(registry))
+	for _, tool := range registry {
+		byName[tool.Descriptor.Name] = tool
+	}
+
+	if byName["list_items"].AcrossScopeType != "location" {
+		t.Fatalf("list_items AcrossScopeType = %q, want location", byName["list_items"].AcrossScopeType)
+	}
+	for _, name := range []string{"list_sites", "list_locations", "sales_day_closes", "list_expense_drafts", "discrepancies", "assets"} {
+		tool, ok := byName[name]
+		if !ok {
+			t.Fatalf("missing tool %q in catalog", name)
+		}
+		if !tool.Descriptor.Annotations.ReadOnlyHint || tool.Descriptor.Annotations.DestructiveHint {
+			t.Fatalf("tool %q must be read-only non-destructive", name)
+		}
+	}
+
+	var paths []string
+	app := fiber.New()
+	app.Get("/api/v1/*", func(c fiber.Ctx) error {
+		paths = append(paths, c.OriginalURL())
+		if c.Path() == "/api/v1/structure/sites" {
+			return c.JSON([]any{map[string]any{"id": "site-1"}})
+		}
+		if c.Path() == "/api/v1/expenses/drafts" {
+			return c.JSON(map[string]any{"items": []any{map[string]any{"id": "draft-1"}}})
+		}
+		return c.JSON(map[string]any{"items": []any{}})
+	})
+	d := &InternalDispatcher{
+		App:               app,
+		Verifier:          &InternalAccessVerifier{Base: staticVerifier{}},
+		TenantURLTemplate: "https://{slug}.falak.demo.manova.space",
+		TenantSlug:        func(context.Context, uuid.UUID) (string, error) { return "acme", nil },
+	}
+	dec := identity.MCPAuthDecision{Subject: "cashier-1", OrgID: uuid.New(), ClientID: "chatgpt-mcp"}
+
+	if _, refusal, rows, err := runListSites(context.Background(), d, dec, map[string]any{}); err != nil || refusal != nil || rows != 1 {
+		t.Fatalf("runListSites = (%+v, %d, %v)", refusal, rows, err)
+	}
+	if _, refusal, _, err := runListLocations(context.Background(), d, dec, map[string]any{"is_active": true}); err != nil || refusal != nil {
+		t.Fatalf("runListLocations = (%+v, %v)", refusal, err)
+	}
+	if _, refusal, _, err := runSalesDayCloses(context.Background(), d, dec, map[string]any{"mode": "tips_balances", "site_id": "site-1"}); err != nil || refusal != nil {
+		t.Fatalf("runSalesDayCloses = (%+v, %v)", refusal, err)
+	}
+	env, refusal, _, err := runListExpenseDrafts(context.Background(), d, dec, map[string]any{})
+	if err != nil || refusal != nil {
+		t.Fatalf("runListExpenseDrafts = (%+v, %v)", refusal, err)
+	}
+	draftItems := env.Data.(map[string]any)["items"].([]any)
+	if draftItems[0].(map[string]any)["confirmation_url"] != "https://acme.falak.demo.manova.space/finance/expenses?action=expense&draft=draft-1" {
+		t.Fatalf("unexpected confirmation_url on draft item: %+v", draftItems[0])
+	}
+	if _, refusal, _, err := runDiscrepancies(context.Background(), d, dec, map[string]any{"include_summary": true}); err != nil || refusal != nil {
+		t.Fatalf("runDiscrepancies = (%+v, %v)", refusal, err)
+	}
+	if _, refusal, _, err := runAssets(context.Background(), d, dec, map[string]any{"mode": "reminders"}); err != nil || refusal != nil {
+		t.Fatalf("runAssets = (%+v, %v)", refusal, err)
+	}
+	if len(paths) != 7 {
+		t.Fatalf("dispatched %d requests (%v), want 7", len(paths), paths)
+	}
+}
