@@ -277,6 +277,24 @@ describe("product hosts", () => {
       ),
       { kind: "redirect", location: "https://falak.demo.manova.space/" },
     );
+    assert.deepEqual(
+      await decideTenant(
+        "auth.falak.demo.manova.space",
+        "/oauth/authorize?client_id=chatgpt",
+        "https:",
+        refusingLookup,
+      ),
+      { kind: "pass" },
+    );
+    assert.deepEqual(
+      await decideTenant(
+        "mcp.falak.demo.manova.space",
+        "/oauth/authorize",
+        "https:",
+        refusingLookup,
+      ),
+      { kind: "redirect", location: "https://falak.demo.manova.space/" },
+    );
   });
 
   it("keeps the port in the redirect location", async () => {

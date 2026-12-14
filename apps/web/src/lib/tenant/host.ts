@@ -41,6 +41,7 @@ const RESERVED_LABELS: ReadonlySet<string> = new Set([
   "logout",
   "mail",
   "manova",
+  "mcp",
   "orbit",
   "root",
   "signup",
@@ -152,6 +153,17 @@ export function productHost(
     }
   }
   return null;
+}
+
+/** True for the central auth product host (`auth.falak.<env>`). */
+export function isAuthProductHost(
+  host: string | null | undefined,
+  suffixes: readonly string[] = tenantHostSuffixes(),
+): boolean {
+  if (!host) return false;
+  const prod = productHost(host, suffixes);
+  if (prod?.kind !== "reserved") return false;
+  return splitHost(host).hostname.startsWith("auth.");
 }
 
 /**
