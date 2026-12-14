@@ -105,18 +105,22 @@ func TestLocationScopedRolesRestrictInventory(t *testing.T) {
 				t.Fatalf("scoped supervisor settings = %+v, want only %s", settingsPage.Items, locationA.ID)
 			}
 
-			// An organization-wide staff assignment still sees every location.
+			// An organization-wide staff assignment keeps write breadth across
+			// locations, but whole-table balance reads still require
+			// inventory.balance.read; a single location stays readable through
+			// its inventory.write grant.
 			orgToken := signModeToken(t, mode, "org-wide-staff")
 			assignScopedRole(t, mode, "org-wide-staff", "staff", uuid.Nil)
 			orgBalances := mode.inventory.requestAs(t, orgToken, http.MethodGet,
 				fmt.Sprintf("/api/v1/balances?item_id=%s&page_size=100", itemID), "", "")
-			orgPage := decodeModePage[models.InventoryBalance](t, orgBalances, fiber.StatusOK, "org-wide staff balances")
-			seen := map[uuid.UUID]bool{}
-			for _, balance := range orgPage.Items {
-				seen[balance.LocationID] = true
-			}
-			if !seen[locationA.ID] || !seen[locationB.ID] {
-				t.Fatalf("org-wide staff balances = %+v, want both A and B", orgPage.Items)
+			expectStatus(orgBalances, fiber.StatusForbidden, "org-wide staff whole-table balances")
+			for _, locationID := range []uuid.UUID{locationA.ID, locationB.ID} {
+				locationBalances := mode.inventory.requestAs(t, orgToken, http.MethodGet,
+					fmt.Sprintf("/api/v1/balances?item_id=%s&location_id=%s", itemID, locationID), "", "")
+				locationPage := decodeModePage[models.InventoryBalance](t, locationBalances, fiber.StatusOK, "org-wide staff location balances")
+				if len(locationPage.Items) != 1 || locationPage.Items[0].LocationID != locationID {
+					t.Fatalf("org-wide staff balances at %s = %+v, want only that location", locationID, locationPage.Items)
+				}
 			}
 
 			// A location outside the organization is a 404, not a silent grant.
