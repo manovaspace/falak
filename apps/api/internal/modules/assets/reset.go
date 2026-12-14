@@ -14,6 +14,7 @@ func ResetOrgData(ctx context.Context, tx *sql.Tx) error {
 		"assets.asset_count_lines",
 		"assets.asset_counts",
 		"assets.asset_events",
+		"assets.asset_revisions",
 		"assets.assets",
 		"assets.asset_drafts",
 		"assets.voided_bill_lines",
