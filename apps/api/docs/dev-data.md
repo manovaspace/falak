@@ -55,11 +55,14 @@ Flags:
 - `-upload-attachments`: when set alongside `S3_*` config (`S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, optional `S3_REGION`), uploads minimal, structurally valid PDF/JPEG placeholder bytes for every `seed/%` attachment key, padded to the exact `size_bytes` recorded on the attachment row. Without this flag `cmd/seed` writes metadata only and never calls object storage.
 
 The full fixture is intentionally Persian-first: all visible seeded titles,
-notes, labels, movement notes, party names, account names, sales notes, asset
-names, discrepancy text, notification text and generated payroll finance titles
-are Persian. Inventory items and expense categories carry both `name_fa` and
-`name_en` because the schema and the English locale display both; `name_en` is
-the English translation field, not a missing Persian label.
+notes, labels, movement notes, party names, account names, provider names, sales
+notes, asset names, discrepancy text including unit labels (never raw `IRR`),
+notification text and generated payroll finance titles are Persian. Inventory
+items and expense categories carry both `name_fa` and `name_en` because the
+schema and the English locale display both; `name_fa` uses Persian-only labels
+and `name_en` is the English translation field, not a missing Persian label.
+Re-seeding heals earlier catalog item, location, account-label and provider rows
+in place.
 
 In non-production environments (`DEPLOYMENT_ENVIRONMENT` != `production`/`prod`),
 `owner` and `developer` (or any role with `system.tenant_data.manage`) can
@@ -95,9 +98,10 @@ MFA/step-up verification and a reason in production.
 | `inventory.stock_balances` | 443 | Projection maintained by the ledger trigger |
 | `rates.rate_quotes` | 54 | Manual `USD` and `GOLD_18K_GRAM` quotes anchored to the reference date, including stale and missing cases |
 | `parties.parties` | 19 | Suppliers, landlord, owners, staff, couriers and tax authority, with synthetic payment details |
+| `expenses.providers` | 5 | Supplier providers sharing the five supplier party IDs, with Persian names/descriptions and linked supplier entries and draft |
 | `expenses.expense_categories` | 38 | Canonical `RestaurantTemplate()` across all 10 natures; no legacy `utilities` row |
 | `expenses.expense_audit` | 53 | Includes category seeding updates and reseed-safe audit rows |
-| `expenses.accounts` | 15 | All 7 kinds (`cash_box`, `petty_cash`, `bank_account`, `bank_card`, `pos_terminal`, `marketplace`, `personal`) plus «صندوق انعام» (`is_tip_box = true`) across Qaren and Salman |
+| `expenses.accounts` | 15 | All 7 kinds (`cash_box`, `petty_cash`, `bank_account`, `bank_card`, `pos_terminal`, `marketplace`, `personal`) plus «صندوق انعام» (`is_tip_box = true`) across Qaren and Salman; every active label is a Persian display name |
 | `expenses.expenses` | 133 | 127 posted, 5 void, 1 draft; types: 59 `in`, 47 `out`, 9 `adjustment`, 7 `transfer`, 6 `opening`, 5 `reversal` |
 | `expenses.expense_lines` | 3 | Relational line items on the expense corpus |
 | `expenses.entry_allocations` | 2 | Spread allocation between entries |
@@ -160,12 +164,13 @@ MFA/step-up verification and a reason in production.
 - **Units:** Toman is stored in `entered_amount` and Rial (`toman × 10`) in
   `amount_minor_units`.
 - **Idempotence guarantee:** `cmd/seed` is idempotent. Every fixture record has a
-  stable deterministic ID or idempotency key; categories, money accounts,
-  entries, drafts, attachments, parties, and rate quotes check existence or
-  conflict-ignore (`ON CONFLICT DO NOTHING` / idempotency key). The category
-  reconciler updates the five legacy rows only when their fields differ from the
-  template, so a second run leaves row counts, IDs and audit counts unchanged.
-  Running `cmd/seed` twice without `-reset` leaves row counts and data unchanged.
+  stable deterministic ID or idempotency key; providers, categories, money
+  accounts, entries, drafts, attachments, parties, and rate quotes check
+  existence or conflict-ignore (`ON CONFLICT DO NOTHING` / idempotency key). The
+  provider, location, item and account-label reconcilers update only seed-owned
+  rows whose fields differ, so a second run leaves row counts, IDs and audit
+  counts unchanged. Running `cmd/seed` twice without `-reset` leaves row counts
+  and data unchanged.
 - **Stock projections:** `inventory.stock_balances` is maintained by a database
   ledger trigger running as the owner; the runtime role has SELECT only on it.
 
@@ -223,6 +228,7 @@ psql "$DATABASE_URL" -c "SELECT count(*) AS items FROM inventory.items;"
 psql "$DATABASE_URL" -c "SELECT count(*) AS locations FROM inventory.locations;"
 psql "$DATABASE_URL" -c "SELECT count(*) AS movements FROM inventory.stock_movements;"
 psql "$DATABASE_URL" -c "SELECT count(*) AS parties FROM parties.parties;"
+psql "$DATABASE_URL" -c "SELECT count(*) AS providers FROM expenses.providers;"
 psql "$DATABASE_URL" -c "SELECT count(*) AS categories FROM expenses.expense_categories WHERE slug <> 'utilities';"
 psql "$DATABASE_URL" -c "SELECT count(*) AS accounts FROM expenses.accounts;"
 psql "$DATABASE_URL" -c "SELECT record_status, count(*) FROM expenses.expenses GROUP BY record_status ORDER BY record_status;"
@@ -240,7 +246,7 @@ psql "$DATABASE_URL" -c "SELECT role_key, count(*) FROM identity.role_assignment
 
 A freshly seeded database that has run all migrations through 00119 and a full
 `cmd/seed` should show `sites = 2`, `items = 197`, `locations = 16`,
-`movements = 2036`, `parties = 19`, `categories = 38`, `accounts = 15`,
+`movements = 2036`, `parties = 19`, `providers = 5`, `categories = 38`, `accounts = 15`,
 `expenses = 127 posted + 5 void + 1 draft`, `payments = 96`,
 `allocations = 97`, `attachments = 19`, `valuations = 446`,
 `rate_quotes = 54`, `assets = 15`, `day_closes = 11`, `payslips = 8`, and
@@ -326,8 +332,9 @@ lock and runs inside one transaction:
 
 1. Each module's `ResetOrgData` deletes its tenant rows in dependency order:
    notifications, imports, discrepancies, sales, ledger, people, assets,
-   expenses, rates (no-op), parties, inventory, branding, storage objects, then
-   metering storage reset and structure.
+   expenses (including `expenses.providers`), rates (no-op), parties,
+   inventory, branding, storage objects, then metering storage reset and
+   structure.
 2. `storageobjects.ResetOrgData` deletes expense and branding registry rows and
    sets `storageobjects.org_accounts.backfill_version = 0`,
    `backfilled_at = NULL`; it preserves `itemlogos` mappings and their registry

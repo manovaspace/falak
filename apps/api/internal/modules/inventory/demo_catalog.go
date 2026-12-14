@@ -190,8 +190,8 @@ var demoCatalog = []demoItem{
 	{"PKG-LBL-PRP", "packaging", "برچسب آماده‌سازی", "pack", "ambient", 3, 6, 15, 1, "label"},
 
 	// Disposables
-	{"DSP-GLV-NTM", "disposables", "دستکش نیتریل (M)", "pack", "ambient", 10, 20, 60, 5, "gloves"},
-	{"DSP-GLV-NTL", "disposables", "دستکش نیتریل (L)", "pack", "ambient", 10, 20, 60, 5, "gloves"},
+	{"DSP-GLV-NTM", "disposables", "دستکش نیتریل سایز متوسط", "pack", "ambient", 10, 20, 60, 5, "gloves"},
+	{"DSP-GLV-NTL", "disposables", "دستکش نیتریل سایز بزرگ", "pack", "ambient", 10, 20, 60, 5, "gloves"},
 	{"DSP-APR-DSP", "disposables", "پیش‌بند یک‌بارمصرف", "pack", "ambient", 4, 8, 20, 2, "apron"},
 	{"DSP-HNT-NET", "disposables", "تور موی", "pack", "ambient", 4, 8, 20, 2, "cap"},
 	{"DSP-FLT-PAP", "disposables", "کاغذ فیلتر سرخ‌کن", "pack", "ambient", 6, 12, 30, 3, "paper"},
@@ -221,8 +221,8 @@ var demoCatalog = []demoItem{
 	{"SML-KNF-PRG", "smallwares", "چاقو میوه‌خوری", "each", "ambient", 4, 8, 20, 0.3, "knife"},
 	{"SML-THM-DIG", "smallwares", "دماسنج دیجیتال", "each", "ambient", 4, 8, 15, 0.1, "thermometer"},
 	{"SML-SCL-DIG", "smallwares", "ترازوی دیجیتال", "each", "ambient", 2, 4, 6, 0.05, "scale"},
-	{"SML-PAN-GN1", "smallwares", "ظرف استیل GN 1/1", "each", "ambient", 8, 16, 40, 1, "dish"},
-	{"SML-PAN-GN2", "smallwares", "ظرف استیل GN 1/2", "each", "ambient", 8, 16, 40, 1, "dish"},
+	{"SML-PAN-GN1", "smallwares", "ظرف استیل گاسترونورم ۱/۱", "each", "ambient", 8, 16, 40, 1, "dish"},
+	{"SML-PAN-GN2", "smallwares", "ظرف استیل گاسترونورم ۱/۲", "each", "ambient", 8, 16, 40, 1, "dish"},
 	{"SML-FRY-BSK", "smallwares", "سبد سرخ‌کن", "each", "ambient", 6, 12, 30, 0.5, "basket"},
 	{"SML-SCP-POR", "smallwares", "پیمانه پرس", "each", "ambient", 6, 12, 30, 0.5, "spoon"},
 	{"SML-BTL-SQZ", "smallwares", "بطری سس‌پاش", "each", "ambient", 20, 40, 100, 6, "bottle"},
@@ -242,11 +242,11 @@ var demoCatalog = []demoItem{
 	{"UNI-SHO-SAF", "uniforms", "کفش ایمنی", "each", "ambient", 2, 4, 8, 0.05, "shoe"},
 
 	// Office
-	{"OFF-PAP-A4", "office", "کاغذ A4", "pack", "ambient", 3, 6, 15, 0.5, "paper"},
+	{"OFF-PAP-A4", "office", "کاغذ کپی", "pack", "ambient", 3, 6, 15, 0.5, "paper"},
 	{"OFF-RCP-THM", "office", "رول کاغذ حرارتی پوز ۸۰ میلی‌متری", "each", "ambient", 30, 60, 150, 12, "roll"},
 	{"OFF-PEN-BLU", "office", "خودکار آبی", "pack", "ambient", 2, 4, 10, 0.3, "pen"},
 	{"OFF-LBL-THM", "office", "رول برچسب حرارتی", "each", "ambient", 10, 20, 40, 3, "label"},
-	{"OTH-BAT-AAA", "other", "باتری AAA", "pack", "ambient", 2, 4, 10, 0.2, "battery"},
+	{"OTH-BAT-AAA", "other", "باتری قلمی", "pack", "ambient", 2, 4, 10, 0.2, "battery"},
 }
 
 // demoColors gives each category its card colour, so the catalog does not need

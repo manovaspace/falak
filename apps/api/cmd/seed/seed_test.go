@@ -65,6 +65,7 @@ func TestFullSeedCoversAllModulesAndIsIdempotent(t *testing.T) {
 		{"expenses", `SELECT count(*) FROM expenses.expenses WHERE org_id=$1`, 133},
 		{"expenses_posted", `SELECT count(*) FROM expenses.expenses WHERE org_id=$1 AND record_status='posted'`, 127},
 		{"expense_categories", `SELECT count(*) FROM expenses.expense_categories WHERE org_id=$1`, 38},
+		{"expense_providers", `SELECT count(*) FROM expenses.providers WHERE org_id=$1`, 5},
 		{"expense_accounts", `SELECT count(*) FROM expenses.accounts WHERE org_id=$1`, 15},
 		{"expense_payments", `SELECT count(*) FROM expenses.payments WHERE org_id=$1`, 96},
 		{"expense_attachments", `SELECT count(*) FROM expenses.attachments WHERE org_id=$1`, 19},
@@ -97,6 +98,54 @@ func TestFullSeedCoversAllModulesAndIsIdempotent(t *testing.T) {
 		}
 		if n < chk.min {
 			t.Errorf("%s = %d, want >= %d", chk.name, n, chk.min)
+		}
+	}
+
+	// Provider references mirror the supplier parties and supplier-linked entries.
+	var providerPartyLinks, providerEntries, providerDrafts int
+	for _, probe := range []struct {
+		name  string
+		query string
+		dest  *int
+	}{
+		{"provider parties", `SELECT count(*) FROM expenses.providers p
+			JOIN parties.parties pa ON pa.org_id=p.org_id AND pa.id=p.id WHERE p.org_id=$1`, &providerPartyLinks},
+		{"provider entries", `SELECT count(*) FROM expenses.expenses
+			WHERE org_id=$1 AND provider_id IS NOT NULL AND record_status IN ('posted','void')`, &providerEntries},
+		{"provider drafts", `SELECT count(*) FROM expenses.expenses
+			WHERE org_id=$1 AND provider_id IS NOT NULL AND record_status='draft'`, &providerDrafts},
+	} {
+		if err := db.QueryRowContext(ctx, probe.query, testutil.OrgID).Scan(probe.dest); err != nil {
+			t.Fatalf("check %s: %v", probe.name, err)
+		}
+	}
+	if providerPartyLinks != 5 {
+		t.Errorf("providers linked to supplier parties = %d, want 5", providerPartyLinks)
+	}
+	if providerEntries == 0 || providerDrafts == 0 {
+		t.Errorf("provider-linked entries/drafts = %d/%d, want both non-zero", providerEntries, providerDrafts)
+	}
+
+	// Visible seed labels are Persian: no blank account labels and no Latin
+	// letters in item, location, provider, account, or discrepancy unit labels.
+	persianChecks := []struct {
+		name  string
+		query string
+	}{
+		{"blank account labels", `SELECT count(*) FROM expenses.accounts WHERE org_id=$1 AND btrim(label)=''`},
+		{"latin account labels", `SELECT count(*) FROM expenses.accounts WHERE org_id=$1 AND label ~ '[A-Za-z]'`},
+		{"latin item names", `SELECT count(*) FROM inventory.items WHERE org_id=$1 AND name_fa ~ '[A-Za-z]'`},
+		{"latin location names", `SELECT count(*) FROM inventory.locations WHERE org_id=$1 AND name_fa ~ '[A-Za-z]'`},
+		{"latin provider names", `SELECT count(*) FROM expenses.providers WHERE org_id=$1 AND (name ~ '[A-Za-z]' OR COALESCE(description,'') ~ '[A-Za-z]')`},
+		{"latin discrepancy units", `SELECT count(*) FROM discrepancies.discrepancies WHERE org_id=$1 AND unit ~ '[A-Za-z]'`},
+	}
+	for _, chk := range persianChecks {
+		var n int
+		if err := db.QueryRowContext(ctx, chk.query, testutil.OrgID).Scan(&n); err != nil {
+			t.Fatalf("check %s: %v", chk.name, err)
+		}
+		if n != 0 {
+			t.Errorf("%s = %d, want 0", chk.name, n)
 		}
 	}
 

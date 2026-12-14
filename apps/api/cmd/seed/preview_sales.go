@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -523,6 +524,17 @@ func (f seedTipPayoutFinance) PostTipPayout(ctx context.Context, input sales.Tip
 	})
 }
 
+func seedDiscrepancyUnit(unit string) string {
+	switch strings.ToUpper(strings.TrimSpace(unit)) {
+	case "", "IRR", "RIAL":
+		return "ریال"
+	case "IRT", "TOMAN":
+		return "تومان"
+	default:
+		return strings.TrimSpace(unit)
+	}
+}
+
 type seedSalesDiscrepancyAdapter struct{ port discrepancies.Port }
 
 func (a seedSalesDiscrepancyAdapter) OpenCashOverShortDiscrepancy(ctx context.Context, input sales.CashOverShortDiscrepancyInput) (uuid.UUID, error) {
@@ -539,7 +551,7 @@ func (a seedSalesDiscrepancyAdapter) OpenCashOverShortDiscrepancy(ctx context.Co
 		Expected:     strconv.FormatInt(input.ExpectedMinor, 10),
 		Actual:       strconv.FormatInt(input.ActualMinor, 10),
 		Difference:   strconv.FormatInt(input.OverShortMinor, 10),
-		Unit:         input.Unit,
+		Unit:         seedDiscrepancyUnit(input.Unit),
 		DetectedAt:   &detectedAt,
 		AssignedRole: "site_manager",
 	})

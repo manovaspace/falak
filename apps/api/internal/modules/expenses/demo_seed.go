@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
+	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
 // demoSeedNamespace keeps the demo IDs stable, so running the seed again finds
@@ -119,6 +120,9 @@ func SeedDemoExpensesWithOptions(ctx context.Context, db *sql.DB, deps DemoSeedD
 	accIDs, err := seedFrytoMoneyAccounts(ctx, store, fixture.MoneyAccounts)
 	if err != nil {
 		return fmt.Errorf("seed money accounts: %w", err)
+	}
+	if err := seedFrytoProviders(ctx, store.db, fixture.Providers); err != nil {
+		return fmt.Errorf("seed providers: %w", err)
 	}
 	if err := seedFrytoEntries(ctx, store, fixture.Entries, catIDs, accIDs); err != nil {
 		return fmt.Errorf("seed entries: %w", err)
@@ -304,18 +308,29 @@ func seedFrytoMoneyAccounts(ctx context.Context, store *PostgresStore, specs []F
 	if err != nil {
 		return nil, err
 	}
-	existingIDs := make(map[string]bool, len(existing))
+	existingByID := make(map[string]MoneyAccount, len(existing))
 	tipBoxBySite := make(map[string]uuid.UUID)
 	for _, acc := range existing {
-		existingIDs[acc.ID] = true
+		existingByID[acc.ID] = acc
 		if acc.IsTipBox && acc.IsActive && acc.SiteID != nil {
 			tipBoxBySite[*acc.SiteID] = uuid.MustParse(acc.ID)
 		}
 	}
+	orgID := tenancy.MustOrg(ctx)
 
 	resolved := make(map[string]uuid.UUID, len(specs))
 	for _, spec := range specs {
-		if existingIDs[spec.ID.String()] {
+		if current, ok := existingByID[spec.ID.String()]; ok {
+			if spec.Label != "" && current.Label != spec.Label {
+				if _, err := store.db.ExecContext(ctx, `UPDATE expenses.accounts
+					SET label = $3,
+						holder_name = CASE WHEN holder_name = $4 THEN NULL ELSE holder_name END,
+						updated_at = now()
+					WHERE org_id = $1 AND id = $2 AND (label = '' OR holder_name = $4)`,
+					orgID, spec.ID, spec.Label, spec.Key); err != nil {
+					return nil, fmt.Errorf("heal seed money account %q: %w", spec.Key, err)
+				}
+			}
 			resolved[spec.Key] = spec.ID
 			continue
 		}
@@ -326,14 +341,10 @@ func seedFrytoMoneyAccounts(ctx context.Context, store *PostgresStore, specs []F
 			}
 		}
 		id := spec.ID
-		label := spec.Label
-		if label == "" {
-			label = spec.Key
-		}
 		created, err := store.InsertMoneyAccount(ctx, MoneyAccountInput{
 			ID:            &id,
 			Kind:          spec.Kind,
-			Label:         label,
+			Label:         spec.Label,
 			Notes:         spec.Notes,
 			SiteID:        spec.SiteID,
 			HolderPartyID: spec.HolderPartyID,
@@ -349,22 +360,41 @@ func seedFrytoMoneyAccounts(ctx context.Context, store *PostgresStore, specs []F
 		if err != nil {
 			return nil, fmt.Errorf("insert money account %q: %w", spec.Key, err)
 		}
-		if spec.Label == "" {
-			tx, txErr := database.BeginTx(ctx, store.db, nil)
-			if txErr != nil {
-				return nil, fmt.Errorf("begin tx for seed account %q: %w", spec.Key, txErr)
-			}
-			if _, execErr := tx.ExecContext(ctx, `UPDATE expenses.accounts SET label = '', holder_name = COALESCE(holder_name, $2) WHERE id = $1`, id, spec.Key); execErr != nil {
-				_ = tx.Rollback()
-				return nil, fmt.Errorf("clear seed money account label %q: %w", spec.Key, execErr)
-			}
-			if commitErr := tx.Commit(); commitErr != nil {
-				return nil, fmt.Errorf("commit seed account %q: %w", spec.Key, commitErr)
-			}
-		}
 		resolved[spec.Key] = uuid.MustParse(created.ID)
 	}
 	return resolved, nil
+}
+
+func seedFrytoProviders(ctx context.Context, db *sql.DB, specs []FrytoProviderSpec) error {
+	if len(specs) == 0 {
+		return nil
+	}
+	orgID := tenancy.MustOrg(ctx)
+	tx, err := database.BeginTx(ctx, db, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, spec := range specs {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO expenses.providers
+			(id, org_id, name, description, phone, is_active, created_at, updated_at)
+			VALUES ($1, $2, $3, $4, $5, true, now(), now())
+			ON CONFLICT (id) DO UPDATE
+			SET name = EXCLUDED.name,
+				description = EXCLUDED.description,
+				phone = EXCLUDED.phone,
+				is_active = true,
+				updated_at = now()
+			WHERE expenses.providers.org_id = EXCLUDED.org_id
+			  AND (expenses.providers.name IS DISTINCT FROM EXCLUDED.name
+				OR expenses.providers.description IS DISTINCT FROM EXCLUDED.description
+				OR expenses.providers.phone IS DISTINCT FROM EXCLUDED.phone
+				OR NOT expenses.providers.is_active)`,
+			spec.ID, orgID, spec.Name, spec.Description, spec.Phone); err != nil {
+			return fmt.Errorf("upsert provider %q: %w", spec.Key, err)
+		}
+	}
+	return tx.Commit()
 }
 
 func seedFrytoEntries(
@@ -516,6 +546,7 @@ func seedFrytoEntries(
 					PeriodTo:            spec.PeriodTo,
 					DueOn:               spec.DueOn,
 					AccountID:           accPtr,
+					ProviderID:          spec.ProviderID,
 					CounterpartyPartyID: spec.CounterpartyPartyID,
 					PersonPartyID:       spec.PersonPartyID,
 					SiteID:              spec.SiteID,
@@ -603,6 +634,11 @@ func seedFrytoDrafts(
 			accStrPtr = &s
 		}
 		siteStr := spec.SiteID.String()
+		var providerPtr *string
+		if spec.ProviderID != nil {
+			pid := spec.ProviderID.String()
+			providerPtr = &pid
+		}
 		title := spec.Title
 		entered := spec.EnteredAmount
 		occ := spec.OccurredAt
@@ -616,6 +652,7 @@ func seedFrytoDrafts(
 			PurchaseAt:       &occ,
 			DueOn:            spec.DueOn,
 			AccountID:        accStrPtr,
+			ProviderID:       providerPtr,
 			SiteID:           &siteStr,
 			Step:             spec.Step,
 			UploaderSubject:  spec.UploaderSubject,

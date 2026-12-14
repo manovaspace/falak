@@ -306,7 +306,12 @@ func TestFrytoFixtureBuilderIsDeterministic(t *testing.T) {
 	for _, acc := range first.MoneyAccounts {
 		accByKey[acc.Key] = acc
 	}
-	var voidOut, voidIn, voidTransfer, adjIn, adjOut, longTitle, overduePartial, threeAtt, unlabeledXfer, labeledXfer int
+	var voidOut, voidIn, voidTransfer, adjIn, adjOut, longTitle, overduePartial, threeAtt, personalXfer, labeledXfer int
+	for _, acc := range first.MoneyAccounts {
+		if strings.TrimSpace(acc.Label) == "" {
+			t.Fatalf("money account %q has an empty label", acc.Key)
+		}
+	}
 	for _, e := range first.Entries {
 		if e.Void {
 			switch e.Type {
@@ -340,10 +345,11 @@ func TestFrytoFixtureBuilderIsDeterministic(t *testing.T) {
 		if e.Type == EntryTypeTransfer && !e.Void {
 			fromAcc := accByKey[e.MoneyAccountKey]
 			toAcc := accByKey[e.ToMoneyAccountKey]
-			if fromAcc.Label == "" && toAcc.Label == "" && fromAcc.HolderPartyID != nil && toAcc.HolderPartyID != nil && *fromAcc.HolderPartyID == *toAcc.HolderPartyID {
-				unlabeledXfer++
-			} else if fromAcc.Label != "" && toAcc.Label != "" {
+			if fromAcc.Label != "" && toAcc.Label != "" {
 				labeledXfer++
+			}
+			if fromAcc.Label != "" && toAcc.Label != "" && fromAcc.HolderPartyID != nil && toAcc.HolderPartyID != nil && *fromAcc.HolderPartyID == *toAcc.HolderPartyID {
+				personalXfer++
 			}
 		}
 	}
@@ -356,8 +362,11 @@ func TestFrytoFixtureBuilderIsDeterministic(t *testing.T) {
 	if longTitle == 0 || overduePartial == 0 || threeAtt == 0 {
 		t.Fatalf("missing out variants: longTitle=%d overduePartial=%d threeAtt=%d", longTitle, overduePartial, threeAtt)
 	}
-	if unlabeledXfer == 0 || labeledXfer == 0 {
-		t.Fatalf("missing transfer variants: unlabeled=%d labeled=%d", unlabeledXfer, labeledXfer)
+	if labeledXfer == 0 || personalXfer == 0 {
+		t.Fatalf("missing transfer variants: labeled=%d personal=%d", labeledXfer, personalXfer)
+	}
+	if len(first.Providers) != 5 {
+		t.Fatalf("fixture providers = %d, want 5 supplier providers", len(first.Providers))
 	}
 }
 
@@ -448,15 +457,44 @@ func TestFrytoFixtureCoverageAndSanity(t *testing.T) {
 			t.Fatalf("no posted adjustment entry with direction %q", dir)
 		}
 	}
-	unlabeledTransfer, err := env.expStore.Entry(ctx, demoSeedID("entry", "fryto|transfer|unlabeled-owner-sara").String())
+	saraTransfer, err := env.expStore.Entry(ctx, demoSeedID("entry", "fryto|transfer|unlabeled-owner-sara").String())
 	if err != nil {
-		t.Fatalf("lookup unlabeled transfer: %v", err)
+		t.Fatalf("lookup personal transfer: %v", err)
 	}
-	if unlabeledTransfer.AccountName == nil || !strings.Contains(*unlabeledTransfer.AccountName, " — ") {
-		t.Fatalf("unlabeled transfer AccountName = %v, want 'holder — bank'", unlabeledTransfer.AccountName)
+	if saraTransfer.AccountName == nil || *saraTransfer.AccountName != "کارت شخصی سارا محمدی (پاسارگاد)" {
+		t.Fatalf("personal transfer AccountName = %v, want Persian Pasargad label", saraTransfer.AccountName)
 	}
-	if unlabeledTransfer.ToMoneyAccountName == nil || !strings.Contains(*unlabeledTransfer.ToMoneyAccountName, " — ") {
-		t.Fatalf("unlabeled transfer ToMoneyAccountName = %v, want 'holder — bank'", unlabeledTransfer.ToMoneyAccountName)
+	if saraTransfer.ToMoneyAccountName == nil || *saraTransfer.ToMoneyAccountName != "کارت شخصی سارا محمدی (پارسیان)" {
+		t.Fatalf("personal transfer ToMoneyAccountName = %v, want Persian Parsian label", saraTransfer.ToMoneyAccountName)
+	}
+	var blankAccountLabels int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM expenses.accounts
+		WHERE org_id=$1 AND is_active=true AND btrim(label)=''`, testutil.OrgID).Scan(&blankAccountLabels); err != nil {
+		t.Fatal(err)
+	}
+	if blankAccountLabels != 0 {
+		t.Fatalf("active accounts with empty labels = %d, want 0", blankAccountLabels)
+	}
+	var providerCount, linkedEntries, linkedDrafts int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM expenses.providers WHERE org_id=$1`, testutil.OrgID).Scan(&providerCount); err != nil {
+		t.Fatal(err)
+	}
+	if providerCount != 5 {
+		t.Fatalf("provider rows = %d, want 5", providerCount)
+	}
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM expenses.expenses
+		WHERE org_id=$1 AND provider_id IS NOT NULL AND record_status IN ('posted','void')`, testutil.OrgID).Scan(&linkedEntries); err != nil {
+		t.Fatal(err)
+	}
+	if linkedEntries == 0 {
+		t.Fatalf("posted/void entries linked to providers = 0, want supplier entries linked")
+	}
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM expenses.expenses
+		WHERE org_id=$1 AND provider_id IS NOT NULL AND record_status='draft'`, testutil.OrgID).Scan(&linkedDrafts); err != nil {
+		t.Fatal(err)
+	}
+	if linkedDrafts == 0 {
+		t.Fatalf("draft entries linked to providers = 0, want supplier draft linked")
 	}
 	var draftCount int
 	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM expenses.expenses WHERE org_id=$1 AND record_status='draft'`, testutil.OrgID).Scan(&draftCount); err != nil {
@@ -774,6 +812,7 @@ func TestFrytoFixtureSeedIsDeterministicAcrossFreshDBs(t *testing.T) {
 
 type frytoCounts struct {
 	Categories         int
+	Providers          int
 	MoneyAccounts      int
 	Entries            int
 	Drafts             int
@@ -796,6 +835,7 @@ func frytoTableCounts(ctx context.Context, t *testing.T, db *sql.DB, partyStore 
 		return n
 	}
 	c.Categories = countSQL(`SELECT count(*) FROM expenses.expense_categories WHERE org_id=$1`)
+	c.Providers = countSQL(`SELECT count(*) FROM expenses.providers WHERE org_id=$1`)
 	c.MoneyAccounts = countSQL(`SELECT count(*) FROM expenses.accounts WHERE org_id=$1`)
 	c.Entries = countSQL(`SELECT count(*) FROM expenses.expenses WHERE org_id=$1 AND record_status='posted'`)
 	c.Drafts = countSQL(`SELECT count(*) FROM expenses.expenses WHERE org_id=$1 AND record_status='draft'`)
@@ -946,8 +986,9 @@ func frytoStableDigest(
 	}
 
 	queryLines("cat", `SELECT id::text, parent_id::text, depth::text, nature, slug, name_fa, name_en, standard_category_code, field_toggles::text, sort_order::text, is_active::text FROM expenses.expense_categories WHERE org_id=$1 ORDER BY id`)
-	queryLines("acc", `SELECT id::text, kind, label, site_id::text, holder_party_id::text, currency, bank_code, bank_name, account_number, iban, card_number, is_tip_box::text, is_active::text FROM expenses.accounts WHERE org_id=$1 ORDER BY id`, 3)
-	queryLines("entry", `SELECT id::text, type, record_status, title, category_id::text, entered_amount::text, amount_minor_units::text, quantity::text, quantity_unit, notes, (purchase_at AT TIME ZONE 'UTC')::text, period_from::text, period_to::text, due_on::text, account_id::text, to_money_account_id::text, counterparty_party_id::text, person_party_id::text, site_id::text, uploader_subject FROM expenses.expenses WHERE org_id=$1 ORDER BY id`, 18)
+	queryLines("prov", `SELECT id::text, name, description, phone, is_active::text FROM expenses.providers WHERE org_id=$1 ORDER BY id`)
+	queryLines("acc", `SELECT id::text, kind, label, site_id::text, holder_party_id::text, currency, bank_code, bank_name, account_number, iban, card_number, is_tip_box::text, is_active::text, holder_name FROM expenses.accounts WHERE org_id=$1 ORDER BY id`, 3)
+	queryLines("entry", `SELECT id::text, type, record_status, title, category_id::text, entered_amount::text, amount_minor_units::text, quantity::text, quantity_unit, notes, (purchase_at AT TIME ZONE 'UTC')::text, period_from::text, period_to::text, due_on::text, account_id::text, to_money_account_id::text, counterparty_party_id::text, person_party_id::text, site_id::text, uploader_subject, provider_id::text FROM expenses.expenses WHERE org_id=$1 ORDER BY id`, 18)
 	queryLines("pay", `SELECT id::text, direction, money_account_id::text, entered_amount::text, amount_minor_units::text, (paid_at AT TIME ZONE 'UTC')::text, method, counterparty_party_id::text, payment_detail_id::text, site_id::text, reference, note, recorded_by_subject, idempotency_key, (voided_at IS NOT NULL)::text, voided_by_subject, void_reason FROM expenses.payments WHERE org_id=$1 ORDER BY id`, 9)
 	queryLines("alloc", `SELECT payment_id::text, entry_id::text, amount_minor_units::text, recorded_by_subject FROM expenses.payment_allocations WHERE org_id=$1 ORDER BY payment_id, entry_id`)
 	queryLines("att", `SELECT id::text, owner_type, owner_id::text, kind, caption, object_key, original_filename, media_type, size_bytes::text, position::text, created_by_subject FROM expenses.attachments WHERE org_id=$1 ORDER BY id`)
