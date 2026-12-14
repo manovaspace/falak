@@ -36,6 +36,7 @@ func ResetOrgData(ctx context.Context, tx *sql.Tx) error {
 		"expenses.wizard_operations",
 		"expenses.processed_events",
 		"expenses.expenses",
+		"expenses.providers",
 		"expenses.accounts",
 		"expenses.org_valuation_units",
 		"expenses.org_field_configs",

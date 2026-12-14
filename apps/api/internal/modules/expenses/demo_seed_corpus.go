@@ -67,6 +67,16 @@ type FrytoPartySpec struct {
 	Engagements    []FrytoEngagementSpec
 }
 
+// FrytoProviderSpec is one expense provider reference row. The provider shares
+// the supplier party ID so providers and parties stay one directory entry.
+type FrytoProviderSpec struct {
+	ID          uuid.UUID
+	Key         string
+	Name        string
+	Description *string
+	Phone       *string
+}
+
 // FrytoRateQuoteSpec is one platform manual rate quote in rates.rate_quotes.
 type FrytoRateQuoteSpec struct {
 	UnitCode  string
@@ -153,6 +163,7 @@ type FrytoEntrySpec struct {
 	DueOn               *time.Time
 	MoneyAccountKey     string
 	ToMoneyAccountKey   string
+	ProviderID          *uuid.UUID
 	CounterpartyPartyID *uuid.UUID
 	PersonPartyID       *uuid.UUID
 	SiteID              *uuid.UUID
@@ -174,6 +185,7 @@ type FrytoDraftSpec struct {
 	OccurredAt          time.Time
 	DueOn               *time.Time
 	MoneyAccountKey     string
+	ProviderID          *uuid.UUID
 	CounterpartyPartyID *uuid.UUID
 	SiteID              uuid.UUID
 	UploaderSubject     string
@@ -215,6 +227,7 @@ type FrytoFixture struct {
 	Subjects      []FrytoSubject
 	Categories    []FrytoCategorySpec
 	Parties       []FrytoPartySpec
+	Providers     []FrytoProviderSpec
 	RateQuotes    []FrytoRateQuoteSpec
 	MoneyAccounts []FrytoMoneyAccountSpec
 	Entries       []FrytoEntrySpec
@@ -255,9 +268,11 @@ func BuildFrytoFixtureWithOptions(orgID uuid.UUID, sites DemoSites, anchorDate t
 	for _, p := range parties {
 		partyByKey[p.Key] = p
 	}
+	providers := buildFrytoProviders(parties)
 	rateQuotes := buildFrytoRateQuotesAt(ref)
 	moneyAccounts := buildFrytoMoneyAccounts(qaren, salman, partyByKey)
 	entries, drafts, payments := buildFrytoLedgerAt(qaren, salman, partyByKey, ref)
+	linkFixtureProviderIDs(providers, entries, drafts)
 
 	fixture := FrytoFixture{
 		ReferenceDate: ref,
@@ -265,6 +280,7 @@ func BuildFrytoFixtureWithOptions(orgID uuid.UUID, sites DemoSites, anchorDate t
 		Subjects:      subjects,
 		Categories:    categories,
 		Parties:       parties,
+		Providers:     providers,
 		RateQuotes:    rateQuotes,
 		MoneyAccounts: moneyAccounts,
 		Entries:       entries,
@@ -643,6 +659,53 @@ func buildFrytoRateQuotesAt(ref time.Time) []FrytoRateQuoteSpec {
 	return quotes
 }
 
+func buildFrytoProviders(parties []FrytoPartySpec) []FrytoProviderSpec {
+	providers := make([]FrytoProviderSpec, 0, len(parties))
+	for _, party := range parties {
+		isSupplier := false
+		for _, role := range party.Roles {
+			if role.Role == PartyRoleSupplier {
+				isSupplier = true
+				break
+			}
+		}
+		if !isSupplier {
+			continue
+		}
+		providers = append(providers, FrytoProviderSpec{
+			ID:          party.ID,
+			Key:         party.Key,
+			Name:        party.DisplayName,
+			Description: party.Description,
+			Phone:       party.Mobile,
+		})
+	}
+	return providers
+}
+
+func linkFixtureProviderIDs(providers []FrytoProviderSpec, entries []FrytoEntrySpec, drafts []FrytoDraftSpec) {
+	providerIDs := make(map[uuid.UUID]uuid.UUID, len(providers))
+	for _, provider := range providers {
+		providerIDs[provider.ID] = provider.ID
+	}
+	for i := range entries {
+		if entries[i].CounterpartyPartyID == nil {
+			continue
+		}
+		if id, ok := providerIDs[*entries[i].CounterpartyPartyID]; ok {
+			entries[i].ProviderID = &id
+		}
+	}
+	for i := range drafts {
+		if drafts[i].CounterpartyPartyID == nil {
+			continue
+		}
+		if id, ok := providerIDs[*drafts[i].CounterpartyPartyID]; ok {
+			drafts[i].ProviderID = &id
+		}
+	}
+}
+
 func buildFrytoMoneyAccounts(qaren, salman uuid.UUID, partyByKey map[string]FrytoPartySpec) []FrytoMoneyAccountSpec {
 	ownerAliID := partyByKey["owner-ali"].ID
 	ownerSaraID := partyByKey["owner-sara"].ID
@@ -770,7 +833,7 @@ func buildFrytoMoneyAccounts(qaren, salman uuid.UUID, partyByKey map[string]Fryt
 			ID:            demoSeedID("money_account", "personal-owner-sara-pasargad"),
 			Key:           "personal-owner-sara-pasargad",
 			Kind:          KindPersonal,
-			Label:         "",
+			Label:         "کارت شخصی سارا محمدی (پاسارگاد)",
 			HolderPartyID: &ownerSaraID,
 			BankCode:      demoStrPtr("057"),
 			BankName:      demoStrPtr("پاسارگاد"),
@@ -780,7 +843,7 @@ func buildFrytoMoneyAccounts(qaren, salman uuid.UUID, partyByKey map[string]Fryt
 			ID:            demoSeedID("money_account", "personal-owner-sara-parsian"),
 			Key:           "personal-owner-sara-parsian",
 			Kind:          KindPersonal,
-			Label:         "",
+			Label:         "کارت شخصی سارا محمدی (پارسیان)",
 			HolderPartyID: &ownerSaraID,
 			BankCode:      demoStrPtr("054"),
 			BankName:      demoStrPtr("پارسیان"),
@@ -1551,7 +1614,7 @@ func buildFrytoLedgerAt(qaren, salman uuid.UUID, partyByKey map[string]FrytoPart
 			ID:                demoSeedID("entry", "fryto|transfer|unlabeled-owner-sara"),
 			Key:               "fryto|transfer|unlabeled-owner-sara",
 			Type:              EntryTypeTransfer,
-			Title:             "انتقال بین دو کارت شخصی بدون عنوان سارا محمدی",
+			Title:             "انتقال بین کارت‌های شخصی سارا محمدی (پاسارگاد به پارسیان)",
 			EnteredAmount:     "1500000",
 			OccurredAt:        demoTehranInstant(2, 16, 0),
 			MoneyAccountKey:   "personal-owner-sara-pasargad",
@@ -1783,12 +1846,16 @@ func scopeFixtureIDs(f *FrytoFixture, orgID uuid.UUID) {
 			f.Parties[i].PaymentDetails[j].ID = remap(f.Parties[i].PaymentDetails[j].ID)
 		}
 	}
+	for i := range f.Providers {
+		f.Providers[i].ID = remap(f.Providers[i].ID)
+	}
 	for i := range f.MoneyAccounts {
 		f.MoneyAccounts[i].ID = remap(f.MoneyAccounts[i].ID)
 		remapPtr(f.MoneyAccounts[i].HolderPartyID)
 	}
 	for i := range f.Entries {
 		f.Entries[i].ID = remap(f.Entries[i].ID)
+		remapPtr(f.Entries[i].ProviderID)
 		remapPtr(f.Entries[i].CounterpartyPartyID)
 		remapPtr(f.Entries[i].PersonPartyID)
 		for j := range f.Entries[i].Attachments {
@@ -1800,6 +1867,7 @@ func scopeFixtureIDs(f *FrytoFixture, orgID uuid.UUID) {
 	}
 	for i := range f.Drafts {
 		f.Drafts[i].ID = remap(f.Drafts[i].ID)
+		remapPtr(f.Drafts[i].ProviderID)
 		remapPtr(f.Drafts[i].CounterpartyPartyID)
 	}
 	for i := range f.Payments {

@@ -35,7 +35,7 @@ var demoLocations = []demoLocation{
 	{"REST-MAIN", "", "رستوران مرکزی", "Main Restaurant", "STORE", ""},
 	{"COLD-ROOM", "REST-MAIN", "سردخانه مرکزی", "Central Cold Room", "STORAGE", "fridge"},
 	{"FREEZER-1", "COLD-ROOM", "فریزر ۱", "Freezer #1", "STORAGE", "icebox"},
-	{"FRZ-1-SHELF-B", "FREEZER-1", "طبقه B فریزر ۱", "Shelf B, Freezer 1", "STORAGE", "icebox"},
+	{"FRZ-1-SHELF-B", "FREEZER-1", "طبقه دوم فریزر ۱", "Freezer 1 Second Shelf", "STORAGE", "icebox"},
 	{"WH-CENTRAL", "", "انبار مرکزی", "Central Warehouse", "STORE", ""},
 	{"WH-CHILL", "WH-CENTRAL", "سردخانه انبار مرکزی", "Central Warehouse Chiller", "STORAGE", "fridge"},
 	{"WH-FRZ", "WH-CENTRAL", "فریزر انبار مرکزی", "Central Warehouse Freezer", "STORAGE", "icebox"},
@@ -204,8 +204,14 @@ func seedDemoLocations(ctx context.Context, tx *sql.Tx, org uuid.UUID, siteList 
 	for _, loc := range demoLocations {
 		siteID := demoSiteForCode(loc.code, qarenSiteID, salmanSiteID)
 		if existing, ok := refs[loc.code]; ok {
-			if _, err := tx.ExecContext(ctx, `UPDATE inventory.locations SET site_id = $3, updated_at = now() WHERE id = $1 AND org_id = $2 AND site_id <> $3`, existing.id, org, siteID); err != nil {
-				return nil, fmt.Errorf("update site for location %s: %w", loc.code, err)
+			if _, err := tx.ExecContext(ctx, `UPDATE inventory.locations
+				SET site_id = $3, name_fa = $4, name_en = $5, type = $6, storage_capability = $7, updated_at = now()
+				WHERE id = $1 AND org_id = $2
+				  AND (site_id IS DISTINCT FROM $3 OR name_fa IS DISTINCT FROM $4
+					OR name_en IS DISTINCT FROM $5 OR type IS DISTINCT FROM $6
+					OR storage_capability IS DISTINCT FROM $7)`,
+				existing.id, org, siteID, loc.nameFA, loc.nameEN, loc.typ, nullString(loc.capability)); err != nil {
+				return nil, fmt.Errorf("update location %s: %w", loc.code, err)
 			}
 			continue
 		}
@@ -221,8 +227,11 @@ func seedDemoLocations(ctx context.Context, tx *sql.Tx, org uuid.UUID, siteList 
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO inventory.locations (id,site_id,parent_id,code,name_fa,name_en,type,path,is_active,is_facility,storage_capability,org_id)
 			VALUES ($1,$2,$3,$4,$5,$6,$7,text2ltree($8),TRUE,$9,$10,$11)
-			ON CONFLICT (org_id, code) DO UPDATE SET name_en = EXCLUDED.name_en
-			WHERE inventory.locations.org_id = EXCLUDED.org_id AND inventory.locations.name_en = inventory.locations.name_fa`,
+			ON CONFLICT (org_id, code) DO UPDATE SET
+				name_fa = EXCLUDED.name_fa,
+				name_en = EXCLUDED.name_en,
+				type = EXCLUDED.type,
+				storage_capability = EXCLUDED.storage_capability`,
 			ref.id, siteID, parentID, loc.code, loc.nameFA, loc.nameEN, loc.typ, ref.path, parentID == nil, nullString(loc.capability), org); err != nil {
 			return nil, fmt.Errorf("location %s: %w", loc.code, err)
 		}
@@ -253,7 +262,12 @@ func seedDemoItems(ctx context.Context, tx *sql.Tx, org uuid.UUID) (map[string]u
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
 			ON CONFLICT (org_id, sku) DO UPDATE SET
 				category_id = CASE WHEN inventory.items.category_id = ANY($14::uuid[]) THEN EXCLUDED.category_id ELSE inventory.items.category_id END,
-				name_en = CASE WHEN inventory.items.name_en = inventory.items.name_fa THEN EXCLUDED.name_en ELSE inventory.items.name_en END`,
+				name_fa = EXCLUDED.name_fa,
+				name_en = EXCLUDED.name_en
+			WHERE (inventory.items.category_id = ANY($14::uuid[])
+				AND inventory.items.category_id IS DISTINCT FROM EXCLUDED.category_id)
+				OR inventory.items.name_fa IS DISTINCT FROM EXCLUDED.name_fa
+				OR inventory.items.name_en IS DISTINCT FROM EXCLUDED.name_en`,
 			demoOrgID(org, "item", item.sku), categoryID, item.sku, item.nameFA, item.englishName(), item.unit,
 			item.min, item.warn, item.target, item.storage, demoColors[item.category], nullString(item.logo), org, legacy); err != nil {
 			return nil, fmt.Errorf("item %s: %w", item.sku, err)

@@ -104,6 +104,7 @@ func seedTestSnapshot(t *testing.T, db *sql.DB, ctx context.Context, orgID uuid.
 		"inventory_movements":          `SELECT count(*) FROM inventory.stock_movements WHERE org_id=$1`,
 		"inventory_reasons":            `SELECT count(*) FROM inventory.reasons WHERE org_id=$1`,
 		"expenses":                     `SELECT count(*) FROM expenses.expenses WHERE org_id=$1`,
+		"expense_providers":            `SELECT count(*) FROM expenses.providers WHERE org_id=$1`,
 		"expense_lines":                `SELECT count(*) FROM expenses.expense_lines WHERE org_id=$1`,
 		"expense_categories":           `SELECT count(*) FROM expenses.expense_categories WHERE org_id=$1`,
 		"expense_accounts":             `SELECT count(*) FROM expenses.accounts WHERE org_id=$1`,
