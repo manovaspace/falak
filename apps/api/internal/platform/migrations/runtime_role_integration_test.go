@@ -354,6 +354,142 @@ func TestRuntimeRoleGrantsCoverOutboxAndFenceDDL(t *testing.T) {
 	if _, err := conn.ExecContext(ctx, `SELECT org_id FROM provisioning.orgs`); err != nil {
 		t.Fatalf("read provisioning.orgs with an empty app.org_id: %v", err)
 	}
+
+	// f. The reset maintenance function is executable by the runtime role, not
+	// PUBLIC, and deletes only the matching organization's guarded rows.
+	var resetExec bool
+	if err := conn.QueryRowContext(ctx, `
+		SELECT has_function_privilege($1::name, 'public.reset_org_rows(uuid,text[])', 'EXECUTE')`, role).Scan(&resetExec); err != nil {
+		t.Fatalf("check reset function grant: %v", err)
+	}
+	if !resetExec {
+		t.Fatal("runtime role lacks EXECUTE on public.reset_org_rows")
+	}
+	var publicExec bool
+	if err := conn.QueryRowContext(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			FROM pg_proc p,
+			     aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+			WHERE p.oid = 'public.reset_org_rows(uuid,text[])'::regprocedure
+			  AND a.grantee = 0
+			  AND a.privilege_type = 'EXECUTE'
+		)`).Scan(&publicExec); err != nil {
+		t.Fatalf("check reset function PUBLIC grant: %v", err)
+	}
+	if publicExec {
+		t.Fatal("PUBLIC has EXECUTE on public.reset_org_rows")
+	}
+	auditA, auditB := uuid.New(), uuid.New()
+	for _, row := range []struct {
+		org   uuid.UUID
+		audit uuid.UUID
+	}{{orgA, auditA}, {orgB, auditB}} {
+		insertTx, err := conn.BeginTx(ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := insertTx.ExecContext(ctx, `SELECT set_config('app.org_id', $1, true)`, row.org.String()); err != nil {
+			_ = insertTx.Rollback()
+			t.Fatal(err)
+		}
+		if _, err := insertTx.ExecContext(ctx, `
+			INSERT INTO expenses.expense_audit(org_id, actor_subject, action, target_type, target_id)
+			VALUES ($1, 'runtime-test', 'draft.deleted', 'expense_draft', $2)`, row.org, row.audit); err != nil {
+			_ = insertTx.Rollback()
+			t.Fatalf("insert audit row for %s: %v", row.org, err)
+		}
+		if err := insertTx.Commit(); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	mismatchTx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mismatchTx.ExecContext(ctx, `SELECT set_config('app.org_id', $1, true)`, orgB.String()); err != nil {
+		_ = mismatchTx.Rollback()
+		t.Fatal(err)
+	}
+	_, mismatchErr := mismatchTx.ExecContext(ctx, `SELECT public.reset_org_rows($1, ARRAY['expenses.expense_audit']::text[])`, orgA)
+	_ = mismatchTx.Rollback()
+	var mismatchPgErr *pgconn.PgError
+	if !errors.As(mismatchErr, &mismatchPgErr) || mismatchPgErr.Code != "42501" {
+		t.Fatalf("mismatched reset_org_rows error = %v, want SQLSTATE 42501", mismatchErr)
+	}
+
+	resetTx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := resetTx.ExecContext(ctx, `SELECT set_config('app.org_id', $1, true)`, orgA.String()); err != nil {
+		_ = resetTx.Rollback()
+		t.Fatal(err)
+	}
+	if _, err := resetTx.ExecContext(ctx, `SELECT public.reset_org_rows($1, ARRAY['expenses.expense_audit']::text[])`, orgA); err != nil {
+		_ = resetTx.Rollback()
+		t.Fatalf("reset_org_rows as runtime role: %v", err)
+	}
+	if err := resetTx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, check := range []struct {
+		org  uuid.UUID
+		want int
+	}{{orgA, 0}, {orgB, 1}} {
+		readTx, err := conn.BeginTx(ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := readTx.ExecContext(ctx, `SELECT set_config('app.org_id', $1, true)`, check.org.String()); err != nil {
+			_ = readTx.Rollback()
+			t.Fatal(err)
+		}
+		var count int
+		if err := readTx.QueryRowContext(ctx, `SELECT count(*) FROM expenses.expense_audit`).Scan(&count); err != nil {
+			_ = readTx.Rollback()
+			t.Fatal(err)
+		}
+		_ = readTx.Rollback()
+		if count != check.want {
+			t.Errorf("expense_audit rows for %s = %d, want %d", check.org, count, check.want)
+		}
+	}
+
+	var triggerEnabled string
+	if err := conn.QueryRowContext(ctx, `
+		SELECT tgenabled
+		FROM pg_trigger
+		WHERE tgrelid = 'expenses.expense_audit'::regclass
+		  AND tgname = 'expense_audit_append_only'`).Scan(&triggerEnabled); err != nil {
+		t.Fatalf("read append-only trigger state: %v", err)
+	}
+	if triggerEnabled != "O" {
+		t.Fatalf("expense_audit_append_only tgenabled = %q, want O (origin)", triggerEnabled)
+	}
+	if _, err := conn.ExecContext(ctx, `RESET ROLE`); err != nil {
+		t.Fatalf("reset role for trigger verification: %v", err)
+	}
+	for _, statement := range []string{
+		`DELETE FROM expenses.expense_audit`,
+		`UPDATE expenses.expense_audit SET action = 'draft.deleted'`,
+	} {
+		directTx, err := conn.BeginTx(ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := directTx.ExecContext(ctx, `SELECT set_config('app.org_id', $1, true)`, orgB.String()); err != nil {
+			_ = directTx.Rollback()
+			t.Fatal(err)
+		}
+		_, triggerErr := directTx.ExecContext(ctx, statement)
+		_ = directTx.Rollback()
+		if triggerErr == nil || !strings.Contains(triggerErr.Error(), "append-only") {
+			t.Errorf("%s after reset error = %v, want append-only trigger refusal", statement, triggerErr)
+		}
+	}
 }
 
 // assertInsufficientPrivilege runs one statement as the current role in its own

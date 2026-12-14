@@ -62,25 +62,32 @@ func TestFullSeedCoversAllModulesAndIsIdempotent(t *testing.T) {
 		{"items", `SELECT count(*) FROM inventory.items WHERE org_id=$1`, 197},
 		{"items_with_en", `SELECT count(*) FROM inventory.items WHERE org_id=$1 AND name_en <> name_fa`, 197},
 		{"movements", `SELECT count(*) FROM inventory.stock_movements WHERE org_id=$1`, 2000},
-		{"expenses_posted", `SELECT count(*) FROM expenses.expenses WHERE org_id=$1 AND record_status='posted'`, 45},
+		{"expenses", `SELECT count(*) FROM expenses.expenses WHERE org_id=$1`, 133},
+		{"expenses_posted", `SELECT count(*) FROM expenses.expenses WHERE org_id=$1 AND record_status='posted'`, 127},
+		{"expense_categories", `SELECT count(*) FROM expenses.expense_categories WHERE org_id=$1`, 38},
+		{"expense_accounts", `SELECT count(*) FROM expenses.accounts WHERE org_id=$1`, 15},
+		{"expense_payments", `SELECT count(*) FROM expenses.payments WHERE org_id=$1`, 96},
+		{"expense_attachments", `SELECT count(*) FROM expenses.attachments WHERE org_id=$1`, 19},
 		{"expense_lines", `SELECT count(*) FROM expenses.expense_lines WHERE org_id=$1`, 3},
 		{"entry_allocations", `SELECT count(*) FROM expenses.entry_allocations WHERE org_id=$1`, 2},
-		{"reconciliations", `SELECT count(*) FROM expenses.reconciliations WHERE org_id=$1`, 3},
+		{"reconciliations", `SELECT count(*) FROM expenses.reconciliations WHERE org_id=$1`, 5},
 		{"cheque_books", `SELECT count(*) FROM expenses.cheque_books WHERE org_id=$1`, 2},
-		{"cheques", `SELECT count(*) FROM expenses.cheques WHERE org_id=$1`, 7},
+		{"cheques", `SELECT count(*) FROM expenses.cheques WHERE org_id=$1`, 22},
+		{"parties", `SELECT count(*) FROM parties.parties WHERE org_id=$1`, 19},
 		{"sales_channels", `SELECT count(*) FROM sales.channels WHERE org_id=$1`, 4},
-		{"sales_day_closes", `SELECT count(*) FROM sales.day_closes WHERE org_id=$1`, 8},
-		{"sales_tip_payouts", `SELECT count(*) FROM sales.tip_payouts WHERE org_id=$1`, 1},
+		{"sales_day_closes", `SELECT count(*) FROM sales.day_closes WHERE org_id=$1`, 11},
+		{"sales_tip_payouts", `SELECT count(*) FROM sales.tip_payouts WHERE org_id=$1`, 3},
 		{"asset_classes", `SELECT count(*) FROM assets.asset_classes WHERE org_id=$1`, 3},
-		{"assets", `SELECT count(*) FROM assets.assets WHERE org_id=$1`, 6},
-		{"asset_counts", `SELECT count(*) FROM assets.asset_counts WHERE org_id=$1`, 1},
-		{"people_employees", `SELECT count(*) FROM people.employee_parties WHERE org_id=$1`, 4},
-		{"people_work_logs", `SELECT count(*) FROM people.work_logs WHERE org_id=$1`, 4},
-		{"people_payslips", `SELECT count(*) FROM people.payslips WHERE org_id=$1`, 4},
-		{"discrepancies", `SELECT count(*) FROM discrepancies.discrepancies WHERE org_id=$1`, 4},
+		{"assets", `SELECT count(*) FROM assets.assets WHERE org_id=$1`, 15},
+		{"asset_counts", `SELECT count(*) FROM assets.asset_counts WHERE org_id=$1`, 2},
+		{"people_employees", `SELECT count(*) FROM people.employee_parties WHERE org_id=$1`, 5},
+		{"people_work_logs", `SELECT count(*) FROM people.work_logs WHERE org_id=$1`, 8},
+		{"people_payslips", `SELECT count(*) FROM people.payslips WHERE org_id=$1`, 8},
+		{"discrepancies", `SELECT count(*) FROM discrepancies.discrepancies WHERE org_id=$1`, 12},
 		{"unit_conversions", `SELECT count(*) FROM discrepancies.supplier_unit_conversions WHERE org_id=$1`, 2},
 		{"import_batches", `SELECT count(*) FROM imports.batches WHERE org_id=$1`, 1},
-		{"ledger_journal", `SELECT count(*) FROM ledger.journal_entries WHERE org_id=$1`, 30},
+		{"notifications", `SELECT count(*) FROM notifications.notifications WHERE org_id=$1`, 6},
+		{"ledger_journal", `SELECT count(*) FROM ledger.journal_entries WHERE org_id=$1`, 144},
 		{"fiscal_periods", `SELECT count(*) FROM ledger.fiscal_periods WHERE org_id=$1 AND closed_at IS NOT NULL`, 1},
 	}
 	for _, chk := range checks {
@@ -91,6 +98,39 @@ func TestFullSeedCoversAllModulesAndIsIdempotent(t *testing.T) {
 		if n < chk.min {
 			t.Errorf("%s = %d, want >= %d", chk.name, n, chk.min)
 		}
+	}
+
+	// The canonical restaurant template is seeded in place of the six legacy
+	// migration categories, with no legacy utilities row left behind.
+	var legacyUtilities int
+	if err := db.QueryRowContext(ctx, `
+		SELECT count(*) FROM expenses.expense_categories
+		WHERE org_id=$1 AND (slug='utilities' OR id='c5555555-5555-5555-5555-555555555555')`, testutil.OrgID).
+		Scan(&legacyUtilities); err != nil {
+		t.Fatalf("check legacy utilities category: %v", err)
+	}
+	if legacyUtilities != 0 {
+		t.Errorf("legacy utilities category rows = %d, want 0", legacyUtilities)
+	}
+	var payslipTitles int
+	if err := db.QueryRowContext(ctx, `
+		SELECT count(*) FROM expenses.expenses
+		WHERE org_id=$1 AND title LIKE 'فیش حقوقی %'`, testutil.OrgID).
+		Scan(&payslipTitles); err != nil {
+		t.Fatalf("check Persian payslip titles: %v", err)
+	}
+	var englishPayslipTitles int
+	if err := db.QueryRowContext(ctx, `
+		SELECT count(*) FROM expenses.expenses
+		WHERE org_id=$1 AND title LIKE 'Payslip %'`, testutil.OrgID).
+		Scan(&englishPayslipTitles); err != nil {
+		t.Fatalf("check English payslip titles: %v", err)
+	}
+	if englishPayslipTitles != 0 {
+		t.Errorf("English payslip titles = %d, want 0", englishPayslipTitles)
+	}
+	if payslipTitles < 2 {
+		t.Errorf("Persian payslip titles = %d, want >= 2", payslipTitles)
 	}
 
 	// Verify Cash Report total balance is positive (realistic working capital).

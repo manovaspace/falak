@@ -32,6 +32,10 @@ type demoLocation struct {
 }
 
 var demoLocations = []demoLocation{
+	{"REST-MAIN", "", "رستوران مرکزی", "Main Restaurant", "STORE", ""},
+	{"COLD-ROOM", "REST-MAIN", "سردخانه مرکزی", "Central Cold Room", "STORAGE", "fridge"},
+	{"FREEZER-1", "COLD-ROOM", "فریزر ۱", "Freezer #1", "STORAGE", "icebox"},
+	{"FRZ-1-SHELF-B", "FREEZER-1", "طبقه B فریزر ۱", "Shelf B, Freezer 1", "STORAGE", "icebox"},
 	{"WH-CENTRAL", "", "انبار مرکزی", "Central Warehouse", "STORE", ""},
 	{"WH-CHILL", "WH-CENTRAL", "سردخانه انبار مرکزی", "Central Warehouse Chiller", "STORAGE", "fridge"},
 	{"WH-FRZ", "WH-CENTRAL", "فریزر انبار مرکزی", "Central Warehouse Freezer", "STORAGE", "icebox"},
@@ -66,10 +70,10 @@ var demoReasons = []demoReason{
 }
 
 var (
-	demoStockClerk = demoOperator{"seed:u3", "Mehdi Karimi"}
-	demoManager    = demoOperator{"seed:u1", "Sara Ahmadi"}
-	demoLineCook   = demoOperator{"seed:u2", "Ali Rezaei"}
-	demoPrepCook   = demoOperator{"seed:u4", "Neda Hosseini"}
+	demoStockClerk = demoOperator{"seed:u3", "مهدی کریمی"}
+	demoManager    = demoOperator{"seed:u1", "سارا احمدی"}
+	demoLineCook   = demoOperator{"seed:u2", "علی رضایی"}
+	demoPrepCook   = demoOperator{"seed:u4", "ندا حسینی"}
 )
 
 type demoOperator struct{ id, name string }
@@ -403,7 +407,7 @@ func (p *demoPlanner) receive(offset int) {
 		location := item.warehouse()
 		qty := item.quantity(item.target * item.receiveMultiple())
 		p.stock.put(item.sku, location, qty)
-		lines[location] = append(lines[location], demoMovement{kind: models.MovementInbound, sku: item.sku, location: location, quantity: qty, notes: "Supplier delivery"})
+		lines[location] = append(lines[location], demoMovement{kind: models.MovementInbound, sku: item.sku, location: location, quantity: qty, notes: "تحویل تامین‌کننده"})
 	}
 	for _, location := range []string{"WH-DRY", "WH-CHILL", "WH-FRZ"} {
 		p.add(models.InventoryActionReceive, demoStockClerk, p.at(offset, 5), "receive-"+location, lines[location])
@@ -430,15 +434,15 @@ func (p *demoPlanner) transfer(offset int) {
 		if qty := p.stock.take(item.sku, warehouse, item.quantity(item.target*factor)); qty > 0 {
 			p.stock.put(item.sku, home, qty)
 			entries = append(entries,
-				demoMovement{kind: models.MovementTransferOut, sku: item.sku, location: warehouse, quantity: -qty, notes: "Transfer to restaurant"},
-				demoMovement{kind: models.MovementTransferIn, sku: item.sku, location: home, quantity: qty, notes: "Transfer to restaurant"})
+				demoMovement{kind: models.MovementTransferOut, sku: item.sku, location: warehouse, quantity: -qty, notes: "انتقال به رستوران"},
+				demoMovement{kind: models.MovementTransferIn, sku: item.sku, location: home, quantity: qty, notes: "انتقال به رستوران"})
 		}
 		if item.station() {
 			if qty := p.stock.take(item.sku, home, item.quantity(item.daily*5)); qty > 0 {
 				p.stock.put(item.sku, "LINE-FRY", qty)
 				entries = append(entries,
-					demoMovement{kind: models.MovementTransferOut, sku: item.sku, location: home, quantity: -qty, notes: "Fryer line stock"},
-					demoMovement{kind: models.MovementTransferIn, sku: item.sku, location: "LINE-FRY", quantity: qty, notes: "Fryer line stock"})
+					demoMovement{kind: models.MovementTransferOut, sku: item.sku, location: home, quantity: -qty, notes: "موجودی خط سرخ‌کن"},
+					demoMovement{kind: models.MovementTransferIn, sku: item.sku, location: "LINE-FRY", quantity: qty, notes: "موجودی خط سرخ‌کن"})
 			}
 		}
 	}
@@ -462,8 +466,8 @@ func (p *demoPlanner) branchTransfer(offset int) {
 		}
 		p.stock.put(item.sku, branch, qty)
 		entries = append(entries,
-			demoMovement{kind: models.MovementTransferOut, sku: item.sku, location: warehouse, quantity: -qty, notes: "Branch 2 replenishment"},
-			demoMovement{kind: models.MovementTransferIn, sku: item.sku, location: branch, quantity: qty, notes: "Branch 2 replenishment"})
+			demoMovement{kind: models.MovementTransferOut, sku: item.sku, location: warehouse, quantity: -qty, notes: "تامین شعبه ۲"},
+			demoMovement{kind: models.MovementTransferIn, sku: item.sku, location: branch, quantity: qty, notes: "تامین شعبه ۲"})
 	}
 	p.add(models.InventoryActionTransfer, demoManager, p.at(offset, 9), "branch-2", entries)
 }
@@ -476,7 +480,7 @@ func (p *demoPlanner) consume(offset int) {
 		}
 		location := item.usage()
 		if qty := p.stock.take(item.sku, location, item.quantity(item.daily)); qty > 0 {
-			entries = append(entries, demoMovement{kind: models.MovementConsume, sku: item.sku, location: location, quantity: -qty, notes: "Kitchen service"})
+			entries = append(entries, demoMovement{kind: models.MovementConsume, sku: item.sku, location: location, quantity: -qty, notes: "مصرف آشپزخانه"})
 		}
 	}
 	operator := demoLineCook
@@ -497,7 +501,7 @@ func (p *demoPlanner) waste(offset int) {
 		}
 		location := item.usage()
 		if qty := p.stock.take(item.sku, location, item.quantity(item.daily*2)); qty > 0 {
-			entries = append(entries, demoMovement{kind: models.MovementWaste, sku: item.sku, location: location, quantity: -qty, reason: demoWasteReasons[i%len(demoWasteReasons)], notes: "Found at morning check"})
+			entries = append(entries, demoMovement{kind: models.MovementWaste, sku: item.sku, location: location, quantity: -qty, reason: demoWasteReasons[i%len(demoWasteReasons)], notes: "کشف‌شده در بازرسی صبح"})
 		}
 	}
 	p.add(models.InventoryActionWaste, demoLineCook, p.at(offset, 15), "kitchen", entries)
@@ -521,7 +525,7 @@ func (p *demoPlanner) adjust(offset int) {
 		}
 		p.stock.set(item.sku, location, counted)
 		p.add(models.InventoryActionAdjust, demoStockClerk, p.at(offset, 20), "count-"+item.sku, []demoMovement{
-			{kind: models.MovementAdjustment, sku: item.sku, location: location, quantity: round3(counted - balance), notes: "Monthly count"},
+			{kind: models.MovementAdjustment, sku: item.sku, location: location, quantity: round3(counted - balance), notes: "شمارش ماهانه"},
 		})
 	}
 }

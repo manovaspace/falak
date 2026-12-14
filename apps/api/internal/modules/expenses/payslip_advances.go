@@ -94,7 +94,7 @@ func (l *PayslipLedger) PostAdvanceTx(ctx context.Context, tx *sql.Tx, in Advanc
 	}
 	party := in.PartyID
 	entryID := uuid.New()
-	title := "Staff advance"
+	title := "مساعده پرسنل"
 	if err := l.store.insertEntryTx(ctx, tx, orgID, EntryInsert{
 		ID:                  entryID,
 		Type:                EntryTypeOut,
@@ -119,7 +119,7 @@ func (l *PayslipLedger) PostAdvanceTx(ctx context.Context, tx *sql.Tx, in Advanc
 		PaidAt:              in.PaidAt,
 		Method:              in.Method,
 		CounterpartyPartyID: &party,
-		Reference:           advanceRef("staff advance"),
+		Reference:           advanceRef("مساعده پرسنل"),
 		IdempotencyKey:      "people:advance:" + entryID.String(),
 		RequestHash:         fmt.Sprintf("advance=%s;account=%s;amount=%d", entryID, in.MoneyAccountID, in.AmountMinor),
 		ActorSubject:        in.Actor,
@@ -164,7 +164,7 @@ func (l *PayslipLedger) SettleAdvanceTx(ctx context.Context, tx *sql.Tx, in Adva
 	}
 	party := in.PartyID
 	repayID := uuid.New()
-	title := "Advance repaid " + in.Period
+	title := "تسویه مساعده " + in.Period
 	if err := l.store.insertEntryTx(ctx, tx, orgID, EntryInsert{
 		ID:                  repayID,
 		Type:                EntryTypeIn,
@@ -204,7 +204,7 @@ func nonCashPaymentInput(in AdvanceSettlement, direction string, entryID uuid.UU
 		PaidAt:              in.PaidAt,
 		Method:              PaymentMethodOther,
 		CounterpartyPartyID: &party,
-		Reference:           advanceRef("staff advance " + purpose + " " + in.Period),
+		Reference:           advanceRef("تسویه مساعده " + purpose + " " + in.Period),
 		IdempotencyKey:      "people:" + purpose + ":" + uuid.NewString(),
 		RequestHash:         fmt.Sprintf("%s=%s;amount=%d", purpose, entryID, in.AmountMinor),
 		ActorSubject:        in.Actor,

@@ -212,38 +212,111 @@ func uploadSeedAttachmentPlaceholders(ctx context.Context, db *sql.DB) error {
 		return fmt.Errorf("open s3 store: %w", err)
 	}
 	org := tenancy.MustOrg(ctx)
-	rows, err := db.QueryContext(ctx, `SELECT object_key, media_type FROM expenses.attachments WHERE org_id = $1 AND object_key LIKE 'seed/%'`, org)
+	rows, err := db.QueryContext(ctx, `SELECT object_key, media_type, size_bytes FROM expenses.attachments WHERE org_id = $1 AND object_key LIKE 'seed/%'`, org)
 	if err != nil {
 		return fmt.Errorf("list seed attachments: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	type attRow struct{ key, mediaType string }
+	type attRow struct {
+		key       string
+		mediaType string
+		sizeBytes int64
+	}
 	var items []attRow
 	for rows.Next() {
 		var r attRow
-		if err := rows.Scan(&r.key, &r.mediaType); err != nil {
+		var size sql.NullInt64
+		if err := rows.Scan(&r.key, &r.mediaType, &size); err != nil {
 			return err
 		}
+		r.sizeBytes = size.Int64
 		items = append(items, r)
 	}
 	if err := rows.Err(); err != nil {
 		return err
 	}
 
-	// Minimal valid 1x1 JPEG & minimal valid PDF placeholders.
-	minJPEG := []byte{0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 'J', 'F', 'I', 'F', 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0xff, 0xd9}
-	minPDF := []byte("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")
-
 	for _, it := range items {
-		payload := minJPEG
-		if strings.Contains(it.mediaType, "pdf") {
-			payload = minPDF
-		}
+		payload := seedAttachmentPlaceholder(it.mediaType, it.sizeBytes)
 		if err := objStore.Put(ctx, it.key, bytes.NewReader(payload), int64(len(payload)), it.mediaType); err != nil {
 			return fmt.Errorf("upload %s: %w", it.key, err)
 		}
 	}
 	return nil
+}
+
+func seedAttachmentPlaceholder(mediaType string, size int64) []byte {
+	if size < 0 {
+		size = 0
+	}
+	if strings.Contains(strings.ToLower(mediaType), "pdf") {
+		return paddedPDF(int(size))
+	}
+	return paddedJPEG(int(size))
+}
+
+func paddedPDF(size int) []byte {
+	const header = "%PDF-1.4\n"
+	const footer = "%%EOF\n"
+	const minSize = len(header) + len(footer)
+	if size < minSize {
+		size = minSize
+	}
+	buf := make([]byte, 0, size)
+	buf = append(buf, header...)
+	remaining := size - minSize
+	for remaining >= 2 {
+		chunk := remaining
+		if chunk > 1016 {
+			chunk = 1016
+		}
+		buf = append(buf, '%')
+		buf = append(buf, bytes.Repeat([]byte(" "), chunk-2)...)
+		buf = append(buf, '\n')
+		remaining -= chunk
+	}
+	if remaining == 1 {
+		buf = append(buf, '\n')
+	}
+	buf = append(buf, footer...)
+	return buf
+}
+
+func paddedJPEG(size int) []byte {
+	const baseSize = 22
+	if size < baseSize {
+		size = baseSize
+	}
+	// SOI, JFIF APP0 (length 16, 14-byte payload) and EOI form the smallest
+	// valid placeholder. Extra bytes become COM segments so the file stays
+	// structurally valid for any requested size.
+	app0 := []byte{0xff, 0xe0, 0x00, 0x10, 'J', 'F', 'I', 'F', 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00}
+	buf := make([]byte, 0, size)
+	buf = append(buf, 0xff, 0xd8)
+	extras := size - baseSize
+	if extras > 3 {
+		buf = append(buf, app0...)
+		for extras > 0 {
+			take := extras
+			if take > 65537 {
+				take = 65537
+			}
+			if rest := extras - take; rest > 0 && rest < 4 {
+				take = extras - 4
+			}
+			space := take - 4
+			segLen := space + 2
+			buf = append(buf, 0xff, 0xfe, byte(segLen>>8), byte(segLen))
+			buf = append(buf, bytes.Repeat([]byte(" "), space)...)
+			extras -= take
+		}
+	} else {
+		app0[3] = byte(16 + extras)
+		buf = append(buf, app0...)
+		buf = append(buf, bytes.Repeat([]byte(" "), extras)...)
+	}
+	buf = append(buf, 0xff, 0xd9)
+	return buf
 }
 
 func tehranLoc() *time.Location {

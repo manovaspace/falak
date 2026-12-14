@@ -16,6 +16,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/people"
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
 	"github.com/manovaspace/falak/apps/api/internal/platform/rates"
+	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
 func seedPreviewPeople(
@@ -50,9 +51,9 @@ func seedPreviewPeople(
 			"employees": []map[string]any{
 				{
 					"id":            "emp-mehdi",
-					"name":          "Mehdi Karimi",
+					"name":          "مهدی کریمی",
 					"nameFa":        "مهدی کریمی",
-					"position":      "Head Chef",
+					"position":      "سرآشپز",
 					"positionFa":    "سرآشپز",
 					"level":         3,
 					"baseWageToman": 18000000,
@@ -65,9 +66,9 @@ func seedPreviewPeople(
 				},
 				{
 					"id":            "emp-neda",
-					"name":          "Neda Hosseini",
+					"name":          "ندا حسینی",
 					"nameFa":        "ندا حسینی",
-					"position":      "Cashier",
+					"position":      "صندوقدار",
 					"positionFa":    "صندوقدار",
 					"level":         2,
 					"baseWageToman": 13500000,
@@ -80,9 +81,9 @@ func seedPreviewPeople(
 				},
 				{
 					"id":            "emp-reza",
-					"name":          "Reza Moradi",
+					"name":          "رضا مرادی",
 					"nameFa":        "رضا مرادی",
-					"position":      "Delivery Courier",
+					"position":      "پیک موتوری",
 					"positionFa":    "پیک موتوری",
 					"level":         1,
 					"baseWageToman": 9500000,
@@ -95,9 +96,9 @@ func seedPreviewPeople(
 				},
 				{
 					"id":            "emp-hossein",
-					"name":          "Hossein Sadeghi",
+					"name":          "حسین صادقی",
 					"nameFa":        "حسین صادقی",
-					"position":      "Line Cook",
+					"position":      "آشپز خط سرخ‌کن",
 					"positionFa":    "آشپز خط سرخ‌کن",
 					"level":         2,
 					"baseWageToman": 12000000,
@@ -108,26 +109,95 @@ func seedPreviewPeople(
 					"deductions": map[string]int{"insurance": 950000, "other": 0},
 					"active":     true,
 				},
+				{
+					"id":            "emp-parvin",
+					"name":          "پروین اکبری",
+					"nameFa":        "پروین اکبری",
+					"position":      "کمک آشپز (بازنشسته)",
+					"positionFa":    "کمک آشپز (بازنشسته)",
+					"level":         1,
+					"baseWageToman": 10500000,
+					"allowances": map[string]int{
+						"food": 1000000, "housing": 600000, "seniority": 200000,
+						"overtime": 0, "night": 0, "holiday": 0, "child": 0, "marriage": 0,
+					},
+					"deductions": map[string]int{"insurance": 800000, "other": 0},
+					"active":     false,
+				},
 			},
 			"categories": []map[string]any{
 				{
-					"id":            "cat-quality",
-					"labelEn":       "Kitchen Quality & Hygiene",
-					"labelFa":       "کیفیت و بهداشت آشپزخانه",
+					"id":            "attendance",
+					"labelEn":       "حضور و انضباط",
+					"labelFa":       "حضور و انضباط",
 					"maxBonusToman": 2000000,
 					"metrics": []map[string]any{
-						{"id": "m-temp", "labelEn": "Cold-chain & fryer temperature logs", "labelFa": "ثبت دمای سردخانه و سرخ‌کن"},
-						{"id": "m-waste", "labelEn": "Waste control under target", "labelFa": "کنترل ضایعات زیر سقف مجاز"},
+						{"id": "attendance-punctuality", "labelEn": "عدم تأخیر", "labelFa": "عدم تأخیر"},
+						{"id": "attendance-absence", "labelEn": "عدم غیبت", "labelFa": "عدم غیبت"},
+						{"id": "attendance-leave", "labelEn": "مرخصی برنامه‌ریزی‌شده", "labelFa": "مرخصی برنامه‌ریزی‌شده"},
+						{"id": "attendance-early", "labelEn": "حضور زودهنگام", "labelFa": "حضور زودهنگام"},
+						{"id": "attendance-handover", "labelEn": "تحویل شیفت", "labelFa": "تحویل شیفت"},
+						{"id": "attendance-breaks", "labelEn": "رعایت زمان استراحت", "labelFa": "رعایت زمان استراحت"},
 					},
 				},
 				{
-					"id":            "cat-discipline",
-					"labelEn":       "Shift Discipline & Speed",
-					"labelFa":       "انضباط شیفت و سرعت سرویس",
-					"maxBonusToman": 1500000,
+					"id":            "quality",
+					"labelEn":       "کیفیت اجرایی",
+					"labelFa":       "کیفیت اجرایی",
+					"maxBonusToman": 3000000,
 					"metrics": []map[string]any{
-						{"id": "m-ontime", "labelEn": "On-time shift handover", "labelFa": "تحویل به‌موقع شیفت"},
-						{"id": "m-ticket", "labelEn": "Order prep time under 12 min", "labelFa": "زمان آماده‌سازی زیر ۱۲ دقیقه"},
+						{"id": "quality-preparation", "labelEn": "کیفیت آماده‌سازی", "labelFa": "کیفیت آماده‌سازی"},
+						{"id": "quality-initiative", "labelEn": "ابتکار و آمادگی", "labelFa": "ابتکار و آمادگی"},
+						{"id": "quality-product", "labelEn": "کیفیت محصول نهایی", "labelFa": "کیفیت محصول نهایی"},
+						{"id": "quality-recipe", "labelEn": "پایبندی به دستور پخت", "labelFa": "پایبندی به دستور پخت"},
+						{"id": "quality-customer", "labelEn": "رضایت مشتری", "labelFa": "رضایت مشتری"},
+						{"id": "quality-speed", "labelEn": "سرعت خدمت‌رسانی", "labelFa": "سرعت خدمت‌رسانی"},
+						{"id": "quality-cleanliness", "labelEn": "تمیزی ایستگاه", "labelFa": "تمیزی ایستگاه"},
+						{"id": "quality-detail", "labelEn": "توجه به جزئیات", "labelFa": "توجه به جزئیات"},
+					},
+				},
+				{
+					"id":            "responsibility",
+					"labelEn":       "مسئولیت‌پذیری",
+					"labelFa":       "مسئولیت‌پذیری",
+					"maxBonusToman": 2000000,
+					"metrics": []map[string]any{
+						{"id": "responsibility-ownership", "labelEn": "پذیرش مسئولیت", "labelFa": "پذیرش مسئولیت"},
+						{"id": "responsibility-extra", "labelEn": "وظایف اضافه شیفت", "labelFa": "وظایف اضافه شیفت"},
+						{"id": "responsibility-crisis", "labelEn": "مدیریت بحران", "labelFa": "مدیریت بحران"},
+						{"id": "responsibility-report", "labelEn": "گزارش به‌موقع مشکل", "labelFa": "گزارش به‌موقع مشکل"},
+						{"id": "responsibility-followup", "labelEn": "پیگیری تا حل مسئله", "labelFa": "پیگیری تا حل مسئله"},
+					},
+				},
+				{
+					"id":            "teamwork",
+					"labelEn":       "همکاری تیمی",
+					"labelFa":       "همکاری تیمی",
+					"maxBonusToman": 1000000,
+					"metrics": []map[string]any{
+						{"id": "teamwork-respect", "labelEn": "احترام", "labelFa": "احترام"},
+						{"id": "teamwork-training", "labelEn": "انتقال دانش", "labelFa": "انتقال دانش"},
+						{"id": "teamwork-helping", "labelEn": "کمک به همکاران", "labelFa": "کمک به همکاران"},
+						{"id": "teamwork-participation", "labelEn": "مشارکت تیمی", "labelFa": "مشارکت تیمی"},
+						{"id": "teamwork-conflict", "labelEn": "مدیریت اختلاف", "labelFa": "مدیریت اختلاف"},
+					},
+				},
+				{
+					"id":            "profitability",
+					"labelEn":       "سودآوری و فروش",
+					"labelFa":       "سودآوری و فروش",
+					"maxBonusToman": 1000000,
+					"metrics": []map[string]any{
+						{"id": "profitability-station", "labelEn": "عملکرد ایستگاه", "labelFa": "عملکرد ایستگاه"},
+					},
+				},
+				{
+					"id":            "learning",
+					"labelEn":       "یادگیری",
+					"labelFa":       "یادگیری",
+					"maxBonusToman": 500000,
+					"metrics": []map[string]any{
+						{"id": "learning-progress", "labelEn": "پیشرفت یادگیری", "labelFa": "پیشرفت یادگیری"},
 					},
 				},
 			},
@@ -135,22 +205,114 @@ func seedPreviewPeople(
 				{
 					"employeeId": "emp-mehdi",
 					"period":     prevPeriod,
-					"scores":     map[string]float64{"m-temp": 1, "m-waste": 1, "m-ontime": 1, "m-ticket": 0.5},
+					"scores": map[string]float64{
+						"attendance-punctuality": 1, "attendance-absence": 1, "attendance-leave": 1,
+						"attendance-early": 1, "attendance-handover": 1, "attendance-breaks": 0.5,
+						"quality-preparation": 1, "quality-initiative": 1, "quality-product": 1,
+						"quality-recipe": 1, "quality-customer": 1, "quality-speed": 0.5,
+						"quality-cleanliness": 1, "quality-detail": 1,
+						"responsibility-ownership": 1, "responsibility-extra": 1, "responsibility-crisis": 1,
+						"responsibility-report": 1, "responsibility-followup": 1,
+						"teamwork-respect": 1, "teamwork-training": 1, "teamwork-helping": 1,
+						"teamwork-participation": 1, "teamwork-conflict": 1,
+						"profitability-station": 1, "learning-progress": 0.5,
+					},
 				},
 				{
 					"employeeId": "emp-neda",
 					"period":     prevPeriod,
-					"scores":     map[string]float64{"m-temp": 1, "m-waste": 0.5, "m-ontime": 1, "m-ticket": 1},
+					"scores": map[string]float64{
+						"attendance-punctuality": 1, "attendance-absence": 1, "attendance-leave": 1,
+						"attendance-early": 0.5, "attendance-handover": 1, "attendance-breaks": 1,
+						"quality-preparation": 1, "quality-initiative": 0.5, "quality-product": 1,
+						"quality-recipe": 1, "quality-customer": 1, "quality-speed": 1,
+						"quality-cleanliness": 1, "quality-detail": 1,
+						"responsibility-ownership": 1, "responsibility-extra": 0.5, "responsibility-crisis": 1,
+						"responsibility-report": 1, "responsibility-followup": 1,
+						"teamwork-respect": 1, "teamwork-training": 0.5, "teamwork-helping": 1,
+						"teamwork-participation": 1, "teamwork-conflict": 1,
+						"profitability-station": 1, "learning-progress": 1,
+					},
+				},
+				{
+					"employeeId": "emp-reza",
+					"period":     prevPeriod,
+					"scores": map[string]float64{
+						"attendance-punctuality": 0.5, "attendance-absence": 1, "attendance-leave": 1,
+						"attendance-early": 0.5, "attendance-handover": 0.5, "attendance-breaks": 1,
+						"quality-preparation": 1, "quality-initiative": 1, "quality-product": 1,
+						"quality-recipe": 0.5, "quality-customer": 1, "quality-speed": 1,
+						"quality-cleanliness": 0.5, "quality-detail": 1,
+						"responsibility-ownership": 1, "responsibility-extra": 1, "responsibility-crisis": 0.5,
+						"responsibility-report": 0.5, "responsibility-followup": 1,
+						"teamwork-respect": 1, "teamwork-training": 0.5, "teamwork-helping": 1,
+						"teamwork-participation": 0.5, "teamwork-conflict": 0.5,
+						"profitability-station": 0.5, "learning-progress": 0.5,
+					},
+				},
+				{
+					"employeeId": "emp-hossein",
+					"period":     prevPeriod,
+					"scores": map[string]float64{
+						"attendance-punctuality": 1, "attendance-absence": 1, "attendance-leave": 1,
+						"attendance-early": 1, "attendance-handover": 1, "attendance-breaks": 1,
+						"quality-preparation": 1, "quality-initiative": 0.5, "quality-product": 1,
+						"quality-recipe": 1, "quality-customer": 0.5, "quality-speed": 1,
+						"quality-cleanliness": 1, "quality-detail": 0.5,
+						"responsibility-ownership": 1, "responsibility-extra": 0.5, "responsibility-crisis": 1,
+						"responsibility-report": 1, "responsibility-followup": 1,
+						"teamwork-respect": 1, "teamwork-training": 1, "teamwork-helping": 1,
+						"teamwork-participation": 0.5, "teamwork-conflict": 1,
+						"profitability-station": 0.5, "learning-progress": 1,
+					},
 				},
 				{
 					"employeeId": "emp-mehdi",
 					"period":     curPeriod,
-					"scores":     map[string]float64{"m-temp": 1, "m-waste": 0.5, "m-ontime": 1, "m-ticket": 1},
+					"scores": map[string]float64{
+						"attendance-punctuality": 1, "attendance-absence": 1, "attendance-leave": 1,
+						"attendance-early": 1, "attendance-handover": 1, "attendance-breaks": 1,
+						"quality-preparation": 1, "quality-initiative": 1, "quality-product": 1,
+						"quality-recipe": 1, "quality-customer": 1, "quality-speed": 1,
+						"quality-cleanliness": 1, "quality-detail": 0.5,
+						"responsibility-ownership": 1, "responsibility-extra": 1, "responsibility-crisis": 1,
+						"responsibility-report": 1, "responsibility-followup": 0.5,
+						"teamwork-respect": 1, "teamwork-training": 1, "teamwork-helping": 1,
+						"teamwork-participation": 1, "teamwork-conflict": 1,
+						"profitability-station": 1, "learning-progress": 1,
+					},
 				},
 				{
 					"employeeId": "emp-reza",
 					"period":     curPeriod,
-					"scores":     map[string]float64{"m-temp": 0.5, "m-waste": 1, "m-ontime": 0.5, "m-ticket": 1},
+					"scores": map[string]float64{
+						"attendance-punctuality": 1, "attendance-absence": 0.5, "attendance-leave": 1,
+						"attendance-early": 1, "attendance-handover": 0.5, "attendance-breaks": 1,
+						"quality-preparation": 1, "quality-initiative": 1, "quality-product": 1,
+						"quality-recipe": 1, "quality-customer": 1, "quality-speed": 1,
+						"quality-cleanliness": 1, "quality-detail": 1,
+						"responsibility-ownership": 1, "responsibility-extra": 1, "responsibility-crisis": 1,
+						"responsibility-report": 1, "responsibility-followup": 1,
+						"teamwork-respect": 1, "teamwork-training": 0.5, "teamwork-helping": 1,
+						"teamwork-participation": 1, "teamwork-conflict": 1,
+						"profitability-station": 1, "learning-progress": 1,
+					},
+				},
+				{
+					"employeeId": "emp-hossein",
+					"period":     curPeriod,
+					"scores": map[string]float64{
+						"attendance-punctuality": 1, "attendance-absence": 1, "attendance-leave": 1,
+						"attendance-early": 1, "attendance-handover": 1, "attendance-breaks": 0.5,
+						"quality-preparation": 1, "quality-initiative": 1, "quality-product": 1,
+						"quality-recipe": 1, "quality-customer": 1, "quality-speed": 0.5,
+						"quality-cleanliness": 1, "quality-detail": 1,
+						"responsibility-ownership": 1, "responsibility-extra": 1, "responsibility-crisis": 1,
+						"responsibility-report": 1, "responsibility-followup": 1,
+						"teamwork-respect": 1, "teamwork-training": 1, "teamwork-helping": 1,
+						"teamwork-participation": 1, "teamwork-conflict": 0.5,
+						"profitability-station": 1, "learning-progress": 0.5,
+					},
 				},
 			},
 		}
@@ -194,24 +356,34 @@ func seedPreviewPeople(
 			if err != nil {
 				return err
 			}
-			for _, dOff := range []int{-5, -3, -1} {
-				mins := int64(480)
-				if dOff == -3 {
-					mins = 540
-				}
+			logSpecs := []struct {
+				daysAgo int
+				mins    int64
+				note    string
+				void    bool
+				reason  string
+			}{
+				{-1, 480, "شیفت روز پیک شعبه قارن", false, ""},
+				{-3, 540, "شیفت عصر و تحویل سفارش‌های اسنپ‌فود", false, ""},
+				{-4, 420, "شیفت کوتاه ظهر پیک قارن", false, ""},
+				{-5, 480, "ثبت اشتباه تاریخ شیفت", true, "ثبت اشتباه تاریخ"},
+				{-6, 600, "شیفت روز جمعه و پیک تقاضای بالا", false, ""},
+			}
+			for _, ls := range logSpecs {
+				mins := ls.mins
 				wl, err := peopleStore.RecordWorkLog(ctx, people.NewWorkLog{
 					EngagementID: engID,
 					PartyID:      link.PartyID,
 					SiteID:       sites.QarenID,
-					LogDate:      ref.AddDate(0, 0, dOff),
+					LogDate:      ref.AddDate(0, 0, ls.daysAgo),
 					Minutes:      &mins,
-					Note:         strPtr("شیفت پیک شعبه قارن"),
+					Note:         strPtr(ls.note),
 				}, "seed-demo")
 				if err != nil {
 					return fmt.Errorf("record work log: %w", err)
 				}
-				if dOff == -5 {
-					if _, err := peopleStore.VoidWorkLog(ctx, wl.ID, "ثبت اشتباه تاریخ", "seed-finance", func(people.WorkLog) bool { return true }); err != nil {
+				if ls.void {
+					if _, err := peopleStore.VoidWorkLog(ctx, wl.ID, ls.reason, "seed-finance", func(people.WorkLog) bool { return true }); err != nil {
 						return fmt.Errorf("void sample work log: %w", err)
 					}
 				}
@@ -222,21 +394,31 @@ func seedPreviewPeople(
 			if err != nil {
 				return err
 			}
-			mins := int64(480)
-			if _, err := peopleStore.RecordWorkLog(ctx, people.NewWorkLog{
-				EngagementID: engID,
-				PartyID:      link.PartyID,
-				SiteID:       sites.SalmanID,
-				LogDate:      ref.AddDate(0, 0, -2),
-				Minutes:      &mins,
-				Note:         strPtr("شیفت خط سرخ‌کن سلمان"),
-			}, "seed-demo"); err != nil {
-				return fmt.Errorf("record hossein work log: %w", err)
+			for _, ls := range []struct {
+				daysAgo int
+				mins    int64
+				note    string
+			}{
+				{-1, 480, "شیفت خط سرخ‌کن سلمان"},
+				{-2, 450, "شیفت روز سرخ‌کن سلمان"},
+				{-5, 510, "شیفت شب و آماده‌سازی فردا"},
+			} {
+				mins := ls.mins
+				if _, err := peopleStore.RecordWorkLog(ctx, people.NewWorkLog{
+					EngagementID: engID,
+					PartyID:      link.PartyID,
+					SiteID:       sites.SalmanID,
+					LogDate:      ref.AddDate(0, 0, ls.daysAgo),
+					Minutes:      &mins,
+					Note:         strPtr(ls.note),
+				}, "seed-demo"); err != nil {
+					return fmt.Errorf("record hossein work log: %w", err)
+				}
 			}
 		}
 	}
 
-	// Generate payslips for previous period (approve + pay 1st one) & current period (keep as draft).
+	// Generate payslips for previous period (paid, approved and voided) & current period (draft).
 	prevSlips, err := peopleStore.ListPayslips(ctx, prevPeriod)
 	if err != nil {
 		return fmt.Errorf("list prev payslips: %w", err)
@@ -261,16 +443,24 @@ func seedPreviewPeople(
 			}
 		}
 		if samanID != uuid.Nil && len(prevSlips) > 0 {
+			var approved []people.Payslip
 			for i := 0; i < len(prevSlips) && i < 2; i++ {
 				slip := prevSlips[i]
-				approved, err := peopleStore.ApprovePayslip(ctx, slip.ID, slip.Version, "seed-finance")
+				ap, err := peopleStore.ApprovePayslip(ctx, slip.ID, slip.Version, "seed-finance")
 				if err != nil {
 					return fmt.Errorf("approve payslip %s: %w", slip.ID, err)
 				}
-				if i == 0 {
-					if _, err := peopleStore.PayPayslip(ctx, approved.ID, approved.Version, samanID, "bank_transfer", "seed-finance"); err != nil {
-						return fmt.Errorf("pay payslip %s: %w", approved.ID, err)
-					}
+				approved = append(approved, ap)
+			}
+			if len(approved) > 0 {
+				if _, err := peopleStore.PayPayslip(ctx, approved[0].ID, approved[0].Version, samanID, "bank_transfer", "seed-finance"); err != nil {
+					return fmt.Errorf("pay payslip %s: %w", approved[0].ID, err)
+				}
+			}
+			if len(prevSlips) > 2 {
+				slip := prevSlips[2]
+				if _, err := peopleStore.VoidPayslip(ctx, slip.ID, slip.Version, "محاسبه مجدد دستمزد دوره", "seed-finance"); err != nil {
+					return fmt.Errorf("void payslip %s: %w", slip.ID, err)
 				}
 			}
 		}
@@ -283,6 +473,63 @@ func seedPreviewPeople(
 	if len(curSlips) == 0 {
 		if _, err := peopleStore.GeneratePayslips(ctx, curPeriod, "seed-finance"); err != nil {
 			return fmt.Errorf("generate current payslips: %w", err)
+		}
+		curSlips, err = peopleStore.ListPayslips(ctx, curPeriod)
+		if err != nil {
+			return err
+		}
+	}
+
+	// Seed a staff advance for Neda and an advance settlement on her current draft.
+	if link, ok := state.Links["emp-neda"]; ok {
+		org := tenancy.MustOrg(ctx)
+		var hasAdvance bool
+		if err := db.QueryRowContext(ctx, `SELECT EXISTS (
+			SELECT 1 FROM expenses.expenses
+			WHERE org_id = $1 AND person_party_id = $2 AND type = 'out' AND title = 'مساعده پرسنل'
+		)`, org, link.PartyID).Scan(&hasAdvance); err != nil {
+			return fmt.Errorf("check existing staff advance: %w", err)
+		}
+		if !hasAdvance {
+			accounts, err := expStore.MoneyAccounts(ctx, expenses.MoneyAccountListFilter{IncludeInactive: true})
+			if err != nil {
+				return err
+			}
+			var cashID uuid.UUID
+			for _, a := range accounts {
+				if a.Label == "صندوق نقدی سلمان" {
+					cashID = uuid.MustParse(a.ID)
+					break
+				}
+			}
+			if cashID == uuid.Nil {
+				return fmt.Errorf("staff advance: salman cash account not found")
+			}
+			if _, err := peopleStore.RecordAdvance(ctx, people.NewAdvance{
+				PartyID:        link.PartyID,
+				AmountMinor:    20_000_000,
+				MoneyAccountID: cashID,
+				Method:         "cash",
+				PaidAt:         ref.AddDate(0, 0, -3),
+				Note:           strPtr("مساعده پیش از تعطیلات پرسنل"),
+			}, "seed-finance"); err != nil {
+				return fmt.Errorf("record staff advance: %w", err)
+			}
+		}
+		for _, slip := range curSlips {
+			if slip.EmployeeID != "emp-neda" {
+				continue
+			}
+			settled, err := peopleStore.AdvanceSettlementMinor(ctx, slip.ID)
+			if err != nil {
+				return fmt.Errorf("read advance settlement: %w", err)
+			}
+			if settled == 0 && slip.Status == people.PayslipDraft && slip.NetMinor > 15_000_000 {
+				if _, err := peopleStore.SetAdvanceSettlement(ctx, slip.ID, slip.Version, 15_000_000, "seed-finance"); err != nil {
+					return fmt.Errorf("set advance settlement: %w", err)
+				}
+			}
+			break
 		}
 	}
 

@@ -132,23 +132,30 @@ func SeedDemoExpensesWithOptions(ctx context.Context, db *sql.DB, deps DemoSeedD
 	return nil
 }
 
+const legacyUtilitiesCategoryID = "c5555555-5555-5555-5555-555555555555"
+
 func seedFrytoCategories(ctx context.Context, store *PostgresStore, specs []FrytoCategorySpec) (map[string]uuid.UUID, error) {
 	existing, err := store.Categories(ctx, true)
 	if err != nil {
 		return nil, err
 	}
+	if err := deleteLegacySeedCategory(ctx, store, legacyUtilitiesCategoryID, "utilities"); err != nil {
+		return nil, err
+	}
 	bySlug := make(map[string]uuid.UUID, len(existing)+len(specs))
+	bySlugExisting := make(map[string]ExpenseCategory, len(existing))
 	for _, c := range existing {
+		if c.ID == legacyUtilitiesCategoryID && c.Slug == "utilities" {
+			continue
+		}
 		id, parseErr := uuid.Parse(c.ID)
 		if parseErr != nil {
 			return nil, parseErr
 		}
 		bySlug[c.Slug] = id
+		bySlugExisting[c.Slug] = c
 	}
 	for _, spec := range specs {
-		if _, ok := bySlug[spec.Slug]; ok {
-			continue
-		}
 		var parentPtr *uuid.UUID
 		if spec.ParentSlug != "" {
 			pid, ok := bySlug[spec.ParentSlug]
@@ -162,6 +169,14 @@ func seedFrytoCategories(ctx context.Context, store *PostgresStore, specs []Fryt
 		if spec.StandardCode != "" {
 			code := spec.StandardCode
 			stdPtr = &code
+		}
+		if current, ok := bySlugExisting[spec.Slug]; ok {
+			if !categoryMatchesSeedSpec(current, spec, parentPtr, stdPtr) {
+				if err := updateSeedCategory(ctx, store, current, spec, parentPtr, stdPtr); err != nil {
+					return nil, fmt.Errorf("update category %q: %w", spec.Slug, err)
+				}
+			}
+			continue
 		}
 		toggles := spec.Toggles
 		created, err := store.InsertExpenseCategory(ctx, ExpenseCategoryInsert{
@@ -182,6 +197,106 @@ func seedFrytoCategories(ctx context.Context, store *PostgresStore, specs []Fryt
 		bySlug[spec.Slug] = uuid.MustParse(created.ID)
 	}
 	return bySlug, nil
+}
+
+func deleteLegacySeedCategory(ctx context.Context, store *PostgresStore, id, slug string) error {
+	tx, err := database.BeginTx(ctx, store.db, nil)
+	if err != nil {
+		return fmt.Errorf("begin legacy category cleanup: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM expenses.expense_categories c
+		WHERE c.id = $1::uuid AND c.slug = $2
+		  AND NOT EXISTS (
+			SELECT 1 FROM expenses.expense_categories child
+			WHERE child.org_id = c.org_id AND child.parent_id = c.id
+		  )
+		  AND NOT EXISTS (
+			SELECT 1 FROM expenses.expenses e
+			WHERE e.org_id = c.org_id AND e.category_id = c.id
+		  )
+		  AND NOT EXISTS (
+			SELECT 1 FROM expenses.expense_lines l
+			WHERE l.org_id = c.org_id AND l.category_id = c.id
+		  )`, id, slug); err != nil {
+		return fmt.Errorf("delete legacy category %q: %w", slug, err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit legacy category cleanup: %w", err)
+	}
+	return nil
+}
+
+func categoryMatchesSeedSpec(current ExpenseCategory, spec FrytoCategorySpec, parentPtr *uuid.UUID, stdPtr *string) bool {
+	if current.NameFA != spec.NameFA || current.NameEN != spec.NameEN {
+		return false
+	}
+	if current.Nature != spec.Nature || current.SortOrder != spec.SortOrder || !current.IsActive {
+		return false
+	}
+	if current.FieldToggles != spec.Toggles {
+		return false
+	}
+	if !optionalUUIDMatchesString(parentPtr, current.ParentID) {
+		return false
+	}
+	if !optionalStringMatches(stdPtr, current.StandardCategoryCode) {
+		return false
+	}
+	return true
+}
+
+func optionalUUIDMatchesString(want *uuid.UUID, got *string) bool {
+	if want == nil || got == nil {
+		return want == nil && got == nil
+	}
+	return want.String() == *got
+}
+
+func optionalStringMatches(want *string, got *string) bool {
+	if want == nil || got == nil {
+		return want == nil && got == nil
+	}
+	return *want == *got
+}
+
+func updateSeedCategory(ctx context.Context, store *PostgresStore, current ExpenseCategory, spec FrytoCategorySpec, parentPtr *uuid.UUID, stdPtr *string) error {
+	id, err := uuid.Parse(current.ID)
+	if err != nil {
+		return err
+	}
+	nature := spec.Nature
+	active := true
+	toggles := CoreFieldTogglesPatch{
+		Counterparty: toggleModePtr(spec.Toggles.Counterparty),
+		Person:       toggleModePtr(spec.Toggles.Person),
+		Site:         toggleModePtr(spec.Toggles.Site),
+		ItemLines:    toggleModePtr(spec.Toggles.ItemLines),
+		Attachment:   toggleModePtr(spec.Toggles.Attachment),
+		Period:       toggleModePtr(spec.Toggles.Period),
+	}
+	_, err = store.UpdateExpenseCategory(ctx, ExpenseCategoryUpdate{
+		ID:                   id,
+		Actor:                demoFinanceSubject,
+		NameFA:               &spec.NameFA,
+		NameEN:               &spec.NameEN,
+		Nature:               &nature,
+		SetParentID:          true,
+		ParentID:             parentPtr,
+		SetStandardCode:      true,
+		StandardCategoryCode: stdPtr,
+		FieldToggles:         &toggles,
+		SortOrder:            &spec.SortOrder,
+		SetActive:            true,
+		Active:               active,
+	})
+	return err
+}
+
+func toggleModePtr(mode CoreFieldMode) *CoreFieldMode {
+	value := mode
+	return &value
 }
 
 func seedFrytoMoneyAccounts(ctx context.Context, store *PostgresStore, specs []FrytoMoneyAccountSpec) (map[string]uuid.UUID, error) {

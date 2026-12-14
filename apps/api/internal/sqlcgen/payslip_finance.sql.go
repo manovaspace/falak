@@ -55,7 +55,7 @@ const getActiveAdvanceCategoryID = `-- name: GetActiveAdvanceCategoryID :one
 SELECT id
 FROM expenses.expense_categories
 WHERE org_id = $1
-  AND slug = $2
+  AND (slug = $2 OR standard_category_code = $2)
   AND nature = 'financing'
   AND is_active = true
 `

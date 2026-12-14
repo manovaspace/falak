@@ -457,7 +457,7 @@ func TestPayrollEntriesAreMaskedForReadersWithoutPayrollRead(t *testing.T) {
 		if strings.Contains(raw, partyID) {
 			t.Fatalf("GET %s leaks the payroll party to a reader without payroll read: %s", path, raw)
 		}
-		if strings.Contains(raw, "Payslip "+period) {
+		if strings.Contains(raw, "فیش حقوقی "+period) {
 			t.Fatalf("GET %s leaks the payroll title to a reader without payroll read: %s", path, raw)
 		}
 	}

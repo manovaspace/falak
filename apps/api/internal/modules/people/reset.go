@@ -17,6 +17,7 @@ func ResetOrgData(ctx context.Context, tx *sql.Tx) error {
 		"people.payslips",
 		"people.work_logs",
 		"people.engagement_rates",
+		"people.employee_parties",
 		"people.org_state",
 	)
 }

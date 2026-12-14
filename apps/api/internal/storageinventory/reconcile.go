@@ -322,7 +322,7 @@ func (r Reconciler) Run(ctx context.Context, orgIDs, targets []uuid.UUID, apply 
 		if tenant.Initialized {
 			continue
 		}
-		if err := r.apply(ctx, *tenant); err != nil {
+		if err := r.apply(ctx, *tenant, registered[tenant.OrgID]); err != nil {
 			return report, err
 		}
 		tenant.Applied = true
@@ -394,7 +394,7 @@ func (r Reconciler) inspect(ctx context.Context, ref Reference, maxBytes int64) 
 	return Object{Reference: ref, Bytes: info.SizeBytes, SHA256: digest, StoredMediaType: media, SizeDiffers: ref.RecordedBytes > 0 && ref.RecordedBytes != info.SizeBytes, ChecksumDiffers: ref.RecordedSHA256 != "" && ref.RecordedSHA256 != digest, MediaTypeDiffers: ref.MediaType != "" && info.MediaType != "" && ref.MediaType != info.MediaType}, nil
 }
 
-func (r Reconciler) apply(ctx context.Context, tenant Tenant) error {
+func (r Reconciler) apply(ctx context.Context, tenant Tenant, registered map[string]storageobjects.Object) error {
 	ctx = tenancy.WithOrg(ctx, tenant.OrgID)
 	tx, err := database.BeginTx(ctx, r.DB, nil)
 	if err != nil {
@@ -402,6 +402,11 @@ func (r Reconciler) apply(ctx context.Context, tenant Tenant) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 	for _, object := range tenant.Objects {
+		// Preserved retained rows (for example item-logo uploads created through
+		// the managed API) already own their key and were verified above.
+		if _, ok := registered[object.Key]; ok {
+			continue
+		}
 		filename := object.Filename
 		if filename == "" {
 			filename = path.Base(object.Key)

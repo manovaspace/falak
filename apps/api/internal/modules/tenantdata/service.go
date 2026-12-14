@@ -17,10 +17,12 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/imports"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
 	"github.com/manovaspace/falak/apps/api/internal/modules/ledger"
+	"github.com/manovaspace/falak/apps/api/internal/modules/metering"
 	"github.com/manovaspace/falak/apps/api/internal/modules/notifications"
 	"github.com/manovaspace/falak/apps/api/internal/modules/parties"
 	"github.com/manovaspace/falak/apps/api/internal/modules/people"
 	"github.com/manovaspace/falak/apps/api/internal/modules/sales"
+	"github.com/manovaspace/falak/apps/api/internal/modules/storageobjects"
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
 	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
@@ -128,6 +130,10 @@ func (s *Service) Reset(ctx context.Context, orgID uuid.UUID, actor, reason stri
 		parties.ResetOrgData,
 		inventory.ResetOrgData,
 		branding.ResetOrgData,
+		storageobjects.ResetOrgData,
+		func(ctx context.Context, tx *sql.Tx) error {
+			return metering.ResetStorageOrgData(ctx, tx, orgID)
+		},
 		structure.ResetOrgData,
 	}
 	for _, fn := range resets {
@@ -243,7 +249,7 @@ func (s *Service) Seed(ctx context.Context, orgID uuid.UUID, opts SeedOptions, a
 	}, nil
 }
 
-// ResetAndSeed atomically resets orgID and reloads seed data relative to now + OffsetDays.
+// ResetAndSeed factory-resets orgID and reloads seed data relative to now + OffsetDays.
 func (s *Service) ResetAndSeed(ctx context.Context, orgID uuid.UUID, opts SeedOptions, actor, reason string) (Result, error) {
 	if _, err := s.Reset(ctx, orgID, actor, reason); err != nil {
 		return Result{}, err
