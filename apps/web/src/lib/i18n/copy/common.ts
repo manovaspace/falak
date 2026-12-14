@@ -154,6 +154,8 @@ export const common = {
     expenseCategories: "دسته‌بندی‌های مالی",
     saved: "ذخیره شد",
     entryCoreFieldRequired: "پر کردن این فیلد برای این دسته‌بندی الزامی است.",
+    wizardDraftHiddenFieldsCleared:
+      "برخی فیلدها برای این دسته‌بندی مخفی شدند و پاک شدند.",
     valuationRateInvalid: "نرخ باید عددی مثبت باشد.",
     expenseVersionConflict:
       "این تراکنش همین حالا تغییر کرده است. مقادیر تازه بارگذاری شد؛ تغییرات خود را دوباره اعمال کنید.",
@@ -357,6 +359,8 @@ export const common = {
     expenseCategories: "Categories",
     saved: "Saved",
     entryCoreFieldRequired: "This field is required for the selected category.",
+    wizardDraftHiddenFieldsCleared:
+      "Some fields were hidden for this category and cleared.",
     valuationRateInvalid: "Rate must be a positive number.",
     expenseVersionConflict:
       "This transaction was just changed. The latest values are loaded; apply your changes again.",

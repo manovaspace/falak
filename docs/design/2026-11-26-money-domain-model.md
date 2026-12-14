@@ -189,18 +189,18 @@ reading tenant labels.
 A new tenant picks an industry template; the restaurant template is the owner's list, normalized.
 Labels are editable afterwards.
 
-| Nature | Categories (fa) | Toggles |
+| Nature | Categories (fa) | Toggles (counterparty / person / site / item_lines / attachment / period) |
 | --- | --- | --- |
-| `sales` | Sales come from day closes and orders, by channel (section 17). Category: «اصلاح فروش» for corrections. | — |
-| `cost_of_sales` | «مواد اولیه» › «خوراکی» (گوشت و مرغ، نان، سبزیجات، نوشیدنی…), «بسته‌بندی و یکبار مصرف» (ظروف، قاشق و چنگال، کیسه) | item lines, counterparty |
-| `staff` | «حقوق»، «اضافه‌کار و پاداش»، «بیمه کار» (سهم کارفرما)، «غذای پرسنل» | person required |
-| `operating` | «اجاره»، «انرژی» › «آب»، «برق»، «گاز»، «لجستیک»، «تعمیرات و نگهداری» (نقاشی، تاسیسات)، «شوینده و بهداشتی»، «لوازم مصرفی» (منگنه…)، «تحقیق و توسعه»، «بازاریابی»، «کارمزد بانک و پلتفرم»، «خدمات» (حسابداری، نرم‌افزار)، «بیمه اموال»، «سایر» | rent and energy: period; logistics: person = responsible |
-| `other_income` | «سایر درآمدها» | — |
-| `tax` | «مالیات بر درآمد»، «عوارض شهرداری» | period |
-| `assets` | «تجهیزات»، «بازسازی و طراحی داخلی» | counterparty |
-| `owner` | «برداشت مدیر»، «آورده شرکا» | person required |
-| `financing` | «رهن و ودیعه»، «وام»، «مساعده پرسنل» | counterparty or person |
-| `held_for_others` | «انعام» | person optional (section 8) |
+| `sales` | Sales come from day closes and orders, by channel (section 17). Category: «اصلاح فروش» for corrections. | `sales_correction`: optional / hidden / optional / hidden / optional / hidden |
+| `cost_of_sales` | «مواد اولیه» › «خوراکی» (گوشت و مرغ، نان، سبزیجات، نوشیدنی…), «بسته‌بندی و یکبار مصرف» (ظروف، قاشق و چنگال، کیسه) | optional / hidden / optional / optional / optional / hidden |
+| `staff` | «حقوق»، «اضافه‌کار و پاداش»، «بیمه کار» (سهم کارفرما)، «غذای پرسنل» | `salary`, `overtime_bonus`, `employer_insurance`: hidden / required / optional / hidden / optional / optional; `staff_meals`: optional / required / optional / optional / optional / hidden |
+| `operating` | «اجاره»، «انرژی» › «آب»، «برق»، «گاز»، «لجستیک»، «تعمیرات و نگهداری» (نقاشی، تاسیسات)، «شوینده و بهداشتی»، «لوازم مصرفی» (منگنه…)، «تحقیق و توسعه»، «بازاریابی»، «کارمزد بانک و پلتفرم»، «خدمات» (حسابداری، نرم‌افزار)، «بیمه اموال»، «سایر» | `rent`, `utilities`, `water`, `electricity`, `gas`: optional / hidden / optional / hidden / optional / optional; `logistics`: optional / optional / optional / hidden / optional / hidden; `repairs_maintenance`, `services`, `rd`, `marketing`, `cleaning_supplies`, `consumables`: optional / hidden / optional / optional / optional / hidden; `bank_platform_fees`, `property_insurance`, `other`: optional / hidden / optional / hidden / optional / hidden |
+| `other_income` | «سایر درآمدها» | optional / hidden / optional / hidden / optional / hidden |
+| `tax` | «مالیات بر درآمد»، «عوارض شهرداری» | optional / hidden / optional / hidden / optional / optional |
+| `assets` | «تجهیزات»، «بازسازی و طراحی داخلی» | optional / hidden / optional / optional / optional / hidden |
+| `owner` | «برداشت مدیر»، «آورده شرکا» | hidden / required / hidden / hidden / optional / hidden |
+| `financing` | «رهن و ودیعه»، «وام»، «مساعده پرسنل» | `deposit_lease`, `loan`: optional / hidden / optional / hidden / optional / optional; `staff_advance`: hidden / required / optional / hidden / optional / hidden |
+| `held_for_others` | «انعام» | hidden / optional / optional / hidden / hidden / hidden |
 
 R&D is the owner's own example: it is simply the category «تحقیق و توسعه» with the `operating`
 nature. Amount and description, nothing special — exactly as the owner said.

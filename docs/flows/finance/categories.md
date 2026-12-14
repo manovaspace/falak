@@ -24,8 +24,8 @@ Keep the expense categories that the expense wizard and the expense filters offe
 2. Search («جستجو در {n} دسته‌بندی»). It matches Persian or English names, client-side. The URL does not change.
 3. Filter (sheet «فیلترها»): «وضعیت» (status) with «همه وضعیت‌ها», «فعال» or «غیرفعال». One chip shows the choice. The filter is client-side and not in the URL.
 4. Tap «افزودن دسته‌بندی» (Add category) in the header, or the floating button below `lg`. A sheet opens with «نام فارسی» and «نام انگلیسی», both required. Tap «ذخیره» (Save).
-5. Tap a row. `/finance/categories/<id>` shows the name, the badge and the other name in the header. The first section «ویرایش دسته‌بندی» (Edit category) has both name fields.
-6. Edit a name, then tap «ذخیره» (Save). «ذخیره شد» (Saved) shows under the form.
+5. Tap a row. `/finance/categories/<id>` shows the name, the badge and the other name in the header. The first section «ویرایش دسته‌بندی» (Edit category) has both name fields and «تنظیم فیلدهای ثبت» (Field toggles) for the 6 core fields («طرف حساب», «شخص», «مرکز», «ردیف اقلام», «پیوست و تصویر», «بازه زمانی»), each set to «اجباری» (`required`), «اختیاری» (`optional`), or «مخفی» (`hidden`).
+6. Edit a name or any field toggle, then tap «ذخیره» (Save). «ذخیره شد» (Saved) shows under the form.
 7. Tap «غیرفعال‌سازی» (Deactivate) or «فعال‌سازی» (Activate). Deactivating asks first. Activating does not.
 8. Section «خریدهای این دسته» (Expenses in this category), with the count in the heading. It shows 20 rows per page with numbered pages. Only with `finance.entries.read`. Tapping a row opens `/finance/expenses?expense=<id>`.
 

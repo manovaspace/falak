@@ -302,75 +302,112 @@ func templateWithToggles(overrides func(*CoreFieldToggles)) CoreFieldToggles {
 // RestaurantTemplate returns the normalized restaurant category tree covering
 // all 10 closed natures, up to depth 3, standard mappings, and §4.3 toggles.
 func RestaurantTemplate() []TemplateCategory {
-	personRequired := templateWithToggles(func(t *CoreFieldToggles) { t.Person = FieldRequired })
-	periodShown := templateWithToggles(func(t *CoreFieldToggles) { t.Period = FieldOptional })
-	logisticsToggles := templateWithToggles(func(t *CoreFieldToggles) { t.Person = FieldOptional })
-	costOfSalesToggles := templateWithToggles(func(t *CoreFieldToggles) {
-		t.ItemLines = FieldOptional
-		t.Counterparty = FieldOptional
+	salesCorrectionToggles := templateWithToggles(func(t *CoreFieldToggles) {
+		t.Person = FieldHidden
+		t.ItemLines = FieldHidden
+		t.Period = FieldHidden
 	})
-	assetsToggles := templateWithToggles(func(t *CoreFieldToggles) { t.Counterparty = FieldOptional })
-	financingToggles := templateWithToggles(func(t *CoreFieldToggles) {
-		t.Counterparty = FieldOptional
-		t.Person = FieldOptional
+	itemLinesOnlyToggles := templateWithToggles(func(t *CoreFieldToggles) {
+		t.Person = FieldHidden
+		t.Period = FieldHidden
 	})
-	tipsToggles := templateWithToggles(func(t *CoreFieldToggles) { t.Person = FieldOptional })
+	salaryToggles := templateWithToggles(func(t *CoreFieldToggles) {
+		t.Counterparty = FieldHidden
+		t.Person = FieldRequired
+		t.ItemLines = FieldHidden
+	})
+	staffMealsToggles := templateWithToggles(func(t *CoreFieldToggles) {
+		t.Person = FieldRequired
+		t.Period = FieldHidden
+	})
+	periodOnlyToggles := templateWithToggles(func(t *CoreFieldToggles) {
+		t.Person = FieldHidden
+		t.ItemLines = FieldHidden
+	})
+	logisticsToggles := templateWithToggles(func(t *CoreFieldToggles) {
+		t.ItemLines = FieldHidden
+		t.Period = FieldHidden
+	})
+	minimalToggles := templateWithToggles(func(t *CoreFieldToggles) {
+		t.Person = FieldHidden
+		t.ItemLines = FieldHidden
+		t.Period = FieldHidden
+	})
+	ownerToggles := templateWithToggles(func(t *CoreFieldToggles) {
+		t.Counterparty = FieldHidden
+		t.Person = FieldRequired
+		t.Site = FieldHidden
+		t.ItemLines = FieldHidden
+		t.Period = FieldHidden
+	})
+	staffAdvanceToggles := templateWithToggles(func(t *CoreFieldToggles) {
+		t.Counterparty = FieldHidden
+		t.Person = FieldRequired
+		t.ItemLines = FieldHidden
+		t.Period = FieldHidden
+	})
+	tipsToggles := templateWithToggles(func(t *CoreFieldToggles) {
+		t.Counterparty = FieldHidden
+		t.ItemLines = FieldHidden
+		t.Attachment = FieldHidden
+		t.Period = FieldHidden
+	})
 
 	return []TemplateCategory{
 		// 1. sales
-		{Slug: "sales-correction", Depth: 1, Nature: NatureSales, NameFA: "اصلاح فروش", NameEN: "Sales Correction", StandardCode: "sales_correction", Toggles: DefaultCoreFieldToggles(), SortOrder: 10},
+		{Slug: "sales-correction", Depth: 1, Nature: NatureSales, NameFA: "اصلاح فروش", NameEN: "Sales Correction", StandardCode: "sales_correction", Toggles: salesCorrectionToggles, SortOrder: 10},
 
 		// 2. cost_of_sales (depth 1 -> 2 -> 3)
-		{Slug: "ingredients", Depth: 1, Nature: NatureCostOfSales, NameFA: "مواد اولیه", NameEN: "Ingredients", StandardCode: "ingredients", Toggles: costOfSalesToggles, SortOrder: 20},
-		{Slug: "food-ingredients", ParentSlug: "ingredients", Depth: 2, Nature: NatureCostOfSales, NameFA: "خوراکی", NameEN: "Food & Beverage", StandardCode: "food_ingredients", Toggles: costOfSalesToggles, SortOrder: 21},
-		{Slug: "meat-poultry", ParentSlug: "food-ingredients", Depth: 3, Nature: NatureCostOfSales, NameFA: "گوشت و مرغ", NameEN: "Meat & Poultry", StandardCode: "meat_poultry", Toggles: costOfSalesToggles, SortOrder: 22},
-		{Slug: "bread", ParentSlug: "food-ingredients", Depth: 3, Nature: NatureCostOfSales, NameFA: "نان", NameEN: "Bread", StandardCode: "bread", Toggles: costOfSalesToggles, SortOrder: 23},
-		{Slug: "produce", ParentSlug: "food-ingredients", Depth: 3, Nature: NatureCostOfSales, NameFA: "سبزیجات و میوه", NameEN: "Produce", StandardCode: "produce", Toggles: costOfSalesToggles, SortOrder: 24},
-		{Slug: "beverages", ParentSlug: "food-ingredients", Depth: 3, Nature: NatureCostOfSales, NameFA: "نوشیدنی", NameEN: "Beverages", StandardCode: "beverages", Toggles: costOfSalesToggles, SortOrder: 25},
-		{Slug: "packaging", Depth: 1, Nature: NatureCostOfSales, NameFA: "بسته‌بندی و یکبار مصرف", NameEN: "Packaging & Disposables", StandardCode: "packaging", Toggles: costOfSalesToggles, SortOrder: 26},
+		{Slug: "ingredients", Depth: 1, Nature: NatureCostOfSales, NameFA: "مواد اولیه", NameEN: "Ingredients", StandardCode: "ingredients", Toggles: itemLinesOnlyToggles, SortOrder: 20},
+		{Slug: "food-ingredients", ParentSlug: "ingredients", Depth: 2, Nature: NatureCostOfSales, NameFA: "خوراکی", NameEN: "Food & Beverage", StandardCode: "food_ingredients", Toggles: itemLinesOnlyToggles, SortOrder: 21},
+		{Slug: "meat-poultry", ParentSlug: "food-ingredients", Depth: 3, Nature: NatureCostOfSales, NameFA: "گوشت و مرغ", NameEN: "Meat & Poultry", StandardCode: "meat_poultry", Toggles: itemLinesOnlyToggles, SortOrder: 22},
+		{Slug: "bread", ParentSlug: "food-ingredients", Depth: 3, Nature: NatureCostOfSales, NameFA: "نان", NameEN: "Bread", StandardCode: "bread", Toggles: itemLinesOnlyToggles, SortOrder: 23},
+		{Slug: "produce", ParentSlug: "food-ingredients", Depth: 3, Nature: NatureCostOfSales, NameFA: "سبزیجات و میوه", NameEN: "Produce", StandardCode: "produce", Toggles: itemLinesOnlyToggles, SortOrder: 24},
+		{Slug: "beverages", ParentSlug: "food-ingredients", Depth: 3, Nature: NatureCostOfSales, NameFA: "نوشیدنی", NameEN: "Beverages", StandardCode: "beverages", Toggles: itemLinesOnlyToggles, SortOrder: 25},
+		{Slug: "packaging", Depth: 1, Nature: NatureCostOfSales, NameFA: "بسته‌بندی و یکبار مصرف", NameEN: "Packaging & Disposables", StandardCode: "packaging", Toggles: itemLinesOnlyToggles, SortOrder: 26},
 
 		// 3. staff (person required)
-		{Slug: "salary", Depth: 1, Nature: NatureStaff, NameFA: "حقوق", NameEN: "Salary", StandardCode: "salary", Toggles: personRequired, SortOrder: 30},
-		{Slug: "overtime-bonus", Depth: 1, Nature: NatureStaff, NameFA: "اضافه‌کار و پاداش", NameEN: "Overtime & Bonus", StandardCode: "overtime_bonus", Toggles: personRequired, SortOrder: 31},
-		{Slug: "employer-insurance", Depth: 1, Nature: NatureStaff, NameFA: "بیمه کار", NameEN: "Employer Insurance", StandardCode: "employer_insurance", Toggles: personRequired, SortOrder: 32},
-		{Slug: "staff-meals", Depth: 1, Nature: NatureStaff, NameFA: "غذای پرسنل", NameEN: "Staff Meals", StandardCode: "staff_meals", Toggles: personRequired, SortOrder: 33},
+		{Slug: "salary", Depth: 1, Nature: NatureStaff, NameFA: "حقوق", NameEN: "Salary", StandardCode: "salary", Toggles: salaryToggles, SortOrder: 30},
+		{Slug: "overtime-bonus", Depth: 1, Nature: NatureStaff, NameFA: "اضافه‌کار و پاداش", NameEN: "Overtime & Bonus", StandardCode: "overtime_bonus", Toggles: salaryToggles, SortOrder: 31},
+		{Slug: "employer-insurance", Depth: 1, Nature: NatureStaff, NameFA: "بیمه کار", NameEN: "Employer Insurance", StandardCode: "employer_insurance", Toggles: salaryToggles, SortOrder: 32},
+		{Slug: "staff-meals", Depth: 1, Nature: NatureStaff, NameFA: "غذای پرسنل", NameEN: "Staff Meals", StandardCode: "staff_meals", Toggles: staffMealsToggles, SortOrder: 33},
 
 		// 4. operating
-		{Slug: "rent", Depth: 1, Nature: NatureOperating, NameFA: "اجاره", NameEN: "Rent", StandardCode: "rent", Toggles: periodShown, SortOrder: 40},
-		{Slug: "energy", Depth: 1, Nature: NatureOperating, NameFA: "انرژی", NameEN: "Energy & Utilities", StandardCode: "utilities", Toggles: periodShown, SortOrder: 41},
-		{Slug: "water", ParentSlug: "energy", Depth: 2, Nature: NatureOperating, NameFA: "آب", NameEN: "Water", StandardCode: "water", Toggles: periodShown, SortOrder: 42},
-		{Slug: "electricity", ParentSlug: "energy", Depth: 2, Nature: NatureOperating, NameFA: "برق", NameEN: "Electricity", StandardCode: "electricity", Toggles: periodShown, SortOrder: 43},
-		{Slug: "gas", ParentSlug: "energy", Depth: 2, Nature: NatureOperating, NameFA: "گاز", NameEN: "Gas", StandardCode: "gas", Toggles: periodShown, SortOrder: 44},
+		{Slug: "rent", Depth: 1, Nature: NatureOperating, NameFA: "اجاره", NameEN: "Rent", StandardCode: "rent", Toggles: periodOnlyToggles, SortOrder: 40},
+		{Slug: "energy", Depth: 1, Nature: NatureOperating, NameFA: "انرژی", NameEN: "Energy & Utilities", StandardCode: "utilities", Toggles: periodOnlyToggles, SortOrder: 41},
+		{Slug: "water", ParentSlug: "energy", Depth: 2, Nature: NatureOperating, NameFA: "آب", NameEN: "Water", StandardCode: "water", Toggles: periodOnlyToggles, SortOrder: 42},
+		{Slug: "electricity", ParentSlug: "energy", Depth: 2, Nature: NatureOperating, NameFA: "برق", NameEN: "Electricity", StandardCode: "electricity", Toggles: periodOnlyToggles, SortOrder: 43},
+		{Slug: "gas", ParentSlug: "energy", Depth: 2, Nature: NatureOperating, NameFA: "گاز", NameEN: "Gas", StandardCode: "gas", Toggles: periodOnlyToggles, SortOrder: 44},
 		{Slug: "logistics", Depth: 1, Nature: NatureOperating, NameFA: "لجستیک", NameEN: "Logistics", StandardCode: "logistics", Toggles: logisticsToggles, SortOrder: 45},
-		{Slug: "repairs-maintenance", Depth: 1, Nature: NatureOperating, NameFA: "تعمیرات و نگهداری", NameEN: "Repairs & Maintenance", StandardCode: "repairs_maintenance", Toggles: DefaultCoreFieldToggles(), SortOrder: 46},
-		{Slug: "cleaning-supplies", Depth: 1, Nature: NatureOperating, NameFA: "شوینده و بهداشتی", NameEN: "Cleaning Supplies", StandardCode: "cleaning_supplies", Toggles: DefaultCoreFieldToggles(), SortOrder: 47},
-		{Slug: "consumables", Depth: 1, Nature: NatureOperating, NameFA: "لوازم مصرفی", NameEN: "Consumables", StandardCode: "consumables", Toggles: DefaultCoreFieldToggles(), SortOrder: 48},
-		{Slug: "research-development", Depth: 1, Nature: NatureOperating, NameFA: "تحقیق و توسعه", NameEN: "Research & Development", StandardCode: "rd", Toggles: DefaultCoreFieldToggles(), SortOrder: 49},
-		{Slug: "marketing", Depth: 1, Nature: NatureOperating, NameFA: "بازاریابی", NameEN: "Marketing", StandardCode: "marketing", Toggles: DefaultCoreFieldToggles(), SortOrder: 50},
-		{Slug: "bank-platform-fees", Depth: 1, Nature: NatureOperating, NameFA: "کارمزد بانک و پلتفرم", NameEN: "Bank & Platform Fees", StandardCode: "bank_platform_fees", Toggles: DefaultCoreFieldToggles(), SortOrder: 51},
-		{Slug: "services", Depth: 1, Nature: NatureOperating, NameFA: "خدمات", NameEN: "Services", StandardCode: "services", Toggles: DefaultCoreFieldToggles(), SortOrder: 52},
-		{Slug: "property-insurance", Depth: 1, Nature: NatureOperating, NameFA: "بیمه اموال", NameEN: "Property Insurance", StandardCode: "property_insurance", Toggles: DefaultCoreFieldToggles(), SortOrder: 53},
-		{Slug: "other", Depth: 1, Nature: NatureOperating, NameFA: "سایر", NameEN: "Other", StandardCode: "other", Toggles: DefaultCoreFieldToggles(), SortOrder: 54},
+		{Slug: "repairs-maintenance", Depth: 1, Nature: NatureOperating, NameFA: "تعمیرات و نگهداری", NameEN: "Repairs & Maintenance", StandardCode: "repairs_maintenance", Toggles: itemLinesOnlyToggles, SortOrder: 46},
+		{Slug: "cleaning-supplies", Depth: 1, Nature: NatureOperating, NameFA: "شوینده و بهداشتی", NameEN: "Cleaning Supplies", StandardCode: "cleaning_supplies", Toggles: itemLinesOnlyToggles, SortOrder: 47},
+		{Slug: "consumables", Depth: 1, Nature: NatureOperating, NameFA: "لوازم مصرفی", NameEN: "Consumables", StandardCode: "consumables", Toggles: itemLinesOnlyToggles, SortOrder: 48},
+		{Slug: "research-development", Depth: 1, Nature: NatureOperating, NameFA: "تحقیق و توسعه", NameEN: "Research & Development", StandardCode: "rd", Toggles: itemLinesOnlyToggles, SortOrder: 49},
+		{Slug: "marketing", Depth: 1, Nature: NatureOperating, NameFA: "بازاریابی", NameEN: "Marketing", StandardCode: "marketing", Toggles: itemLinesOnlyToggles, SortOrder: 50},
+		{Slug: "bank-platform-fees", Depth: 1, Nature: NatureOperating, NameFA: "کارمزد بانک و پلتفرم", NameEN: "Bank & Platform Fees", StandardCode: "bank_platform_fees", Toggles: minimalToggles, SortOrder: 51},
+		{Slug: "services", Depth: 1, Nature: NatureOperating, NameFA: "خدمات", NameEN: "Services", StandardCode: "services", Toggles: itemLinesOnlyToggles, SortOrder: 52},
+		{Slug: "property-insurance", Depth: 1, Nature: NatureOperating, NameFA: "بیمه اموال", NameEN: "Property Insurance", StandardCode: "property_insurance", Toggles: minimalToggles, SortOrder: 53},
+		{Slug: "other", Depth: 1, Nature: NatureOperating, NameFA: "سایر", NameEN: "Other", StandardCode: "other", Toggles: minimalToggles, SortOrder: 54},
 
 		// 5. other_income
-		{Slug: "other-income", Depth: 1, Nature: NatureOtherIncome, NameFA: "سایر درآمدها", NameEN: "Other Income", StandardCode: "other_income", Toggles: DefaultCoreFieldToggles(), SortOrder: 60},
+		{Slug: "other-income", Depth: 1, Nature: NatureOtherIncome, NameFA: "سایر درآمدها", NameEN: "Other Income", StandardCode: "other_income", Toggles: minimalToggles, SortOrder: 60},
 
 		// 6. tax
-		{Slug: "income-tax", Depth: 1, Nature: NatureTax, NameFA: "مالیات بر درآمد", NameEN: "Income Tax", StandardCode: "income_tax", Toggles: periodShown, SortOrder: 70},
-		{Slug: "municipal-levies", Depth: 1, Nature: NatureTax, NameFA: "عوارض شهرداری", NameEN: "Municipal Levies", StandardCode: "municipal_levies", Toggles: periodShown, SortOrder: 71},
+		{Slug: "income-tax", Depth: 1, Nature: NatureTax, NameFA: "مالیات بر درآمد", NameEN: "Income Tax", StandardCode: "income_tax", Toggles: periodOnlyToggles, SortOrder: 70},
+		{Slug: "municipal-levies", Depth: 1, Nature: NatureTax, NameFA: "عوارض شهرداری", NameEN: "Municipal Levies", StandardCode: "municipal_levies", Toggles: periodOnlyToggles, SortOrder: 71},
 
 		// 7. assets
-		{Slug: "equipment", Depth: 1, Nature: NatureAssets, NameFA: "تجهیزات", NameEN: "Equipment", StandardCode: "equipment", Toggles: assetsToggles, SortOrder: 80},
-		{Slug: "renovation-interior", Depth: 1, Nature: NatureAssets, NameFA: "بازسازی و طراحی داخلی", NameEN: "Renovation & Interior Design", StandardCode: "renovation_interior", Toggles: assetsToggles, SortOrder: 81},
+		{Slug: "equipment", Depth: 1, Nature: NatureAssets, NameFA: "تجهیزات", NameEN: "Equipment", StandardCode: "equipment", Toggles: itemLinesOnlyToggles, SortOrder: 80},
+		{Slug: "renovation-interior", Depth: 1, Nature: NatureAssets, NameFA: "بازسازی و طراحی داخلی", NameEN: "Renovation & Interior Design", StandardCode: "renovation_interior", Toggles: itemLinesOnlyToggles, SortOrder: 81},
 
 		// 8. owner (person required)
-		{Slug: "owner-withdrawal", Depth: 1, Nature: NatureOwner, NameFA: "برداشت مدیر", NameEN: "Owner Withdrawal", StandardCode: "owner_withdrawal", Toggles: personRequired, SortOrder: 90},
-		{Slug: "owner-contribution", Depth: 1, Nature: NatureOwner, NameFA: "آورده شرکا", NameEN: "Owner Contribution", StandardCode: "owner_contribution", Toggles: personRequired, SortOrder: 91},
+		{Slug: "owner-withdrawal", Depth: 1, Nature: NatureOwner, NameFA: "برداشت مدیر", NameEN: "Owner Withdrawal", StandardCode: "owner_withdrawal", Toggles: ownerToggles, SortOrder: 90},
+		{Slug: "owner-contribution", Depth: 1, Nature: NatureOwner, NameFA: "آورده شرکا", NameEN: "Owner Contribution", StandardCode: "owner_contribution", Toggles: ownerToggles, SortOrder: 91},
 
 		// 9. financing
-		{Slug: "deposit-lease", Depth: 1, Nature: NatureFinancing, NameFA: "رهن و ودیعه", NameEN: "Security Deposit", StandardCode: "deposit_lease", Toggles: financingToggles, SortOrder: 100},
-		{Slug: "loan", Depth: 1, Nature: NatureFinancing, NameFA: "وام", NameEN: "Loan", StandardCode: "loan", Toggles: financingToggles, SortOrder: 101},
-		{Slug: "staff-advance", Depth: 1, Nature: NatureFinancing, NameFA: "مساعده پرسنل", NameEN: "Staff Advance", StandardCode: "staff_advance", Toggles: financingToggles, SortOrder: 102},
+		{Slug: "deposit-lease", Depth: 1, Nature: NatureFinancing, NameFA: "رهن و ودیعه", NameEN: "Security Deposit", StandardCode: "deposit_lease", Toggles: periodOnlyToggles, SortOrder: 100},
+		{Slug: "loan", Depth: 1, Nature: NatureFinancing, NameFA: "وام", NameEN: "Loan", StandardCode: "loan", Toggles: periodOnlyToggles, SortOrder: 101},
+		{Slug: "staff-advance", Depth: 1, Nature: NatureFinancing, NameFA: "مساعده پرسنل", NameEN: "Staff Advance", StandardCode: "staff_advance", Toggles: staffAdvanceToggles, SortOrder: 102},
 
 		// 10. held_for_others
 		{Slug: "tips", Depth: 1, Nature: NatureHeldForOthers, NameFA: "انعام", NameEN: "Tips", StandardCode: "tips", Toggles: tipsToggles, SortOrder: 110},

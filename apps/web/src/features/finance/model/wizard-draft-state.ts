@@ -1,5 +1,6 @@
 import type { ExpenseDraft as ApiExpenseDraft } from "@falak/core/api/generated";
 import { draftFromApi } from "../../../lib/expense-draft";
+import type { ExpenseCategory } from "./categories";
 import type { AttachmentDefaults, AttachmentKind } from "./expense-attachments";
 import {
   type ExpenseWizardFormValues,
@@ -96,4 +97,66 @@ export function hasWizardDraftInput(state: WizardDraftState): boolean {
       form.dueOn ||
       form.referenceNo,
   );
+}
+
+/**
+ * Clear any saved draft values whose core fields became `hidden` on the
+ * selected category so a restored draft can be posted without hidden-field errors.
+ */
+export function sanitizeRestoredWizardDraft(
+  state: WizardDraftState,
+  category: Pick<ExpenseCategory, "field_toggles"> | undefined,
+): { state: WizardDraftState; clearedAny: boolean; clearAttachments: boolean } {
+  if (!category || state.entryType === "transfer") {
+    return { state, clearedAny: false, clearAttachments: false };
+  }
+  const toggles = category.field_toggles;
+  let clearedAny = false;
+  const form = { ...state.form };
+  let itemLines = state.itemLines;
+  let attachments = state.attachments;
+  let clearAttachments = false;
+
+  if (toggles.counterparty === "hidden" && form.providerId) {
+    form.providerId = "";
+    clearedAny = true;
+  }
+  if (toggles.person === "hidden" && form.personPartyId) {
+    form.personPartyId = "";
+    clearedAny = true;
+  }
+  if (toggles.site === "hidden" && form.siteId) {
+    form.siteId = "";
+    clearedAny = true;
+  }
+  if (toggles.period === "hidden" && (form.periodFrom || form.periodTo)) {
+    form.periodFrom = "";
+    form.periodTo = "";
+    clearedAny = true;
+  }
+  if (toggles.item_lines === "hidden" && itemLines.length > 0) {
+    itemLines = [];
+    clearedAny = true;
+  }
+  if (toggles.attachment === "hidden") {
+    clearAttachments = true;
+    if (attachments.length > 0) {
+      attachments = [];
+      clearedAny = true;
+    }
+  }
+
+  if (!clearedAny) {
+    return { state, clearedAny: false, clearAttachments };
+  }
+  return {
+    state: {
+      ...state,
+      form,
+      itemLines,
+      attachments,
+    },
+    clearedAny: true,
+    clearAttachments,
+  };
 }
