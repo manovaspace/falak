@@ -28,6 +28,7 @@ export function useExpenseWizardFields(
   const values = useWatch({ control: form.control }) as ExpenseWizardFormValues;
   const paymentMethodManualRef = useRef(false);
   const paidAtManualRef = useRef(false);
+  const siteManualRef = useRef(false);
 
   const selectPaymentMethod = useCallback(
     (method: WizardPaymentMethod) => {
@@ -68,6 +69,23 @@ export function useExpenseWizardFields(
     [form],
   );
 
+  const selectSite = useCallback(
+    (siteId: string) => {
+      siteManualRef.current = true;
+      form.setValue("siteId", siteId);
+    },
+    [form],
+  );
+
+  const markRestored = useCallback(
+    (paymentMethodManual: boolean, paidAtManual: boolean) => {
+      paymentMethodManualRef.current = paymentMethodManual;
+      paidAtManualRef.current = paidAtManual;
+      siteManualRef.current = true;
+    },
+    [],
+  );
+
   useEffect(() => {
     const firstCategory = categories[0];
     if (!form.getValues("categoryId") && firstCategory) {
@@ -81,10 +99,13 @@ export function useExpenseWizardFields(
     values,
     selectAccount,
     selectPaymentMethod,
+    selectSite,
+    markRestored,
     setPaidAt,
     setPurchaseAt,
     paymentMethodManualRef,
     paidAtManualRef,
+    siteManualRef,
   };
 }
 

@@ -42,6 +42,7 @@ import { useExpenseWizardFields } from "./use-expense-wizard-fields";
 import { useExpenseWizardPickers } from "./use-expense-wizard-pickers";
 import { useExpenseWizardReceipt } from "./use-expense-wizard-receipt";
 import { useExpenseWizardSubmit } from "./use-expense-wizard-submit";
+import { useWizardActiveSiteDefault } from "./use-wizard-site-default";
 
 export type ExpenseWizardProps = {
   onSubmit: (draft: ExpenseDraft) => Promise<void>;
@@ -129,6 +130,11 @@ export function ExpenseWizard({ onClose, orgId }: ExpenseWizardProps) {
   const { multiSite } = pickers;
 
   const vis = entryFieldVisibility(selectedCategory, entryType);
+  useWizardActiveSiteDefault({
+    siteVisibility: vis.site,
+    draftLoading: draft.loading,
+    fields,
+  });
   const hasAnyAttachment = receipt.attachments.length > 0;
   const validationContext: ExpenseWizardValidationContext = {
     entryType,

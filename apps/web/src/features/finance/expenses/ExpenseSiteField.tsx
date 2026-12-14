@@ -8,6 +8,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@manovaspace/ui";
+import Icon from "../../../components/Icon";
+import { useActiveSite } from "../../../lib/active-site";
 import { useI18n } from "../../../lib/i18n";
 import { useCan } from "../../../shared/capabilities";
 import { type SiteOption, useSiteOptions } from "../../org";
@@ -36,6 +38,7 @@ export type ExpenseSiteFieldProps = {
   id: string;
   value: string;
   onChange: (siteId: string) => void;
+  showActiveMismatchWarning?: boolean;
 };
 
 /**
@@ -46,36 +49,62 @@ export function ExpenseSiteField({
   id,
   value,
   onChange,
+  showActiveMismatchWarning = false,
 }: ExpenseSiteFieldProps) {
   const { t } = useI18n();
   const can = useCan();
   const canReadSites = can("structure.sites.read");
   const { sites } = useSiteOptions(canReadSites);
+  const { activeSite } = useActiveSite();
   const options = visibleExpenseSites(sites, value);
   if (options.length === 0) return null;
 
+  const mismatch =
+    showActiveMismatchWarning && activeSite !== null && value !== activeSite.id;
+  const chosenLabel =
+    value === ""
+      ? t("expenseSiteWholeOrg")
+      : (options.find((site) => site.id === value)?.name ??
+        t("expenseSiteWholeOrg"));
+
   return (
     <Field label={t("expenseSite")} htmlFor={id}>
-      <Select
-        value={value || WHOLE_ORG_SITE_VALUE}
-        onValueChange={(next: string) =>
-          onChange(next === WHOLE_ORG_SITE_VALUE ? "" : next)
-        }
-      >
-        <SelectTrigger id={id} size="touch" className="w-full">
-          <SelectValue placeholder={t("expenseSiteWholeOrg")} />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={WHOLE_ORG_SITE_VALUE}>
-            {t("expenseSiteWholeOrg")}
-          </SelectItem>
-          {options.map((site) => (
-            <SelectItem key={site.id} value={site.id}>
-              {site.name}
+      <div>
+        <Select
+          value={value || WHOLE_ORG_SITE_VALUE}
+          onValueChange={(next: string) =>
+            onChange(next === WHOLE_ORG_SITE_VALUE ? "" : next)
+          }
+        >
+          <SelectTrigger id={id} size="touch" className="w-full">
+            <SelectValue placeholder={t("expenseSiteWholeOrg")} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={WHOLE_ORG_SITE_VALUE}>
+              {t("expenseSiteWholeOrg")}
             </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+            {options.map((site) => (
+              <SelectItem key={site.id} value={site.id}>
+                {site.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {mismatch && (
+          <p
+            role="status"
+            aria-live="polite"
+            className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-status-warning"
+          >
+            <Icon name="warning" className="size-3.5 shrink-0" />
+            <span>
+              {t("activeSiteMismatchWarning")
+                .replace("{chosen}", chosenLabel)
+                .replace("{active}", activeSite.name)}
+            </span>
+          </p>
+        )}
+      </div>
     </Field>
   );
 }

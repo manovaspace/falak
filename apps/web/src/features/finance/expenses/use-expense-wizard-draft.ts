@@ -225,8 +225,7 @@ export function useExpenseWizardDraft({
       t("attachmentMissingFile"),
     );
     fields.form.reset(state.form);
-    fields.paymentMethodManualRef.current = state.paymentMethodManual;
-    fields.paidAtManualRef.current = state.paidAtManual;
+    fields.markRestored(state.paymentMethodManual, state.paidAtManual);
     setEntryType(state.entryType);
     setStep(state.step);
     setItemLines(state.itemLines);

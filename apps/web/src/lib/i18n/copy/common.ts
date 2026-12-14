@@ -3,6 +3,8 @@ export const common = {
   fa: {
     appName: "فلک",
     orgTitle: "سازمان",
+    activeSiteLabel: "مرکز فعال",
+    activeSiteSwitchAria: "تغییر مرکز فعال",
     sectionMembers: "اعضا",
     sectionPayroll: "حقوق",
     planUnitMb: "مگابایت",
@@ -236,6 +238,8 @@ export const common = {
     inventory: "Inventory",
     history: "History",
     settings: "Settings",
+    activeSiteLabel: "Active site",
+    activeSiteSwitchAria: "Switch active site",
     receive: "Stock in",
     alerts: "Alerts",
     menu: "Menu",

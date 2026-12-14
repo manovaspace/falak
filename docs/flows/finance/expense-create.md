@@ -67,7 +67,7 @@ Fields appear in this order when relevant to the transaction type and category:
 - Payment date defaults to the transaction date until the user changes it. Preserve that manual choice after reload.
 - Due date and the installment toggle appear while the transaction remains partly unpaid. An enabled installment schedule must sum to the transaction total.
 - Credit-note/refund allocations can link an incoming credit or refund to open outgoing bills for the same counterparty.
-- Person, period, and site fields follow the selected category. Multiple active sites expose «مرکز» with an organization-wide choice.
+- Person, period, and site fields follow the selected category. Multiple active sites expose «مرکز» with an organization-wide choice. When an active site is selected in the shell (`workspace/active-site-selector`) and the user can write to it, new transactions default `siteId` to that active site unless the category hides `site` or a draft is restored. Overriding `siteId` to differ from the active site shows an inline warning («ثبت برای {chosen}، در حالی که مرکز فعال شما {active} است.»).
 - Notes remain separate from line descriptions.
 - Outgoing item lines follow `field_toggles.item_lines`. Inventory-enabled callers with `inventory.catalog.read` can select items, supplier units, and receive allocations.
 - Other callers retain free-text lines without stock controls. Preserve the existing line-total action and inventory permission rules from #1243 and #1310.

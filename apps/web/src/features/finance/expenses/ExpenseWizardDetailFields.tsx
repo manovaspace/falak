@@ -271,9 +271,10 @@ export function ExpenseWizardDetailFields({
         <ExpenseSiteField
           id="wizard-expense-site"
           value={siteId}
+          showActiveMismatchWarning
           onChange={(next) => {
             markDirty();
-            form.setValue("siteId", next);
+            fields.selectSite(next);
           }}
         />
       )}

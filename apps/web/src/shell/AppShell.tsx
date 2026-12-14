@@ -44,6 +44,7 @@ import type { InventoryFilter, Store, User } from "../lib/store";
 import { useOnline } from "../lib/use-online";
 import { useCan } from "../shared/capabilities";
 import { useIsDesktop } from "../shared/use-is-desktop";
+import ActiveSiteSwitcher from "./ActiveSiteSwitcher";
 import AppDrawer from "./AppDrawer";
 import ModuleLauncher from "./ModuleLauncher";
 import ModuleNavbar from "./ModuleNavbar";
@@ -201,6 +202,7 @@ export default function AppShell({
                   activeOrgId={org?.id ?? null}
                   onSwitch={onSwitchOrg}
                 />
+                <ActiveSiteSwitcher />
                 {bellButton}
                 <Popover>
                   <PopoverTrigger asChild>
