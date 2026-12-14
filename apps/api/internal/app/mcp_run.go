@@ -156,7 +156,9 @@ func RunMCP() error {
 		AllowHeaders: []string{"Origin", "Content-Type", "Accept", "Authorization", "MCP-Protocol-Version", "Mcp-Session-Id", "X-Request-ID"},
 		AllowMethods: []string{"GET", "POST", "OPTIONS"},
 	}))
-	httpapi.RegisterHealth(publicApp, bundle.dependencies)
+	healthDeps := bundle.dependencies
+	healthDeps.ObjectStore = nil
+	httpapi.RegisterHealth(publicApp, healthDeps)
 	mcpServer.Register(publicApp)
 
 	listener, err := net.Listen("tcp", ":"+cfg.MCPPort)
