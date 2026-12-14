@@ -297,15 +297,6 @@ func (h *Handler) GetItem(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if identity.HasAuthorization(c.Context()) {
-		allowed, err := identity.ContextHasPermission(c.Context(), identity.PermInventoryCatalogRead, identity.LocationScope(id.String()))
-		if err != nil {
-			return errorFromLocationScope(err)
-		}
-		if !allowed {
-			return identity.ContextPermissionRequiredError(c.Context(), "inventory.catalog.read is required for this location", identity.PermInventoryCatalogRead, identity.LocationScope(id.String()))
-		}
-	}
 	stock, err := stockScopeFor(c.Context(), nil)
 	if err != nil {
 		return err
@@ -789,12 +780,32 @@ func stockScopeFor(ctx context.Context, locationID *uuid.UUID) (StockScope, erro
 	if !identity.HasAuthorization(ctx) {
 		return StockScope{}, nil
 	}
-	all, allowed, err := allowedLocations(ctx, identity.PermInventoryBalanceRead, identity.PermInventoryWrite)
+	allBalance, balanceLocations, err := allowedLocations(ctx, identity.PermInventoryBalanceRead)
 	if err != nil {
 		return StockScope{}, errorFromLocationScope(err)
 	}
-	if all {
+	if allBalance {
 		return StockScope{Visible: true}, nil
+	}
+	allWrite, writeLocations, err := allowedLocations(ctx, identity.PermInventoryWrite)
+	if err != nil {
+		return StockScope{}, errorFromLocationScope(err)
+	}
+	allowedSet := make(map[uuid.UUID]struct{}, len(balanceLocations)+len(writeLocations))
+	allowed := make([]uuid.UUID, 0, len(balanceLocations)+len(writeLocations))
+	add := func(ids []uuid.UUID) {
+		for _, id := range ids {
+			if _, ok := allowedSet[id]; ok {
+				continue
+			}
+			allowedSet[id] = struct{}{}
+			allowed = append(allowed, id)
+		}
+	}
+	add(balanceLocations)
+	// Organization-wide write permits one-location reads, not the whole table.
+	if !allWrite {
+		add(writeLocations)
 	}
 	if len(allowed) == 0 {
 		return StockScope{}, nil

@@ -141,6 +141,7 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 			"/inventory/balance/read": PermInventoryBalanceRead,
 			"/inventory/adjust":       PermInventoryAdjust,
 			"/inventory/write":        PermInventoryWrite,
+			"/movements/read/own":     PermMovementsReadOwn,
 			"/movements/read/all":     PermMovementsReadAll,
 		},
 		RoleAdmin: {
@@ -149,6 +150,7 @@ func TestAuthorizationRoleMatrixAndPendingSession(t *testing.T) {
 			"/inventory/adjust":       PermInventoryAdjust,
 			"/inventory/write":        PermInventoryWrite,
 			"/catalog":                PermInventoryCatalogManage,
+			"/movements/read/own":     PermMovementsReadOwn,
 			"/movements/read/all":     PermMovementsReadAll,
 			"/expenses/read":          PermFinanceEntriesRead,
 			"/expenses/write":         PermFinanceEntriesWrite,

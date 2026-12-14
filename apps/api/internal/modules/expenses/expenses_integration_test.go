@@ -78,6 +78,9 @@ func newExpenseTestServer(t *testing.T) expenseTestServer {
 	if _, err := db.Exec(`INSERT INTO identity.role_assignments(org_id,subject,role_key) VALUES($1,'expense-manager','admin') ON CONFLICT DO NOTHING`, testutil.OrgID); err != nil {
 		t.Fatal(err)
 	}
+	if err := identity.SyncSystemRoles(context.Background(), db, testutil.OrgID); err != nil {
+		t.Fatal(err)
+	}
 
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -93,11 +96,11 @@ func newExpenseTestServer(t *testing.T) expenseTestServer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	evaluator, err := identity.NewEvaluator()
+	authorizer, err := identity.NewAuthorizer(identity.NewPostgresAuthorizationStore(db))
 	if err != nil {
 		t.Fatal(err)
 	}
-	authenticator := identity.Authenticator{FallbackOrg: testutil.OrgID, Verifier: verifier, Repository: identity.Repository{Store: identity.NewPostgresAccessStore(db)}, Evaluator: evaluator}
+	authenticator := identity.Authenticator{FallbackOrg: testutil.OrgID, Verifier: verifier, Repository: identity.Repository{Store: identity.NewPostgresAccessStore(db)}, Authorizer: authorizer}
 	objects := &memoryObjectStore{objects: make(map[string][]byte)}
 	app := newTestApp()
 	api := app.Group("/api/v1")

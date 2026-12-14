@@ -339,11 +339,10 @@ func TestLocationItemCount(t *testing.T) {
 }
 
 // TestStockFieldsFollowBalanceAccess runs the real authenticator in both modes.
-// The legacy evaluator has no location scopes: a staff caller there holds no
-// balance read, so it gets rows without stock fields and is refused the stock
-// filters and sorts. The scoped checker (production) gives staff whole-table
-// stock through its organization-wide inventory.write, the same rule GET
-// /balances applies, and a supervisor scoped to location B sees B's counts only.
+// A staff caller holds no balance read, so it gets rows without stock fields and
+// is refused the whole-table stock filters and sorts; organization-wide
+// inventory.write allows one location at a time, not the whole table. A
+// supervisor scoped to location B sees B's counts only.
 // /items and /locations need an organization-wide catalog grant, which no system
 // role has once scoped, so the scoped supervisor is checked on /balances.
 func TestStockFieldsFollowBalanceAccess(t *testing.T) {
@@ -459,21 +458,23 @@ func TestStockFieldsFollowBalanceAccess(t *testing.T) {
 		}
 	})
 
-	t.Run("scoped checker gives staff whole-table totals like GET /balances", func(t *testing.T) {
+	t.Run("scoped checker keeps whole-table stock hidden from staff", func(t *testing.T) {
 		status, body := get(scopedApp, "/api/v1/items?category_id="+fx.category.String(), "staff-stock")
 		if status != http.StatusOK {
 			t.Fatalf("staff items = %d %s, want 200", status, body)
 		}
-		var page struct {
-			Items []models.Item `json:"items"`
+		if bytes.Contains(body, []byte(`"current_stock"`)) || bytes.Contains(body, []byte(`"stock_status"`)) {
+			t.Fatalf("staff items carry stock fields: %s", body)
 		}
-		if err := json.Unmarshal(body, &page); err != nil {
-			t.Fatal(err)
+		if status, body := get(scopedApp, "/api/v1/items?in_stock=true", "staff-stock"); status != http.StatusForbidden || refusal(body) != string(apierr.PermissionRequired) {
+			t.Fatalf("staff in_stock = %d %s, want 403 permission_required", status, body)
 		}
-		for _, item := range page.Items {
-			if item.ID == fx.itemX && (item.CurrentStock == nil || *item.CurrentStock != 5) {
-				t.Fatalf("staff X = %s, want 5 across locations", describeStock(item.CurrentStock))
-			}
+		status, body = get(scopedApp, "/api/v1/locations", "staff-stock")
+		if status != http.StatusOK || bytes.Contains(body, []byte(`"item_count"`)) {
+			t.Fatalf("staff locations = %d, item_count present = %v, want 200 without item_count", status, bytes.Contains(body, []byte(`"item_count"`)))
+		}
+		if status, body := get(scopedApp, "/api/v1/balances", "staff-stock"); status != http.StatusForbidden || refusal(body) != string(apierr.PermissionRequired) {
+			t.Fatalf("staff balances = %d %s, want 403 permission_required", status, body)
 		}
 	})
 
@@ -494,28 +495,14 @@ func TestStockFieldsFollowBalanceAccess(t *testing.T) {
 		}
 	})
 
-	t.Run("scoped checker gives by-id rows the same stock as the lists", func(t *testing.T) {
+	t.Run("scoped checker hides stock on staff by-id rows", func(t *testing.T) {
 		status, body := get(scopedApp, "/api/v1/items/"+fx.itemX.String(), "staff-stock")
-		if status != http.StatusOK {
-			t.Fatalf("staff item by id = %d %s, want 200", status, body)
-		}
-		var item models.Item
-		if err := json.Unmarshal(body, &item); err != nil {
-			t.Fatal(err)
-		}
-		if item.ID != fx.itemX || item.CurrentStock == nil || *item.CurrentStock != 5 || item.StockStatus == nil {
-			t.Fatalf("staff item by id = %s, want X with current_stock 5 and a stock_status", body)
+		if status != http.StatusOK || bytes.Contains(body, []byte(`"current_stock"`)) || bytes.Contains(body, []byte(`"stock_status"`)) {
+			t.Fatalf("staff item by id = %d %s, want 200 without stock fields", status, body)
 		}
 		status, body = get(scopedApp, "/api/v1/locations/"+fx.locB.String(), "staff-stock")
-		if status != http.StatusOK {
-			t.Fatalf("staff location by id = %d %s, want 200", status, body)
-		}
-		var location models.Location
-		if err := json.Unmarshal(body, &location); err != nil {
-			t.Fatal(err)
-		}
-		if location.ID != fx.locB || location.ItemCount == nil || *location.ItemCount != 2 {
-			t.Fatalf("staff location by id = %s, want B with item_count 2", body)
+		if status != http.StatusOK || bytes.Contains(body, []byte(`"item_count"`)) {
+			t.Fatalf("staff location by id = %d %s, want 200 without item_count", status, body)
 		}
 	})
 

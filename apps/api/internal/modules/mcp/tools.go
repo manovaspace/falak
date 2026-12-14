@@ -1213,7 +1213,7 @@ func runCreateExpenseDraft(ctx context.Context, d *InternalDispatcher, dec ident
 
 	wizardState := map[string]any{
 		"version":   1,
-		"entryType": "expense",
+		"entryType": "out",
 		"step":      2,
 		"form": map[string]any{
 			"amount":           strconv.FormatInt(toman, 10),
@@ -1238,7 +1238,7 @@ func runCreateExpenseDraft(ctx context.Context, d *InternalDispatcher, dec ident
 		"itemLines":           []any{},
 		"installmentsEnabled": false,
 		"installments":        []any{},
-		"defaults":            map[string]any{},
+		"defaults":            map[string]any{"kind": "receipt", "caption": ""},
 		"attachments":         []any{},
 		"paymentMethodManual": false,
 		"paidAtManual":        false,

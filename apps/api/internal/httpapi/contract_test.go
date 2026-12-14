@@ -168,6 +168,9 @@ func newContractHarness(t *testing.T) contractHarness {
 			t.Fatal(err)
 		}
 	}
+	if err := identity.SyncSystemRoles(context.Background(), db, testutil.OrgID); err != nil {
+		t.Fatal(err)
+	}
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)
@@ -182,7 +185,7 @@ func newContractHarness(t *testing.T) contractHarness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	evaluator, err := identity.NewEvaluator()
+	authorizer, err := identity.NewAuthorizer(identity.NewPostgresAuthorizationStore(db))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,8 +233,8 @@ func newContractHarness(t *testing.T) contractHarness {
 		Authenticator: identity.Authenticator{
 			FallbackOrg: testutil.OrgID,
 			Verifier:    verifier,
-			Repository:  identity.Repository{Store: identity.NewPostgresAccessStore(db), Evaluator: evaluator},
-			Evaluator:   evaluator,
+			Repository:  identity.Repository{Store: identity.NewPostgresAccessStore(db)},
+			Authorizer:  authorizer,
 		},
 		Version: versioning.VersionIdentity{
 			Service: "api", Version: "contract-version", BuildID: "contract-build",

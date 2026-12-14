@@ -1,6 +1,7 @@
 package expenses
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"database/sql"
@@ -302,6 +303,9 @@ func newPaymentTestServer(t *testing.T) paymentTestServer {
 			t.Fatal(err)
 		}
 	}
+	if err := identity.SyncSystemRoles(context.Background(), db, testutil.OrgID); err != nil {
+		t.Fatal(err)
+	}
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)
@@ -316,14 +320,14 @@ func newPaymentTestServer(t *testing.T) paymentTestServer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	evaluator, err := identity.NewEvaluator()
+	authorizer, err := identity.NewAuthorizer(identity.NewPostgresAuthorizationStore(db))
 	if err != nil {
 		t.Fatal(err)
 	}
 	objects := &memoryObjectStore{objects: make(map[string][]byte)}
 	app := newTestApp()
 	api := app.Group("/api/v1")
-	Handler{Store: newTestExpenseStore(db), Storage: objects, MaxUpload: 32, Auth: identity.Authenticator{FallbackOrg: testutil.OrgID, Verifier: verifier, Repository: identity.Repository{Store: identity.NewPostgresAccessStore(db)}, Evaluator: evaluator}}.RegisterRoutes(api)
+	Handler{Store: newTestExpenseStore(db), Storage: objects, MaxUpload: 32, Auth: identity.Authenticator{FallbackOrg: testutil.OrgID, Verifier: verifier, Repository: identity.Repository{Store: identity.NewPostgresAccessStore(db)}, Authorizer: authorizer}}.RegisterRoutes(api)
 	return paymentTestServer{
 		expenseTestServer: expenseTestServer{app: app, db: db, objects: objects, token: signPaymentToken(t, key, "expense-manager")},
 		key:               key,

@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"slices"
@@ -160,6 +161,20 @@ func TestCreateExpenseDraftAndDoJSONAllowlist(t *testing.T) {
 	}
 	if capturedPath != "/api/v1/expenses/drafts" || capturedBody == "" {
 		t.Fatalf("captured = (%q, %q)", capturedPath, capturedBody)
+	}
+	var draftPayload struct {
+		WizardState struct {
+			EntryType string `json:"entryType"`
+			Defaults  struct {
+				Kind string `json:"kind"`
+			} `json:"defaults"`
+		} `json:"wizard_state"`
+	}
+	if err := json.Unmarshal([]byte(capturedBody), &draftPayload); err != nil {
+		t.Fatalf("decode captured draft body: %v", err)
+	}
+	if draftPayload.WizardState.EntryType != "out" || draftPayload.WizardState.Defaults.Kind != "receipt" {
+		t.Fatalf("wizard_state = (%q, %q), want (out, receipt)", draftPayload.WizardState.EntryType, draftPayload.WizardState.Defaults.Kind)
 	}
 	data := env.Data.(map[string]any)
 	wantPrefix := "https://acme.falak.demo.manova.space/finance/expenses?action=expense&draft="
