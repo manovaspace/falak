@@ -127,6 +127,7 @@ func parseAPIErrorRefusal(statusCode int, raw []byte) RefusalPayload {
 		Reason            string   `json:"reason"`
 		MissingPermission string   `json:"missing_permission"`
 		FixableBy         []string `json:"fixable_by"`
+		LimitMinorUnits   any      `json:"limit_minor_units"`
 	}
 	if err := json.Unmarshal(raw, &flat); err == nil && flat.Error != "" {
 		return RefusalPayload{
@@ -135,6 +136,7 @@ func parseAPIErrorRefusal(statusCode int, raw []byte) RefusalPayload {
 			Message:           flat.Message,
 			MissingPermission: flat.MissingPermission,
 			FixableBy:         flat.FixableBy,
+			LimitMinorUnits:   flat.LimitMinorUnits,
 		}
 	}
 	return RefusalPayload{

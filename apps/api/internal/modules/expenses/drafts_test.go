@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity/identitytest"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 	"github.com/manovaspace/orbit-auth/authorization"
 )
@@ -20,12 +21,27 @@ import (
 type fakeDraftStore struct {
 	Store
 
-	listDraftsFn func(context.Context, DraftListFilter) ([]ExpenseDraft, int, error)
-	draftFn      func(context.Context, string) (ExpenseDraft, *string, error)
-	updateFn     func(context.Context, DraftUpdate) (*string, error)
-	deleteFn     func(context.Context, uuid.UUID, string) ([]string, error)
-	catActive    bool
-	account      Account
+	listDraftsFn   func(context.Context, DraftListFilter) ([]ExpenseDraft, int, error)
+	draftFn        func(context.Context, string) (ExpenseDraft, *string, error)
+	updateFn       func(context.Context, DraftUpdate) (*string, error)
+	deleteFn       func(context.Context, uuid.UUID, string) ([]string, error)
+	expenseByKeyFn func(context.Context, string) (string, string, bool, error)
+	expenseFn      func(context.Context, string) (Expense, *string, error)
+	catActive      bool
+	account        Account
+}
+
+func (s fakeDraftStore) ExpenseByCreationKey(ctx context.Context, key string) (string, string, bool, error) {
+	if s.expenseByKeyFn != nil {
+		return s.expenseByKeyFn(ctx, key)
+	}
+	return "", "", false, nil
+}
+func (s fakeDraftStore) Expense(ctx context.Context, id string) (Expense, *string, error) {
+	if s.expenseFn != nil {
+		return s.expenseFn(ctx, id)
+	}
+	return Expense{}, nil, ErrExpenseNotFound
 }
 
 func (s fakeDraftStore) ListDrafts(ctx context.Context, f DraftListFilter) ([]ExpenseDraft, int, error) {
@@ -294,5 +310,56 @@ func TestPostDraftValidationParity(t *testing.T) {
 				t.Fatalf("status=%d code=%q, want 400 %q", res.StatusCode, code, tc.wantCode)
 			}
 		})
+	}
+}
+
+func TestPostDraftIdempotencyHashConflict(t *testing.T) {
+	draftID := uuid.NewString()
+	const idemKey = "draft-post-key-1"
+	originalPatch := parsedDraftPatch{
+		hasTitle: true,
+		title:    ptrString("Coffee Beans"),
+	}
+	storedHash := draftPostRequestHash(draftID, idemKey, originalPatch)
+
+	handler := Handler{Store: fakeDraftStore{
+		draftFn: func(context.Context, string) (ExpenseDraft, *string, error) {
+			return ExpenseDraft{}, nil, ErrExpenseNotFound
+		},
+		expenseByKeyFn: func(_ context.Context, key string) (string, string, bool, error) {
+			if key == idemKey {
+				return draftID, storedHash, true, nil
+			}
+			return "", "", false, nil
+		},
+		expenseFn: func(_ context.Context, id string) (Expense, *string, error) {
+			return Expense{ID: id, Title: ptrString("Coffee Beans")}, nil, nil
+		},
+	}}
+	app := newTestApp()
+	app.Post("/expenses/drafts/:id/post", withTestPrincipal(handler.postDraft))
+
+	// Matching replay returns 200.
+	reqSame := httptest.NewRequest(http.MethodPost, "/expenses/drafts/"+draftID+"/post", strings.NewReader(`{"title":"Coffee Beans","idempotency_key":"`+idemKey+`"}`))
+	reqSame.Header.Set("Content-Type", "application/json")
+	resSame, err := app.Test(reqSame, fiber.TestConfig{Timeout: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resSame.Body.Close()
+	if resSame.StatusCode != http.StatusOK {
+		t.Fatalf("matching replay status = %d, want 200", resSame.StatusCode)
+	}
+
+	// Conflicting override with same key returns 409 idempotency_key_conflict.
+	reqDiff := httptest.NewRequest(http.MethodPost, "/expenses/drafts/"+draftID+"/post", strings.NewReader(`{"title":"Different Item","idempotency_key":"`+idemKey+`"}`))
+	reqDiff.Header.Set("Content-Type", "application/json")
+	resDiff, err := app.Test(reqDiff, fiber.TestConfig{Timeout: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := revisionErrorCode(t, resDiff)
+	if resDiff.StatusCode != http.StatusConflict || code != string(apierr.PaymentIdempotencyKeyConflict) {
+		t.Fatalf("conflicting replay = (%d, %q), want (409, %q)", resDiff.StatusCode, code, apierr.PaymentIdempotencyKeyConflict)
 	}
 }

@@ -79,6 +79,7 @@ type RefusalPayload struct {
 	Message           string   `json:"message"`
 	MissingPermission string   `json:"missing_permission,omitempty"`
 	FixableBy         []string `json:"fixable_by,omitempty"`
+	LimitMinorUnits   any      `json:"limit_minor_units,omitempty"`
 }
 
 // DataEnvelope wraps read-only tool results with explicit monetary unit metadata

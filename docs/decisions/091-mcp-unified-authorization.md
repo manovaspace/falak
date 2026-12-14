@@ -2,13 +2,13 @@
 title: ADR-091 MCP server and unified authorization layer
 description: Falak serves a read-only MCP endpoint on a dedicated host (`mcp.falak.<env>`) over Orbit Auth OAuth 2.1 tokens with identical live IAM permissions, role-based MCP allowance, immediate user/admin revocation, and two-layer auditing.
 rule: "Serve MCP on one dedicated host (`mcp.falak.<env>`), authorize solely via live Falak IAM plus an org-scoped non-privileged MCP role permission (`settings.mcp.use`), enforce strict RFC 8707 token audience separation and global v1 read-only caps, support immediate user and admin revocation, and audit every lifecycle event and tool call without leaking masked fields."
-status: proposed
+status: accepted
 date: 2026-12-14
 supersedes: []
 superseded_by: []
 amends: []
 related: [60, 62, 89, 90]
-enforced_by: "planned: apps/api/internal/modules/identity/mcp_authorization_test.go and apps/api/internal/modules/mcp/parity_integration_test.go (follow-up phased issues from #1355)."
+enforced_by: "apps/api/internal/modules/identity/mcp_auth_test.go, apps/api/internal/modules/identity/mcp_audit_integration_test.go, apps/api/internal/modules/mcp/tools_test.go, apps/api/internal/app/mcp_parity_integration_test.go"
 scope: clients
 tags: [architecture, mcp, oauth, iam, authorization, audit]
 ---
@@ -17,7 +17,7 @@ tags: [architecture, mcp, oauth, iam, authorization, audit]
 
 ## Status
 
-Proposed, 2026-12-14. Records the investigation and design in [2026-12-14-mcp-unified-authorization.md](../design/2026-12-14-mcp-unified-authorization.md) for [manovaspace/falak#1355](https://github.com/manovaspace/falak/issues/1355). Owner decisions 1, 2, 3, 3b, and 4 were approved on 2026-12-14; items 3c and 5 record the recommended architecture aligned with Falak IAM ([ADR-089](089-iam.md)) and tenant hosts ([ADR-060](060-tenant-hosts-and-slugs.md)).
+Accepted, 2026-12-14. Phases 1–3 (#1356–#1358), context-based auth/masking refactoring (#1359, #1368), and tool-schema alignment (#1373) are implemented on `main`. Option B transport-free use cases (#1369) are deferred until a non-HTTP caller requires them; staff tools (#1370) and controlled writes (#1371) remain separate `draft` issues. Records the investigation and design in [2026-12-14-mcp-unified-authorization.md](../design/2026-12-14-mcp-unified-authorization.md) for [manovaspace/falak#1355](https://github.com/manovaspace/falak/issues/1355).
 
 ## Context
 
