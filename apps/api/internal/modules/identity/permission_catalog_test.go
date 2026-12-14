@@ -199,7 +199,10 @@ func TestPermissionCatalogEndpointFiltersByEnabledModules(t *testing.T) {
 		SwitchableModules: []string{"inventory", "finance", "people"},
 	}
 	app.Use(func(c fiber.Ctx) error {
-		c.Locals("principal", Principal{Subject: "iam-admin", OrgID: testutil.OrgID})
+		principal := Principal{Subject: "iam-admin", OrgID: testutil.OrgID}
+		c.Locals("principal", principal)
+		c.Locals("checker", authorizer)
+		c.SetContext(WithAuthorization(c.Context(), authorizer, principal.AuthorizationPrincipal()))
 		return c.Next()
 	})
 	app.Get("/api/v1/iam/permissions", repo.ListPermissions)

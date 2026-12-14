@@ -84,6 +84,9 @@ func WithAuthorization(ctx context.Context, authorizer authorization.Authorizer,
 }
 
 func authorizationFromContext(ctx context.Context) (authorization.Authorizer, authorization.Principal, bool) {
+	if ctx == nil {
+		return nil, authorization.Principal{}, false
+	}
 	value, ok := ctx.Value(authorizationContextKey{}).(authorizationContext)
 	if !ok || value.authorizer == nil {
 		return nil, authorization.Principal{}, false
@@ -157,8 +160,7 @@ func ContextSubject(ctx context.Context) string {
 
 // ContextHasPermission reports whether the caller principal attached to ctx
 // holds perm on every given scope (or organization-wide when scopes is empty).
-// Unlike AllowedLocations and AllowedSites, it fails closed (false, nil) when
-// no authorizer or principal is present on ctx.
+// It fails closed (false, nil) when no authorizer or principal is present on ctx.
 func ContextHasPermission(ctx context.Context, perm authorization.Permission, scopes ...authorization.Scope) (bool, error) {
 	authorizer, principal, ok := authorizationFromContext(ctx)
 	if !ok || principal.Subject == "" || principal.OrgID == "" {
@@ -190,13 +192,12 @@ func ContextHasPermission(ctx context.Context, perm authorization.Permission, sc
 
 // AllowedLocations lists the locations where the request principal holds
 // permission, or reports that it is held organization-wide. Callers use it to
-// filter one list query instead of asking Check for every row. Without a
-// scoped authorizer the decision is organization-wide, matching the legacy
-// evaluator.
+// filter one list query instead of asking Check for every row. Fails closed
+// (false, [], nil) when ctx carries no authorization context.
 func AllowedLocations(ctx context.Context, permission authorization.Permission) (bool, []string, error) {
 	authorizer, principal, ok := authorizationFromContext(ctx)
 	if !ok {
-		return true, nil, nil
+		return false, []string{}, nil
 	}
 	return authorizer.AllowedScopes(ctx, principal, permission, "location")
 }
@@ -204,10 +205,11 @@ func AllowedLocations(ctx context.Context, permission authorization.Permission) 
 // AllowedSites lists the sites where the request principal holds permission, or
 // reports that it is held organization-wide. Callers use it to filter list,
 // export, draft, and summary queries instead of asking Check for every row.
+// Fails closed (false, [], nil) when ctx carries no authorization context.
 func AllowedSites(ctx context.Context, permission authorization.Permission) (bool, []string, error) {
 	authorizer, principal, ok := authorizationFromContext(ctx)
 	if !ok {
-		return true, nil, nil
+		return false, []string{}, nil
 	}
 	return authorizer.AllowedScopes(ctx, principal, permission, string(ScopeSite))
 }
@@ -697,18 +699,27 @@ func (a Authenticator) CheckMCPUse(ctx context.Context, subject string, orgID uu
 }
 
 func PrincipalFromCtx(c fiber.Ctx) Principal {
+	if c == nil {
+		return Principal{}
+	}
 	principal, _ := c.Locals("principal").(Principal)
 	return principal
 }
 
 //nolint:staticcheck // orbit-auth v0.3.0 deprecates Evaluator for compatibility.
 func EvaluatorFromCtx(c fiber.Ctx) *authorization.Evaluator {
+	if c == nil {
+		return nil
+	}
 	evaluator, _ := c.Locals("evaluator").(*authorization.Evaluator)
 	return evaluator
 }
 
 // CheckerFromCtx returns the scoped checker attached by the middleware.
 func CheckerFromCtx(c fiber.Ctx) Checker {
+	if c == nil {
+		return nil
+	}
 	checker, _ := c.Locals("checker").(Checker)
 	return checker
 }
@@ -721,30 +732,30 @@ func HasPermission(c fiber.Ctx, perm authorization.Permission) bool {
 // IsOrganizationOwner reports whether the authenticated caller holds the
 // organization-wide owner role (Money §18.7 owner-only checks).
 func IsOrganizationOwner(c fiber.Ctx) bool {
+	if c == nil {
+		return false
+	}
 	principal := PrincipalFromCtx(c)
 	return slices.Contains(principal.Roles, RoleOwner) && HasPermission(c, PermUsersAdminsManage)
 }
 
 // HasPermissionOn reports whether the caller holds permission on every scope
-// passed. An empty scope list checks the whole organization.
+// passed. An empty scope list checks the whole organization. Fails closed when
+// c is nil or no scoped checker/authorization context is attached.
 func HasPermissionOn(c fiber.Ctx, perm authorization.Permission, scopes ...authorization.Scope) bool {
-	principal := PrincipalFromCtx(c)
+	if c == nil {
+		return false
+	}
 	if checker := CheckerFromCtx(c); checker != nil {
+		principal := PrincipalFromCtx(c)
 		decision, err := checker.Check(c.Context(), principal.AuthorizationPrincipal(), perm, authorization.Resource{
 			OrgID:  principal.OrgID.String(),
 			Scopes: scopes,
 		})
 		return err == nil && decision.Allowed
 	}
-	evaluator := EvaluatorFromCtx(c)
-	if evaluator == nil {
-		var err error
-		evaluator, err = NewEvaluator()
-		if err != nil {
-			return false
-		}
-	}
-	return evaluator.Allows(principal.Roles, perm) //nolint:staticcheck // fallback for callers not yet on the scoped Authorizer.
+	allowed, err := ContextHasPermission(c.Context(), perm, scopes...)
+	return err == nil && allowed
 }
 
 // HasPermissionOnEvery reports whether the caller holds the permission on every

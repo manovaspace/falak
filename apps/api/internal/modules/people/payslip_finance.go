@@ -9,7 +9,6 @@ import (
 	"errors"
 	"time"
 
-	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
@@ -60,13 +59,13 @@ type PayslipPaymentPost struct {
 // limits apply exactly as they do to a finance payment. A nil gate refuses.
 type PaymentGate interface {
 	// CheckEntryPermission requires an organization-level finance permission.
-	CheckEntryPermission(c fiber.Ctx, perm authorization.Permission) error
+	CheckEntryPermission(ctx context.Context, perm authorization.Permission) error
 	// CheckPayslipPayment requires finance.payments.record on the account's site
 	// for amountMinor, and a valid closed payment method.
-	CheckPayslipPayment(c fiber.Ctx, accountID uuid.UUID, amountMinor int64, method string) error
+	CheckPayslipPayment(ctx context.Context, accountID uuid.UUID, amountMinor int64, method string) error
 	// CheckPayslipPaymentVoid requires finance.payments.void on the payment's site, the
 	// same check a finance payment void makes.
-	CheckPayslipPaymentVoid(c fiber.Ctx, paymentID uuid.UUID) error
+	CheckPayslipPaymentVoid(ctx context.Context, paymentID uuid.UUID) error
 }
 
 // Finance permissions a payslip action needs.

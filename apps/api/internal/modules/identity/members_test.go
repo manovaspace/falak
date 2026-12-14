@@ -219,7 +219,7 @@ func memberAppWith(t *testing.T, gatewayURL string, store AccessStore, tenantURL
 	if err != nil {
 		t.Fatal(err)
 	}
-	evaluator, err := NewEvaluator()
+	authorizer, err := NewAuthorizer(memberTestAuthzStore{store: store})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +227,7 @@ func memberAppWith(t *testing.T, gatewayURL string, store AccessStore, tenantURL
 		Verifier:    verifier,
 		FallbackOrg: testutil.OrgID,
 		Repository:  Repository{Store: store},
-		Evaluator:   evaluator,
+		Authorizer:  authorizer,
 	}
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	MembersHandler{
@@ -235,6 +235,56 @@ func memberAppWith(t *testing.T, gatewayURL string, store AccessStore, tenantURL
 		TenantURLTemplate: tenantURLTemplate,
 	}.Register(app.Group("/api/v1"), authenticator)
 	return memberFixture{app: app, token: token}
+}
+
+type memberTestAuthzStore struct {
+	store AccessStore
+}
+
+func (s memberTestAuthzStore) Roles(ctx context.Context, _ string) ([]authorization.RoleDef, error) {
+	byKey := make(map[string]authorization.RoleDef)
+	for _, r := range SystemRoles() {
+		byKey[r.Key] = r
+	}
+	if s.store != nil {
+		if defs, err := s.store.ListRoleDefinitions(ctx); err == nil {
+			for _, d := range defs {
+				if _, ok := byKey[d.Key]; ok && len(d.Permissions) == 0 {
+					continue
+				}
+				byKey[d.Key] = authorization.RoleDef{
+					Key:         d.Key,
+					System:      d.System,
+					Permissions: CanonicalPermissions(d.Permissions),
+				}
+			}
+		}
+	}
+	out := make([]authorization.RoleDef, 0, len(byKey))
+	for _, r := range byKey {
+		out = append(out, r)
+	}
+	return out, nil
+}
+
+func (s memberTestAuthzStore) Assignments(ctx context.Context, orgID, subject string) ([]authorization.Assignment, error) {
+	if s.store == nil {
+		return nil, nil
+	}
+	entries, err := s.store.ListRoleAssignmentEntries(ctx, subject)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]authorization.Assignment, 0, len(entries))
+	for _, entry := range entries {
+		out = append(out, authorization.Assignment{
+			OrgID:   orgID,
+			Subject: subject,
+			RoleKey: entry.Role,
+			Scope:   authorization.Scope{Type: entry.ScopeType, ID: entry.ScopeID},
+		})
+	}
+	return out, nil
 }
 
 func (f memberFixture) do(t *testing.T, method, path string, body string, headers map[string]string) (int, []byte) {

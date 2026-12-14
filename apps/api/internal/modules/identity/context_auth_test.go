@@ -3,13 +3,17 @@ package identity
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"testing"
 
+	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 	"github.com/manovaspace/orbit-auth/authorization/memstore"
+	"github.com/manovaspace/orbit-auth/tenancy"
 )
 
 func TestContextHasPermission(t *testing.T) {
@@ -113,4 +117,152 @@ func TestContextSubjectAndForbiddenErrors(t *testing.T) {
 	if !errors.As(errForbidden, &fPerm) || fPerm.Status != 403 || fPerm.Code != apierr.PermissionRequired || fPerm.Reason != "forbidden" || fPerm.MissingPermission != string(PermSettingsModulesManage) {
 		t.Fatalf("ContextPermissionRequiredError(missing) = %#v", errForbidden)
 	}
+}
+
+func TestAllowedScopesFailClosedWithoutAuthorization(t *testing.T) {
+	catalog, err := NewCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	orgID := uuid.New()
+	siteID := uuid.NewString()
+	locID := uuid.NewString()
+
+	store := memstore.New()
+	store.SetRoles(orgID.String(), SystemRoles())
+	store.SetAssignments(orgID.String(), "site-mgr", []authorization.Assignment{
+		{OrgID: orgID.String(), Subject: "site-mgr", RoleKey: string(RoleSiteManager), Scope: SiteScope(siteID)},
+	})
+	store.SetAssignments(orgID.String(), "loc-staff", []authorization.Assignment{
+		{OrgID: orgID.String(), Subject: "loc-staff", RoleKey: string(RoleStaff), Scope: LocationScope(locID)},
+	})
+	authz := authorization.NewRBAC(catalog, store)
+
+	// Package-level AllowedSites and AllowedLocations fail closed without authorization.
+	for _, tc := range []struct {
+		name string
+		fn   func(context.Context, authorization.Permission) (bool, []string, error)
+		perm authorization.Permission
+	}{
+		{"identity.AllowedSites", AllowedSites, PermFinanceEntriesRead},
+		{"identity.AllowedLocations", AllowedLocations, PermInventoryCatalogRead},
+	} {
+		all, ids, err := tc.fn(context.Background(), tc.perm)
+		if all || len(ids) != 0 || err != nil {
+			t.Fatalf("%s(background) = (%t, %v, %v), want (false, [], nil)", tc.name, all, ids, err)
+		}
+	}
+
+	// Client.AllowedSites and Client.AllowedLocations fail closed without authorization,
+	// even when Client.Authorizer is populated.
+	client := NewAuthorizedClient(nil, authz)
+	for _, tc := range []struct {
+		name string
+		fn   func(context.Context, authorization.Permission) (bool, []string, error)
+		perm authorization.Permission
+	}{
+		{"Client.AllowedSites", client.AllowedSites, PermFinanceEntriesRead},
+		{"Client.AllowedLocations", client.AllowedLocations, PermInventoryCatalogRead},
+	} {
+		all, ids, err := tc.fn(context.Background(), tc.perm)
+		if all || len(ids) != 0 || err != nil {
+			t.Fatalf("%s(background) = (%t, %v, %v), want (false, [], nil)", tc.name, all, ids, err)
+		}
+	}
+
+	// HTTPClient.AllowedSites and HTTPClient.AllowedLocations fail closed before
+	// making any HTTP request when ctx carries no authorization.
+	httpCalled := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		httpCalled = true
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	t.Cleanup(srv.Close)
+	httpClient := NewHTTPClient(srv.URL, "secret-token", srv.Client())
+	for _, tc := range []struct {
+		name string
+		fn   func(context.Context, authorization.Permission) (bool, []string, error)
+		perm authorization.Permission
+	}{
+		{"HTTPClient.AllowedSites", httpClient.AllowedSites, PermFinanceEntriesRead},
+		{"HTTPClient.AllowedLocations", httpClient.AllowedLocations, PermInventoryCatalogRead},
+	} {
+		orgCtx := tenancy.WithOrg(context.Background(), orgID)
+		all, ids, err := tc.fn(orgCtx, tc.perm)
+		if all || len(ids) != 0 || err != nil {
+			t.Fatalf("%s(no auth) = (%t, %v, %v), want (false, [], nil)", tc.name, all, ids, err)
+		}
+	}
+	if httpCalled {
+		t.Fatal("HTTPClient made an HTTP request despite missing authorization context")
+	}
+
+	// Positive path still works when WithAuthorization is attached.
+	mgrCtx := WithAuthorization(context.Background(), authz, authorization.Principal{Subject: "site-mgr", OrgID: orgID.String()})
+	all, ids, err := AllowedSites(mgrCtx, PermFinanceEntriesRead)
+	if err != nil || all || !slices.Equal(ids, []string{siteID}) {
+		t.Fatalf("AllowedSites(mgrCtx) = (%t, %v, %v), want (false, [%s], nil)", all, ids, err, siteID)
+	}
+	staffCtx := WithAuthorization(context.Background(), authz, authorization.Principal{Subject: "loc-staff", OrgID: orgID.String()})
+	all, ids, err = AllowedLocations(staffCtx, PermInventoryCatalogRead)
+	if err != nil || all || !slices.Equal(ids, []string{locID}) {
+		t.Fatalf("AllowedLocations(staffCtx) = (%t, %v, %v), want (false, [%s], nil)", all, ids, err, locID)
+	}
+}
+
+func TestHasPermissionOnFailClosed(t *testing.T) {
+	if HasPermissionOn(nil, PermUsersAdminsManage) {
+		t.Fatal("HasPermissionOn(nil) = true, want false")
+	}
+
+	catalog, err := NewCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	orgID := uuid.New()
+	store := memstore.New()
+	store.SetRoles(orgID.String(), SystemRoles())
+	store.SetAssignments(orgID.String(), "owner-user", []authorization.Assignment{
+		{OrgID: orgID.String(), Subject: "owner-user", RoleKey: string(RoleOwner)},
+	})
+	authz := authorization.NewRBAC(catalog, store)
+	eval, err := NewEvaluator()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	app := fiber.New()
+	app.Get("/legacy-only", func(c fiber.Ctx) error {
+		c.Locals("principal", Principal{Subject: "owner-user", OrgID: orgID, Roles: []authorization.Role{RoleOwner}})
+		c.Locals("evaluator", eval)
+		if HasPermissionOn(c, PermUsersAdminsManage) {
+			return c.SendStatus(fiber.StatusOK)
+		}
+		return c.SendStatus(fiber.StatusForbidden)
+	})
+	app.Get("/with-context-auth", func(c fiber.Ctx) error {
+		c.SetContext(WithAuthorization(c.Context(), authz, authorization.Principal{Subject: "owner-user", OrgID: orgID.String()}))
+		if HasPermissionOn(c, PermUsersAdminsManage) {
+			return c.SendStatus(fiber.StatusOK)
+		}
+		return c.SendStatus(fiber.StatusForbidden)
+	})
+
+	respLegacy, err := app.Test(httptest.NewRequest(http.MethodGet, "/legacy-only", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if respLegacy.StatusCode != fiber.StatusForbidden {
+		t.Fatalf("legacy-only status = %d, want 403 (fail closed without checker/WithAuthorization)", respLegacy.StatusCode)
+	}
+	_ = respLegacy.Body.Close()
+
+	respAuth, err := app.Test(httptest.NewRequest(http.MethodGet, "/with-context-auth", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if respAuth.StatusCode != fiber.StatusOK {
+		t.Fatalf("with-context-auth status = %d, want 200", respAuth.StatusCode)
+	}
+	_ = respAuth.Body.Close()
 }

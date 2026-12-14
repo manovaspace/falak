@@ -70,7 +70,7 @@ func (h Handler) list(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	scope, err := siteScopeFor(c, identity.PermDiscrepanciesRead)
+	scope, err := siteScopeFor(c.Context(), identity.PermDiscrepanciesRead)
 	if err != nil {
 		return err
 	}
@@ -81,7 +81,7 @@ func (h Handler) list(c fiber.Ctx) error {
 		return discrepancyError(err)
 	}
 	h.attachSummaries(c.Context(), items)
-	populateManyAllowedActions(c, items)
+	populateManyAllowedActions(c.Context(), items)
 	return c.JSON(pagination.Result[Discrepancy]{
 		Items:    items,
 		Page:     filter.Page,
@@ -102,7 +102,7 @@ func (h Handler) summary(c fiber.Ctx) error {
 		}
 		siteID = &parsed
 	}
-	scope, err := siteScopeFor(c, identity.PermDiscrepanciesRead)
+	scope, err := siteScopeFor(c.Context(), identity.PermDiscrepanciesRead)
 	if err != nil {
 		return err
 	}
@@ -125,12 +125,12 @@ func (h Handler) get(c fiber.Ctx) error {
 	if err != nil {
 		return discrepancyError(err)
 	}
-	if err := requireSitePermission(c, item.SiteID, identity.PermDiscrepanciesRead); err != nil {
+	if err := requireSitePermission(c.Context(), item.SiteID, identity.PermDiscrepanciesRead); err != nil {
 		return err
 	}
 	slice := []Discrepancy{item}
 	h.attachSummaries(c.Context(), slice)
-	populateAllowedActions(c, &slice[0])
+	populateAllowedActions(c.Context(), &slice[0])
 	return c.JSON(slice[0])
 }
 
@@ -146,7 +146,7 @@ func (h Handler) history(c fiber.Ctx) error {
 	if err != nil {
 		return discrepancyError(err)
 	}
-	if err := requireSitePermission(c, item.SiteID, identity.PermDiscrepanciesRead); err != nil {
+	if err := requireSitePermission(c.Context(), item.SiteID, identity.PermDiscrepanciesRead); err != nil {
 		return err
 	}
 	entries, err := h.Store.ListHistory(c.Context(), id)
@@ -227,7 +227,7 @@ func (h Handler) update(c fiber.Ctx) error {
 	if err != nil {
 		return discrepancyError(err)
 	}
-	if err := requireSitePermission(c, current.SiteID, identity.PermDiscrepanciesResolve); err != nil {
+	if err := requireSitePermission(c.Context(), current.SiteID, identity.PermDiscrepanciesResolve); err != nil {
 		return err
 	}
 	updated, err := h.Store.Reassign(c.Context(), id, input)
@@ -236,7 +236,7 @@ func (h Handler) update(c fiber.Ctx) error {
 	}
 	slice := []Discrepancy{updated}
 	h.attachSummaries(c.Context(), slice)
-	populateAllowedActions(c, &slice[0])
+	populateAllowedActions(c.Context(), &slice[0])
 	return c.JSON(slice[0])
 }
 
@@ -256,7 +256,7 @@ func (h Handler) resolve(c fiber.Ctx) error {
 	if err != nil {
 		return discrepancyError(err)
 	}
-	if err := requireSitePermission(c, current.SiteID, identity.PermDiscrepanciesResolve); err != nil {
+	if err := requireSitePermission(c.Context(), current.SiteID, identity.PermDiscrepanciesResolve); err != nil {
 		return err
 	}
 	req.ActorSubject = identity.Subject(c)
@@ -266,7 +266,7 @@ func (h Handler) resolve(c fiber.Ctx) error {
 	}
 	slice := []Discrepancy{updated}
 	h.attachSummaries(c.Context(), slice)
-	populateAllowedActions(c, &slice[0])
+	populateAllowedActions(c.Context(), &slice[0])
 	return c.JSON(slice[0])
 }
 
@@ -286,7 +286,7 @@ func (h Handler) dismiss(c fiber.Ctx) error {
 	if err != nil {
 		return discrepancyError(err)
 	}
-	if err := requireSitePermission(c, current.SiteID, identity.PermDiscrepanciesResolve); err != nil {
+	if err := requireSitePermission(c.Context(), current.SiteID, identity.PermDiscrepanciesResolve); err != nil {
 		return err
 	}
 	req.ActorSubject = identity.Subject(c)
@@ -296,7 +296,7 @@ func (h Handler) dismiss(c fiber.Ctx) error {
 	}
 	slice := []Discrepancy{updated}
 	h.attachSummaries(c.Context(), slice)
-	populateAllowedActions(c, &slice[0])
+	populateAllowedActions(c.Context(), &slice[0])
 	return c.JSON(slice[0])
 }
 
@@ -316,7 +316,7 @@ func (h Handler) reassign(c fiber.Ctx) error {
 	if err != nil {
 		return discrepancyError(err)
 	}
-	if err := requireSitePermission(c, current.SiteID, identity.PermDiscrepanciesResolve); err != nil {
+	if err := requireSitePermission(c.Context(), current.SiteID, identity.PermDiscrepanciesResolve); err != nil {
 		return err
 	}
 	req.ActorSubject = identity.Subject(c)
@@ -326,7 +326,7 @@ func (h Handler) reassign(c fiber.Ctx) error {
 	}
 	slice := []Discrepancy{updated}
 	h.attachSummaries(c.Context(), slice)
-	populateAllowedActions(c, &slice[0])
+	populateAllowedActions(c.Context(), &slice[0])
 	return c.JSON(slice[0])
 }
 
@@ -454,11 +454,11 @@ func pathDiscrepancyID(c fiber.Ctx) (uuid.UUID, error) {
 	return id, nil
 }
 
-func siteScopeFor(c fiber.Ctx, perm authorization.Permission) (SiteScopeFilter, error) {
-	if identity.CheckerFromCtx(c) == nil {
-		return SiteScopeFilter{}, nil
+func siteScopeFor(ctx context.Context, perm authorization.Permission) (SiteScopeFilter, error) {
+	if !identity.HasAuthorization(ctx) {
+		return SiteScopeFilter{Restrict: true, SiteIDs: []uuid.UUID{}}, nil
 	}
-	all, values, err := identity.AllowedSites(c.Context(), perm)
+	all, values, err := identity.AllowedSites(ctx, perm)
 	if err != nil {
 		return SiteScopeFilter{}, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve site access")
 	}
@@ -481,18 +481,23 @@ func siteScopeFor(c fiber.Ctx, perm authorization.Permission) (SiteScopeFilter, 
 	return SiteScopeFilter{Restrict: true, SiteIDs: ids}, nil
 }
 
-func requireSitePermission(c fiber.Ctx, siteID *uuid.UUID, perm authorization.Permission) error {
-	if identity.CheckerFromCtx(c) == nil {
-		return nil
+func requireSitePermission(ctx context.Context, siteID *uuid.UUID, perm authorization.Permission) error {
+	if !identity.HasAuthorization(ctx) {
+		if siteID != nil && *siteID != uuid.Nil {
+			return identity.ContextForbiddenError(ctx, perm, identity.SiteScope(siteID.String()))
+		}
+		return identity.ContextForbiddenError(ctx, perm)
 	}
 	if siteID != nil && *siteID != uuid.Nil {
-		if !identity.HasPermissionOn(c, perm, identity.SiteScope(siteID.String())) {
-			return identity.ForbiddenError(c, perm, identity.SiteScope(siteID.String()))
+		allowed, err := identity.ContextHasPermission(ctx, perm, identity.SiteScope(siteID.String()))
+		if err != nil || !allowed {
+			return identity.ContextForbiddenError(ctx, perm, identity.SiteScope(siteID.String()))
 		}
 		return nil
 	}
-	if !identity.HasPermission(c, perm) {
-		return identity.ForbiddenError(c, perm)
+	allowed, err := identity.ContextHasPermission(ctx, perm)
+	if err != nil || !allowed {
+		return identity.ContextForbiddenError(ctx, perm)
 	}
 	return nil
 }

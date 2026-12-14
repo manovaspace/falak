@@ -1,7 +1,8 @@
 package sales
 
 import (
-	"github.com/gofiber/fiber/v3"
+	"context"
+
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
@@ -13,42 +14,43 @@ const (
 	ActionReopen   = "reopen"
 )
 
-// hasDayCloseSitePermission fails closed: without a permission checker on the
-// request no action is advertised.
-func hasDayCloseSitePermission(c fiber.Ctx, siteID uuid.UUID, perm authorization.Permission) bool {
-	if identity.CheckerFromCtx(c) == nil {
+// hasDayCloseSitePermission fails closed: without an authorization context no
+// action is advertised.
+func hasDayCloseSitePermission(ctx context.Context, siteID uuid.UUID, perm authorization.Permission) bool {
+	if !identity.HasAuthorization(ctx) {
 		return false
 	}
-	return identity.HasPermissionOn(c, perm, identity.SiteScope(siteID.String()))
+	allowed, err := identity.ContextHasPermission(ctx, perm, identity.SiteScope(siteID.String()))
+	return err == nil && allowed
 }
 
-func computeDayCloseAllowedActions(c fiber.Ctx, dc DayClose) []string {
+func computeDayCloseAllowedActions(ctx context.Context, dc DayClose) []string {
 	actions := []string{}
 	switch dc.Status {
 	case DayCloseStatusOpen:
-		if hasDayCloseSitePermission(c, dc.SiteID, identity.PermSalesDayCloseWrite) {
+		if hasDayCloseSitePermission(ctx, dc.SiteID, identity.PermSalesDayCloseWrite) {
 			actions = append(actions, ActionEdit)
 		}
-		if hasDayCloseSitePermission(c, dc.SiteID, identity.PermSalesDayCloseFinalize) {
+		if hasDayCloseSitePermission(ctx, dc.SiteID, identity.PermSalesDayCloseFinalize) {
 			actions = append(actions, ActionFinalize)
 		}
 	case DayCloseStatusClosed:
-		if hasDayCloseSitePermission(c, dc.SiteID, identity.PermSalesDayCloseReopen) {
+		if hasDayCloseSitePermission(ctx, dc.SiteID, identity.PermSalesDayCloseReopen) {
 			actions = append(actions, ActionReopen)
 		}
 	}
 	return actions
 }
 
-func populateDayCloseAllowedActions(c fiber.Ctx, dc *DayClose) {
+func populateDayCloseAllowedActions(ctx context.Context, dc *DayClose) {
 	if dc == nil {
 		return
 	}
-	dc.AllowedActions = computeDayCloseAllowedActions(c, *dc)
+	dc.AllowedActions = computeDayCloseAllowedActions(ctx, *dc)
 }
 
-func populateDayClosesAllowedActions(c fiber.Ctx, items []DayClose) {
+func populateDayClosesAllowedActions(ctx context.Context, items []DayClose) {
 	for i := range items {
-		items[i].AllowedActions = computeDayCloseAllowedActions(c, items[i])
+		items[i].AllowedActions = computeDayCloseAllowedActions(ctx, items[i])
 	}
 }

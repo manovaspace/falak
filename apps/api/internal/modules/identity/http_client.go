@@ -234,7 +234,7 @@ func (c *HTTPClient) CapabilityManifest(ctx context.Context, principal authoriza
 func (c *HTTPClient) AllowedLocations(ctx context.Context, permission authorization.Permission) (bool, []string, error) {
 	_, principal, ok := authorizationFromContext(ctx)
 	if !ok {
-		return true, nil, nil
+		return false, []string{}, nil
 	}
 	return c.AllowedScopes(ctx, principal, permission, "location")
 }
@@ -245,7 +245,7 @@ func (c *HTTPClient) AllowedLocations(ctx context.Context, permission authorizat
 func (c *HTTPClient) AllowedSites(ctx context.Context, permission authorization.Permission) (bool, []string, error) {
 	_, principal, ok := authorizationFromContext(ctx)
 	if !ok {
-		return true, nil, nil
+		return false, []string{}, nil
 	}
 	return c.AllowedScopes(ctx, principal, permission, string(ScopeSite))
 }

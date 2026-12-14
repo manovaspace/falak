@@ -216,7 +216,11 @@ func (h MembersHandler) list(c fiber.Ctx) error {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load members")
 	}
 	var contacts map[string]MemberContact
-	if HasPermission(c, PermPartiesSensitiveRead) {
+	canReadSensitive, err := ContextHasPermission(ctx, PermPartiesSensitiveRead)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load members")
+	}
+	if canReadSensitive {
 		contacts, err = h.Store.MemberContacts(ctx, subjects)
 		if err != nil {
 			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load members")
@@ -337,17 +341,19 @@ func (h MembersHandler) listInvites(c fiber.Ctx) error {
 }
 
 func canReadInviteContactDetails(c fiber.Ctx) (bool, error) {
-	if HasPermission(c, PermPartiesSensitiveRead) {
+	ctx := c.Context()
+	canReadSensitive, err := ContextHasPermission(ctx, PermPartiesSensitiveRead)
+	if err != nil {
+		return false, err
+	}
+	if canReadSensitive {
 		return true, nil
 	}
-	if CheckerFromCtx(c) != nil {
-		allSites, allowedSites, err := AllowedSites(c.Context(), PermIAMMembersInvite)
-		if err != nil {
-			return false, err
-		}
-		return allSites || len(allowedSites) > 0, nil
+	allSites, allowedSites, err := AllowedSites(ctx, PermIAMMembersInvite)
+	if err != nil {
+		return false, err
 	}
-	return HasPermission(c, PermIAMMembersInvite), nil
+	return allSites || len(allowedSites) > 0, nil
 }
 
 // createInviteResponse carries the invitation and its token. invite_path is the
@@ -576,12 +582,17 @@ func (h MembersHandler) checkInviteRoleWithLimits(
 	rawSource string,
 	rawReason string,
 ) (checkedInviteRole, error) {
+	ctx := c.Context()
 	roleKey := strings.TrimSpace(raw)
 	if roleKey == "" {
 		if tier == tierMember {
 			return checkedInviteRole{}, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.RoleRequired, Message: "a member needs a Falak role"}
 		}
-		if !HasPermission(c, PermIAMMembersInvite) {
+		allowed, err := ContextHasPermission(ctx, PermIAMMembersInvite)
+		if err != nil {
+			return checkedInviteRole{}, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check invite permission")
+		}
+		if !allowed {
 			return checkedInviteRole{}, forbiddenFixable("insufficient permission to invite members", []string{"owner", "admin"})
 		}
 		return checkedInviteRole{}, nil
@@ -597,7 +608,7 @@ func (h MembersHandler) checkInviteRoleWithLimits(
 		return checkedInviteRole{}, &middleware.Failure{Status: fiber.StatusBadRequest, Code: apierr.InvalidRole, Message: "owner, admin and developer are not granted with an invitation"}
 	}
 	repo := h.repo()
-	scopeType, scopeID, err := repo.validateAssignmentScope(c.Context(), scope)
+	scopeType, scopeID, err := repo.validateAssignmentScope(ctx, scope)
 	if err != nil {
 		return checkedInviteRole{}, err
 	}
@@ -605,10 +616,18 @@ func (h MembersHandler) checkInviteRoleWithLimits(
 	if scopeType != "" {
 		inviteScopes = []authorization.Scope{{Type: scopeType, ID: scopeID}}
 	}
-	if !HasPermissionOn(c, PermIAMMembersInvite, inviteScopes...) {
+	canInvite, err := ContextHasPermission(ctx, PermIAMMembersInvite, inviteScopes...)
+	if err != nil {
+		return checkedInviteRole{}, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check invite permission")
+	}
+	if !canInvite {
 		return checkedInviteRole{}, forbiddenFixable("insufficient permission to invite members for this scope", []string{"owner", "admin"})
 	}
-	if !HasPermissionOn(c, PermIAMAssignmentsManage, inviteScopes...) {
+	canAssign, err := ContextHasPermission(ctx, PermIAMAssignmentsManage, inviteScopes...)
+	if err != nil {
+		return checkedInviteRole{}, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check invite permission")
+	}
+	if !canAssign {
 		return checkedInviteRole{}, forbiddenFixable("insufficient permission to assign roles for this scope", []string{"owner", "admin"})
 	}
 	roles, err := h.Store.ListRoleDefinitions(c.Context())
@@ -837,25 +856,16 @@ func (h MembersHandler) requireMemberSuspensionDelegation(c fiber.Ctx, subject s
 }
 
 func (r Repository) requireMemberSuspensionDelegation(c fiber.Ctx, subject string, checkLastOwner bool) error {
-	var allSites bool
-	if CheckerFromCtx(c) != nil {
-		var allowedSites []string
-		var err error
-		allSites, allowedSites, err = AllowedSites(c.Context(), PermIAMMembersSuspend)
-		if err != nil {
-			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check suspension permission")
-		}
-		if !allSites && len(allowedSites) == 0 {
-			return forbiddenFixable("insufficient permission to suspend members", []string{"owner", "admin"})
-		}
-	} else {
-		allSites = HasPermission(c, PermIAMMembersSuspend)
-		if !allSites {
-			return forbiddenFixable("insufficient permission to suspend members", []string{"owner", "admin"})
-		}
+	ctx := c.Context()
+	allSites, allowedSites, err := AllowedSites(ctx, PermIAMMembersSuspend)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check suspension permission")
+	}
+	if !allSites && len(allowedSites) == 0 {
+		return forbiddenFixable("insufficient permission to suspend members", []string{"owner", "admin"})
 	}
 
-	targetAssignments, err := r.Store.ListRoleAssignmentEntries(c.Context(), subject)
+	targetAssignments, err := r.Store.ListRoleAssignmentEntries(ctx, subject)
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load member assignments")
 	}
@@ -863,7 +873,7 @@ func (r Repository) requireMemberSuspensionDelegation(c fiber.Ctx, subject strin
 		if guard, ok := r.Store.(interface {
 			CheckNotLastOwner(context.Context, string) error
 		}); ok {
-			if err := guard.CheckNotLastOwner(c.Context(), subject); err != nil {
+			if err := guard.CheckNotLastOwner(ctx, subject); err != nil {
 				if errors.Is(err, ErrLastOwner) {
 					return &middleware.Failure{Status: fiber.StatusConflict, Code: apierr.LastOwner, Message: "at least one owner must remain assigned"}
 				}
@@ -877,7 +887,7 @@ func (r Repository) requireMemberSuspensionDelegation(c fiber.Ctx, subject strin
 		}
 		return nil
 	}
-	roles, err := r.Store.ListRoleDefinitions(c.Context())
+	roles, err := r.Store.ListRoleDefinitions(ctx)
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load roles")
 	}
@@ -886,10 +896,18 @@ func (r Repository) requireMemberSuspensionDelegation(c fiber.Ctx, subject strin
 		if entry.ScopeType != "" {
 			entryScopes = []authorization.Scope{{Type: entry.ScopeType, ID: entry.ScopeID}}
 		}
-		if !HasPermissionOn(c, PermIAMMembersSuspend, entryScopes...) {
+		canSuspend, err := ContextHasPermission(ctx, PermIAMMembersSuspend, entryScopes...)
+		if err != nil {
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check suspension permission")
+		}
+		if !canSuspend {
 			return forbiddenFixable("insufficient permission to suspend member on this scope", []string{"owner", "admin"})
 		}
-		if !HasPermissionOn(c, PermIAMAssignmentsManage, entryScopes...) {
+		canManage, err := ContextHasPermission(ctx, PermIAMAssignmentsManage, entryScopes...)
+		if err != nil {
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check suspension permission")
+		}
+		if !canManage {
 			return forbiddenFixable("insufficient permission to manage member on this scope", []string{"owner", "admin"})
 		}
 		if err := r.requireCanGrant(c, roles, entry.Role, entry.ScopeType, entry.ScopeID); err != nil {

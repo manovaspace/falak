@@ -1,6 +1,7 @@
 package people
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -200,7 +201,7 @@ func (h Handler) updatePayslip(c fiber.Ctx) error {
 	if err != nil {
 		return payslipError(c, err)
 	}
-	return payslipMutationResponse(c, item)
+	return c.JSON(payslipMutationResponse(c.Context(), item))
 }
 
 type versionRequest struct {
@@ -222,14 +223,14 @@ func (h Handler) approvePayslip(c fiber.Ctx) error {
 	if h.PaymentGate == nil {
 		return h.payslipsUnavailable(c)
 	}
-	if err := h.PaymentGate.CheckEntryPermission(c, PermPayslipApprove); err != nil {
+	if err := h.PaymentGate.CheckEntryPermission(c.Context(), PermPayslipApprove); err != nil {
 		return err
 	}
 	item, err := h.Payslips.ApprovePayslip(c.Context(), id, request.Version, identity.Subject(c))
 	if err != nil {
 		return payslipError(c, err)
 	}
-	return payslipMutationResponse(c, item)
+	return c.JSON(payslipMutationResponse(c.Context(), item))
 }
 
 type voidRequest struct {
@@ -259,14 +260,14 @@ func (h Handler) voidPayslip(c fiber.Ctx) error {
 	if h.PaymentGate == nil {
 		return h.payslipsUnavailable(c)
 	}
-	if err := h.PaymentGate.CheckEntryPermission(c, PermPayslipVoid); err != nil {
+	if err := h.PaymentGate.CheckEntryPermission(c.Context(), PermPayslipVoid); err != nil {
 		return err
 	}
 	item, err := h.Payslips.VoidPayslip(c.Context(), id, request.Version, reason, identity.Subject(c))
 	if err != nil {
 		return payslipError(c, err)
 	}
-	return payslipMutationResponse(c, item)
+	return c.JSON(payslipMutationResponse(c.Context(), item))
 }
 
 type payRequest struct {
@@ -310,14 +311,14 @@ func (h Handler) payPayslip(c fiber.Ctx) error {
 	if settled > 0 && cashMinor <= 0 {
 		return payslipError(c, ErrPayslipNetNotPayable)
 	}
-	if err := h.PaymentGate.CheckPayslipPayment(c, accountID, cashMinor, request.Method); err != nil {
+	if err := h.PaymentGate.CheckPayslipPayment(c.Context(), accountID, cashMinor, request.Method); err != nil {
 		return err
 	}
 	item, err := h.Payslips.PayPayslip(c.Context(), id, request.Version, accountID, request.Method, identity.Subject(c))
 	if err != nil {
 		return payslipError(c, err)
 	}
-	return payslipMutationResponse(c, item)
+	return c.JSON(payslipMutationResponse(c.Context(), item))
 }
 
 type voidPaymentRequest struct {
@@ -336,11 +337,11 @@ type payslipStateJSON struct {
 
 // payslipMutationResponse answers an edit or a money action on a payslip. A caller
 // with people.payroll.read gets the full payslip; any other caller gets its state only.
-func payslipMutationResponse(c fiber.Ctx, item Payslip) error {
-	if !identity.HasPermission(c, identity.PermPeoplePayrollRead) {
-		return c.JSON(payslipStateJSON{ID: item.ID.String(), Period: item.Period, Status: item.Status, Version: item.Version})
+func payslipMutationResponse(ctx context.Context, item Payslip) any {
+	if allowed, err := identity.ContextHasPermission(ctx, identity.PermPeoplePayrollRead); err != nil || !allowed {
+		return payslipStateJSON{ID: item.ID.String(), Period: item.Period, Status: item.Status, Version: item.Version}
 	}
-	return c.JSON(payslipDetailResponse(item))
+	return payslipDetailResponse(item)
 }
 
 // voidPayslipPayment reverses a paid payslip's payment. The route needs people.manage;
@@ -375,14 +376,14 @@ func (h Handler) voidPayslipPayment(c fiber.Ctx) error {
 	if current.Status != PayslipPaid || current.FinancePaymentID == nil {
 		return payslipError(c, ErrPayslipNotPaid)
 	}
-	if err := h.PaymentGate.CheckPayslipPaymentVoid(c, *current.FinancePaymentID); err != nil {
+	if err := h.PaymentGate.CheckPayslipPaymentVoid(c.Context(), *current.FinancePaymentID); err != nil {
 		return err
 	}
 	item, err := h.Payslips.VoidPayslipPayment(c.Context(), id, request.Version, reason, identity.Subject(c))
 	if err != nil {
 		return payslipError(c, err)
 	}
-	return payslipMutationResponse(c, item)
+	return c.JSON(payslipMutationResponse(c.Context(), item))
 }
 
 // fractionalItemJSON is one amount that is not a whole Toman. Value is the stored
@@ -394,8 +395,9 @@ type fractionalItemJSON struct {
 	Value  string `json:"value,omitempty"`
 }
 
-func fractionalItemsResponse(c fiber.Ctx, items []FractionalItem) []fractionalItemJSON {
-	canSeeAmounts := identity.HasPermission(c, identity.PermPeoplePayrollRead)
+func fractionalItemsResponse(ctx context.Context, items []FractionalItem) []fractionalItemJSON {
+	allowed, err := identity.ContextHasPermission(ctx, identity.PermPeoplePayrollRead)
+	canSeeAmounts := err == nil && allowed
 	out := make([]fractionalItemJSON, 0, len(items))
 	for _, item := range items {
 		entry := fractionalItemJSON{Source: item.Source, ID: item.ID, Field: item.Field}
@@ -433,7 +435,7 @@ func payslipError(c fiber.Ctx, err error) error {
 	var fractional *FractionalTomanError
 	switch {
 	case errors.As(err, &fractional):
-		return middleware.RespondError(c, fiber.StatusUnprocessableEntity, apierr.FractionalToman, "some amounts are not whole Toman; no payslip was made; correct each listed amount and generate again", fiber.Map{"items": fractionalItemsResponse(c, fractional.Items)})
+		return middleware.RespondError(c, fiber.StatusUnprocessableEntity, apierr.FractionalToman, "some amounts are not whole Toman; no payslip was made; correct each listed amount and generate again", fiber.Map{"items": fractionalItemsResponse(c.Context(), fractional.Items)})
 	case errors.Is(err, ErrPayslipNotFound):
 		return apierr.New(fiber.StatusNotFound, apierr.PayslipNotFound, "payslip not found")
 	case errors.Is(err, ErrPayslipNotDraft):

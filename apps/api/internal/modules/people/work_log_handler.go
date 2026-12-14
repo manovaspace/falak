@@ -1,6 +1,7 @@
 package people
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strconv"
@@ -88,9 +89,8 @@ func (h Handler) recordWorkLog(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	site := identity.SiteScope(in.SiteID.String())
-	if !identity.HasPermissionOn(c, identity.PermPeopleWorkLogsRecord, site) {
-		return identity.ForbiddenError(c, identity.PermPeopleWorkLogsRecord, site)
+	if !hasWorkLogSitePermission(c.Context(), in.SiteID) {
+		return identity.ContextForbiddenError(c.Context(), identity.PermPeopleWorkLogsRecord, identity.SiteScope(in.SiteID.String()))
 	}
 	saved, err := h.WorkLogs.RecordWorkLog(c.Context(), in, identity.Subject(c))
 	switch {
@@ -119,17 +119,9 @@ func (h Handler) listWorkLogs(c fiber.Ctx) error {
 	if !ValidPeriod(period) {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, ErrPayslipPeriod.Error())
 	}
-	all, values, err := identity.AllowedSites(c.Context(), identity.PermPeopleWorkLogsRecord)
+	sites, err := workLogSitesFor(c.Context())
 	if err != nil {
-		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve site access")
-	}
-	sites := WorkLogSites{All: all}
-	for _, value := range values {
-		id, err := uuid.Parse(value)
-		if err != nil || id == uuid.Nil {
-			continue
-		}
-		sites.SiteIDs = append(sites.SiteIDs, id)
+		return err
 	}
 	logs, err := h.WorkLogs.ListWorkLogs(c.Context(), period, sites)
 	if err != nil {
@@ -169,13 +161,13 @@ func (h Handler) voidWorkLog(c fiber.Ctx) error {
 	var denied WorkLog
 	saved, err := h.WorkLogs.VoidWorkLog(c.Context(), id, reason, identity.Subject(c), func(log WorkLog) bool {
 		denied = log
-		return identity.HasPermissionOn(c, identity.PermPeopleWorkLogsRecord, identity.SiteScope(log.SiteID.String()))
+		return hasWorkLogSitePermission(c.Context(), log.SiteID)
 	})
 	switch {
 	case errors.Is(err, ErrWorkLogNotFound):
 		return apierr.New(fiber.StatusNotFound, apierr.NotFound, "work log not found")
 	case errors.Is(err, ErrWorkLogForbidden):
-		return identity.ForbiddenError(c, identity.PermPeopleWorkLogsRecord, identity.SiteScope(denied.SiteID.String()))
+		return identity.ContextForbiddenError(c.Context(), identity.PermPeopleWorkLogsRecord, identity.SiteScope(denied.SiteID.String()))
 	case errors.Is(err, ErrWorkLogAlreadyVoid):
 		return apierr.New(fiber.StatusConflict, apierr.Conflict, "this work log is already void")
 	case err != nil:
@@ -183,6 +175,37 @@ func (h Handler) voidWorkLog(c fiber.Ctx) error {
 	}
 	c.Set(fiber.HeaderCacheControl, "no-store")
 	return c.JSON(workLogResponse(saved))
+}
+
+// hasWorkLogSitePermission reports whether ctx carries authorization and holds
+// people.work_logs.record on siteID. Missing authorization fails closed.
+func hasWorkLogSitePermission(ctx context.Context, siteID uuid.UUID) bool {
+	if !identity.HasAuthorization(ctx) {
+		return false
+	}
+	allowed, err := identity.ContextHasPermission(ctx, identity.PermPeopleWorkLogsRecord, identity.SiteScope(siteID.String()))
+	return err == nil && allowed
+}
+
+// workLogSitesFor resolves the caller's allowed sites for work-log list queries.
+// Without an attached authorization context it fails closed (no sites).
+func workLogSitesFor(ctx context.Context) (WorkLogSites, error) {
+	if !identity.HasAuthorization(ctx) {
+		return WorkLogSites{All: false, SiteIDs: []uuid.UUID{}}, nil
+	}
+	all, values, err := identity.AllowedSites(ctx, identity.PermPeopleWorkLogsRecord)
+	if err != nil {
+		return WorkLogSites{}, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve site access")
+	}
+	sites := WorkLogSites{All: all}
+	for _, value := range values {
+		id, err := uuid.Parse(value)
+		if err != nil || id == uuid.Nil {
+			continue
+		}
+		sites.SiteIDs = append(sites.SiteIDs, id)
+	}
+	return sites, nil
 }
 
 // engagementRateJSON is one rate row: the date it takes effect and the amount as text.

@@ -1,7 +1,8 @@
 package discrepancies
 
 import (
-	"github.com/gofiber/fiber/v3"
+	"context"
+
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 )
@@ -14,38 +15,40 @@ const (
 	ActionReschedule = "reschedule"
 )
 
-// canResolveDiscrepancy fails closed: without a permission checker on the
-// request no action is advertised.
-func canResolveDiscrepancy(c fiber.Ctx, siteID *uuid.UUID) bool {
-	if identity.CheckerFromCtx(c) == nil {
+// canResolveDiscrepancy fails closed: without an authorization context no
+// action is advertised.
+func canResolveDiscrepancy(ctx context.Context, siteID *uuid.UUID) bool {
+	if !identity.HasAuthorization(ctx) {
 		return false
 	}
 	if siteID != nil && *siteID != uuid.Nil {
-		return identity.HasPermissionOn(c, identity.PermDiscrepanciesResolve, identity.SiteScope(siteID.String()))
+		allowed, err := identity.ContextHasPermission(ctx, identity.PermDiscrepanciesResolve, identity.SiteScope(siteID.String()))
+		return err == nil && allowed
 	}
-	return identity.HasPermission(c, identity.PermDiscrepanciesResolve)
+	allowed, err := identity.ContextHasPermission(ctx, identity.PermDiscrepanciesResolve)
+	return err == nil && allowed
 }
 
-func computeAllowedActions(c fiber.Ctx, d Discrepancy) []string {
+func computeAllowedActions(ctx context.Context, d Discrepancy) []string {
 	actions := []string{}
 	if d.Status != StatusOpen {
 		return actions
 	}
-	if canResolveDiscrepancy(c, d.SiteID) {
+	if canResolveDiscrepancy(ctx, d.SiteID) {
 		actions = append(actions, ActionResolve, ActionDismiss, ActionReassign, ActionReschedule)
 	}
 	return actions
 }
 
-func populateAllowedActions(c fiber.Ctx, d *Discrepancy) {
+func populateAllowedActions(ctx context.Context, d *Discrepancy) {
 	if d == nil {
 		return
 	}
-	d.AllowedActions = computeAllowedActions(c, *d)
+	d.AllowedActions = computeAllowedActions(ctx, *d)
 }
 
-func populateManyAllowedActions(c fiber.Ctx, items []Discrepancy) {
+func populateManyAllowedActions(ctx context.Context, items []Discrepancy) {
 	for i := range items {
-		items[i].AllowedActions = computeAllowedActions(c, items[i])
+		items[i].AllowedActions = computeAllowedActions(ctx, items[i])
 	}
 }

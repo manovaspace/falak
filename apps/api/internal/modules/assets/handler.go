@@ -262,7 +262,7 @@ func (h Handler) listAssets(c fiber.Ctx) error {
 		}
 		filter.ClassID = &id
 	}
-	scope, err := siteScopeFor(c, identity.PermAssetsRead)
+	scope, err := siteScopeFor(c.Context(), identity.PermAssetsRead)
 	if err != nil {
 		return err
 	}
@@ -273,7 +273,7 @@ func (h Handler) listAssets(c fiber.Ctx) error {
 	}
 	for i := range items {
 		items[i].QRPayload = qrPayloadFor(items[i])
-		maskAsset(c, &items[i])
+		maskAsset(c.Context(), &items[i])
 	}
 	return c.JSON(pagination.Result[Asset]{Items: items, Page: filter.Page, PageSize: filter.PageSize, Total: total})
 }
@@ -321,8 +321,8 @@ func (h Handler) createAsset(c fiber.Ctx) error {
 	if err != nil || classID == uuid.Nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid class_id")
 	}
-	if !hasSitePermission(c, siteID, identity.PermAssetsWrite) {
-		return identity.ForbiddenError(c, identity.PermAssetsWrite, identity.SiteScope(siteID.String()))
+	if !hasSitePermission(c.Context(), siteID, identity.PermAssetsWrite) {
+		return identity.ContextForbiddenError(c.Context(), identity.PermAssetsWrite, identity.SiteScope(siteID.String()))
 	}
 	asset := Asset{
 		ID:          uuid.New(),
@@ -346,8 +346,8 @@ func (h Handler) createAsset(c fiber.Ctx) error {
 		return err
 	}
 	if len(req.CostMinorUnits) > 0 && !bytes.Equal(bytes.TrimSpace(req.CostMinorUnits), []byte("null")) {
-		if !canSeeCost(c, siteID) {
-			return identity.ForbiddenError(c, identity.PermAssetsCostRead, identity.SiteScope(siteID.String()))
+		if !canSeeCost(c.Context(), siteID) {
+			return identity.ContextForbiddenError(c.Context(), identity.PermAssetsCostRead, identity.SiteScope(siteID.String()))
 		}
 	}
 	if err := h.checkReferences(c.Context(), asset); err != nil {
@@ -357,7 +357,7 @@ func (h Handler) createAsset(c fiber.Ctx) error {
 	if err != nil {
 		return assetError(err)
 	}
-	maskAsset(c, &created)
+	maskAsset(c.Context(), &created)
 	return c.Status(fiber.StatusCreated).JSON(created)
 }
 
@@ -549,11 +549,11 @@ func (h Handler) getAsset(c fiber.Ctx) error {
 	if err != nil {
 		return assetError(err)
 	}
-	if err := requireSitePermission(c, item.SiteID, identity.PermAssetsRead); err != nil {
+	if err := requireSitePermission(c.Context(), item.SiteID, identity.PermAssetsRead); err != nil {
 		return err
 	}
 	item.QRPayload = qrPayloadFor(item)
-	maskAsset(c, &item)
+	maskAsset(c.Context(), &item)
 	return c.JSON(item)
 }
 
@@ -576,11 +576,11 @@ func (h Handler) scanAsset(c fiber.Ctx) error {
 	if err != nil {
 		return assetError(err)
 	}
-	if !hasSitePermission(c, item.SiteID, identity.PermAssetsRead) {
+	if !hasSitePermission(c.Context(), item.SiteID, identity.PermAssetsRead) {
 		return assetError(ErrNotFound)
 	}
 	item.QRPayload = qrPayloadFor(item)
-	maskAsset(c, &item)
+	maskAsset(c.Context(), &item)
 	return c.JSON(item)
 }
 
@@ -622,11 +622,11 @@ func (h Handler) updateAsset(c fiber.Ctx) error {
 	if err != nil {
 		return assetError(err)
 	}
-	if err := requireSitePermission(c, current.SiteID, identity.PermAssetsWrite); err != nil {
+	if err := requireSitePermission(c.Context(), current.SiteID, identity.PermAssetsWrite); err != nil {
 		return err
 	}
-	if len(req.CostMinorUnits) > 0 && !canSeeCost(c, current.SiteID) {
-		return identity.ForbiddenError(c, identity.PermAssetsCostRead, identity.SiteScope(current.SiteID.String()))
+	if len(req.CostMinorUnits) > 0 && !canSeeCost(c.Context(), current.SiteID) {
+		return identity.ContextForbiddenError(c.Context(), identity.PermAssetsCostRead, identity.SiteScope(current.SiteID.String()))
 	}
 	var refClass *uuid.UUID
 	if req.ClassID != nil {
@@ -690,7 +690,7 @@ func (h Handler) updateAsset(c fiber.Ctx) error {
 	if err != nil {
 		return assetError(err)
 	}
-	maskAsset(c, &updated)
+	maskAsset(c.Context(), &updated)
 	return c.JSON(updated)
 }
 
@@ -718,7 +718,7 @@ func (h Handler) moveAsset(c fiber.Ctx) error {
 	if err != nil {
 		return assetError(err)
 	}
-	if err := requireSitePermission(c, current.SiteID, identity.PermAssetsMove); err != nil {
+	if err := requireSitePermission(c.Context(), current.SiteID, identity.PermAssetsMove); err != nil {
 		return err
 	}
 	var target *uuid.UUID
@@ -731,7 +731,7 @@ func (h Handler) moveAsset(c fiber.Ctx) error {
 	}
 	if target != nil && *target != current.SiteID {
 		// A move to another site needs the permission on both sites.
-		if err := requireSitePermission(c, *target, identity.PermAssetsMove); err != nil {
+		if err := requireSitePermission(c.Context(), *target, identity.PermAssetsMove); err != nil {
 			return err
 		}
 		if h.Sites != nil {
@@ -779,7 +779,7 @@ func (h Handler) moveAsset(c fiber.Ctx) error {
 	if err != nil {
 		return assetError(err)
 	}
-	maskAsset(c, &updated)
+	maskAsset(c.Context(), &updated)
 	return c.JSON(updated)
 }
 
@@ -826,7 +826,7 @@ func (h Handler) changeStatus(c fiber.Ctx) error {
 	if to == StatusDisposed {
 		perm = identity.PermAssetsDispose
 	}
-	if err := requireSitePermission(c, current.SiteID, perm); err != nil {
+	if err := requireSitePermission(c.Context(), current.SiteID, perm); err != nil {
 		return err
 	}
 	mutation := Mutation{
@@ -865,7 +865,7 @@ func (h Handler) changeStatus(c fiber.Ctx) error {
 			return assetError(err)
 		}
 	}
-	maskAsset(c, &updated)
+	maskAsset(c.Context(), &updated)
 	return c.JSON(updated)
 }
 
@@ -881,7 +881,7 @@ func (h Handler) listEvents(c fiber.Ctx) error {
 	if err != nil {
 		return assetError(err)
 	}
-	if err := requireSitePermission(c, item.SiteID, identity.PermAssetsHistoryRead); err != nil {
+	if err := requireSitePermission(c.Context(), item.SiteID, identity.PermAssetsHistoryRead); err != nil {
 		return err
 	}
 	events, err := h.Store.ListEvents(c.Context(), id)
@@ -903,14 +903,14 @@ func (h Handler) listRevisions(c fiber.Ctx) error {
 	if err != nil {
 		return assetError(err)
 	}
-	if err := requireSitePermission(c, item.SiteID, identity.PermAssetsHistoryRead); err != nil {
+	if err := requireSitePermission(c.Context(), item.SiteID, identity.PermAssetsHistoryRead); err != nil {
 		return err
 	}
 	revs, err := h.Store.ListRevisions(c.Context(), id)
 	if err != nil {
 		return assetError(err)
 	}
-	return c.JSON(maskRevisions(c, item.SiteID, revs))
+	return c.JSON(maskRevisions(c.Context(), item.SiteID, revs))
 }
 
 func parseBool(raw string) (bool, error) {

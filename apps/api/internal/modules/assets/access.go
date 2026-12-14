@@ -1,6 +1,7 @@
 package assets
 
 import (
+	"context"
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
@@ -26,12 +27,12 @@ func assetQueryScopes(c fiber.Ctx) []authorization.Scope {
 }
 
 // siteScopeFor resolves the sites the caller may read for a permission. Without
-// a scoped checker on the request the organization is unrestricted.
-func siteScopeFor(c fiber.Ctx, perm authorization.Permission) (SiteScopeFilter, error) {
-	if identity.CheckerFromCtx(c) == nil {
-		return SiteScopeFilter{}, nil
+// authorization on ctx it fails closed to an empty restricted scope.
+func siteScopeFor(ctx context.Context, perm authorization.Permission) (SiteScopeFilter, error) {
+	if !identity.HasAuthorization(ctx) {
+		return SiteScopeFilter{Restrict: true, SiteIDs: []uuid.UUID{}}, nil
 	}
-	all, values, err := identity.AllowedSites(c.Context(), perm)
+	all, values, err := identity.AllowedSites(ctx, perm)
 	if err != nil {
 		return SiteScopeFilter{}, apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve site access")
 	}
@@ -50,29 +51,30 @@ func siteScopeFor(c fiber.Ctx, perm authorization.Permission) (SiteScopeFilter, 
 }
 
 // hasSitePermission reports whether the caller holds perm on one site.
-func hasSitePermission(c fiber.Ctx, siteID uuid.UUID, perm authorization.Permission) bool {
-	if identity.CheckerFromCtx(c) == nil {
-		return identity.HasPermission(c, perm)
+func hasSitePermission(ctx context.Context, siteID uuid.UUID, perm authorization.Permission) bool {
+	if !identity.HasAuthorization(ctx) {
+		return false
 	}
-	return identity.HasPermissionOn(c, perm, identity.SiteScope(siteID.String()))
+	allowed, err := identity.ContextHasPermission(ctx, perm, identity.SiteScope(siteID.String()))
+	return err == nil && allowed
 }
 
 // requireSitePermission returns 403 unless the caller holds perm on the site.
-func requireSitePermission(c fiber.Ctx, siteID uuid.UUID, perm authorization.Permission) error {
-	if !hasSitePermission(c, siteID, perm) {
-		return identity.ForbiddenError(c, perm, identity.SiteScope(siteID.String()))
+func requireSitePermission(ctx context.Context, siteID uuid.UUID, perm authorization.Permission) error {
+	if !hasSitePermission(ctx, siteID, perm) {
+		return identity.ContextForbiddenError(ctx, perm, identity.SiteScope(siteID.String()))
 	}
 	return nil
 }
 
 // canSeeCost reports whether the caller may read cost on the site.
-func canSeeCost(c fiber.Ctx, siteID uuid.UUID) bool {
-	return hasSitePermission(c, siteID, identity.PermAssetsCostRead)
+func canSeeCost(ctx context.Context, siteID uuid.UUID) bool {
+	return hasSitePermission(ctx, siteID, identity.PermAssetsCostRead)
 }
 
 // maskAsset hides cost from callers without assets.cost.read on the asset's site.
-func maskAsset(c fiber.Ctx, a *Asset) {
-	if canSeeCost(c, a.SiteID) {
+func maskAsset(ctx context.Context, a *Asset) {
+	if canSeeCost(ctx, a.SiteID) {
 		return
 	}
 	if a.CostMinorUnits != nil {
@@ -83,8 +85,8 @@ func maskAsset(c fiber.Ctx, a *Asset) {
 
 // maskRevisions removes cost from revision snapshots and changes for callers
 // without cost access on the asset's site.
-func maskRevisions(c fiber.Ctx, siteID uuid.UUID, revs []Revision) []Revision {
-	if canSeeCost(c, siteID) {
+func maskRevisions(ctx context.Context, siteID uuid.UUID, revs []Revision) []Revision {
+	if canSeeCost(ctx, siteID) {
 		return revs
 	}
 	for i := range revs {

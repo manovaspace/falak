@@ -157,9 +157,10 @@ func (h Handler) list(c fiber.Ctx) error {
 	for _, status := range statuses {
 		items = append(items, itemFor(status))
 	}
+	canManage, err := identity.ContextHasPermission(c.Context(), identity.PermSettingsModulesManage)
 	return c.JSON(fiber.Map{
 		"modules":    items,
-		"can_manage": identity.HasPermission(c, identity.PermSettingsModulesManage),
+		"can_manage": err == nil && canManage,
 	})
 }
 

@@ -406,7 +406,7 @@ func (r Repository) parseReviewScopeAndCaller(c fiber.Ctx) (reviewScopeFilter, b
 	}
 
 	if !allSites {
-		fixable := FixableByRoles(c, PermIAMReviewRead)
+		fixable := ContextFixableByRoles(c.Context(), PermIAMReviewRead)
 		switch filter.scopeType {
 		case string(ScopeOrg):
 			return reviewScopeFilter{}, false, nil, forbiddenFixable("insufficient permission to review organization-wide access", fixable)

@@ -72,7 +72,7 @@ func (h Handler) loadCount(c fiber.Ctx, perm ...authorization.Permission) (Asset
 		return AssetCount{}, countError(err)
 	}
 	for _, p := range perm {
-		if err := requireSitePermission(c, count.SiteID, p); err != nil {
+		if err := requireSitePermission(c.Context(), count.SiteID, p); err != nil {
 			return AssetCount{}, err
 		}
 	}
@@ -111,7 +111,7 @@ func (h Handler) listCounts(c fiber.Ctx) error {
 	if err := h.ready(c); err != nil {
 		return err
 	}
-	scope, err := siteScopeFor(c, identity.PermAssetsRead)
+	scope, err := siteScopeFor(c.Context(), identity.PermAssetsRead)
 	if err != nil {
 		return err
 	}
@@ -142,7 +142,7 @@ func (h Handler) openCount(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "site_id must be a uuid")
 	}
-	if err := requireSitePermission(c, siteID, identity.PermAssetsCountsManage); err != nil {
+	if err := requireSitePermission(c.Context(), siteID, identity.PermAssetsCountsManage); err != nil {
 		return err
 	}
 	if h.Sites != nil {

@@ -86,7 +86,7 @@ func (h Handler) createTipPayout(c fiber.Ctx) error {
 	if err != nil || siteID == uuid.Nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "site_id must be a valid UUID")
 	}
-	if err := requireSiteAnyPermission(c, siteID, identity.PermSalesTipsPayout); err != nil {
+	if err := requireSiteAnyPermission(c.Context(), siteID, identity.PermSalesTipsPayout); err != nil {
 		return err
 	}
 	key := strings.TrimSpace(body.IdempotencyKey)

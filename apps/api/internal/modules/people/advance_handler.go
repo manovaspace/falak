@@ -81,10 +81,10 @@ func (h Handler) recordAdvance(c fiber.Ctx) error {
 	if h.PaymentGate == nil {
 		return h.payslipsUnavailable(c)
 	}
-	if err := h.PaymentGate.CheckEntryPermission(c, identity.PermFinanceEntriesWrite); err != nil {
+	if err := h.PaymentGate.CheckEntryPermission(c.Context(), identity.PermFinanceEntriesWrite); err != nil {
 		return err
 	}
-	if err := h.PaymentGate.CheckPayslipPayment(c, accountID, amount, request.Method); err != nil {
+	if err := h.PaymentGate.CheckPayslipPayment(c.Context(), accountID, amount, request.Method); err != nil {
 		return err
 	}
 	result, err := h.Payslips.RecordAdvance(c.Context(), NewAdvance{
@@ -131,7 +131,7 @@ func (h Handler) setAdvanceSettlement(c fiber.Ctx) error {
 	if h.PaymentGate == nil {
 		return h.payslipsUnavailable(c)
 	}
-	if err := h.PaymentGate.CheckEntryPermission(c, identity.PermFinanceEntriesWrite); err != nil {
+	if err := h.PaymentGate.CheckEntryPermission(c.Context(), identity.PermFinanceEntriesWrite); err != nil {
 		return err
 	}
 	item, err := h.Payslips.SetAdvanceSettlement(c.Context(), id, request.Version, amount, identity.Subject(c))
