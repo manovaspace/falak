@@ -61,6 +61,12 @@ export const me = {
     mcpRequestAccess: "درخواست دسترسی از مدیر",
     mcpRequestAccessSent: "درخواست دسترسی برای مدیران سازمان ارسال شد.",
     mcpRequestAccessFailed: "ارسال درخواست انجام نشد؛ دوباره امتحان کنید.",
+    mcpEndpointLabel: "نشانی سرور MCP",
+    mcpEndpointHint:
+      "این نشانی را در بخش اتصال‌دهندهٔ MCP در ChatGPT یا Gemini وارد کنید؛ ورود و انتخاب سازمان به‌صورت خودکار انجام می‌شود.",
+    mcpEndpointCopy: "کپی نشانی",
+    mcpEndpointCopied: "نشانی کپی شد",
+    mcpEndpointCopyFailed: "کپی انجام نشد؛ نشانی را دستی انتخاب کنید.",
   },
   en: {
     profileNameHint:
@@ -123,5 +129,11 @@ export const me = {
     mcpRequestAccess: "Request access from manager",
     mcpRequestAccessSent: "Access request sent to organization managers.",
     mcpRequestAccessFailed: "Could not submit access request. Try again.",
+    mcpEndpointLabel: "MCP server URL",
+    mcpEndpointHint:
+      "Paste this URL into ChatGPT or Gemini MCP connector settings. Sign-in and organization selection happen automatically.",
+    mcpEndpointCopy: "Copy URL",
+    mcpEndpointCopied: "URL copied",
+    mcpEndpointCopyFailed: "Could not copy; select the URL manually.",
   },
 } as const;

@@ -13,6 +13,7 @@ import {
 } from "@manovaspace/ui";
 import { useMemo, useState } from "react";
 import { InlineLoadError } from "../../../components/InlineLoadError";
+import { McpEndpointCard } from "../../../components/McpEndpointCard";
 import { ToneBadge } from "../../../components/ui";
 import { useAuthState, usePermissions } from "../../../lib/auth";
 import { useI18n } from "../../../lib/i18n";
@@ -123,6 +124,7 @@ export function McpConnectionsSection() {
             </CardHeader>
             <CardContent>
               <div className="grid gap-3">
+                <McpEndpointCard />
                 {notice && (
                   <FieldMessage
                     variant={notice.tone === "ok" ? "success" : "error"}

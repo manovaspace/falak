@@ -36,6 +36,29 @@ describe("oauth authorize parameter parsing", () => {
     );
   });
 
+  it("accepts a Gemini Connected Apps PKCE S256 request", () => {
+    const params = new URLSearchParams({
+      response_type: "code",
+      client_id: "gemini-mcp",
+      redirect_uri: "https://oauth-redirect.googleusercontent.com/r/falak-demo",
+      code_challenge: VALID_CHALLENGE,
+      code_challenge_method: "S256",
+      resource: "https://mcp.falak.demo.manova.space/mcp",
+      state: "gem-1",
+    });
+    const parsed = parseOAuthAuthorizeParams(
+      params,
+      "https://auth.falak.demo.manova.space",
+    );
+    assert.ok(parsed);
+    assert.equal(parsed.clientId, "gemini-mcp");
+    assert.equal(
+      parsed.redirectUri,
+      "https://oauth-redirect.googleusercontent.com/r/falak-demo",
+    );
+    assert.equal(parsed.resource, "https://mcp.falak.demo.manova.space/mcp");
+  });
+
   it("rejects missing S256, plain method, non-https redirects, or fragments", () => {
     const base = {
       response_type: "code",

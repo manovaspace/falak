@@ -17,6 +17,7 @@ import (
 	_ "github.com/manovaspace/falak/apps/api/internal/modules/catalog"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/modules/mcp"
+	"github.com/manovaspace/falak/apps/api/internal/platform/ratelimit"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 	"github.com/manovaspace/orbit-auth/authorization/memstore"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
@@ -128,7 +129,7 @@ func TestMCPProtectedResourceAndStreamableHTTPEndpoints(t *testing.T) {
 		},
 		Dispatcher: &mcp.InternalDispatcher{App: internalApp, Verifier: internalVerifier},
 		Audit:      audit,
-		Limiter:    mcp.NewMemoryRateLimiter(),
+		Limiter:    ratelimit.NewMemoryLimiter(),
 	}
 
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})

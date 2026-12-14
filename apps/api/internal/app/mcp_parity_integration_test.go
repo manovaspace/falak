@@ -31,6 +31,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/sales"
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
+	"github.com/manovaspace/falak/apps/api/internal/platform/ratelimit"
 	"github.com/manovaspace/falak/apps/api/internal/platform/rates"
 	"github.com/manovaspace/falak/apps/api/internal/testutil"
 	"github.com/manovaspace/falak/apps/api/internal/versioning"
@@ -229,13 +230,15 @@ func TestMCP8RoleScopeMaskingAndEntitlementParity(t *testing.T) {
 			Verifier:          internalVerifier,
 			TenantURLTemplate: "https://{slug}.falak.demo.manova.space",
 			TenantSlug: func(ctx context.Context, oid uuid.UUID) (string, error) {
-				var slug string
-				err := db.QueryRowContext(ctx, `SELECT slug FROM provisioning.orgs WHERE org_id = $1`, oid).Scan(&slug)
-				return slug, err
+				org, err := provStore.GetOrg(ctx, oid)
+				if err != nil {
+					return "", err
+				}
+				return org.Slug, nil
 			},
 		},
 		Audit:   accessStore,
-		Limiter: mcp.NewMemoryRateLimiter(),
+		Limiter: ratelimit.NewMemoryLimiter(),
 	}
 	mcpApp := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
 	mcpSrv.Register(mcpApp)
