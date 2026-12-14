@@ -171,7 +171,6 @@ func buildToolCatalog() []toolDef {
 				Description: "List finance/expense categories or read one category by UUID.",
 				InputSchema: objectSchema(map[string]any{
 					"category_id":      strProp("Optional category UUID."),
-					"nature":           strProp("Optional category nature filter."),
 					"include_inactive": boolProp("Include inactive categories."),
 				}, nil),
 				Annotations: readOnlyAnnotations("Finance categories"),
@@ -184,9 +183,9 @@ func buildToolCatalog() []toolDef {
 		{
 			Descriptor: ToolDescriptor{
 				Name:        "totals_summary",
-				Description: "Summarize inflows, outflows, and net totals grouped by category, site, day, or month.",
+				Description: "Summarize inflows, outflows, and net totals grouped by category, site, recorder, or nature.",
 				InputSchema: objectSchema(map[string]any{
-					"group_by": enumProp("Grouping dimension.", []string{"category", "site", "day", "month"}),
+					"group_by": enumProp("Grouping dimension.", []string{"category", "site", "recorder", "nature"}),
 					"from":     strProp("Optional start date YYYY-MM-DD."),
 					"to":       strProp("Optional end date YYYY-MM-DD."),
 					"site_id":  strProp("Optional site UUID filter."),
@@ -230,8 +229,7 @@ func buildToolCatalog() []toolDef {
 					"q":           strProp("Search term for item name or SKU."),
 					"item_id":     strProp("Optional item UUID."),
 					"location_id": strProp("Optional location UUID."),
-					"status":      enumProp("Optional stock threshold status.", []string{"out_of_stock", "low_stock", "in_stock"}),
-					"in_stock":    boolProp("Filter to in-stock items."),
+					"status":      enumProp("Optional stock threshold status.", []string{"critical", "approaching", "ok", "alert"}),
 					"page":        intProp("Page number starting at 1."),
 					"page_size":   intProp("Page size (max 50, default 20)."),
 				}, nil),
@@ -298,8 +296,7 @@ func buildToolCatalog() []toolDef {
 					"role":      strProp("Optional party role filter."),
 					"kind":      enumProp("Optional party kind.", []string{"person", "company"}),
 					"site_id":   strProp("Optional site UUID filter."),
-					"page":      intProp("Page number starting at 1."),
-					"page_size": intProp("Page size (max 50, default 20)."),
+					"page_size": intProp("Maximum results to return (max 50, default 20)."),
 				}, nil),
 				Annotations: readOnlyAnnotations("Find party directory"),
 			},
@@ -584,7 +581,6 @@ func runListFinanceCategories(ctx context.Context, d *InternalDispatcher, dec id
 		return baseEnvelope("list_finance_categories", dec, body, ""), nil, 1, nil
 	}
 	q := url.Values{}
-	setIfNonEmpty(q, "nature", strArg(args, "nature"))
 	if inc, ok := boolArg(args, "include_inactive"); ok && inc {
 		q.Set("include_inactive", "true")
 	}
@@ -639,9 +635,6 @@ func runStockLevels(ctx context.Context, d *InternalDispatcher, dec identity.MCP
 	setIfNonEmpty(q, "item_id", strArg(args, "item_id"))
 	setIfNonEmpty(q, "location_id", strArg(args, "location_id"))
 	setIfNonEmpty(q, "status", strArg(args, "status"))
-	if b, ok := boolArg(args, "in_stock"); ok {
-		q.Set("in_stock", strconv.FormatBool(b))
-	}
 	q.Set("page", strconv.Itoa(page))
 	q.Set("page_size", strconv.Itoa(pageSize))
 	caller := CallContext{Subject: dec.Subject, OrgID: dec.OrgID, ClientID: dec.ClientID}
@@ -697,8 +690,6 @@ func runRecentMovements(ctx context.Context, d *InternalDispatcher, dec identity
 	rows := countRows(movements)
 	if inc, ok := boolArg(args, "include_summary"); ok && inc {
 		sq := url.Values{}
-		setIfNonEmpty(sq, "location_id", strArg(args, "location_id"))
-		setIfNonEmpty(sq, "item_id", strArg(args, "item_id"))
 		from := strArg(args, "from")
 		to := strArg(args, "to")
 		if from == "" {
@@ -728,14 +719,13 @@ func runFindParty(ctx context.Context, d *InternalDispatcher, dec identity.MCPAu
 		}
 		return baseEnvelope("find_party", dec, body, ""), nil, 1, nil
 	}
-	page, pageSize := clampPage(args)
+	_, pageSize := clampPage(args)
 	q := url.Values{}
 	setIfNonEmpty(q, "q", strArg(args, "q"))
 	setIfNonEmpty(q, "role", strArg(args, "role"))
-	setIfNonEmpty(q, "kind", strArg(args, "kind"))
+	setIfNonEmpty(q, "type", strArg(args, "kind"))
 	setIfNonEmpty(q, "site_id", strArg(args, "site_id"))
-	q.Set("page", strconv.Itoa(page))
-	q.Set("page_size", strconv.Itoa(pageSize))
+	q.Set("limit", strconv.Itoa(pageSize))
 	_, body, refusal, err := d.GetJSON(ctx, caller, "/api/v1/parties/lookup?"+q.Encode())
 	if err != nil || refusal != nil {
 		return DataEnvelope{}, refusal, 0, err
