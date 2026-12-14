@@ -1004,3 +1004,63 @@ func (f fakeCategoryUsageChecker) CategoryInUseTx(_ context.Context, _ *sql.Tx, 
 }
 
 func ptrNature(n CategoryNature) *CategoryNature { return &n }
+
+func TestRestaurantTemplateToggles(t *testing.T) {
+	tpl := RestaurantTemplate()
+	if len(tpl) != 38 {
+		t.Fatalf("len(RestaurantTemplate()) = %d, want 38", len(tpl))
+	}
+	byCode := make(map[string]CoreFieldToggles, len(tpl))
+	for _, item := range tpl {
+		byCode[item.StandardCode] = item.Toggles
+	}
+	want := map[string]CoreFieldToggles{
+		"sales_correction":    {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldHidden},
+		"ingredients":         {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
+		"food_ingredients":    {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
+		"meat_poultry":        {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
+		"bread":               {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
+		"produce":             {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
+		"beverages":           {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
+		"packaging":           {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
+		"salary":              {Counterparty: FieldHidden, Person: FieldRequired, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldOptional},
+		"overtime_bonus":      {Counterparty: FieldHidden, Person: FieldRequired, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldOptional},
+		"employer_insurance":  {Counterparty: FieldHidden, Person: FieldRequired, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldOptional},
+		"staff_meals":         {Counterparty: FieldOptional, Person: FieldRequired, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
+		"rent":                {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldOptional},
+		"utilities":           {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldOptional},
+		"water":               {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldOptional},
+		"electricity":         {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldOptional},
+		"gas":                 {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldOptional},
+		"logistics":           {Counterparty: FieldOptional, Person: FieldOptional, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldHidden},
+		"repairs_maintenance": {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
+		"cleaning_supplies":   {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
+		"consumables":         {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
+		"rd":                  {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
+		"marketing":           {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
+		"bank_platform_fees":  {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldHidden},
+		"services":            {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
+		"property_insurance":  {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldHidden},
+		"other":               {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldHidden},
+		"other_income":        {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldHidden},
+		"income_tax":          {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldOptional},
+		"municipal_levies":    {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldOptional},
+		"equipment":           {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
+		"renovation_interior": {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
+		"owner_withdrawal":    {Counterparty: FieldHidden, Person: FieldRequired, Site: FieldHidden, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldHidden},
+		"owner_contribution":  {Counterparty: FieldHidden, Person: FieldRequired, Site: FieldHidden, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldHidden},
+		"deposit_lease":       {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldOptional},
+		"loan":                {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldOptional},
+		"staff_advance":       {Counterparty: FieldHidden, Person: FieldRequired, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldHidden},
+		"tips":                {Counterparty: FieldHidden, Person: FieldOptional, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldHidden, Period: FieldHidden},
+	}
+	for code, expected := range want {
+		got, ok := byCode[code]
+		if !ok {
+			t.Fatalf("missing template category %q", code)
+		}
+		if got != expected {
+			t.Errorf("%s toggles = %+v, want %+v", code, got, expected)
+		}
+	}
+}

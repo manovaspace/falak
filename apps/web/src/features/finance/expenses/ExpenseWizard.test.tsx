@@ -1022,4 +1022,124 @@ describe("ExpenseWizard behaviour and composition", () => {
       true,
     );
   });
+
+  it("clears newly hidden draft fields on restore, shows notice, and posts", async () => {
+    const rentHiddenLines: ExpenseCategory = {
+      ...SAMPLE_CATEGORY,
+      id: "cat-rent",
+      slug: "rent",
+      name_fa: "اجاره",
+      name_en: "Rent",
+      standard_category_code: "rent",
+      field_toggles: {
+        counterparty: "optional",
+        person: "hidden",
+        site: "optional",
+        item_lines: "hidden",
+        attachment: "optional",
+        period: "optional",
+      },
+    };
+    let posted = false;
+    let updatedState: Record<string, unknown> | undefined;
+    mockDraftTransport(() => {
+      posted = true;
+    });
+    const baseUpdate = opsApi.updateExpenseDraft;
+    opsApi.updateExpenseDraft = async (id, body) => {
+      updatedState = (
+        body as unknown as { wizard_state?: Record<string, unknown> }
+      ).wizard_state;
+      return baseUpdate(id, body);
+    };
+
+    renderWizard({
+      categories: [rentHiddenLines],
+      latestDraft: {
+        id: "draft-rent-1",
+        type: "out",
+        record_status: "draft",
+        draft_revision: 1,
+        step: 2,
+        paid_all: false,
+        purchase_at: "2026-04-08T12:00:00Z",
+        entered_amount: "500000",
+        amount_minor_units: 5000000,
+        category_id: "cat-rent",
+        category_name_fa: "اجاره",
+        category_name_en: "Rent",
+        currency_code: "IRR",
+        currency_label: "ریال",
+        denomination: "toman",
+        due_on: null,
+        account_id: null,
+        account_name: null,
+        provider_id: null,
+        provider_name: null,
+        uploader_subject: "u1",
+        uploader_name: "User",
+        original_filename: null,
+        media_type: null,
+        file_size: null,
+        attachment_count: 0,
+        has_receipt: false,
+        stale: false,
+        is_older_than_30_days: false,
+        created_at: "2026-04-08T12:00:00Z",
+        updated_at: "2026-04-08T12:00:00Z",
+        attachments: [],
+        wizard_state: {
+          version: 1,
+          entryType: "out",
+          step: 2,
+          form: {
+            amount: "500000",
+            categoryId: "cat-rent",
+            title: "اجاره فروردین",
+            purchaseAt: "2026-04-08T12:00:00Z",
+            accountId: "",
+            toMoneyAccountId: "",
+            providerId: "",
+            personPartyId: "",
+            periodFrom: "",
+            periodTo: "",
+            siteId: "",
+            paidAmount: "",
+            paidAll: false,
+            paymentMethod: "cash",
+            paidAt: "2026-04-08T12:00:00Z",
+            dueOn: "",
+            referenceNo: "",
+            notes: "",
+          },
+          itemLines: [
+            {
+              key: "line-1",
+              itemId: "",
+              description: "نوشابه",
+              quantity: "2",
+              unit: "عدد",
+              amount: "500000",
+              supplierUnitId: "",
+              conversionFactor: "",
+              receiveAllocations: [],
+            },
+          ],
+          installmentsEnabled: false,
+          installments: [],
+          defaults: { kind: "receipt", caption: "" },
+          attachments: [],
+          paymentMethodManual: false,
+          paidAtManual: false,
+        },
+      },
+    });
+
+    await screen.findByText(messages.fa.wizardDraftHiddenFieldsCleared);
+    const submitBtn = screen.getByRole("button", { name: messages.fa.submit });
+    fireEvent.click(submitBtn);
+    await screen.findByText(messages.fa.saveSuccess);
+    assert.equal(posted, true);
+    assert.deepEqual(updatedState?.itemLines, []);
+  });
 });

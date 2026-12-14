@@ -86,7 +86,7 @@ While posting, prevent edits, navigation, and discard from changing the frozen r
 
 ## States
 
-- **Restoring:** load the author's authorized draft before permitting edits that could replace it.
+- **Restoring:** load the author's authorized draft before permitting edits that could replace it. If any saved field (including item lines or attachments) became `hidden` on the selected category, clear those hidden values on restore and show «برخی فیلدها برای این دسته‌بندی مخفی شدند و پاک شدند.».
 - **Processing:** show progress while preparing selected files. Do not mark an attachment saved because its preview exists.
 - **Saving/uploading:** show the pending save and per-file upload state. Only server acknowledgement marks the current content and metadata saved.
 - **Save/upload failure:** preserve fields and failed attachments. Show a translated explanation and retry action. Do not render raw exception text.

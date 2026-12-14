@@ -1,6 +1,6 @@
 "use client";
 
-import { ProgressiveDialog } from "@manovaspace/ui";
+import { Alert, AlertDescription, ProgressiveDialog } from "@manovaspace/ui";
 import { useCallback, useRef, useState } from "react";
 import { useDialog } from "../../../components/Dialog";
 import { SuccessContent } from "../../../components/wizards/StepContent";
@@ -93,6 +93,8 @@ export function ExpenseWizard({ onClose, orgId }: ExpenseWizardProps) {
   const draft = useExpenseWizardDraft({
     canWriteDrafts,
     latestDraftQuery,
+    categories,
+    categoriesPending: categoriesQuery.isPending,
     actions,
     step,
     setStep,
@@ -274,6 +276,13 @@ export function ExpenseWizard({ onClose, orgId }: ExpenseWizardProps) {
         }}
         labels={dialogLabels}
       >
+        {draft.hiddenFieldsClearedNotice && (
+          <Alert role="status" variant="warning" className="mb-3">
+            <AlertDescription>
+              {t("wizardDraftHiddenFieldsCleared")}
+            </AlertDescription>
+          </Alert>
+        )}
         {step === 0 && (
           <ExpenseWizardImageStep
             draftId={draft.draftId}

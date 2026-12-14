@@ -8,6 +8,7 @@ import type {
   useWizardDraftActions,
   WizardApiDraft,
 } from "../api/attachments";
+import type { ExpenseCategory } from "../model/categories";
 import {
   isImageAttachment,
   type WizardAttachment,
@@ -16,7 +17,6 @@ import type { WizardInstallmentDraft } from "../model/installments";
 import type { WizardItemLineDraft } from "../model/purchase-linking";
 import {
   hasWizardDraftInput,
-  legacyWizardDraftState,
   type WizardDraftState,
 } from "../model/wizard-draft-state";
 import type { ExpenseWizardFields } from "./use-expense-wizard-fields";
@@ -24,16 +24,18 @@ import type { ExpenseWizardReceipt } from "./use-expense-wizard-receipt";
 import { WizardDraftCoordinator } from "./wizard-draft-coordinator";
 import {
   buildDraftTransport,
-  buildRestoredAttachments,
   buildWizardDraftSnapshot,
   mapCoordinatorAttachments,
   pendingRemovedServerIds,
+  prepareRestoredDraft,
 } from "./wizard-draft-helpers";
 
 /** Own the complete draft snapshot and serialize acknowledged writes. */
 export function useExpenseWizardDraft({
   canWriteDrafts,
   latestDraftQuery,
+  categories,
+  categoriesPending,
   actions,
   step,
   setStep,
@@ -51,6 +53,8 @@ export function useExpenseWizardDraft({
 }: {
   canWriteDrafts: boolean;
   latestDraftQuery: ReturnType<typeof useLatestExpenseDraft>;
+  categories: readonly ExpenseCategory[];
+  categoriesPending: boolean;
   actions: ReturnType<typeof useWizardDraftActions>;
   step: 0 | 1 | 2;
   setStep: (value: 0 | 1 | 2) => void;
@@ -73,8 +77,12 @@ export function useExpenseWizardDraft({
   const [conflict, setConflict] = useState(false);
   const [postingUnresolved, setPostingUnresolved] = useState(false);
   const [posting, setPosting] = useState(false);
+  const [hiddenFieldsClearedNotice, setHiddenFieldsClearedNotice] =
+    useState(false);
   const mountedRef = useRef(true);
   const hydratedRef = useRef(false);
+  const categoriesRef = useRef(categories);
+  categoriesRef.current = categories;
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const coordinatorRef = useRef<WizardDraftCoordinator | null>(null);
   const previewRequestsRef = useRef(new Map<string, Promise<void>>());
@@ -205,8 +213,17 @@ export function useExpenseWizardDraft({
 
   function hydrate(serverDraft: WizardApiDraft) {
     previewGenerationRef.current += 1;
-    const state =
-      serverDraft.wizard_state ?? legacyWizardDraftState(serverDraft);
+    const {
+      state,
+      restoredItems,
+      serverMetadata,
+      removedHiddenAttachments,
+      cleared,
+    } = prepareRestoredDraft(
+      serverDraft,
+      categoriesRef.current,
+      t("attachmentMissingFile"),
+    );
     fields.form.reset(state.form);
     fields.paymentMethodManualRef.current = state.paymentMethodManual;
     fields.paidAtManualRef.current = state.paidAtManual;
@@ -215,25 +232,21 @@ export function useExpenseWizardDraft({
     setItemLines(state.itemLines);
     setInstallmentsEnabled(state.installmentsEnabled);
     setInstallments(state.installments);
-    const items = buildRestoredAttachments(
-      serverDraft,
-      state,
-      t("attachmentMissingFile"),
-    );
-    receipt.hydrateFromServer(items, state.defaults);
+    receipt.hydrateFromServer(restoredItems, state.defaults);
     const coordinator = makeCoordinator(serverDraft.id);
     coordinator.restore(
       { ...serverDraft, wizard_state: serverDraft.wizard_state },
-      (serverDraft.attachments ?? []).map((item) => ({
-        id: item.id,
-        kind: item.kind,
-        caption: item.caption ?? "",
-        position: item.position,
-      })),
+      serverMetadata,
     );
     coordinatorRef.current = coordinator;
     setDraftId(serverDraft.id);
-    dirtyRef.current = false;
+    if (removedHiddenAttachments) {
+      for (const item of restoredItems) {
+        receipt.removeAttachment(item.id);
+      }
+    }
+    setHiddenFieldsClearedNotice(cleared);
+    dirtyRef.current = cleared;
   }
 
   async function reload() {
@@ -307,7 +320,8 @@ export function useExpenseWizardDraft({
   // Hydration runs once. Query invalidation must not replace local edits.
   // biome-ignore lint/correctness/useExhaustiveDependencies: hydration reads the initial resolved query only.
   useEffect(() => {
-    if (hydratedRef.current || latestDraftQuery.isPending) return;
+    if (hydratedRef.current || latestDraftQuery.isPending || categoriesPending)
+      return;
     if (latestDraftQuery.isError) {
       setFailed(true);
       return;
@@ -319,6 +333,7 @@ export function useExpenseWizardDraft({
     latestDraftQuery.isPending,
     latestDraftQuery.isError,
     latestDraftQuery.data,
+    categoriesPending,
   ]);
 
   const snapshotKey = JSON.stringify({
@@ -372,6 +387,7 @@ export function useExpenseWizardDraft({
     postingUnresolved,
     loading: latestDraftQuery.isPending,
     loadFailed: latestDraftQuery.isError,
+    hiddenFieldsClearedNotice,
     flush,
     post,
     reload,

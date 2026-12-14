@@ -1,5 +1,6 @@
 import type { CreateEntryKind } from "../../../lib/entry-rules";
 import type { useWizardDraftActions, WizardApiDraft } from "../api/attachments";
+import type { ExpenseCategory } from "../model/categories";
 import {
   type AttachmentRemoval,
   attachmentFromServer,
@@ -9,7 +10,11 @@ import {
 } from "../model/expense-attachments";
 import type { WizardInstallmentDraft } from "../model/installments";
 import type { WizardItemLineDraft } from "../model/purchase-linking";
-import type { WizardDraftState } from "../model/wizard-draft-state";
+import {
+  legacyWizardDraftState,
+  sanitizeRestoredWizardDraft,
+  type WizardDraftState,
+} from "../model/wizard-draft-state";
 import type { ExpenseWizardFields } from "./use-expense-wizard-fields";
 import type { ExpenseWizardReceipt } from "./use-expense-wizard-receipt";
 import type { WizardDraftTransport } from "./wizard-draft-coordinator";
@@ -117,4 +122,40 @@ export function pendingRemovedServerIds(
   return [...removals.values()]
     .filter((item) => item.serverId && !item.uploadPending)
     .map((item) => item.serverId!);
+}
+
+/** Decode, sanitize against current category toggles, and prepare restored attachments. */
+export function prepareRestoredDraft(
+  serverDraft: WizardApiDraft,
+  categories: readonly ExpenseCategory[],
+  missingLabel: string,
+) {
+  const rawState =
+    serverDraft.wizard_state ?? legacyWizardDraftState(serverDraft);
+  const selectedCategory = categories.find(
+    (cat) => cat.id === rawState.form.categoryId,
+  );
+  const { state, clearedAny, clearAttachments } = sanitizeRestoredWizardDraft(
+    rawState,
+    selectedCategory,
+  );
+  const restoredItems = buildRestoredAttachments(
+    serverDraft,
+    rawState,
+    missingLabel,
+  );
+  const serverMetadata = (serverDraft.attachments ?? []).map((item) => ({
+    id: item.id,
+    kind: item.kind,
+    caption: item.caption ?? "",
+    position: item.position,
+  }));
+  const removedHiddenAttachments = clearAttachments && restoredItems.length > 0;
+  return {
+    state,
+    restoredItems,
+    serverMetadata,
+    removedHiddenAttachments,
+    cleared: clearedAny || removedHiddenAttachments,
+  };
 }
