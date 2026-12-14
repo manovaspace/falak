@@ -4,8 +4,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // hashSeparator joins the fields of a request before hashing: the ASCII unit
@@ -61,6 +64,38 @@ func financePaymentRequestHashWithCheque(direction, moneyAccountID, amountMinorU
 		return financePaymentRequestHash(direction, moneyAccountID, amountMinorUnits, method, counterpartyID, paymentDetailID, allocationsJSON)
 	}
 	return hashFields(direction, moneyAccountID, amountMinorUnits, method, counterpartyID, paymentDetailID, allocationsJSON, chequeID)
+}
+
+func draftPostRequestHash(draftID, key string, patch parsedDraftPatch) string {
+	fileDigest := ""
+	if len(patch.contents) > 0 {
+		sum := sha256.Sum256(patch.contents)
+		fileDigest = hex.EncodeToString(sum[:])
+	}
+	return hashFields(
+		"draft-post",
+		draftID,
+		key,
+		strconv.FormatBool(patch.hasTitle), derefString(patch.title),
+		strconv.FormatBool(patch.hasCategoryID), uuidString(patch.categoryID),
+		strconv.FormatBool(patch.hasAmount), derefString(patch.enteredAmount), derefString(patch.amountMinorUnits),
+		strconv.FormatBool(patch.hasSiteID), uuidString(patch.siteID),
+		strconv.FormatBool(patch.hasAccountID), uuidString(patch.accountID),
+		strconv.FormatBool(patch.hasProviderID), uuidString(patch.providerID),
+		strconv.FormatBool(patch.hasPaidAmount), derefString(patch.paidAmount),
+		strconv.FormatBool(patch.hasPaymentMethod), derefString(patch.paymentMethod),
+		strconv.FormatBool(patch.hasPaidAt), optionalHashTime(patch.paidAt),
+		strconv.FormatBool(patch.hasPaidAll), strconv.FormatBool(patch.paidAll),
+		strconv.FormatBool(patch.removeFile),
+		fileDigest,
+	)
+}
+
+func uuidString(id *uuid.UUID) string {
+	if id == nil {
+		return ""
+	}
+	return id.String()
 }
 
 // expenseHashFields is the body of one create request in plain values. Optional

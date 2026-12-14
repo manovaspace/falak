@@ -86,3 +86,17 @@ type staticVerifier struct{}
 func (staticVerifier) ParseAccessToken(string) (*orbittoken.AccessClaims, error) {
 	return nil, http.ErrNotSupported
 }
+
+func TestParseAPIErrorRefusalPreservesLimitMinorUnits(t *testing.T) {
+	raw := []byte(`{"error":"amount_limit_exceeded","reason":"amount_limit_exceeded","message":"amount exceeds role assignment limit","limit_minor_units":5000,"fixable_by":["owner","admin"]}`)
+	got := parseAPIErrorRefusal(http.StatusForbidden, raw)
+	if got.Code != "amount_limit_exceeded" || got.Reason != "amount_limit_exceeded" {
+		t.Fatalf("refusal = %+v, want amount_limit_exceeded", got)
+	}
+	if got.LimitMinorUnits != float64(5000) {
+		t.Fatalf("LimitMinorUnits = %#v (%T), want 5000", got.LimitMinorUnits, got.LimitMinorUnits)
+	}
+	if len(got.FixableBy) != 2 || got.FixableBy[0] != "owner" {
+		t.Fatalf("FixableBy = %v, want [owner admin]", got.FixableBy)
+	}
+}

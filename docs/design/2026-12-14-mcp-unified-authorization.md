@@ -1,6 +1,6 @@
 ---
 title: Read-only MCP server and unified authorization layer
-status: proposed
+status: accepted
 date: 2026-12-14
 scope: falak (identity, mcp, reports, expenses, inventory, parties), orbit-auth, orbit-api-gateway, manova-infra
 related: ADR-060, ADR-062, ADR-089, ADR-090, ADR-091, 2026-11-27-iam-design.md
@@ -9,7 +9,7 @@ issue: manovaspace/falak#1355
 
 # Read-only MCP server and unified authorization layer
 
-Status: **proposed 2026-12-14** (investigation + design for [manovaspace/falak#1355](https://github.com/manovaspace/falak/issues/1355)). Owner decisions 1, 2, 3, 3b, and 4 were given by Armita on 2026-12-14; recommendations for 3c and 5 follow Falak's existing IAM and host architecture.
+Status: **accepted 2026-12-14** (v1 Phases 1–3 `#1356`–`#1358`, context-auth refactor `#1359`/`#1368`, and `#1373` implemented on `main`; `#1369` deferred; `#1370`/`#1371` remain `draft`). Records [manovaspace/falak#1355](https://github.com/manovaspace/falak/issues/1355).
 
 ## 1. Goal and non-goals
 

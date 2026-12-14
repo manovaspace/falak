@@ -1070,9 +1070,9 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 	existing, _, err := h.Store.DraftOrAssetSale(c.Context(), id.String())
 	if errors.Is(err, ErrExpenseNotFound) {
 		if patch.idempotencyKey != "" {
-			if storedID, _, found, lookupErr := h.Store.ExpenseByCreationKey(c.Context(), patch.idempotencyKey); lookupErr == nil && found {
-				if storedID != id.String() {
-					return apierr.New(fiber.StatusConflict, apierr.PaymentIdempotencyKeyConflict, "idempotency key already used")
+			if storedID, storedHash, found, lookupErr := h.Store.ExpenseByCreationKey(c.Context(), patch.idempotencyKey); lookupErr == nil && found {
+				if storedID != id.String() || (storedHash != "" && storedHash != draftPostRequestHash(id.String(), patch.idempotencyKey, patch)) {
+					return apierr.New(fiber.StatusConflict, apierr.PaymentIdempotencyKeyConflict, ErrIdempotencyKeyConflict.Error())
 				}
 				replayed, _, loadErr := h.Store.Expense(c.Context(), storedID)
 				if loadErr == nil {
@@ -1336,7 +1336,7 @@ func (h Handler) postDraft(c fiber.Ctx) error {
 	var creationKey, creationHash *string
 	if patch.idempotencyKey != "" {
 		k := patch.idempotencyKey
-		hVal := hashFields("draft-post", id.String(), k)
+		hVal := draftPostRequestHash(id.String(), k, patch)
 		creationKey, creationHash = &k, &hVal
 	}
 
