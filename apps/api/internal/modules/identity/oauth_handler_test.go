@@ -132,6 +132,92 @@ func TestOAuthConsentProxyHandlers(t *testing.T) {
 	}
 }
 
+func TestOAuthRevokeConnectionHierarchy(t *testing.T) {
+	gw := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodGet {
+			_, _ = w.Write([]byte(`{"connections":[
+				{"id":"11111111-1111-1111-1111-111111111111","user_id":"user-owner","client_id":"chatgpt-mcp"},
+				{"id":"22222222-2222-2222-2222-222222222222","user_id":"user-member","client_id":"chatgpt-mcp"}
+			]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"status":"revoked"}`))
+	}))
+	t.Cleanup(gw.Close)
+
+	verifier := mapTokenVerifier{
+		"staff-tok": {OrgID: "11111111-1111-1111-1111-111111111111"},
+		"admin-tok": {OrgID: "11111111-1111-1111-1111-111111111111"},
+		"owner-tok": {OrgID: "11111111-1111-1111-1111-111111111111"},
+	}
+	verifier["staff-tok"].Subject = "user-member"
+	verifier["admin-tok"].Subject = "user-admin"
+	verifier["owner-tok"].Subject = "user-owner"
+
+	rolesBySub := roleMapReader{
+		"user-member": {RoleStaff},
+		"user-admin":  {RoleAdmin},
+		"user-owner":  {RoleOwner},
+	}
+	eval, err := NewEvaluator()
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := AuthHandler{
+		GatewayURL: gw.URL,
+		Client:     gw.Client(),
+		Limits:     AuthLimits{Disabled: true},
+		Authenticator: Authenticator{
+			Verifier:     verifier,
+			Provisioning: stubOAuthProvisioning(true),
+			States:       &fakeAccessStates{},
+			Evaluator:    eval,
+			Repository:   Repository{Roles: rolesBySub},
+		},
+	}
+	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
+	handler.Register(app.Group("/api/v1"))
+
+	// Admin can revoke plain member's connection.
+	rAdminMember := httptest.NewRequest(http.MethodDelete, "/api/v1/oauth/connections/22222222-2222-2222-2222-222222222222", nil)
+	rAdminMember.Header.Set("Authorization", "Bearer admin-tok")
+	resp, _ := app.Test(rAdminMember)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("admin revoking member = %d, want 200", resp.StatusCode)
+	}
+
+	// Admin cannot revoke owner's connection.
+	rAdminOwner := httptest.NewRequest(http.MethodDelete, "/api/v1/oauth/connections/11111111-1111-1111-1111-111111111111", nil)
+	rAdminOwner.Header.Set("Authorization", "Bearer admin-tok")
+	resp, _ = app.Test(rAdminOwner)
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("admin revoking owner = %d, want 403", resp.StatusCode)
+	}
+
+	// Plain member can revoke own connection.
+	rSelf := httptest.NewRequest(http.MethodDelete, "/api/v1/oauth/connections/22222222-2222-2222-2222-222222222222", nil)
+	rSelf.Header.Set("Authorization", "Bearer staff-tok")
+	resp, _ = app.Test(rSelf)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("member revoking self = %d, want 200", resp.StatusCode)
+	}
+
+	// Plain member cannot revoke owner's connection.
+	rOther := httptest.NewRequest(http.MethodDelete, "/api/v1/oauth/connections/11111111-1111-1111-1111-111111111111", nil)
+	rOther.Header.Set("Authorization", "Bearer staff-tok")
+	resp, _ = app.Test(rOther)
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("member revoking owner = %d, want 403", resp.StatusCode)
+	}
+}
+
+type roleMapReader map[string][]authorization.Role
+
+func (m roleMapReader) Roles(_ context.Context, subject string) ([]authorization.Role, error) {
+	return m[subject], nil
+}
+
 func statusOrZero(r *http.Response) int {
 	if r == nil {
 		return 0

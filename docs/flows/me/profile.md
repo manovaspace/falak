@@ -25,12 +25,13 @@ Keep my name, sign-in methods and devices in order, switch or leave an organizat
 4. Sign-in methods: loaded from `GET /api/v1/auth/sign-in-methods`.
    - Password: set or change through a sheet (`PUT /api/v1/auth/password`).
    - Google: connect or disconnect. Connect starts `POST /api/v1/auth/google/link/start` (needs a workspace address). Disconnect asks to confirm.
-5. Language: change the interface language (fa or en).
-6. Workspace switcher: pick another organization. The switch runs, the cache is cleared, then the home opens.
-7. Account actions:
+5. Connected AI assistants (when an organization is active): lists the caller's delegated OAuth/MCP connections via `GET /api/v1/oauth/connections` and lets the caller revoke any connection immediately (`DELETE /api/v1/oauth/connections/{connection_id}`). Members without `settings.mcp.use` see a notice and can submit an access request (`POST /api/v1/me/access-requests`).
+6. Language: change the interface language (fa or en).
+7. Workspace switcher: pick another organization. The switch runs, the cache is cleared, then the home opens.
+8. Account actions:
    - «دستگاه‌ها و دسترسی» (devices and access): sign out everywhere. Keep this device or not. Calls `POST /api/v1/auth/sessions/revoke`.
    - «ترک این سازمان» (leave this organization): confirm. Calls the members endpoint on my own row. On success, switch to the next organization, or sign out if none.
-8. Sign out: the logout button signs out and opens `/login`.
+9. Sign out: the logout button signs out and opens `/login`.
 
 ## States
 - **Name empty:** «نامتو وارد کن.» (enter your name) in the sheet; save stays off.

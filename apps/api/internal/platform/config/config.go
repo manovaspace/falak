@@ -131,6 +131,10 @@ type Config struct {
 	VercelToken     string
 	VercelProjectID string
 	VercelTeamID    string
+	MCPPort         string
+	MCPResourceURL  string
+	OAuthIssuerURL  string
+	RedisAddr       string
 }
 
 // Load reads the configuration every deployed process needs.
@@ -287,6 +291,22 @@ func load(requireObjectStorage bool) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	cfg.MCPPort = strings.TrimSpace(os.Getenv("MCP_PORT"))
+	if cfg.MCPPort == "" {
+		cfg.MCPPort = "10113"
+	}
+	if mcpPortNum, parseErr := strconv.Atoi(cfg.MCPPort); parseErr != nil || mcpPortNum < 1 || mcpPortNum > 65535 {
+		return Config{}, fmt.Errorf("MCP_PORT must be an integer between 1 and 65535")
+	}
+	cfg.MCPResourceURL = strings.TrimRight(strings.TrimSpace(os.Getenv("MCP_RESOURCE_URL")), "/")
+	if cfg.MCPResourceURL == "" {
+		cfg.MCPResourceURL = "http://localhost:" + cfg.MCPPort + "/mcp"
+	}
+	cfg.OAuthIssuerURL = strings.TrimRight(strings.TrimSpace(os.Getenv("OAUTH_ISSUER_URL")), "/")
+	if cfg.OAuthIssuerURL == "" {
+		cfg.OAuthIssuerURL = "http://localhost:10033"
+	}
+	cfg.RedisAddr = strings.TrimSpace(os.Getenv("REDIS_ADDR"))
 	return cfg, nil
 }
 

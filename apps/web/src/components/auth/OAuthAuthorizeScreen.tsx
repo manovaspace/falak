@@ -33,6 +33,7 @@ import {
   OAuthConsentError,
   parseOAuthAuthorizeParams,
   type ResolvedOAuthClient,
+  requestMcpAccess,
   resolveOAuthClient,
 } from "../../lib/oauth-authorize";
 import { toE164IranMobile } from "../../lib/phone";
@@ -86,6 +87,9 @@ function ConsentContent({ request }: { request: OAuthAuthorizeRequest }) {
   const [selectedOrgId, setSelectedOrgId] = useState<string>("");
   const [submitError, setSubmitError] = useState<MessageKey | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [requestStatus, setRequestStatus] = useState<
+    "idle" | "sending" | "sent" | "error"
+  >("idle");
 
   useEffect(() => {
     if (auth.status !== "authenticated") return;
@@ -243,9 +247,39 @@ function ConsentContent({ request }: { request: OAuthAuthorizeRequest }) {
         )}
 
         {submitError ? (
-          <FieldMessage variant="error" role="alert">
-            {t(submitError)}
-          </FieldMessage>
+          <div className="flex flex-col gap-2">
+            <FieldMessage variant="error" role="alert">
+              {t(submitError)}
+            </FieldMessage>
+            {submitError === "oauthForbidden" ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {requestStatus === "sent" ? (
+                  <FieldMessage variant="success">
+                    {t("oauthRequestAccessSent")}
+                  </FieldMessage>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={requestStatus === "sending"}
+                    onClick={() => {
+                      setRequestStatus("sending");
+                      void requestMcpAccess(client.clientName)
+                        .then(() => setRequestStatus("sent"))
+                        .catch(() => setRequestStatus("error"));
+                    }}
+                  >
+                    {t("oauthRequestAccess")}
+                  </Button>
+                )}
+                {requestStatus === "error" ? (
+                  <FieldMessage variant="error">
+                    {t("oauthRequestAccessFailed")}
+                  </FieldMessage>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
         ) : null}
 
         <div className="flex flex-col gap-2 sm:flex-row">

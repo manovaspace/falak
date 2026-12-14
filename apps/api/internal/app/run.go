@@ -12,28 +12,13 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/manovaspace/falak/apps/api/internal/httpapi"
-	"github.com/manovaspace/falak/apps/api/internal/middleware"
-	"github.com/manovaspace/falak/apps/api/internal/modules/assets"
-	"github.com/manovaspace/falak/apps/api/internal/modules/branding"
 	"github.com/manovaspace/falak/apps/api/internal/modules/discrepancies"
-	"github.com/manovaspace/falak/apps/api/internal/modules/entitlements"
-	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
-	"github.com/manovaspace/falak/apps/api/internal/modules/imports"
 	"github.com/manovaspace/falak/apps/api/internal/modules/inventory"
-	"github.com/manovaspace/falak/apps/api/internal/modules/itemlogos"
-	ledgerstore "github.com/manovaspace/falak/apps/api/internal/modules/ledger/store"
-	"github.com/manovaspace/falak/apps/api/internal/modules/metering"
-	"github.com/manovaspace/falak/apps/api/internal/modules/notifications"
-	"github.com/manovaspace/falak/apps/api/internal/modules/parties"
-	"github.com/manovaspace/falak/apps/api/internal/modules/people"
 	"github.com/manovaspace/falak/apps/api/internal/modules/provisioning"
 	"github.com/manovaspace/falak/apps/api/internal/modules/sales"
 	"github.com/manovaspace/falak/apps/api/internal/modules/staff"
-	"github.com/manovaspace/falak/apps/api/internal/modules/storageobjects"
 	"github.com/manovaspace/falak/apps/api/internal/modules/structure"
-	"github.com/manovaspace/falak/apps/api/internal/modules/tenantentry"
 	"github.com/manovaspace/falak/apps/api/internal/platform/businessday"
 	"github.com/manovaspace/falak/apps/api/internal/platform/config"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
@@ -43,23 +28,9 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/rates"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 	"github.com/manovaspace/falak/apps/api/internal/versioning"
-	authorization "github.com/manovaspace/orbit-auth/authorization"
 	messagebus "github.com/manovaspace/orbit-kit/messagebus"
 	orbit "github.com/manovaspace/orbit-kit/observability"
 )
-
-// moduleIdentity is the union of the identity client methods the inventory and
-// expenses modules and the authenticator need. The in-process and HTTP
-// strategies both implement it, so wiring chooses the strategy and not the
-// call sites.
-type moduleIdentity interface {
-	Check(ctx context.Context, principal authorization.Principal, permission authorization.Permission, resource authorization.Resource) (authorization.Decision, error)
-	Roles(ctx context.Context, subject string) ([]authorization.Role, error)
-	DisplayName(ctx context.Context, subject string) (string, error)
-	DisplayNames(ctx context.Context, subjects []string) (map[string]string, error)
-	SetDisplayName(ctx context.Context, subject, name string) error
-	SubjectsMatching(ctx context.Context, pattern string) ([]string, error)
-}
 
 // usesHTTPIdentity reports whether this process shape resolves identity through
 // the identity service's internal HTTP API instead of the in-process strategy.
@@ -138,99 +109,22 @@ func Run(mode Mode) error {
 	if err != nil {
 		return err
 	}
-
-	evaluator, err := identity.NewEvaluator()
+	bundle, err := buildRuntimeBundle(ctx, mode, cfg, db, objectStore, cfg.JWTVerifier)
 	if err != nil {
-		return errors.New("authorization evaluator initialization failed")
+		return err
 	}
-	// A module that runs beside identity resolves roles and names through the
-	// in-process strategy. A process that runs expenses or inventory and is configured for the
-	// split shape resolves them through the identity service's internal HTTP API
-	// instead. Either way the route checks go through an authorization.Checker:
-	// the in-process RBAC engine or the identity service's Check endpoint.
-	// The plan limits are read from the shared database in every mode. Each
-	// write that a limit can refuse receives this port, and the owning module
-	// supplies the usage count (PlanUsages).
-	limits := entitlements.NewPostgresStore(db)
-	objectLifecycle := storageobjects.New(db, objectStore, limits).WithMeter(storageMeter{})
-	var accessStore identity.AccessStore
-	var pgAccess *identity.PostgresAccessStore
-	var expirer identity.AssignmentExpirer
-	var checker authorization.Authorizer
-	var identityModule moduleIdentity
-	var identityClient *identity.Client
-	if usesHTTPIdentity(mode, cfg) {
-		httpClient := identity.NewHTTPClient(cfg.IdentityURL, cfg.IdentityInternalToken, &http.Client{Timeout: 5 * time.Second})
-		checker = httpClient
-		identityModule = httpClient
-	} else {
-		pgAccess = identity.NewPostgresAccessStore(db).WithLimits(limits)
-		accessStore = pgAccess
-		expirer = pgAccess
-		// System roles are code, but their definitions live per organization in
-		// the identity schema. The sync is idempotent and runs before the first
-		// request can check a permission.
-		if err := identity.SyncSystemRoles(ctx, db, cfg.DefaultOrgID); err != nil {
-			return errors.New("authorization role sync failed")
-		}
-		identityClient = identity.NewClient(accessStore)
-		identityModule = identityClient
-	}
-	// Build structure and inventory stores in every process shape: identity
-	// validates site/location scopes and evaluates site-to-location containment
-	// through structure's port without reading another module's tables directly.
-	entitlementsStore := entitlements.NewPostgresStore(db)
-	structureStore := structure.NewPostgresStore(db)
-	inventoryStore := inventory.NewPostgresStore(db, identityModule).WithLimits(entitlementsStore)
-	sitePort := structure.NewPort(structureStore, inventoryStore)
-	inventoryStore = inventoryStore.WithSites(structureSiteReader{port: sitePort})
-	structureStore = structureStore.WithLocationChecker(inventoryStore)
-	if identityClient != nil {
-		authorizer, err := identity.NewAuthorizerWithScopes(
-			identity.NewPostgresAuthorizationStore(db),
-			httpapi.NewScopeContainmentPort(sitePort),
-		)
-		if err != nil {
-			return errors.New("authorization initialization failed")
-		}
-		identityClient.Authorizer = authorizer
-		checker = authorizer
-	}
-	// Provisioning is read from the shared database in every mode. cmd/all and
-	// cmd/identity start the event consumer; the split inventory and expenses
-	// processes only read the row, matching how they read entitlements.
-	provisioningStore := provisioning.NewStore(db, cfg.DefaultModules, cfg.DefaultPlan).
-		WithStorageInitializer(objectLifecycle)
-	usedPermissions := &identity.PermissionRecorder{}
-	knownModules := entitlements.ModuleNames()
-	switchableModules := make([]string, len(knownModules))
-	for i, module := range knownModules {
-		switchableModules[i] = string(module)
-	}
-	if checker == nil {
-		return errors.New("authorization initialization failed: missing authorizer")
-	}
-	middleware.FixableByResolver = identity.FixableByErrorCode
-	authenticator := identity.Authenticator{
-		Verifier: cfg.JWTVerifier,
-		Repository: identity.Repository{
-			Store: accessStore,
-			Roles: identityModule,
-			Modules: func(ctx context.Context, orgID uuid.UUID) ([]string, error) {
-				return entitlements.EnabledNames(ctx, entitlementsStore, orgID)
-			},
-			SwitchableModules: switchableModules,
-		},
-		Authorizer:      checker,
-		Evaluator:       evaluator,
-		FallbackOrg:     cfg.DefaultOrgID,
-		RequireOrgClaim: !cfg.TenancyFallback,
-		Provisioning:    provisioningStore,
-		// The lifecycle gate reads membership, organization and account state
-		// from the shared database in every mode, on every request.
-		States:          identity.NewPostgresAccessStates(db),
-		UsedPermissions: usedPermissions,
-	}
+	limits := bundle.entitlementsStore
+	objectLifecycle := bundle.objectLifecycle
+	pgAccess := bundle.pgAccess
+	expirer := bundle.expirer
+	provisioningStore := bundle.provisioningStore
+	usedPermissions := bundle.usedPermissions
+	inventoryStore := bundle.inventoryStore
+	structureStore := bundle.dependencies.StructureStore
+	expenseStore := bundle.expenseStore
+	assetStore := bundle.assetStore
+	discrepancyStore := bundle.discrepancyStore
+	ratesStore := bundle.ratesStore
 	// The identity data owner consumes the Orbit Auth lifecycle events. The
 	// in-process transport cannot receive events from another service, so the
 	// consumer stays off and provisioning is completed by the migration seed
@@ -300,45 +194,8 @@ func Run(mode Mode) error {
 			orbit.Logger().Info("payment outbox relay started", "transport", cfg.BusTransport)
 		}
 	}
-	var staffAuth *staff.StaffAuthenticator
-	if cfg.StaffJWKSURL != "" {
-		staffAuth = &staff.StaffAuthenticator{
-			Verifier: staff.NewRemoteJWKSVerifier(cfg.StaffJWKSURL, 5*time.Minute),
-			Issuer:   cfg.StaffIssuer,
-			Audience: cfg.StaffAudience,
-		}
-		if cfg.StaffIssuer == "" || cfg.StaffAudience == "" {
-			orbit.Logger().Warn("staff routes will refuse every token until STAFF_ISSUER and STAFF_AUDIENCE are both set", "issuer_set", cfg.StaffIssuer != "", "audience_set", cfg.StaffAudience != "")
-		}
-	}
-	staffStore := &staff.StoreAdapter{
-		Provisioning: provisioningStore,
-		Entitlements: entitlementsStore,
-	}
-	staffAudit := staff.NewPostgresAuditReader(db)
-	partiesStore := parties.NewPostgresStore(db).WithSites(structureSiteReader{port: sitePort})
-	inventoryStore = inventoryStore.WithSuppliers(httpapi.NewSupplierDirectoryPort(partiesStore))
-	notificationStore := notifications.NewPostgresStore(db)
-	discrepancyStore := discrepancies.NewPostgresStore(db)
-	if pgAccess != nil {
-		discrepancyStore = discrepancyStore.WithNotifications(
-			httpapi.NewDiscrepancyNotifierPort(notificationStore),
-			httpapi.NewDiscrepancyRecipientPort(pgAccess),
-		)
-	}
-	assetStore := assets.NewPostgresStore(db)
-	discrepancyStore = discrepancyStore.WithResolutionApplier(newAssetCountResolutionApplier(assetStore))
-	ratesStore := rates.NewPostgresStore(db)
-	expenseStore := expenses.NewPostgresStore(db, identityModule).
-		WithObjectLifecycle(objectLifecycle).
-		WithLimits(entitlementsStore).
-		WithPartySync(partiesStore).
-		WithPartyReader(httpapi.NewPartyReaderPort(partiesStore)).
-		WithRates(httpapi.NewRatePort(ratesStore)).
-		WithDiscrepancies(newExpenseDiscrepancyPort(discrepancies.NewPort(discrepancyStore))).
-		WithPeriodChecker(dayClosePeriodChecker{store: sales.NewPostgresStore(db)}).
-		WithLedgerReposter(expenses.NewLedgerJournalReposter())
-	expenseStore = expenseStore.WithReceiveDiscrepancies(newDiscrepancyReceiveAdapter(discrepancyStore))
+	_ = limits
+	_ = structureStore
 	var (
 		rateRunner *rates.Runner
 		stopRates  context.CancelFunc
@@ -406,17 +263,6 @@ func Run(mode Mode) error {
 			runStorageCleanup(cleanupCtx, ageingOrgLister{prov: provisioningStore, access: pgAccess}, objectLifecycle, time.Minute, orbit.Logger())
 		}()
 	}
-	describerRegistry := NewDescriberRegistry()
-	internalDescribers := NewDescriberRegistry()
-	describerRegistry.Register("parties", partiesStore)
-	internalDescribers.Register("parties", partiesStore)
-	describerRegistry.Register("inventory", inventoryStore)
-	internalDescribers.Register("inventory", inventoryStore)
-	describerRegistry.Register("finance", expenseStore)
-	internalDescribers.Register("finance", expenseStore)
-	// Closed records from before #658 name bill lines as expenses/expense_line (#678).
-	describerRegistry.Register("expenses", expenses.NewLegacyLineDescriber(expenseStore))
-	internalDescribers.Register("expenses", expenses.NewLegacyLineDescriber(expenseStore))
 
 	// Purchase consumers: inventory applies finance.purchase.* and finance applies
 	// the inventory receive outcomes. Each runs where its module runs, on the bus
@@ -430,66 +276,7 @@ func Run(mode Mode) error {
 		}
 	}
 
-	peopleStore := people.NewStore(db).
-		WithParties(peoplePartyPort{store: partiesStore}).
-		WithFinance(NewPeopleFinanceLedger(expenseStore))
-	dependencies := httpapi.RouteDependencies{
-		Database:           db,
-		ExpenseStore:       expenseStore,
-		AccessStore:        accessStore,
-		InventoryStore:     inventoryStore,
-		ReceivePort:        httpapi.NewReceivePort(inventoryStore, entitlementsStore),
-		AssetPort:          httpapi.NewAssetPort(assetStore, entitlementsStore),
-		Branding:           branding.NewStore(db, objectStore).WithObjectLifecycle(objectLifecycle),
-		TenantResolver:     tenantentry.NewGatewayResolver(cfg.AuthGatewayURL, nil),
-		People:             peopleStore,
-		PeoplePayslips:     peopleStore,
-		PeopleWorkLogs:     peopleStore,
-		PeoplePaymentGate:  expenses.NewPayslipGate(expenseStore),
-		StructureStore:     structureStore,
-		PartyStore:         partiesStore,
-		SalesStore:         sales.NewPostgresStore(db),
-		AssetStore:         assetStore,
-		ImportStore:        imports.NewPostgresStore(db),
-		AssetCounts:        newAssetCountDiscrepancyPort(discrepancies.NewPort(discrepancyStore)),
-		SalesDiscrepancies: newSalesDiscrepancyPort(discrepancies.NewPort(discrepancyStore)),
-		DiscrepancyStore:   discrepancyStore,
-		LedgerPeriods:      ledgerstore.NewPeriodStore(db),
-		LedgerReports:      ledgerstore.NewReportReader(db),
-		NotificationStore:  notificationStore,
-		Entitlements:       entitlementsStore,
-		Subscriptions:      entitlementsStore,
-		PlanUsages:         PlanUsages(),
-		ObjectStore:        objectStore,
-		ObjectLifecycle:    objectLifecycle,
-		ItemLogoStore: func(owners itemlogos.OwnerLookup) itemlogos.Store {
-			if objectLifecycle != nil {
-				return itemlogos.NewStore(db, objectStore, owners, objectLifecycle)
-			}
-			return itemlogos.Store{Objects: objectStore, Owners: owners}
-		},
-		ExpenseMax:            cfg.ExpenseMaxBytes,
-		AuthGateway:           cfg.AuthGatewayURL,
-		HTTPClient:            &http.Client{Timeout: 8 * time.Second},
-		CookieSecure:          cfg.CookieSecure,
-		Authenticator:         authenticator,
-		IdentityInternalToken: cfg.IdentityInternalToken,
-		Version:               version,
-		StaffStore:            staffStore,
-		StaffAudit:            staffAudit,
-		StaffAuthenticator:    staffAuth,
-		StaffTenants:          staffStore,
-		StaffUsage:            metering.NewPostgresStore(db),
-		OrgProvisioner:        provisioningStore,
-		TenantURLTemplate:     cfg.TenantURLTemplate,
-		DomainProvisioner:     newVercelDomainProvisioner(cfg),
-		GoogleRedirectURI:     cfg.GoogleRedirectURI,
-		DemoLoginAccounts:     cfg.DemoLoginAccounts,
-		SSOStates:             identity.NewPostgresSSOStore(db),
-		Describer:             describerRegistry,
-		InternalDescriber:     internalDescribers,
-		RatesStore:            ratesStore,
-	}
+	dependencies := bundle.dependencies
 	app := NewRouter(mode, RouterConfig{
 		Context:             ctx,
 		AllowedOrigins:      cfg.AllowedOrigins,
