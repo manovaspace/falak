@@ -353,7 +353,6 @@ func seedPreviewAssets(
 		},
 	}
 
-	seededAssets := make([]assets.Asset, 0, len(specs))
 	for _, sp := range specs {
 		var current assets.Asset
 		existing, err := store.GetAssetByCode(ctx, sp.code)
@@ -482,7 +481,6 @@ func seedPreviewAssets(
 			}
 			current = updated
 		}
-		seededAssets = append(seededAssets, current)
 	}
 
 	// 3. Asset Drafts from expense bill lines: one still open and one completed.
