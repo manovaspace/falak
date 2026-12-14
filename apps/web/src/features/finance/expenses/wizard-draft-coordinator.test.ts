@@ -305,4 +305,40 @@ describe("wizard draft write coordinator", () => {
       false,
     );
   });
+
+  it("discards cleanly after a failed upload without retrying the failed upload", async () => {
+    const test = setup();
+    const file = new File(["pdf"], "bad.pdf");
+    test.setItems([{ id: "att-1", file, kind: "receipt", caption: "" }]);
+
+    let uploadAttempts = 0;
+    test.transport.upload = async () => {
+      uploadAttempts += 1;
+      throw new OpsApiError("Upload failed", 500);
+    };
+
+    await assert.rejects(test.coordinator.flush());
+    assert.equal(uploadAttempts, 1);
+
+    await test.coordinator.discard();
+    assert.equal(uploadAttempts, 1);
+    assert.equal(
+      test.calls.some((call) => call.kind === "discard"),
+      true,
+    );
+  });
+
+  it("allows force-discarding when postingUnresolved is true", async () => {
+    const test = setup();
+    const origPost = test.transport.post;
+    test.transport.post = async (id, body) => {
+      await origPost(id, body);
+      throw new TypeError("Failed to fetch");
+    };
+
+    await assert.rejects(test.coordinator.post());
+    assert.equal(test.coordinator.postingUnresolved, true);
+
+    await test.coordinator.discard({ force: true });
+  });
 });

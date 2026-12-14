@@ -310,24 +310,21 @@ export class WizardDraftCoordinator {
     });
   }
 
-  discard(): Promise<void> {
+  discard(options?: { force?: boolean }): Promise<void> {
     return this.enqueue(async () => {
-      if (this.frozenPost)
+      if (this.frozenPost && !options?.force)
         throw new Error(
           "Resolve the posting request before discarding the draft.",
         );
-      if (this.pending) {
-        await this.pending();
-        this.pending = null;
-        this.pendingAttachmentId = null;
-      }
-      if (this.created) {
+      if (this.created && !this.frozenPost) {
         const operation = {
           expected_revision: this.revision,
           operation_id: this.uuid(),
         };
         await this.perform(() => this.transport.discard(this.id, operation));
       }
+      this.pending = null;
+      this.pendingAttachmentId = null;
       this.stopped = true;
     });
   }

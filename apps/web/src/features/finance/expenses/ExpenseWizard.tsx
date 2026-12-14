@@ -175,13 +175,13 @@ export function ExpenseWizard({ onClose, orgId, draftId }: ExpenseWizardProps) {
     receipt,
     draft,
   });
-  const locked =
-    submitState.pending || draft.posting || draft.postingUnresolved;
+  const locked = submitState.pending || draft.posting;
 
   const attemptClose = async () => {
     if (locked) return;
-    if (!draft.hasInput()) {
-      if (await draft.discardDraft()) onClose();
+    if (!draft.hasInput() && !draft.postingUnresolved) {
+      await draft.discardDraft({ force: true });
+      onClose();
       return;
     }
     const accepted = await dialog.confirm({
@@ -191,7 +191,8 @@ export function ExpenseWizard({ onClose, orgId, draftId }: ExpenseWizardProps) {
       tone: "danger",
     });
     if (accepted) {
-      if (await draft.discardDraft()) onClose();
+      await draft.discardDraft({ force: true });
+      onClose();
     }
   };
 
@@ -271,6 +272,7 @@ export function ExpenseWizard({ onClose, orgId, draftId }: ExpenseWizardProps) {
           step > 0
             ? () => {
                 markDirty();
+                submitState.reset();
                 setStep(step === 2 ? 1 : 0);
               }
             : undefined
@@ -316,6 +318,7 @@ export function ExpenseWizard({ onClose, orgId, draftId }: ExpenseWizardProps) {
             onPreviewAttachment={receipt.openPreview}
             onBackToAttachments={() => {
               markDirty();
+              submitState.reset();
               setStep(0);
             }}
             markDirty={markDirty}

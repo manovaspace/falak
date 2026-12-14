@@ -87,17 +87,7 @@ export function useExpenseWizardDraft({
   const coordinatorRef = useRef<WizardDraftCoordinator | null>(null);
   const previewRequestsRef = useRef(new Map<string, Promise<void>>());
   const previewGenerationRef = useRef(0);
-  const latestRef = useRef({
-    step,
-    entryType,
-    itemLines,
-    installmentsEnabled,
-    installments,
-    fields,
-    receipt,
-    actions,
-  });
-  latestRef.current = {
+  const latest = {
     step,
     entryType,
     itemLines,
@@ -107,6 +97,8 @@ export function useExpenseWizardDraft({
     receipt,
     actions,
   };
+  const latestRef = useRef(latest);
+  latestRef.current = latest;
   const stoppedRef = useRef(false);
   const conflictRef = useRef(false);
 
@@ -197,17 +189,23 @@ export function useExpenseWizardDraft({
     }
   }
 
-  async function discardDraft() {
-    if (posting || coordinatorRef.current?.postingUnresolved) return false;
+  async function discardDraft(options?: { force?: boolean }) {
+    if (
+      posting ||
+      (coordinatorRef.current?.postingUnresolved && !options?.force)
+    )
+      return false;
     if (timerRef.current) clearTimeout(timerRef.current);
     latestRef.current.receipt.cancelProcessing();
     try {
-      await coordinatorRef.current?.discard();
+      await coordinatorRef.current?.discard(options);
       stoppedRef.current = true;
       return true;
     } catch (error) {
       reportError(error);
-      return false;
+      if (!options?.force) return false;
+      stoppedRef.current = true;
+      return true;
     }
   }
 
@@ -365,6 +363,7 @@ export function useExpenseWizardDraft({
   }, [snapshotKey, canWriteDrafts, posting, postingUnresolved]);
 
   // Active request lifetime is independent of attachment status renders.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: loadPreview only depends on attachment ids/serverIds.
   useEffect(() => {
     for (const item of receipt.attachments) {
       if (
@@ -375,7 +374,7 @@ export function useExpenseWizardDraft({
       )
         void loadPreview(item.id);
     }
-  });
+  }, [receipt.attachments]);
 
   return {
     draftId,
