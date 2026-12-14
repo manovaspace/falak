@@ -28,8 +28,9 @@ func TestLatestVersionIncludesCurrentModuleMigrations(t *testing.T) {
 	// 00101 is sales tip payouts (#547), 00102 is people advances (#546), 00103 is the ledger journal (#834), 00104 is ledger fiscal periods and late corrections (#835), 00105 is the ledger report source flag (#836), 00106 is the bill payable generation of the ledger (#693), 00107 is the day close tip-box discrepancy id (#1101), 00108 is role amount limits (#1102), 00109 is work log voids (#1176), 00110 is supplier unit conversions (#675), 00111 is cheque attachment kinds (#1231); the latest version must be the latest migration file.
 	// 00114 adds object lifecycle accounting. 00115 adds item logo references.
 	// 00116 hides unused core fields in restaurant-template expense categories (#1343).
-	if version != 116 {
-		t.Fatalf("latestVersion() = %d, want 116", version)
+	// 00117 adds identity.mcp_audit for delegated MCP tool call auditing (#1357).
+	if version != 117 {
+		t.Fatalf("latestVersion() = %d, want 117", version)
 	}
 }
 

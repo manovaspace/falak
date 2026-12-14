@@ -61,6 +61,7 @@ type Config struct {
 	Port                  string
 	AllowedOrigins        []string
 	AuthGatewayURL        string
+	AuthGRPCAddr          string
 	JWTVerifier           AccessTokenVerifier
 	S3Endpoint            string
 	S3Region              string
@@ -148,6 +149,7 @@ func load(requireObjectStorage bool) (Config, error) {
 		DatabaseURL:           strings.TrimSpace(os.Getenv("DATABASE_URL")),
 		Port:                  strings.TrimSpace(os.Getenv("PORT")),
 		AuthGatewayURL:        strings.TrimRight(strings.TrimSpace(os.Getenv("ORBIT_AUTH_GATEWAY_URL")), "/"),
+		AuthGRPCAddr:          strings.TrimSpace(os.Getenv("AUTH_GRPC_ADDR")),
 		S3Endpoint:            strings.TrimRight(strings.TrimSpace(os.Getenv("S3_ENDPOINT")), "/"),
 		S3Region:              strings.TrimSpace(os.Getenv("S3_REGION")),
 		S3Bucket:              strings.TrimSpace(os.Getenv("S3_BUCKET")),

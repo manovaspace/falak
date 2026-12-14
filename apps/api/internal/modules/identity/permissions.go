@@ -151,6 +151,7 @@ const (
 	RoleCashier     = authorization.Role("cashier")
 	RoleSupervisor  = authorization.Role("supervisor")
 	RoleStaff       = authorization.Role("staff")
+	RoleMCPUser     = authorization.Role("mcp_user")
 
 	// Granular permissions
 	PermInventoryCatalogManage = authorization.Permission("inventory.catalog.manage")
@@ -219,6 +220,9 @@ const (
 	// turns on or off any module its plan allows, and asks for an upgrade for the
 	// rest.
 	PermSettingsModulesManage = authorization.Permission("settings.modules.manage")
+	// PermSettingsMCPUse gates connecting delegated AI assistants (OAuth 2.1 + MCP)
+	// and issuing read-only MCP tool calls against the user's permitted organization data.
+	PermSettingsMCPUse = authorization.Permission("settings.mcp.use")
 	// Role administration is its own IAM surface: reading the catalog and
 	// roles is separate from creating roles and from assigning them.
 	PermIAMRolesRead         = authorization.Permission("iam.roles.read")
@@ -361,6 +365,17 @@ var identityPermissionSpecs = []PermissionSpec{
 		Privileged:    true,
 	},
 	{
+		Key:           PermSettingsMCPUse,
+		Module:        "settings",
+		TitleFA:       "استفاده از دستیار هوشمند (MCP)",
+		TitleEN:       "Use AI assistant (MCP)",
+		DescriptionFA: "اجازهٔ اتصال دستیارهای هوشمند (مانند ChatGPT و Gemini) برای خواندن داده‌های مجاز سازمان",
+		DescriptionEN: "Connect AI assistants (such as ChatGPT and Gemini) with read-only access to permitted data",
+		Risk:          RiskHigh,
+		Scopes:        []ScopeType{ScopeOrg},
+		Privileged:    false,
+	},
+	{
 		Key:           PermReportsRead,
 		Module:        "reports",
 		TitleFA:       "مشاهده گزارش‌ها",
@@ -488,6 +503,7 @@ var adminRolePermissions = []authorization.Permission{
 	PermPeoplePayrollRead,
 	PermPeopleWorkLogsRecord,
 	PermSettingsBrandingManage,
+	PermSettingsMCPUse,
 	PermIAMRolesRead,
 	PermIAMRolesManage,
 	PermIAMAssignmentsManage,
@@ -524,8 +540,8 @@ var adminRolePermissions = []authorization.Permission{
 	PermImportsReview,
 }
 
-// systemRoleDefs are the eight system roles seeded from code: developer is the
-// Manova-only role and the remaining seven are tenant templates. Tenant callers
+// systemRoleDefs are the nine system roles seeded from code: developer is the
+// Manova-only role and the remaining eight are tenant templates. Tenant callers
 // never grant, revoke, rename or clone developer (see manovaOnlyRole). Changing
 // one here changes what every organization receives at the next sync.
 var systemRoleDefs = []authorization.RoleDef{
@@ -682,6 +698,13 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermInventoryWrite,
 			PermInventoryReceive,
 			PermMovementsReadOwn,
+		},
+	},
+	{
+		Key:    string(RoleMCPUser),
+		System: true,
+		Permissions: []authorization.Permission{
+			PermSettingsMCPUse,
 		},
 	},
 }

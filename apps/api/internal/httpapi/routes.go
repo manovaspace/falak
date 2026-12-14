@@ -248,6 +248,7 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 		GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient,
 		CookieSecure: dependencies.CookieSecure, Authenticator: auth,
 		Audit:             auditRecorder,
+		MCPAllowance:      auth.CheckMCPUse,
 		Modules:           moduleLister(dependencies.Entitlements),
 		SwitchableModules: switchableModuleNames(),
 		Plan:              planLister(dependencies.Entitlements),
@@ -263,8 +264,10 @@ func RegisterIdentity(app *fiber.App, dependencies RouteDependencies) {
 	if membership == nil {
 		membership = identity.GatewayMembership{GatewayURL: dependencies.AuthGateway, Client: dependencies.HTTPClient}
 	}
+	mcpAuditReader, _ := dependencies.AccessStore.(identity.MCPAuditReader)
 	repository := identity.Repository{
 		Store:             dependencies.AccessStore,
+		MCPAudit:          mcpAuditReader,
 		Modules:           moduleLister(dependencies.Entitlements),
 		SwitchableModules: switchableModuleNames(),
 		Locations:         locationValidator{store: dependencies.InventoryStore},

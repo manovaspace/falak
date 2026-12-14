@@ -91,6 +91,7 @@ func TestAllModuleHandlerPermissionReferencesAreInCatalog(t *testing.T) {
 		"PermPeoplePayrollRead":            identity.PermPeoplePayrollRead,
 		"PermSettingsBrandingManage":       identity.PermSettingsBrandingManage,
 		"PermSettingsModulesManage":        identity.PermSettingsModulesManage,
+		"PermSettingsMCPUse":               identity.PermSettingsMCPUse,
 		"PermIAMRolesRead":                 identity.PermIAMRolesRead,
 		"PermIAMRolesManage":               identity.PermIAMRolesManage,
 		"PermIAMAssignmentsManage":         identity.PermIAMAssignmentsManage,

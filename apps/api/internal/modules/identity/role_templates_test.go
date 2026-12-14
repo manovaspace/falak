@@ -64,6 +64,7 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermPeoplePayrollRead,
 				PermSettingsBrandingManage,
 				PermSettingsModulesManage,
+				PermSettingsMCPUse,
 				PermIAMRolesRead,
 				PermIAMRolesManage,
 				PermIAMAssignmentsManage,
@@ -139,6 +140,7 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermPeopleWorkLogsRecord,
 				PermSettingsBrandingManage,
 				PermSettingsModulesManage,
+				PermSettingsMCPUse,
 				PermTenantDataManage,
 				PermIAMRolesRead,
 				PermImportsRead,
@@ -212,6 +214,7 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermPeoplePayrollRead,
 				PermPeopleWorkLogsRecord,
 				PermSettingsBrandingManage,
+				PermSettingsMCPUse,
 				PermIAMRolesRead,
 				PermImportsRead,
 				PermImportsReview,
@@ -351,6 +354,9 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermInventoryWrite,
 				PermInventoryReceive,
 				PermMovementsReadOwn,
+			},
+			string(RoleMCPUser): {
+				PermSettingsMCPUse,
 			},
 		}
 

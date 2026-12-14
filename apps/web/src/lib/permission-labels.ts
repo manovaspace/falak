@@ -97,6 +97,11 @@ const PERMISSION_LABELS: Record<
     label: "مدیریت ماژول‌ها",
     description: "روشن و خاموش کردن ماژول‌ها و درخواست ارتقای طرح",
   },
+  "settings.mcp.use": {
+    label: "استفاده از دستیار هوشمند (MCP)",
+    description:
+      "اجازهٔ اتصال دستیارهای هوشمند (مانند ChatGPT و Gemini) برای خواندن داده‌های مجاز سازمان",
+  },
   "system.tenant_data.manage": {
     label: "بازنشانی و دادهٔ نمونه",
     description:

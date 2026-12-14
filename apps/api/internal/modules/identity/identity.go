@@ -199,13 +199,14 @@ type Repository struct {
 	Parties PartyLinker
 	// Offboarding collects and hands over open member responsibilities across modules (ADR-052).
 	Offboarding OffboardingPorts
-	// Authorizer evaluates whether a handover target member holds the required
-	// scoped permission before items are transferred.
+	// Evaluating scoped authorization rules when resolving scope containment.
 	Authorizer authorization.Authorizer
 	// Evaluator is the legacy static evaluator. The scoped Authorizer is the
 	// path route checks use; the evaluator remains for the session response
 	// and for callers that have not been rewired yet.
 	Evaluator *authorization.Evaluator //nolint:staticcheck // orbit-auth v0.3.0 deprecates Evaluator for compatibility.
+	// MCPAudit serves GET /iam/mcp-audit when wired in the identity service.
+	MCPAudit MCPAuditReader
 }
 
 // PermissionRecorder collects every permission key registered on HTTP routes
@@ -309,6 +310,12 @@ func (a Authenticator) MiddlewareVerified() fiber.Handler {
 		}
 		claims, err := a.Verifier.ParseAccessToken(strings.TrimPrefix(value, "Bearer "))
 		if err != nil {
+			return apierr.New(fiber.StatusUnauthorized, apierr.InvalidToken, "invalid or expired access token")
+		}
+		// Delegated OAuth 2.1 tokens are bound to an external resource (such as
+		// https://mcp.falak.<env>) and carry aud/conn_id claims; refuse them on
+		// Falak's first-party browser/API endpoints.
+		if isDelegatedOAuthClaims(claims) {
 			return apierr.New(fiber.StatusUnauthorized, apierr.InvalidToken, "invalid or expired access token")
 		}
 		if err := a.refuseDisabledAccount(c, claims.Subject); err != nil {
@@ -417,6 +424,9 @@ func (a Authenticator) authenticate(c fiber.Ctx, value string) (auth authenticat
 	}
 	claims, err := a.Verifier.ParseAccessToken(strings.TrimPrefix(value, "Bearer "))
 	if err != nil {
+		return authenticatedRequest{}, false, apierr.New(fiber.StatusUnauthorized, apierr.InvalidToken, "invalid or expired access token")
+	}
+	if isDelegatedOAuthClaims(claims) {
 		return authenticatedRequest{}, false, apierr.New(fiber.StatusUnauthorized, apierr.InvalidToken, "invalid or expired access token")
 	}
 	if err := middleware.RequireOrg(c, *claims, a.tenancyOptions()...); err != nil {
@@ -600,9 +610,32 @@ func requiresPermission(permissions []authorization.Permission) bool {
 	return false
 }
 
+// Subject reads the authenticated subject attached by Middleware.
 func Subject(c fiber.Ctx) string {
 	principal, _ := c.Locals("principal").(Principal)
 	return principal.Subject
+}
+
+func isDelegatedOAuthClaims(claims *orbittoken.AccessClaims) bool {
+	return claims != nil && (len(claims.Audience) > 0 || strings.TrimSpace(claims.ConnectionID) != "")
+}
+
+// CheckMCPUse enforces PermSettingsMCPUse for OAuth 2.1 consent issuance on an
+// organization where lifecycle checks already succeeded.
+func (a Authenticator) CheckMCPUse(ctx context.Context, subject string, orgID uuid.UUID) error {
+	if subject == "" || orgID == uuid.Nil {
+		return apierr.New(fiber.StatusUnauthorized, apierr.AuthenticationRequired, "authentication required")
+	}
+	principal := authorization.Principal{Subject: subject, OrgID: orgID.String()}
+	decision, err := a.check(ctx, principal, PermSettingsMCPUse, authorization.Resource{OrgID: orgID.String()})
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to check Falak access")
+	}
+	if !decision.Allowed {
+		fixableBy := fixableByFromStoreOrFallback(ctx, a.Repository.Store, PermSettingsMCPUse)
+		return apierr.NewForbidden(apierr.Forbidden, "insufficient permission", "forbidden", string(PermSettingsMCPUse), fixableBy)
+	}
+	return nil
 }
 
 func PrincipalFromCtx(c fiber.Ctx) Principal {
