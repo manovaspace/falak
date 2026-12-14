@@ -10,6 +10,7 @@ import {
 } from "@manovaspace/ui";
 import { useState } from "react";
 import { InlineLoadError } from "../../components/InlineLoadError";
+import { McpEndpointCard } from "../../components/McpEndpointCard";
 import { ToneBadge } from "../../components/ui";
 import { usePermissions } from "../../lib/auth";
 import { useI18n } from "../../lib/i18n";
@@ -70,6 +71,7 @@ export function ConnectedAssistants() {
       </div>
 
       <div className="grid gap-3 rounded-xl border border-border bg-card p-4">
+        {canUseMcp && <McpEndpointCard />}
         {!canUseMcp && (
           <Alert>
             <AlertDescription>

@@ -40,3 +40,17 @@ Authorize a third-party MCP client (such as ChatGPT or Gemini) with OAuth 2.1 + 
 
 ## Screens
 - `/oauth/authorize` (sign-in, consent & org picker, invalid-request refusal) at 390, 768, 1440
+
+## Operator OAuth 2.1 client configuration (`orbit-auth`)
+- **CIMD:** Set `AUTH_OAUTH_CIMD_ENABLED=true` on `orbit-auth` for clients that publish HTTPS Client ID Metadata Documents (such as ChatGPT Apps SDK).
+- **Predefined clients (`AUTH_OAUTH_CLIENTS`):** Gemini (Google Connected Apps) requires either DCR (deferred) or a pre-registered client entry in `AUTH_OAUTH_CLIENTS` (JSON array on `orbit-auth`):
+  ```json
+  [
+    {
+      "client_id": "gemini-mcp",
+      "client_name": "Gemini",
+      "redirect_uris": ["https://oauth-redirect.googleusercontent.com/r/<connector-id>"]
+    }
+  ]
+  ```
+- **User allowance:** Users in `owner`, `admin`, and `developer` roles have `settings.mcp.use` by default; other members must be assigned the `mcp_user` role before `/oauth/authorize` issues an authorization code.

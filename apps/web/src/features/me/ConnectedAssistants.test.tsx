@@ -141,5 +141,23 @@ describe("ConnectedAssistants on /me", () => {
     await waitFor(() => {
       assert.equal(requestedPermission, "settings.mcp.use");
     });
+    assert.equal(
+      screen.queryByText("https://mcp.falak.demo.manova.space/mcp"),
+      null,
+    );
+  });
+
+  it("displays the MCP server URL when the user has settings.mcp.use", async () => {
+    seedTestSession(["settings.mcp.use"], { subject: "user-1" });
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ connections: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })) as typeof fetch;
+
+    renderWithProviders(<ConnectedAssistants />);
+
+    await screen.findByText("https://mcp.falak.demo.manova.space/mcp");
+    assert.ok(screen.getByRole("button", { name: /کپی نشانی|Copy URL/i }));
   });
 });

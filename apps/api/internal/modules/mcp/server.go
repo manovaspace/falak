@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
+	"github.com/manovaspace/falak/apps/api/internal/platform/ratelimit"
 )
 
 const (
@@ -41,7 +42,7 @@ type Server struct {
 	Authorizer identity.MCPAuthorizer
 	Dispatcher *InternalDispatcher
 	Audit      identity.MCPAuditRecorder
-	Limiter    RateLimiter
+	Limiter    ratelimit.Limiter
 
 	tools     []toolDef
 	toolsByID map[string]toolDef
@@ -56,7 +57,7 @@ func (s *Server) ensureInit() {
 			s.toolsByID[t.Descriptor.Name] = t
 		}
 		if s.Limiter == nil {
-			s.Limiter = NewMemoryRateLimiter()
+			s.Limiter = ratelimit.NewMemoryLimiter()
 		}
 		if s.Config.UserClientRPM <= 0 {
 			s.Config.UserClientRPM = defaultUserClientRPM

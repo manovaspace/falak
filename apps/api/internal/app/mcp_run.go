@@ -23,6 +23,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/platform/migrations"
 	platformobservability "github.com/manovaspace/falak/apps/api/internal/platform/observability"
+	"github.com/manovaspace/falak/apps/api/internal/platform/ratelimit"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 	"github.com/manovaspace/falak/apps/api/internal/versioning"
 	orbit "github.com/manovaspace/orbit-kit/observability"
@@ -98,13 +99,13 @@ func RunMCP() error {
 		return fmt.Errorf("permission catalog startup check failed: %w", err)
 	}
 
-	var limiter mcp.RateLimiter
+	var limiter ratelimit.Limiter
 	if cfg.RedisAddr != "" {
-		redisLimiter := mcp.NewRedisRateLimiter(cfg.RedisAddr)
+		redisLimiter := ratelimit.NewRedisLimiter(cfg.RedisAddr, "falak:mcp:rl:")
 		defer func() { _ = redisLimiter.Close() }()
 		limiter = redisLimiter
 	} else {
-		limiter = mcp.NewMemoryRateLimiter()
+		limiter = ratelimit.NewMemoryLimiter()
 	}
 
 	mcpServer := &mcp.Server{
@@ -129,9 +130,11 @@ func RunMCP() error {
 			Verifier:          internalVerifier,
 			TenantURLTemplate: cfg.TenantURLTemplate,
 			TenantSlug: func(ctx context.Context, orgID uuid.UUID) (string, error) {
-				var slug string
-				err := db.QueryRowContext(ctx, `SELECT slug FROM provisioning.orgs WHERE org_id = $1`, orgID).Scan(&slug)
-				return slug, err
+				org, err := bundle.provisioningStore.GetOrg(ctx, orgID)
+				if err != nil {
+					return "", err
+				}
+				return org.Slug, nil
 			},
 		},
 		Audit:   bundle.pgAccess,

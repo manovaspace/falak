@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"net/http"
@@ -10,12 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 )
-
-var mcpExpenseDraftNamespace = uuid.MustParse("c3e9d8d2-5a7f-4a47-9d4f-8a5e0c3a4b19")
 
 type toolDef struct {
 	Descriptor        ToolDescriptor
@@ -1187,61 +1186,32 @@ func parseDraftAmount(args map[string]any) (toman int64, minorIRR int64, err err
 }
 
 func runCreateExpenseDraft(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuthDecision, args map[string]any) (DataEnvelope, *RefusalPayload, int, error) {
-	idemKey := strings.TrimSpace(strArg(args, "idempotency_key"))
-	if idemKey == "" || len(idemKey) > 200 {
-		return DataEnvelope{}, &RefusalPayload{Code: "invalid_body", Reason: "invalid_idempotency_key", Message: "idempotency_key (1-200 chars) is required"}, 0, nil
-	}
-	title := strings.TrimSpace(strArg(args, "title"))
-	if title == "" || len([]rune(title)) > 200 {
-		return DataEnvelope{}, &RefusalPayload{Code: "invalid_body", Reason: "invalid_title", Message: "title (1-200 chars) is required"}, 0, nil
-	}
 	toman, minorIRR, err := parseDraftAmount(args)
 	if err != nil {
 		return DataEnvelope{}, &RefusalPayload{Code: "invalid_amount", Reason: "invalid_amount", Message: err.Error()}, 0, nil
 	}
-
-	var draftID uuid.UUID
-	if rawDraftID := strArg(args, "draft_id"); rawDraftID != "" {
-		parsed, err := uuid.Parse(rawDraftID)
-		if err != nil || parsed == uuid.Nil {
-			return DataEnvelope{}, &RefusalPayload{Code: "invalid_id", Reason: "invalid_draft_id", Message: "draft_id must be a valid non-nil UUID"}, 0, nil
+	idemKey := strings.TrimSpace(strArg(args, "idempotency_key"))
+	title := strings.TrimSpace(strArg(args, "title"))
+	draftID, wizardState, err := expenses.BuildMCPExpenseDraft(expenses.MCPDraftInput{
+		OrgID:          dec.OrgID,
+		Subject:        dec.Subject,
+		IdempotencyKey: idemKey,
+		DraftID:        strArg(args, "draft_id"),
+		Title:          title,
+		AmountToman:    toman,
+		CategoryID:     strArg(args, "category_id"),
+		OccurredOn:     strArg(args, "occurred_on"),
+		AccountID:      strArg(args, "account_id"),
+		PartyID:        strArg(args, "party_id"),
+		SiteID:         strArg(args, "site_id"),
+		Notes:          strArg(args, "notes"),
+	})
+	if err != nil {
+		var verr *expenses.MCPDraftValidationError
+		if errors.As(err, &verr) {
+			return DataEnvelope{}, &RefusalPayload{Code: verr.Code, Reason: verr.Reason, Message: verr.Message}, 0, nil
 		}
-		draftID = parsed
-	} else {
-		draftID = uuid.NewSHA1(mcpExpenseDraftNamespace, []byte(dec.OrgID.String()+":"+dec.Subject+":"+idemKey))
-	}
-
-	wizardState := map[string]any{
-		"version":   1,
-		"entryType": "out",
-		"step":      2,
-		"form": map[string]any{
-			"amount":           strconv.FormatInt(toman, 10),
-			"categoryId":       strArg(args, "category_id"),
-			"title":            title,
-			"purchaseAt":       strArg(args, "occurred_on"),
-			"accountId":        strArg(args, "account_id"),
-			"toMoneyAccountId": "",
-			"providerId":       strArg(args, "party_id"),
-			"personPartyId":    "",
-			"periodFrom":       "",
-			"periodTo":         "",
-			"siteId":           strArg(args, "site_id"),
-			"paidAmount":       "",
-			"paidAll":          false,
-			"paymentMethod":    "",
-			"paidAt":           "",
-			"dueOn":            "",
-			"referenceNo":      "",
-			"notes":            strArg(args, "notes"),
-		},
-		"itemLines":           []any{},
-		"installmentsEnabled": false,
-		"installments":        []any{},
-		"defaults":            map[string]any{"kind": "receipt", "caption": ""},
-		"attachments":         []any{},
-		"paymentMethodManual": false,
-		"paidAtManual":        false,
+		return DataEnvelope{}, nil, 0, err
 	}
 
 	payload := map[string]any{
