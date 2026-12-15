@@ -113,6 +113,8 @@ func RunMCP() error {
 			ResourceURL:   cfg.MCPResourceURL,
 			AuthIssuerURL: cfg.OAuthIssuerURL,
 			ServerVersion: version.Version,
+			BuildID:       version.BuildID,
+			Environment:   version.Environment,
 		},
 		Authorizer: identity.MCPAuthorizer{
 			Verifier:          cfg.JWTVerifier,

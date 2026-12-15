@@ -179,8 +179,8 @@ func TestMCPProtectedResourceAndStreamableHTTPEndpoints(t *testing.T) {
 	_ = json.NewDecoder(listResp.Body).Decode(&rpcList)
 	resultMap := rpcList.Result.(map[string]any)
 	tools := resultMap["tools"].([]any)
-	if len(tools) != 20 {
-		t.Fatalf("tools/list count = %d, want 20", len(tools))
+	if len(tools) != 24 {
+		t.Fatalf("tools/list count = %d, want 24", len(tools))
 	}
 	for _, rawTool := range tools {
 		toolObj := rawTool.(map[string]any)

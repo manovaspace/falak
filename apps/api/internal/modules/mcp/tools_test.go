@@ -253,3 +253,54 @@ func TestStaffScopedToolsSchemasAndRouting(t *testing.T) {
 		t.Fatalf("dispatched %d requests (%v), want 7", len(paths), paths)
 	}
 }
+
+func TestWhoamiIncludesSystemMetadataAndNewToolsDispatch(t *testing.T) {
+	var paths []string
+	app := fiber.New()
+	app.Get("/api/v1/*", func(c fiber.Ctx) error {
+		paths = append(paths, c.OriginalURL())
+		return c.JSON(map[string]any{"items": []any{}})
+	})
+	d := &InternalDispatcher{
+		App:      app,
+		Verifier: &InternalAccessVerifier{},
+		System: SystemInfo{
+			Service:     "falak-mcp",
+			Version:     "0.54.0",
+			BuildID:     "abc1234",
+			Environment: "demo",
+		},
+	}
+	dec := identity.MCPAuthDecision{
+		Subject:      "user-1",
+		OrgID:        uuid.MustParse("11111111-1111-1111-1111-111111111111"),
+		ClientID:     "gemini-mcp",
+		ConnectionID: "conn-1",
+		TokenScopes:  []string{identity.MCPScopeRead},
+	}
+
+	whoamiEnv, refusal, _, err := runWhoami(context.Background(), d, dec, nil)
+	if err != nil || refusal != nil {
+		t.Fatalf("runWhoami = (%+v, %v)", refusal, err)
+	}
+	sys, ok := whoamiEnv.Data.(map[string]any)["system"].(SystemInfo)
+	if !ok || sys.Version != "0.54.0" || sys.BuildID != "abc1234" || sys.Environment != "demo" {
+		t.Fatalf("unexpected system metadata in whoami: %+v", whoamiEnv.Data)
+	}
+
+	if _, refusal, _, err := runOrgPlan(context.Background(), d, dec, nil); err != nil || refusal != nil {
+		t.Fatalf("runOrgPlan = (%+v, %v)", refusal, err)
+	}
+	if _, refusal, _, err := runCheques(context.Background(), d, dec, map[string]any{"reminders": true, "site_id": "site-1"}); err != nil || refusal != nil {
+		t.Fatalf("runCheques reminders = (%+v, %v)", refusal, err)
+	}
+	if _, refusal, _, err := runPeoplePayslips(context.Background(), d, dec, map[string]any{"period": "1405-09"}); err != nil || refusal != nil {
+		t.Fatalf("runPeoplePayslips = (%+v, %v)", refusal, err)
+	}
+	if _, refusal, _, err := runPeopleWorkLogs(context.Background(), d, dec, map[string]any{"period": "1405-09"}); err != nil || refusal != nil {
+		t.Fatalf("runPeopleWorkLogs = (%+v, %v)", refusal, err)
+	}
+	if len(paths) != 6 {
+		t.Fatalf("dispatched %d requests (%v), want 6", len(paths), paths)
+	}
+}
