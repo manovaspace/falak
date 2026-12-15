@@ -1,7 +1,15 @@
 "use client";
 
 import type { Member } from "@falak/core/api/generated";
-import { Button, Row, TableCell, TableRow } from "@manovaspace/ui";
+import {
+  Button,
+  entityTableCellClass,
+  entityTableEndEdgeCellClass,
+  entityTableStartEdgeCellClass,
+  Row,
+  TableCell,
+  TableRow,
+} from "@manovaspace/ui";
 import Icon from "../../../components/Icon";
 import { ToneBadge } from "../../../components/ui";
 import { type MessageKey, useI18n } from "../../../lib/i18n";
@@ -160,20 +168,20 @@ export function MemberTableRow({
   onActions: (member: Member) => void;
 }) {
   return (
-    <TableRow className="border-border">
-      <TableCell>
+    <TableRow>
+      <TableCell className={entityTableStartEdgeCellClass}>
         <MemberName member={member} />
       </TableCell>
-      <TableCell>
+      <TableCell className={entityTableCellClass}>
         <MemberTierValue tier={member.tier} />
       </TableCell>
-      <TableCell>
+      <TableCell className={entityTableCellClass}>
         <MemberRoles member={member} />
       </TableCell>
-      <TableCell>
+      <TableCell className={entityTableCellClass}>
         <MemberStatusBadge status={member.status} />
       </TableCell>
-      <TableCell>
+      <TableCell className={entityTableEndEdgeCellClass}>
         <div className="text-end">
           <MemberActionsButton member={member} onActions={onActions} />
         </div>

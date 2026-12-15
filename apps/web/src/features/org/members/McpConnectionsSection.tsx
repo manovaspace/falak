@@ -110,7 +110,7 @@ export function McpConnectionsSection() {
   };
 
   return (
-    <div className="mt-6 grid gap-6">
+    <div className="grid gap-6">
       {canViewConnections && (
         <McpWriteSettingsCard canManage={canManageMcpSettings} />
       )}

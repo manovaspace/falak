@@ -283,17 +283,6 @@ export const KIT_LOOK_OVERRIDE = {
       "revoke Button px-3 text-xs text-destructive (no compact touch size or outline-destructive variant), and SelectContent max-h-60 (no maxHeight prop on kit SelectContent)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/org/members/MemberListItems.tsx": {
-    count: 1,
-    reason: "kit gap: TableRow sets border-b without border-border",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
-  "features/org/members/MemberListTable.tsx": {
-    count: 4,
-    reason:
-      "pre-ADR-078 look classes on kit components (border-b, border-border, bg-muted/30, …)",
-    issue: "https://github.com/manovaspace/falak/issues/438",
-  },
   "features/org/members/PendingInvites.tsx": {
     count: 5,
     reason:

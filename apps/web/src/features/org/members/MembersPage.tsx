@@ -312,21 +312,16 @@ export function MembersPage() {
           },
         }}
         footer={
-          <div className="grid gap-6">
-            {total > MEMBER_PAGE_SIZE ? (
-              <Pagination
-                page={shownPage}
-                pageSize={MEMBER_PAGE_SIZE}
-                total={total}
-                onChange={setPage}
-                locale={locale}
-                aria-label={t("sectionMembers")}
-              />
-            ) : null}
-            {canInvite && (
-              <PendingInvites canManage={canInvite} tiers={tiers} />
-            )}
-          </div>
+          total > MEMBER_PAGE_SIZE ? (
+            <Pagination
+              page={shownPage}
+              pageSize={MEMBER_PAGE_SIZE}
+              total={total}
+              onChange={setPage}
+              locale={locale}
+              aria-label={t("sectionMembers")}
+            />
+          ) : null
         }
       >
         {notice &&
@@ -365,9 +360,13 @@ export function MembersPage() {
             t={t}
           />
         )}
+      </AppListPage>
+
+      <div className="mx-auto mt-2 grid max-w-6xl gap-6">
         <AccessRequestsSection />
         <McpConnectionsSection />
-      </AppListPage>
+        {canInvite && <PendingInvites canManage={canInvite} tiers={tiers} />}
+      </div>
 
       <MembersOverlays
         inviteOpen={inviteOpen}

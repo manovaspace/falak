@@ -4,6 +4,10 @@ import type { Member } from "@falak/core/api/generated";
 import {
   Button,
   EmptyState,
+  entityTableCellClass,
+  entityTableEndEdgeCellClass,
+  entityTableHeaderRowClass,
+  entityTableStartEdgeCellClass,
   RowList,
   TableHead,
   TableHeader,
@@ -60,20 +64,26 @@ export function MemberListTable({
     loadingRows: 4,
   };
 
-  const headCell = "px-4 py-2.5 text-xs font-semibold text-muted-foreground";
-
   return (
     <AdaptiveEntityTable
       colSpan={5}
       state={listState}
       header={
         <TableHeader>
-          <TableRow className="border-b border-border bg-muted/30">
-            <TableHead className={headCell}>{t("iamUserName")}</TableHead>
-            <TableHead className={headCell}>{t("memberFilterTier")}</TableHead>
-            <TableHead className={headCell}>{t("memberRoles")}</TableHead>
-            <TableHead className={headCell}>{t("status")}</TableHead>
-            <TableHead className={`${headCell} text-end`}>
+          <TableRow className={entityTableHeaderRowClass}>
+            <TableHead className={entityTableStartEdgeCellClass}>
+              {t("iamUserName")}
+            </TableHead>
+            <TableHead className={entityTableCellClass}>
+              {t("memberFilterTier")}
+            </TableHead>
+            <TableHead className={entityTableCellClass}>
+              {t("memberRoles")}
+            </TableHead>
+            <TableHead className={entityTableCellClass}>
+              {t("status")}
+            </TableHead>
+            <TableHead className={entityTableEndEdgeCellClass}>
               <span className="sr-only">{t("memberActions")}</span>
             </TableHead>
           </TableRow>
