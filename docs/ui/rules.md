@@ -12,6 +12,7 @@ Product-specific UI deltas for Falak. Generic kit, RTL, form, overlay, and escal
 - **Page title lives in shell header only.** Pages register via `useShellTitle` and never draw a duplicate page `h1`. Why: One h1 keeps the page outline clear for assistive tech. Enforced by: `shell-landmarks.test.ts` | judgment.
 - **Keep page width and list shapes uniform.** Content uses `max-w-7xl` (lists `max-w-6xl`). Lists render `AppListPage` + `AdaptiveEntityTable` (cards below `lg`, table from `lg`), omit `FilterPillBar`, and place counts inside the search placeholder instead of a subtitle line. Why: Uniform widths and list shapes make modules scan alike. Enforced by: `AppListPage.test.ts` | judgment.
 - **Use one `full` `Sheet` for record CRUD.** Detail, edit, history, and revision switch inside one `Sheet` that resets to detail on close; wizard titles match their trigger button label; never use toasts. Why: One Sheet keeps users in context during record changes. Enforced by: `no-toasts.test.ts` | judgment.
+- **Show version updates in an `AlertDialog` and put cancel first in confirm dialogs.** New-version notices use `AlertDialog` (never an inline banner or bottom-bar overlay), and confirm/alert dialog footers place cancel before the action, matching sheet footers. Why: Intentional product choice so users reload before stale-client mismatches and find actions predictably. Enforced by: `app-version-toast.spec.ts` | judgment.
 
 ## List URLs
 

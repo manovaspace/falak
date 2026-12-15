@@ -48,28 +48,25 @@ describe("AppVersionToast exports", () => {
   });
 });
 
-describe("AppVersionToast notice contract", () => {
+describe("AppVersionToast modal contract", () => {
   const source = fs.readFileSync(
     path.resolve(__dirname, "../src/components/app-version-toast.tsx"),
     "utf-8",
   );
-
-  it("renders in flow, never fixed or animated", () => {
-    expect(/\bfixed\b/.test(source)).toBe(false);
-    expect(source.includes("animate-in")).toBe(false);
-    expect(source.includes("slide-in")).toBe(false);
-  });
 
   it("uses no mono font and keeps the version LTR inside bdi", () => {
     expect(source.includes("font-mono")).toBe(false);
     expect(source.includes('<bdi dir="ltr"')).toBe(true);
   });
 
-  it("keeps touch targets at least 44px and uses an in-flow kit Alert", () => {
+  it("keeps touch targets at least 44px and uses kit AlertDialog with cancel before action", () => {
     expect(source.includes("min-h-11")).toBe(true);
-    expect(source.includes("Alert")).toBe(true);
-    expect(source.includes("AlertDialog")).toBe(false);
-    expect(source.includes('role="status"')).toBe(true);
+    expect(source.includes("AlertDialog")).toBe(true);
+    expect(source.includes("AlertDialogCancel")).toBe(true);
+    expect(source.includes("AlertDialogAction")).toBe(true);
+    expect(source.indexOf("<AlertDialogCancel")).toBeLessThan(
+      source.indexOf("<AlertDialogAction"),
+    );
   });
 
   it("ships the Persian and English copy", () => {
