@@ -3,16 +3,21 @@
 import type { RoleAssignment } from "@falak/core/api/generated";
 import {
   Button,
+  Card,
+  CardContent,
   EmptyState,
   Field,
   FieldMessage,
   Input,
   Label,
+  Row,
+  RowList,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Skeleton,
 } from "@manovaspace/ui";
 import { type FormEvent, useState } from "react";
 import { useDialog } from "../../../components/Dialog";
@@ -34,9 +39,10 @@ import {
   assignmentInput,
   type IamRole,
   iamErrorKey,
-  roleName,
+  roleDisplayName,
   type SiteOption,
   scopeValidationKey,
+  visibleTenantRoles,
 } from "../model/iam";
 import type { LocationOption } from "./location-options";
 import { ScopePicker } from "./ScopePicker";
@@ -221,7 +227,20 @@ export function AccountAccessSheet({
               {t("iamAssignmentNeedsRoles")}
             </FieldMessage>
           ) : assignments.isPending ? (
-            <p className="m-0 text-sm text-muted-foreground">{t("loading")}</p>
+            <RowList variant="inset" aria-busy="true">
+              {["g1", "g2"].map((key) => (
+                <Row key={key}>
+                  <div className="grid gap-1 py-1">
+                    <div className="flex h-4 w-36">
+                      <Skeleton className="w-full" />
+                    </div>
+                    <div className="flex h-3 w-20">
+                      <Skeleton className="w-full" />
+                    </div>
+                  </div>
+                </Row>
+              ))}
+            </RowList>
           ) : assignments.isError ? (
             <InlineLoadError
               message={t("iamAssignmentsLoadFailed")}
@@ -230,18 +249,34 @@ export function AccountAccessSheet({
           ) : (assignments.data ?? []).length === 0 ? (
             <EmptyState title={t("iamAssignmentsEmpty")} />
           ) : (
-            <ul className="m-0 grid list-none gap-2 p-0">
+            <RowList variant="inset">
               {(assignments.data ?? []).map((entry) => {
-                const label = roleName(roles, entry.role);
+                const label = roleDisplayName(roles, entry.role, t);
                 const scopeLabel = !entry.scope
                   ? t("iamAssignmentScopeOrg")
                   : entry.scope.type === "site"
                     ? siteLabel(entry.scope.id)
                     : `${t("iamAssignmentScopeLocation")}: ${locationName(entry.scope.id)}`;
+                const grantLocked = !canManageAdmins && isAdminRole(entry.role);
                 return (
-                  <li
+                  <Row
                     key={entry.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-3"
+                    trailing={
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="touch"
+                        className="px-3 text-xs text-destructive"
+                        disabled={
+                          !canAssign ||
+                          deleteAssignment.isPending ||
+                          grantLocked
+                        }
+                        onClick={() => void revoke(entry.id, label)}
+                      >
+                        {t("iamAssignmentRevoke")}
+                      </Button>
+                    }
                   >
                     <div className="grid gap-1">
                       <strong className="text-sm">{label}</strong>
@@ -249,85 +284,78 @@ export function AccountAccessSheet({
                         {scopeLabel}
                       </span>
                     </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="touch"
-                      className="px-3 text-xs text-destructive"
-                      disabled={!canAssign || deleteAssignment.isPending}
-                      onClick={() => void revoke(entry.id, label)}
-                    >
-                      {t("iamAssignmentRevoke")}
-                    </Button>
-                  </li>
+                  </Row>
                 );
               })}
-            </ul>
+            </RowList>
           )}
 
           {canAssign && canReadRoles && (
-            <form
-              onSubmit={grant}
-              className="grid gap-3 rounded-xl border border-border p-3"
-            >
-              <h4 className="m-0 text-sm font-semibold text-foreground">
-                {t("iamAssignmentAdd")}
-              </h4>
-              <div className="grid gap-1.5">
-                <Label htmlFor="iam-assignment-role">
-                  {t("iamAssignmentRole")}
-                </Label>
-                <Select
-                  value={roleKey || undefined}
-                  onValueChange={(next: string) => {
-                    setRoleKey(next);
-                    setGrantError(null);
-                    setGrantSaved(false);
-                  }}
-                >
-                  <SelectTrigger id="iam-assignment-role" size="touch">
-                    <SelectValue placeholder={t("iamAssignmentChooseRole")} />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-60">
-                    {roles.map((role) => (
-                      <SelectItem key={role.key} value={role.key}>
-                        {role.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <ScopePicker
-                value={scope}
-                onChange={(next) => {
-                  setScope(next);
-                  setGrantError(null);
-                  setGrantSaved(false);
-                }}
-                sites={sites}
-                locations={locations}
-                locale={locale}
-              />
-              {grantError && (
-                <FieldMessage appearance="callout" icon={false}>
-                  {grantError}
-                </FieldMessage>
-              )}
-              {grantSaved && (
-                <FieldMessage variant="success">
-                  {t("iamAssignmentAdded")}
-                </FieldMessage>
-              )}
-              <div className="justify-self-start">
-                <Button
-                  type="submit"
-                  size="touch"
-                  disabled={createAssignment.isPending}
-                >
-                  {t("iamAssignmentAdd")}
-                </Button>
-              </div>
-            </form>
+            <Card size="sm">
+              <CardContent>
+                <form onSubmit={grant} className="grid gap-3">
+                  <h4 className="m-0 text-sm font-semibold text-foreground">
+                    {t("iamAssignmentAdd")}
+                  </h4>
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="iam-assignment-role">
+                      {t("iamAssignmentRole")}
+                    </Label>
+                    <Select
+                      value={roleKey || undefined}
+                      onValueChange={(next: string) => {
+                        setRoleKey(next);
+                        setGrantError(null);
+                        setGrantSaved(false);
+                      }}
+                    >
+                      <SelectTrigger id="iam-assignment-role" size="touch">
+                        <SelectValue
+                          placeholder={t("iamAssignmentChooseRole")}
+                        />
+                      </SelectTrigger>
+                      <SelectContent className="max-h-60">
+                        {visibleTenantRoles(roles).map((role) => (
+                          <SelectItem key={role.key} value={role.key}>
+                            {roleDisplayName(roles, role.key, t)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <ScopePicker
+                    value={scope}
+                    onChange={(next) => {
+                      setScope(next);
+                      setGrantError(null);
+                      setGrantSaved(false);
+                    }}
+                    sites={sites}
+                    locations={locations}
+                    locale={locale}
+                  />
+                  {grantError && (
+                    <FieldMessage appearance="callout" icon={false}>
+                      {grantError}
+                    </FieldMessage>
+                  )}
+                  {grantSaved && (
+                    <FieldMessage variant="success">
+                      {t("iamAssignmentAdded")}
+                    </FieldMessage>
+                  )}
+                  <div className="justify-self-start">
+                    <Button
+                      type="submit"
+                      size="touch"
+                      disabled={createAssignment.isPending}
+                    >
+                      {t("iamAssignmentAdd")}
+                    </Button>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
           )}
 
           {!canAssign && (
