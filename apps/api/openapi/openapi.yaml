@@ -254,18 +254,48 @@ paths:
     get:
       operationId: oauthListConnections
       summary: List delegated MCP OAuth connections in the active organization
+      parameters:
+        - name: scope
+          in: query
+          description: "self (default) lists the caller's connections; org lists every connection in the organization and requires iam.roles.read."
+          schema: { type: string, enum: [self, org], default: self }
+        - name: user_id
+          in: query
+          description: Filter by member subject. Used only with scope=org.
+          schema: { type: string }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
-        "200": { description: Active delegated OAuth connections }
+        "200":
+          description: Active delegated OAuth connections.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OAuthConnectionList" }
+        "403": { $ref: "#/components/responses/ApiError", description: iam.roles.read is required when scope=org }
+        "500": { $ref: "#/components/responses/ApiError", description: Unable to check permission }
+        "502": { $ref: "#/components/responses/ApiError", description: Orbit Auth is unavailable or returned an invalid response }
   /api/v1/oauth/connections/{connection_id}:
     parameters:
       - { name: connection_id, in: path, required: true, schema: { type: string, format: uuid } }
     delete:
       operationId: oauthRevokeConnection
       summary: Revoke a delegated MCP OAuth connection
+      parameters:
+        - name: reason
+          in: query
+          description: Audit reason recorded for the revocation; defaults to revoked.
+          schema: { type: string }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
-        "200": { description: Connection revoked }
+        "200":
+          description: Connection revoked.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OAuthConnectionRevoked" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid connection_id (invalid_request) }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing permission or insufficient privilege to revoke the connection owner's connection }
+        "404": { $ref: "#/components/responses/ApiError", description: OAuth connection not found }
+        "500": { $ref: "#/components/responses/ApiError", description: Unable to check permission or record connection audit }
+        "502": { $ref: "#/components/responses/ApiError", description: Orbit Auth is unavailable or returned an invalid response }
   /api/v1/categories:
     get:
       operationId: listCategories
@@ -4604,6 +4634,38 @@ paths:
               schema: { $ref: "#/components/schemas/McpAuditPage" }
         "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_cursor, invalid_action, invalid_subject, invalid_pagination" }
         "403": { $ref: "#/components/responses/ApiError", description: iam.audit.read is required }
+  /api/v1/iam/mcp-settings:
+    get:
+      operationId: getIamMcpSettings
+      summary: Read the organization's MCP write settings
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Organization MCP write settings; fail-closed defaults when no row exists.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MCPSettings" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid request }
+        "403": { $ref: "#/components/responses/ApiError", description: iam.roles.read is required }
+        "500": { $ref: "#/components/responses/ApiError", description: Cannot load MCP settings }
+    put:
+      operationId: updateIamMcpSettings
+      summary: Update the organization's MCP write settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MCPSettingsInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated organization MCP write settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MCPSettings" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Codes: invalid_assignment (body invalid, writes_enabled missing, or max_write_amount_minor_units negative or not an integer), invalid_request (reason longer than 500 characters)" }
+        "403": { $ref: "#/components/responses/ApiError", description: iam.assignments.manage is required }
+        "500": { $ref: "#/components/responses/ApiError", description: Cannot update MCP settings }
   /api/v1/iam/access-requests:
     get:
       operationId: listIamAccessRequests
@@ -9243,6 +9305,11 @@ components:
         unmasked_categories: { type: array, items: { type: string } }
         row_count: { type: integer }
         duration_ms: { type: integer }
+        entity_type: { type: string }
+        entity_id: { type: string }
+        idempotency_key: { type: string }
+        confirmation_ref: { type: string }
+        amount_minor_units: { type: [integer, "null"], format: int64 }
         created_at: { type: string, format: date-time }
     McpAuditPage:
       allOf:
@@ -9252,6 +9319,45 @@ components:
           properties:
             items: { type: array, items: { $ref: "#/components/schemas/McpAuditEntry" } }
             next_cursor: { type: string, description: Present when another page exists. }
+    MCPSettings:
+      type: object
+      required: [writes_enabled, max_write_amount_minor_units]
+      properties:
+        writes_enabled: { type: boolean, description: Whether delegated MCP write tools are enabled for the organization. }
+        max_write_amount_minor_units: { type: [integer, "null"], format: int64, minimum: 0, description: Organization monetary ceiling for delegated MCP write tools in minor units. Null means no ceiling. }
+        updated_by: { type: string, description: Subject that last changed the settings. }
+        updated_at: { type: string, format: date-time, description: Time of the last change. }
+    MCPSettingsInput:
+      type: object
+      required: [writes_enabled]
+      properties:
+        writes_enabled: { type: boolean, description: Whether delegated MCP write tools are enabled for the organization. }
+        max_write_amount_minor_units: { type: [integer, "null"], format: int64, minimum: 0, description: Organization monetary ceiling in minor units. Null or omitted means no ceiling. }
+        reason: { type: string, maxLength: 500, description: Optional audit reason for the change. }
+    OAuthConnection:
+      type: object
+      required: [id, user_id, org_id, client_id, client_name, scopes, created_at]
+      properties:
+        id: { type: string }
+        user_id: { type: string }
+        org_id: { type: string }
+        client_id: { type: string }
+        client_name: { type: string }
+        resource: { type: string, description: RFC 8707 resource indicator bound to the connection. }
+        scopes: { type: array, items: { type: string } }
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: string, format: date-time }
+        revoked_at: { type: string, format: date-time }
+    OAuthConnectionList:
+      type: object
+      required: [connections]
+      properties:
+        connections: { type: array, items: { $ref: "#/components/schemas/OAuthConnection" } }
+    OAuthConnectionRevoked:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [revoked] }
     RoleAssignmentScope:
       type: object
       description: Optional resource scope narrowing a role assignment to one site or one location.

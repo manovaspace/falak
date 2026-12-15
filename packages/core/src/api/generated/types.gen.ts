@@ -1908,8 +1908,8 @@ export type IamAssignmentPatchInput = {
 export type IamAuditEntry = {
     id: string;
     actor_subject: string;
-    action: 'role.created' | 'role.updated' | 'role.deleted' | 'amount_limit.updated' | 'assignment.granted' | 'assignment.updated' | 'assignment.revoked' | 'assignment.replaced' | 'assignment.expired' | 'subject.first_seen' | 'module.enabled' | 'module.disabled' | 'org.provisioned' | 'assignments.removed' | 'subscription.changed' | 'limits.overridden' | 'module.requested' | 'module.request_cancelled' | 'module.request_resolved' | 'staff.tenant.create' | 'staff.owner.invite' | 'staff.tenant.domain_retry' | 'access.requested' | 'access.request_resolved' | 'member.suspended' | 'member.removed' | 'member.offboarding_handover' | 'structure.settings.updated' | 'structure.site.cutoff_updated';
-    target_type: 'role' | 'assignment' | 'subject' | 'module' | 'limits' | 'subscription' | 'org' | 'invite' | 'access_request' | 'member' | 'offboarding';
+    action: 'role.created' | 'role.updated' | 'role.deleted' | 'amount_limit.updated' | 'assignment.granted' | 'assignment.updated' | 'assignment.revoked' | 'assignment.replaced' | 'assignment.expired' | 'subject.first_seen' | 'module.enabled' | 'module.disabled' | 'org.provisioned' | 'assignments.removed' | 'subscription.changed' | 'limits.overridden' | 'module.requested' | 'module.request_cancelled' | 'module.request_resolved' | 'staff.tenant.create' | 'staff.owner.invite' | 'staff.tenant.domain_retry' | 'access.requested' | 'access.request_resolved' | 'member.suspended' | 'member.removed' | 'member.offboarding_handover' | 'structure.settings.updated' | 'structure.site.cutoff_updated' | 'mcp.connection.created' | 'mcp.connection.revoked';
+    target_type: 'role' | 'assignment' | 'subject' | 'module' | 'limits' | 'subscription' | 'org' | 'invite' | 'access_request' | 'member' | 'offboarding' | 'oauth_connection';
     target_id: string;
     /**
      * State before the change; null when the change created the target.
@@ -1933,6 +1933,94 @@ export type IamAuditPage = PageBase & {
      * Present when another page exists.
      */
     next_cursor?: string;
+};
+
+export type McpAuditEntry = {
+    id: string;
+    org_id: string;
+    subject: string;
+    client_id: string;
+    connection_id: string;
+    tool_name: string;
+    arguments_digest: string;
+    scopes: Array<string>;
+    decision: 'allowed' | 'denied';
+    deny_reason?: string;
+    unmasked_categories: Array<string>;
+    row_count: number;
+    duration_ms: number;
+    entity_type?: string;
+    entity_id?: string;
+    idempotency_key?: string;
+    confirmation_ref?: string;
+    amount_minor_units?: number | null;
+    created_at: string;
+};
+
+export type McpAuditPage = PageBase & {
+    items: Array<McpAuditEntry>;
+    /**
+     * Present when another page exists.
+     */
+    next_cursor?: string;
+};
+
+export type McpSettings = {
+    /**
+     * Whether delegated MCP write tools are enabled for the organization.
+     */
+    writes_enabled: boolean;
+    /**
+     * Organization monetary ceiling for delegated MCP write tools in minor units. Null means no ceiling.
+     */
+    max_write_amount_minor_units: number | null;
+    /**
+     * Subject that last changed the settings.
+     */
+    updated_by?: string;
+    /**
+     * Time of the last change.
+     */
+    updated_at?: string;
+};
+
+export type McpSettingsInput = {
+    /**
+     * Whether delegated MCP write tools are enabled for the organization.
+     */
+    writes_enabled: boolean;
+    /**
+     * Organization monetary ceiling in minor units. Null or omitted means no ceiling.
+     */
+    max_write_amount_minor_units?: number | null;
+    /**
+     * Optional audit reason for the change.
+     */
+    reason?: string;
+};
+
+export type OAuthConnection = {
+    id: string;
+    user_id: string;
+    org_id: string;
+    client_id: string;
+    client_name: string;
+    /**
+     * RFC 8707 resource indicator bound to the connection.
+     */
+    resource?: string;
+    scopes: Array<string>;
+    created_at: string;
+    last_used_at?: string;
+    revoked_at?: string;
+};
+
+export type OAuthConnectionList = {
+    connections: Array<OAuthConnection>;
+};
+
+export type OAuthConnectionRevoked = {
+    status: 'revoked';
 };
 
 /**
@@ -5781,6 +5869,150 @@ export type AuthSessionOrgResponses = {
 };
 
 export type AuthSessionOrgResponse = AuthSessionOrgResponses[keyof AuthSessionOrgResponses];
+
+export type OauthResolveClientData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/oauth/clients/resolve';
+};
+
+export type OauthResolveClientErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type OauthResolveClientError = OauthResolveClientErrors[keyof OauthResolveClientErrors];
+
+export type OauthResolveClientResponses = {
+    /**
+     * Validated client metadata and scopes
+     */
+    200: unknown;
+};
+
+export type OauthCreateCodeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/oauth/codes';
+};
+
+export type OauthCreateCodeErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type OauthCreateCodeError = OauthCreateCodeErrors[keyof OauthCreateCodeErrors];
+
+export type OauthCreateCodeResponses = {
+    /**
+     * Single-use PKCE authorization code and connection id
+     */
+    200: unknown;
+};
+
+export type OauthListConnectionsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * self (default) lists the caller's connections; org lists every connection in the organization and requires iam.roles.read.
+         */
+        scope?: 'self' | 'org';
+        /**
+         * Filter by member subject. Used only with scope=org.
+         */
+        user_id?: string;
+    };
+    url: '/api/v1/oauth/connections';
+};
+
+export type OauthListConnectionsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    500: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    502: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type OauthListConnectionsError = OauthListConnectionsErrors[keyof OauthListConnectionsErrors];
+
+export type OauthListConnectionsResponses = {
+    /**
+     * Active delegated OAuth connections.
+     */
+    200: OAuthConnectionList;
+};
+
+export type OauthListConnectionsResponse = OauthListConnectionsResponses[keyof OauthListConnectionsResponses];
+
+export type OauthRevokeConnectionData = {
+    body?: never;
+    path: {
+        connection_id: string;
+    };
+    query?: {
+        /**
+         * Audit reason recorded for the revocation; defaults to revoked.
+         */
+        reason?: string;
+    };
+    url: '/api/v1/oauth/connections/{connection_id}';
+};
+
+export type OauthRevokeConnectionErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    500: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    502: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type OauthRevokeConnectionError = OauthRevokeConnectionErrors[keyof OauthRevokeConnectionErrors];
+
+export type OauthRevokeConnectionResponses = {
+    /**
+     * Connection revoked.
+     */
+    200: OAuthConnectionRevoked;
+};
+
+export type OauthRevokeConnectionResponse = OauthRevokeConnectionResponses[keyof OauthRevokeConnectionResponses];
 
 export type ListCategoriesData = {
     body?: never;
@@ -14233,6 +14465,138 @@ export type ListIamAuditResponses = {
 };
 
 export type ListIamAuditResponse = ListIamAuditResponses[keyof ListIamAuditResponses];
+
+export type ListIamMcpAuditData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Opaque cursor from a previous response's next_cursor.
+         */
+        cursor?: string;
+        /**
+         * Filter by authorization decision (allowed or denied).
+         */
+        decision?: 'allowed' | 'denied';
+        /**
+         * Filter by acting user subject.
+         */
+        subject?: string;
+        /**
+         * Filter by MCP tool name.
+         */
+        tool_name?: string;
+        /**
+         * One-based page number; defaults to 1.
+         */
+        page?: number;
+        /**
+         * Page size; defaults to 50 and is capped at 100.
+         */
+        page_size?: number;
+    };
+    url: '/api/v1/iam/mcp-audit';
+};
+
+export type ListIamMcpAuditErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListIamMcpAuditError = ListIamMcpAuditErrors[keyof ListIamMcpAuditErrors];
+
+export type ListIamMcpAuditResponses = {
+    /**
+     * One page of the MCP tool call audit log.
+     */
+    200: McpAuditPage;
+};
+
+export type ListIamMcpAuditResponse = ListIamMcpAuditResponses[keyof ListIamMcpAuditResponses];
+
+export type GetIamMcpSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/iam/mcp-settings';
+};
+
+export type GetIamMcpSettingsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    500: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetIamMcpSettingsError = GetIamMcpSettingsErrors[keyof GetIamMcpSettingsErrors];
+
+export type GetIamMcpSettingsResponses = {
+    /**
+     * Organization MCP write settings; fail-closed defaults when no row exists.
+     */
+    200: McpSettings;
+};
+
+export type GetIamMcpSettingsResponse = GetIamMcpSettingsResponses[keyof GetIamMcpSettingsResponses];
+
+export type UpdateIamMcpSettingsData = {
+    body: McpSettingsInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/iam/mcp-settings';
+};
+
+export type UpdateIamMcpSettingsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    500: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateIamMcpSettingsError = UpdateIamMcpSettingsErrors[keyof UpdateIamMcpSettingsErrors];
+
+export type UpdateIamMcpSettingsResponses = {
+    /**
+     * Updated organization MCP write settings.
+     */
+    200: McpSettings;
+};
+
+export type UpdateIamMcpSettingsResponse = UpdateIamMcpSettingsResponses[keyof UpdateIamMcpSettingsResponses];
 
 export type ListIamAccessRequestsData = {
     body?: never;

@@ -28,6 +28,7 @@ Authorize a third-party MCP client (such as ChatGPT or Gemini) with OAuth 2.1 + 
 
 ## Rules
 - Served on `auth.falak.<env>` and localhost only (`proxy-logic.ts`); other reserved subdomains (`mcp.`, `www.`, `admin.`) redirect to the bare host.
+- **MCP endpoint URL source:** `McpEndpointCard` and the default OAuth `resource` use `NEXT_PUBLIC_MCP_URL` when set. When it is unset or blank, `defaultMcpResource` maps `auth.falak.manova.space` to `https://mcp.falak.manova.space/mcp`, `auth.falak.demo.manova.space` to `https://mcp.falak.demo.manova.space/mcp`, and any other origin to the demo URL.
 - Always binds a delegated connection to a single explicit `org_id`.
 - Read-only scope `mcp:read` only in v1; effective permissions and masking are enforced on every MCP call.
 - Never redirects to an unverified `redirect_uri`.

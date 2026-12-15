@@ -1,4 +1,13 @@
+import type { OAuthConnection } from "@falak/core/api/generated";
+import {
+  createMyAccessRequest,
+  oauthListConnections as oauthListConnectionsSdk,
+  oauthRevokeConnection as oauthRevokeConnectionSdk,
+} from "@falak/core/api/generated";
+import { createClient as createFetchClient } from "@falak/core/api/generated/web-client";
 import { authenticatedRequest } from "./auth-client";
+
+export type { OAuthConnection } from "@falak/core/api/generated";
 
 export type OAuthAuthorizeRequest = {
   clientId: string;
@@ -47,7 +56,15 @@ function isAllowedRedirectUri(raw: string): boolean {
   }
 }
 
+function configuredMcpUrl(): string | undefined {
+  if (typeof process === "undefined") return undefined;
+  const value = process.env.NEXT_PUBLIC_MCP_URL?.trim();
+  return value || undefined;
+}
+
 export function defaultMcpResource(locationOrigin?: string): string {
+  const override = configuredMcpUrl();
+  if (override) return override;
   if (locationOrigin) {
     try {
       const parsed = new URL(locationOrigin);
@@ -190,37 +207,60 @@ export class OAuthConsentError extends Error {
   }
 }
 
-export type OAuthConnection = {
-  id: string;
-  user_id: string;
-  org_id: string;
-  client_id: string;
-  client_name: string;
-  scopes: string[];
-  created_at: string;
-  last_used_at?: string;
-  revoked_at?: string;
-};
+export const oauthApiClient = createFetchClient({
+  baseUrl: "http://falak-api.invalid",
+  fetch: async (input, init) => {
+    const request = new Request(input, init);
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/^\/api\/v1(?=\/|$)/, "") || "/";
+    return authenticatedRequest(`${path}${url.search}`, {
+      method: request.method,
+      headers: request.headers,
+      signal: request.signal,
+      body:
+        request.method === "GET" || request.method === "HEAD"
+          ? undefined
+          : (request.headers.get("content-type") ?? "").includes("json")
+            ? await request.text()
+            : await request.arrayBuffer(),
+      cache: request.cache,
+      credentials: request.credentials,
+      integrity: request.integrity,
+      keepalive: request.keepalive,
+      mode: request.mode,
+      redirect: request.redirect,
+      referrer: request.referrer,
+      referrerPolicy: request.referrerPolicy,
+    });
+  },
+});
+
+type GeneratedResult<T> = Promise<{
+  data?: T;
+  error?: unknown;
+  response?: Response;
+}>;
+
+async function unwrapGenerated<T>(operation: GeneratedResult<T>): Promise<T> {
+  const result = await operation;
+  if (result.error !== undefined || !result.response?.ok) {
+    throw new Error(`HTTP ${result.response?.status ?? 0}`);
+  }
+  return result.data as T;
+}
 
 export async function listOAuthConnections(params?: {
   scope?: "self" | "org";
   userId?: string;
 }): Promise<OAuthConnection[]> {
-  const search = new URLSearchParams();
+  const query: { scope?: "self" | "org"; user_id?: string } = {};
   if (params?.scope === "org") {
-    search.set("scope", "org");
-    if (params.userId) search.set("user_id", params.userId);
+    query.scope = "org";
+    if (params.userId) query.user_id = params.userId;
   }
-  const qs = search.toString();
-  const response = await authenticatedRequest(
-    qs ? `/oauth/connections?${qs}` : "/oauth/connections",
+  const body = await unwrapGenerated(
+    oauthListConnectionsSdk({ client: oauthApiClient, query }),
   );
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
-  }
-  const body = (await response.json()) as {
-    connections?: OAuthConnection[];
-  };
   return Array.isArray(body.connections) ? body.connections : [];
 }
 
@@ -228,107 +268,23 @@ export async function revokeOAuthConnection(
   connectionId: string,
   reason = "revoked",
 ): Promise<void> {
-  const response = await authenticatedRequest(
-    `/oauth/connections/${encodeURIComponent(connectionId)}?reason=${encodeURIComponent(reason)}`,
-    { method: "DELETE" },
+  await unwrapGenerated(
+    oauthRevokeConnectionSdk({
+      client: oauthApiClient,
+      path: { connection_id: connectionId },
+      query: { reason },
+    }),
   );
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
-  }
-}
-
-export type McpAuditEntry = {
-  id: string;
-  org_id: string;
-  subject: string;
-  client_id: string;
-  connection_id: string;
-  tool_name: string;
-  arguments_digest: string;
-  scopes: string[];
-  decision: "allowed" | "denied";
-  deny_reason?: string;
-  unmasked_categories: string[];
-  row_count: number;
-  duration_ms: number;
-  entity_type?: string;
-  entity_id?: string;
-  idempotency_key?: string;
-  confirmation_ref?: string;
-  amount_minor_units?: number | null;
-  created_at: string;
-};
-
-export type McpSettings = {
-  writes_enabled: boolean;
-  max_write_amount_minor_units: number | null;
-  updated_by?: string;
-  updated_at?: string;
-};
-
-export async function getMcpSettings(): Promise<McpSettings> {
-  const response = await authenticatedRequest("/iam/mcp-settings");
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
-  }
-  return (await response.json()) as McpSettings;
-}
-
-export async function updateMcpSettings(input: {
-  writes_enabled: boolean;
-  max_write_amount_minor_units: number | null;
-  reason?: string;
-}): Promise<McpSettings> {
-  const response = await authenticatedRequest("/iam/mcp-settings", {
-    method: "PUT",
-    body: JSON.stringify(input),
-  });
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
-  }
-  return (await response.json()) as McpSettings;
-}
-
-export type McpAuditPage = {
-  items: McpAuditEntry[];
-  page: number;
-  page_size: number;
-  total: number;
-  next_cursor?: string;
-};
-
-export async function listMcpAudit(params?: {
-  cursor?: string;
-  decision?: "allowed" | "denied";
-  subject?: string;
-  tool_name?: string;
-  page_size?: number;
-}): Promise<McpAuditPage> {
-  const search = new URLSearchParams();
-  if (params?.cursor) search.set("cursor", params.cursor);
-  if (params?.decision) search.set("decision", params.decision);
-  if (params?.subject) search.set("subject", params.subject);
-  if (params?.tool_name) search.set("tool_name", params.tool_name);
-  if (params?.page_size) search.set("page_size", String(params.page_size));
-  const qs = search.toString();
-  const response = await authenticatedRequest(
-    qs ? `/iam/mcp-audit?${qs}` : "/iam/mcp-audit",
-  );
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
-  }
-  return (await response.json()) as McpAuditPage;
 }
 
 export async function requestMcpAccess(note?: string): Promise<void> {
-  const response = await authenticatedRequest("/me/access-requests", {
-    method: "POST",
-    body: JSON.stringify({
-      permission: "settings.mcp.use",
-      note: note ?? "AI assistant connection access (MCP)",
+  await unwrapGenerated(
+    createMyAccessRequest({
+      client: oauthApiClient,
+      body: {
+        permission: "settings.mcp.use",
+        note: note ?? "AI assistant connection access (MCP)",
+      },
     }),
-  });
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
-  }
+  );
 }
