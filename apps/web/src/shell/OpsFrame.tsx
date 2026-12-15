@@ -260,41 +260,32 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
 
   // One manifest decides every route; the API enforces the same permissions.
   // A disabled module renders its own empty state before any screen mounts.
-  if (gate === "module-disabled") {
-    return (
-      <AppShell
-        title={t("orgUnavailableTitle")}
-        user={user}
-        store={store}
-        modules={modules}
-        org={sessionOrg}
-        orgs={orgs}
-        onSwitchOrg={runSwitch}
-        onOpenInventory={handleOpenInventory}
-        onLogout={handleLogout}
-        notice={<AppVersionToast locale={locale} />}
-      >
+  if (gate === "module-disabled" || gate === "forbidden") {
+    const blockedTitle =
+      gate === "module-disabled" ? t("orgUnavailableTitle") : t("accessTitle");
+    const blockedBody =
+      gate === "module-disabled" ? (
         <ModuleUnavailable module={routeModuleFor(pathname)} />
-      </AppShell>
-    );
-  }
-
-  if (gate === "forbidden") {
-    return (
-      <AppShell
-        title={t("accessTitle")}
-        user={user}
-        store={store}
-        modules={modules}
-        org={sessionOrg}
-        orgs={orgs}
-        onSwitchOrg={runSwitch}
-        onOpenInventory={handleOpenInventory}
-        onLogout={handleLogout}
-        notice={<AppVersionToast locale={locale} />}
-      >
+      ) : (
         <NotAllowed />
-      </AppShell>
+      );
+    return (
+      <>
+        <AppShell
+          title={blockedTitle}
+          user={user}
+          store={store}
+          modules={modules}
+          org={sessionOrg}
+          orgs={orgs}
+          onSwitchOrg={runSwitch}
+          onOpenInventory={handleOpenInventory}
+          onLogout={handleLogout}
+        >
+          {blockedBody}
+        </AppShell>
+        <AppVersionToast locale={locale} />
+      </>
     );
   }
 
@@ -321,10 +312,10 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
             onSwitchOrg={runSwitch}
             onOpenInventory={handleOpenInventory}
             onLogout={handleLogout}
-            notice={<AppVersionToast locale={locale} />}
           >
             {children}
           </AppShell>
+          <AppVersionToast locale={locale} />
           {activeAction &&
             (activeAction === "adjust" ? (
               <AdjustWizard

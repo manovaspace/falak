@@ -1,6 +1,15 @@
 "use client";
 
-import { Alert, AlertDescription, AlertTitle, Button } from "@manovaspace/ui";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@manovaspace/ui";
 import { useAppVersionUpdate } from "../use-app-version-update";
 import { toPersianDigits } from "../version-info";
 
@@ -71,8 +80,6 @@ export function AppVersionToast({
 
   const isOpen = isUpdateAvailable && !isDismissed;
 
-  if (!isOpen) return null;
-
   const isEnglish = locale === "en" || locale?.startsWith("en-");
   const defaultLabels = isEnglish
     ? DEFAULT_TOAST_LABELS_EN
@@ -87,44 +94,45 @@ export function AppVersionToast({
     ? formatToastVersionLabel(newVersion, locale)
     : "";
 
-  const alertClassName = className
-    ? `mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between ${className}`
-    : "mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between";
-
+  // Intentional AlertDialog modal per Orbit UI rules and Falak decisions.md (2026-11-20),
+  // with cancel first and primary reload action last.
   return (
-    <Alert role="status" className={alertClassName}>
-      <div className="min-w-0 flex-1 space-y-1">
-        <AlertTitle>{resolvedLabels.updateAvailable}</AlertTitle>
-        <AlertDescription>
-          {resolvedLabels.description}
-          {showVersion ? (
-            <span className="ms-2 inline-block text-xs text-muted-foreground">
-              {resolvedLabels.versionLabel}{" "}
-              <bdi dir="ltr" className="tabular-nums">
-                {formattedVersion}
-              </bdi>
-            </span>
-          ) : null}
-        </AlertDescription>
-      </div>
-      <div className="flex flex-col gap-2 sm:flex-row sm:shrink-0">
-        <Button
-          type="button"
-          variant="default"
-          className="min-h-11 w-full sm:w-auto"
-          onClick={reloadApp}
-        >
-          {resolvedLabels.reloadNow}
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          className="min-h-11 w-full sm:w-auto"
-          onClick={dismissUpdate}
-        >
-          {resolvedLabels.dismiss}
-        </Button>
-      </div>
-    </Alert>
+    <AlertDialog
+      open={isOpen}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) dismissUpdate();
+      }}
+    >
+      <AlertDialogContent className={className}>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{resolvedLabels.updateAvailable}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {resolvedLabels.description}
+            {showVersion ? (
+              <span className="mt-1 block text-xs text-muted-foreground">
+                {resolvedLabels.versionLabel}{" "}
+                <bdi dir="ltr" className="tabular-nums">
+                  {formattedVersion}
+                </bdi>
+              </span>
+            ) : null}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel
+            className="min-h-11 w-full sm:w-auto"
+            onClick={dismissUpdate}
+          >
+            {resolvedLabels.dismiss}
+          </AlertDialogCancel>
+          <AlertDialogAction
+            className="min-h-11 w-full sm:w-auto"
+            onClick={reloadApp}
+          >
+            {resolvedLabels.reloadNow}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
