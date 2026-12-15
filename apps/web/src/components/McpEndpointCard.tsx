@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, FieldMessage } from "@manovaspace/ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useI18n } from "../lib/i18n";
 import { defaultMcpResource } from "../lib/oauth-authorize";
 
@@ -11,9 +11,11 @@ export function McpEndpointCard() {
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">(
     "idle",
   );
-  const endpointUrl = defaultMcpResource(
-    typeof window !== "undefined" ? window.location.origin : undefined,
-  );
+  const [endpointUrl, setEndpointUrl] = useState(() => defaultMcpResource());
+
+  useEffect(() => {
+    setEndpointUrl(defaultMcpResource(window.location.origin));
+  }, []);
 
   const handleCopy = async () => {
     try {
