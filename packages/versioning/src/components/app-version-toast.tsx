@@ -1,14 +1,6 @@
 "use client";
 
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  Button,
-} from "@manovaspace/ui";
+import { Alert, AlertDescription, AlertTitle, Button } from "@manovaspace/ui";
 import { useAppVersionUpdate } from "../use-app-version-update";
 import { toPersianDigits } from "../version-info";
 
@@ -79,6 +71,8 @@ export function AppVersionToast({
 
   const isOpen = isUpdateAvailable && !isDismissed;
 
+  if (!isOpen) return null;
+
   const isEnglish = locale === "en" || locale?.startsWith("en-");
   const defaultLabels = isEnglish
     ? DEFAULT_TOAST_LABELS_EN
@@ -93,51 +87,44 @@ export function AppVersionToast({
     ? formatToastVersionLabel(newVersion, locale)
     : "";
 
-  const contentClassName = className
-    ? `text-foreground ${className}`
-    : "text-foreground";
+  const alertClassName = className
+    ? `mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between ${className}`
+    : "mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between";
 
   return (
-    <AlertDialog
-      open={isOpen}
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen) dismissUpdate();
-      }}
-    >
-      <AlertDialogContent className={contentClassName}>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{resolvedLabels.updateAvailable}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {resolvedLabels.description}
-          </AlertDialogDescription>
+    <Alert role="status" className={alertClassName}>
+      <div className="min-w-0 flex-1 space-y-1">
+        <AlertTitle>{resolvedLabels.updateAvailable}</AlertTitle>
+        <AlertDescription>
+          {resolvedLabels.description}
           {showVersion ? (
-            <span className="text-xs text-muted-foreground">
+            <span className="ms-2 inline-block text-xs text-muted-foreground">
               {resolvedLabels.versionLabel}{" "}
               <bdi dir="ltr" className="tabular-nums">
                 {formattedVersion}
               </bdi>
             </span>
           ) : null}
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <Button
-            type="button"
-            variant="default"
-            className="min-h-11 w-full sm:w-auto"
-            onClick={reloadApp}
-          >
-            {resolvedLabels.reloadNow}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            className="min-h-11 w-full sm:w-auto"
-            onClick={dismissUpdate}
-          >
-            {resolvedLabels.dismiss}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+        </AlertDescription>
+      </div>
+      <div className="flex flex-col gap-2 sm:flex-row sm:shrink-0">
+        <Button
+          type="button"
+          variant="default"
+          className="min-h-11 w-full sm:w-auto"
+          onClick={reloadApp}
+        >
+          {resolvedLabels.reloadNow}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          className="min-h-11 w-full sm:w-auto"
+          onClick={dismissUpdate}
+        >
+          {resolvedLabels.dismiss}
+        </Button>
+      </div>
+    </Alert>
   );
 }

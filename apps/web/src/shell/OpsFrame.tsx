@@ -272,6 +272,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
         onSwitchOrg={runSwitch}
         onOpenInventory={handleOpenInventory}
         onLogout={handleLogout}
+        notice={<AppVersionToast locale={locale} />}
       >
         <ModuleUnavailable module={routeModuleFor(pathname)} />
       </AppShell>
