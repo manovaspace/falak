@@ -28,6 +28,10 @@ export interface AppVersionToastProps {
   locale?: "fa" | "en" | string;
   labels?: AppVersionToastLabels;
   className?: string;
+  /** Controlled open override (e.g. for Storybook previews). */
+  open?: boolean;
+  /** Explicit new version string when `open` is controlled. */
+  version?: string;
 }
 
 export const DEFAULT_TOAST_LABELS_FA: Required<AppVersionToastLabels> = {
@@ -64,6 +68,8 @@ export function AppVersionToast({
   locale = "fa",
   labels,
   className,
+  open,
+  version,
 }: AppVersionToastProps) {
   const {
     isUpdateAvailable,
@@ -76,9 +82,11 @@ export function AppVersionToast({
     endpoint,
     pollIntervalMs,
     packageVersion,
+    enabled: open === undefined,
   });
 
-  const isOpen = isUpdateAvailable && !isDismissed;
+  const isOpen = open ?? (isUpdateAvailable && !isDismissed);
+  const resolvedNewVersion = version ?? newVersion;
 
   const isEnglish = locale === "en" || locale?.startsWith("en-");
   const defaultLabels = isEnglish
@@ -89,9 +97,10 @@ export function AppVersionToast({
     ...labels,
   };
 
-  const showVersion = Boolean(newVersion) && newVersion !== currentVersion;
-  const formattedVersion = newVersion
-    ? formatToastVersionLabel(newVersion, locale)
+  const showVersion =
+    Boolean(resolvedNewVersion) && resolvedNewVersion !== currentVersion;
+  const formattedVersion = resolvedNewVersion
+    ? formatToastVersionLabel(resolvedNewVersion, locale)
     : "";
 
   // Intentional AlertDialog modal per Orbit UI rules and Falak decisions.md (2026-11-20),
