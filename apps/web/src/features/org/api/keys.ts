@@ -37,8 +37,9 @@ export const iamKeys = {
     ] as const,
   reviewMember: (subject: string) =>
     [...queryRoots.iam, "review", "member", subject] as const,
-  accessRequests: (status: string) =>
-    [...queryRoots.iam, "access-requests", status] as const,
+  accessRequestsAll: [...queryRoots.iam, "access-requests"] as const,
+  accessRequests: (status: string, page: number, pageSize: number) =>
+    [...queryRoots.iam, "access-requests", status, page, pageSize] as const,
 };
 
 export const memberKeys = {

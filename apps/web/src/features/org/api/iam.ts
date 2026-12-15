@@ -20,6 +20,9 @@ import { accountKeys, iamKeys } from "./keys";
 /** Audit rows per request; the API caps any page at 100. */
 export const IAM_AUDIT_PAGE_SIZE = 20;
 
+/** Pending access requests per page. */
+export const ACCESS_REQUESTS_PAGE_SIZE = 20;
+
 /** Every access write changes the audit log and may change the account list. */
 function invalidateAccess(client: QueryClient) {
   return Promise.all([
@@ -185,10 +188,19 @@ export function useIamMemberReview(subject: string, enabled = true) {
   });
 }
 
-export function useIamAccessRequests(enabled = true) {
+export function useIamAccessRequests(
+  enabled = true,
+  page = 1,
+  pageSize = ACCESS_REQUESTS_PAGE_SIZE,
+) {
   return useQuery({
-    queryKey: iamKeys.accessRequests("pending"),
-    queryFn: () => opsApi.listIamAccessRequests({ status: "pending" }),
+    queryKey: iamKeys.accessRequests("pending", page, pageSize),
+    queryFn: () =>
+      opsApi.listIamAccessRequests({
+        status: "pending",
+        page,
+        page_size: pageSize,
+      }),
     enabled,
   });
 }
@@ -204,9 +216,7 @@ export function useResolveIamAccessRequest() {
       opsApi.resolveIamAccessRequest(id, { decision }),
     onSuccess: () =>
       Promise.all([
-        client.invalidateQueries({
-          queryKey: iamKeys.accessRequests("pending"),
-        }),
+        client.invalidateQueries({ queryKey: iamKeys.accessRequestsAll }),
         invalidateAccess(client),
       ]),
   });

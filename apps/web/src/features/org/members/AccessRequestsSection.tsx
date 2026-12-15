@@ -15,43 +15,47 @@ import {
   entityTableEndEdgeCellClass,
   entityTableHeaderRowClass,
   entityTableStartEdgeCellClass,
+  Pagination,
   Row,
   RowList,
   Skeleton,
   TableCell,
   TableHead,
+  TableHeader,
   TableRow,
 } from "@manovaspace/ui";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import AdaptiveEntityTable from "../../../components/AdaptiveEntityTable";
 import { InlineLoadError } from "../../../components/InlineLoadError";
 import { ToneBadge } from "../../../components/ui";
-import { useI18n } from "../../../lib/i18n";
+import { type MessageKey, useI18n } from "../../../lib/i18n";
+import { memberDisplayName } from "../../../lib/members";
 import { useCan } from "../../../shared/capabilities";
-import { useIamAccessRequests, useResolveIamAccessRequest } from "../api/iam";
+import { formatDateTime } from "../../../shared/format-date";
+import {
+  ACCESS_REQUESTS_PAGE_SIZE,
+  useIamAccessRequests,
+  useIamPermissions,
+  useResolveIamAccessRequest,
+  useSiteOptions,
+} from "../api/iam";
+import { useMemberScan } from "../api/members";
+import { useLocationOptions } from "./location-options";
 
-function formatRequestDate(
-  iso: string,
-  locale: "fa" | "en",
-  localizeDigits: (s: string) => string,
+function formatScope(
+  req: AccessRequest,
+  t: (key: MessageKey) => string,
+  siteNames: ReadonlyMap<string, string>,
+  locationNames: ReadonlyMap<string, string>,
 ) {
-  const instant = new Date(iso);
-  if (Number.isNaN(instant.getTime())) return iso;
-  const formatted = new Intl.DateTimeFormat(
-    locale === "fa" ? "fa-IR-u-ca-persian" : "en-US",
-    {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      timeZone: "Asia/Tehran",
-    },
-  ).format(instant);
-  return locale === "fa" ? localizeDigits(formatted) : formatted;
-}
-
-function formatScope(req: AccessRequest, orgLabel: string) {
-  if (!req.scope) return orgLabel;
-  return req.scope.id ? `${req.scope.type}: ${req.scope.id}` : req.scope.type;
+  if (!req.scope) return t("accessScopeOrg");
+  const kind =
+    req.scope.type === "site" ? t("accessScopeSite") : t("accessScopeLocation");
+  const name =
+    req.scope.type === "site"
+      ? siteNames.get(req.scope.id)
+      : locationNames.get(req.scope.id);
+  return name ? `${kind}: ${name}` : kind;
 }
 
 export function AccessRequestsSection() {
@@ -62,22 +66,90 @@ export function AccessRequestsSection() {
 
 function AccessRequestsQueue() {
   const { t, locale, localizeDigits } = useI18n();
-  const requestsQuery = useIamAccessRequests(true);
+  const can = useCan();
+  const [page, setPage] = useState(1);
+  const requestsQuery = useIamAccessRequests(
+    true,
+    page,
+    ACCESS_REQUESTS_PAGE_SIZE,
+  );
   const resolveMutation = useResolveIamAccessRequest();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{
+    tone: "success" | "error";
+    text: string;
+  } | null>(null);
+
+  const roster = useMemberScan("");
+  const permissionsQuery = useIamPermissions(can("iam.roles.read"));
+  const { sites } = useSiteOptions(can("structure.sites.read"));
+  const { locations } = useLocationOptions(can("inventory.catalog.read"));
+
+  const memberBySubject = useMemo(
+    () =>
+      new Map((roster.data ?? []).map((member) => [member.subject, member])),
+    [roster.data],
+  );
+  const permissionByKey = useMemo(
+    () =>
+      new Map(
+        (permissionsQuery.data ?? []).flatMap((group) =>
+          group.permissions.map(
+            (permission) => [permission.key, permission] as const,
+          ),
+        ),
+      ),
+    [permissionsQuery.data],
+  );
+  const siteNames = useMemo(
+    () => new Map(sites.map((site) => [site.id, site.name])),
+    [sites],
+  );
+  const locationNames = useMemo(
+    () =>
+      new Map(
+        locations.map((location) => [location.id, location.name[locale]]),
+      ),
+    [locations, locale],
+  );
 
   const items = requestsQuery.data?.items ?? [];
+  const total = requestsQuery.data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / ACCESS_REQUESTS_PAGE_SIZE));
+
+  useEffect(() => {
+    if (requestsQuery.isSuccess && page > pageCount) setPage(pageCount);
+  }, [requestsQuery.isSuccess, page, pageCount]);
+
+  const requesterName = (subject: string) => {
+    const member = memberBySubject.get(subject);
+    return member ? memberDisplayName(member, locale) : t("memberUnnamed");
+  };
+
+  const permissionText = (key: string) => {
+    const permission = permissionByKey.get(key);
+    if (!permission) return key;
+    const title = locale === "fa" ? permission.title_fa : permission.title_en;
+    return title.trim() || key;
+  };
+
+  const scopeText = (req: AccessRequest) =>
+    formatScope(req, t, siteNames, locationNames);
 
   async function handleResolve(id: string, decision: "approved" | "dismissed") {
     setNotice(null);
-    await resolveMutation.mutateAsync({ id, decision });
-    setNotice(t("accessQueueResolved"));
+    try {
+      await resolveMutation.mutateAsync({ id, decision });
+      setNotice({ tone: "success", text: t("accessQueueResolved") });
+    } catch {
+      setNotice({ tone: "error", text: t("accessQueueResolveFailed") });
+    }
   }
 
   const tableState: EntityListQueryState = {
-    isLoading: false,
-    isError: false,
-    isEmpty: false,
+    isLoading: requestsQuery.isLoading,
+    isError: requestsQuery.isError,
+    isEmpty:
+      !requestsQuery.isLoading && !requestsQuery.isError && items.length === 0,
     hasActiveFilters: false,
     loadErrorMessage: t("listLoadFailed"),
     emptyMessage: t("accessEmptyQueue"),
@@ -93,8 +165,12 @@ function AccessRequestsQueue() {
         </CardHeader>
         <CardContent>
           {notice && (
-            <Alert className="mb-3">
-              <AlertDescription>{notice}</AlertDescription>
+            <Alert
+              className="mb-3"
+              variant={notice.tone === "error" ? "destructive" : undefined}
+              role={notice.tone === "error" ? "alert" : "status"}
+            >
+              <AlertDescription>{notice.text}</AlertDescription>
             </Alert>
           )}
 
@@ -118,29 +194,31 @@ function AccessRequestsQueue() {
               colSpan={7}
               state={tableState}
               header={
-                <TableRow className={entityTableHeaderRowClass}>
-                  <TableHead className={entityTableStartEdgeCellClass}>
-                    {t("accessRequesterColumn")}
-                  </TableHead>
-                  <TableHead className={entityTableCellClass}>
-                    {t("accessPermissionColumn")}
-                  </TableHead>
-                  <TableHead className={entityTableCellClass}>
-                    {t("accessScopeColumn")}
-                  </TableHead>
-                  <TableHead className={entityTableCellClass}>
-                    {t("accessStatusColumn")}
-                  </TableHead>
-                  <TableHead className={entityTableCellClass}>
-                    {t("accessNoteColumn")}
-                  </TableHead>
-                  <TableHead className={entityTableCellClass}>
-                    {t("accessCreatedAtColumn")}
-                  </TableHead>
-                  <TableHead className={entityTableEndEdgeCellClass}>
-                    <span className="sr-only">{t("accessApprove")}</span>
-                  </TableHead>
-                </TableRow>
+                <TableHeader>
+                  <TableRow className={entityTableHeaderRowClass}>
+                    <TableHead className={entityTableStartEdgeCellClass}>
+                      {t("accessRequesterColumn")}
+                    </TableHead>
+                    <TableHead className={entityTableCellClass}>
+                      {t("accessPermissionColumn")}
+                    </TableHead>
+                    <TableHead className={entityTableCellClass}>
+                      {t("accessScopeColumn")}
+                    </TableHead>
+                    <TableHead className={entityTableCellClass}>
+                      {t("accessStatusColumn")}
+                    </TableHead>
+                    <TableHead className={entityTableCellClass}>
+                      {t("accessNoteColumn")}
+                    </TableHead>
+                    <TableHead className={entityTableCellClass}>
+                      {t("accessCreatedAtColumn")}
+                    </TableHead>
+                    <TableHead className={entityTableEndEdgeCellClass}>
+                      <span className="sr-only">{t("accessApprove")}</span>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
               }
               mobile={
                 <RowList variant="flush">
@@ -175,19 +253,21 @@ function AccessRequestsQueue() {
                     >
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-medium">{req.subject}</span>
+                          <span className="font-medium">
+                            {requesterName(req.subject)}
+                          </span>
                           <ToneBadge tone="warning">
                             {t("accessStatusPending")}
                           </ToneBadge>
                         </div>
                         <p className="text-xs text-muted-foreground">
                           {[
-                            req.permission,
-                            formatScope(req, t("orgActive")),
-                            formatRequestDate(
-                              req.created_at,
-                              locale,
-                              localizeDigits,
+                            permissionText(req.permission),
+                            scopeText(req),
+                            localizeDigits(
+                              formatDateTime(req.created_at, locale, {
+                                time: false,
+                              }),
                             ),
                           ].join(" · ")}
                         </p>
@@ -200,13 +280,13 @@ function AccessRequestsQueue() {
               {items.map((req) => (
                 <TableRow key={req.id}>
                   <TableCell className={entityTableStartEdgeCellClass}>
-                    {req.subject}
+                    {requesterName(req.subject)}
                   </TableCell>
                   <TableCell className={entityTableCellClass}>
-                    {req.permission}
+                    {permissionText(req.permission)}
                   </TableCell>
                   <TableCell className={entityTableCellClass}>
-                    {formatScope(req, t("orgActive"))}
+                    {scopeText(req)}
                   </TableCell>
                   <TableCell className={entityTableCellClass}>
                     <ToneBadge tone="warning">
@@ -217,7 +297,9 @@ function AccessRequestsQueue() {
                     {req.note || "—"}
                   </TableCell>
                   <TableCell className={entityTableCellClass}>
-                    {formatRequestDate(req.created_at, locale, localizeDigits)}
+                    {localizeDigits(
+                      formatDateTime(req.created_at, locale, { time: false }),
+                    )}
                   </TableCell>
                   <TableCell className={entityTableEndEdgeCellClass}>
                     <div className="flex items-center justify-end gap-1.5">
@@ -244,6 +326,18 @@ function AccessRequestsQueue() {
               ))}
             </AdaptiveEntityTable>
           )}
+
+          {total > ACCESS_REQUESTS_PAGE_SIZE ? (
+            <Pagination
+              className="mt-4"
+              page={page}
+              pageSize={ACCESS_REQUESTS_PAGE_SIZE}
+              total={total}
+              onChange={setPage}
+              locale={locale}
+              aria-label={t("listPagination")}
+            />
+          ) : null}
         </CardContent>
       </Card>
     </section>
