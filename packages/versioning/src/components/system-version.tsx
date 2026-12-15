@@ -240,26 +240,45 @@ export function SystemVersion({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-auto min-h-11 cursor-pointer gap-1.5 rounded-md px-2.5 py-1 text-xs text-muted-foreground shadow-none transition-colors hover:bg-muted/50 hover:text-foreground"
-            aria-label={`${labels.version} ${visibleVersion}, ${labels.openDetails}`}
+            className="h-auto min-h-11 cursor-pointer rounded-md px-2.5 py-1.5 text-xs text-muted-foreground shadow-none transition-colors hover:bg-muted/50 hover:text-foreground"
+            aria-label={
+              webBuiltAt
+                ? `${labels.version} ${visibleVersion}، ${webBuiltAt}، ${labels.openDetails}`
+                : `${labels.version} ${visibleVersion}, ${labels.openDetails}`
+            }
           >
-            <span className="font-sans text-[11px]">{labels.version}</span>
-            {legacyVisibleVersion === undefined ? (
-              <DataValue
-                value={webIdentity.version}
-                locale={locale}
-                dir="ltr"
-                className="text-[11px] font-semibold tabular-nums text-foreground"
-              />
-            ) : (
-              <span className="font-data text-[11px] font-semibold tabular-nums text-foreground">
-                {legacyVisibleVersion}
-              </span>
-            )}
             <span
-              aria-hidden="true"
-              className="h-1.5 w-1.5 animate-pulse rounded-full bg-status-success"
-            />
+              className={`flex flex-col gap-0.5 ${
+                placement === "inline"
+                  ? "items-start text-start"
+                  : "items-center text-center"
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <span className="font-sans text-[11px]">{labels.version}</span>
+                {legacyVisibleVersion === undefined ? (
+                  <DataValue
+                    value={webIdentity.version}
+                    locale={locale}
+                    dir="ltr"
+                    className="text-[11px] font-semibold tabular-nums text-foreground"
+                  />
+                ) : (
+                  <span className="font-data text-[11px] font-semibold tabular-nums text-foreground">
+                    {legacyVisibleVersion}
+                  </span>
+                )}
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 animate-pulse rounded-full bg-status-success"
+                />
+              </span>
+              {webBuiltAt ? (
+                <span className="text-[11px] leading-tight text-muted-foreground">
+                  {webBuiltAt}
+                </span>
+              ) : null}
+            </span>
           </Button>
         </DialogTrigger>
       </div>

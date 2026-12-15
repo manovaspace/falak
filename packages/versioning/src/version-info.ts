@@ -51,7 +51,7 @@ export function formatBuildTime(iso: string, locale = "en-US"): string {
     }).formatToParts(date);
     const part = (type: string) =>
       parts.find((p) => p.type === type)?.value ?? "";
-    return `${part("day")} ${part("month")}، ${part("hour")}:${part("minute")}`;
+    return `${part("day")} ${part("month")} ساعت ${part("hour")}:${part("minute")}`;
   }
   return `${new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
