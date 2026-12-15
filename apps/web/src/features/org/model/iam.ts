@@ -8,6 +8,7 @@ import type {
   RoleAssignmentScope,
 } from "@falak/core/api/generated";
 import type { MessageKey } from "../../../lib/i18n";
+import { systemRoleLabelKey } from "../../../lib/members";
 import { errorCopyKey } from "../../../shared/errors";
 
 export type PermissionGroup = IamPermissionGroup;
@@ -207,6 +208,20 @@ export function auditEntries(
 /** Role name for a key, falling back to the key while roles load or after deletion. */
 export function roleName(roles: readonly IamRole[], key: string): string {
   return roles.find((role) => role.key === key)?.name ?? key;
+}
+
+/**
+ * Display label for a role key: the translated system role label, else the
+ * role's own name (custom roles), else the key.
+ */
+export function roleDisplayName(
+  roles: readonly IamRole[],
+  key: string,
+  t: (key: MessageKey) => string,
+): string {
+  const labelKey = systemRoleLabelKey(key);
+  if (labelKey) return t(labelKey);
+  return roleName(roles, key);
 }
 
 export type {
