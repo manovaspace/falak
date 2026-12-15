@@ -91,13 +91,13 @@ func TestMCPProtectedResourceAndStreamableHTTPEndpoints(t *testing.T) {
 			RegisteredClaims: jwt.RegisteredClaims{Subject: "owner-1", Audience: jwt.ClaimStrings{resource}},
 			OrgID:            orgID.String(),
 			ClientID:         "chatgpt-mcp",
-			Scope:            identity.MCPScopeRead,
+			Scope:            identity.MCPScopeRead + " " + identity.MCPScopeWrite,
 			ConnectionID:     "conn-1",
 		},
 	}
 	checker := &stubConnChecker{
 		active: map[string]identity.MCPConnectionStatus{
-			"conn-1": {Active: true, UserID: "owner-1", OrgID: orgID.String(), ClientID: "chatgpt-mcp", Resource: resource, Scopes: []string{identity.MCPScopeRead}},
+			"conn-1": {Active: true, UserID: "owner-1", OrgID: orgID.String(), ClientID: "chatgpt-mcp", Resource: resource, Scopes: []string{identity.MCPScopeRead, identity.MCPScopeWrite}},
 		},
 	}
 	audit := &stubAuditRecorder{}
@@ -179,8 +179,8 @@ func TestMCPProtectedResourceAndStreamableHTTPEndpoints(t *testing.T) {
 	_ = json.NewDecoder(listResp.Body).Decode(&rpcList)
 	resultMap := rpcList.Result.(map[string]any)
 	tools := resultMap["tools"].([]any)
-	if len(tools) != 24 {
-		t.Fatalf("tools/list count = %d, want 24", len(tools))
+	if len(tools) != 23 {
+		t.Fatalf("tools/list count = %d, want 23 for owner role", len(tools))
 	}
 	for _, rawTool := range tools {
 		toolObj := rawTool.(map[string]any)

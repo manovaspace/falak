@@ -148,7 +148,7 @@ func strArg(args map[string]any, key string) string {
 		return ""
 	}
 	if s, ok := v.(string); ok {
-		return strings.TrimSpace(s)
+		return strings.TrimSpace(stripBiDiControls(s))
 	}
 	return ""
 }

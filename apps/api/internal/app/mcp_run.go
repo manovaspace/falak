@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -108,13 +109,22 @@ func RunMCP() error {
 		limiter = ratelimit.NewMemoryLimiter()
 	}
 
+	mcpEnv := version.Environment
+	if mcpEnv == "development" {
+		if strings.Contains(cfg.MCPResourceURL, ".demo.") {
+			mcpEnv = "demo"
+		} else if strings.Contains(cfg.MCPResourceURL, "mcp.falak.manova.space") {
+			mcpEnv = "production"
+		}
+	}
+
 	mcpServer := &mcp.Server{
 		Config: mcp.ServerConfig{
 			ResourceURL:   cfg.MCPResourceURL,
 			AuthIssuerURL: cfg.OAuthIssuerURL,
 			ServerVersion: version.Version,
 			BuildID:       version.BuildID,
-			Environment:   version.Environment,
+			Environment:   mcpEnv,
 		},
 		Authorizer: identity.MCPAuthorizer{
 			Verifier:          cfg.JWTVerifier,

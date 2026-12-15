@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
+	"github.com/manovaspace/falak/apps/api/internal/platform/jalali"
 )
 
 const bankStatementSourceKey = "bank_statement"
@@ -123,8 +124,8 @@ func ParseBankStatementCSV(raw, amountUnit string) ([]LineInput, error) {
 		mapJSON, _ := json.Marshal(BankStatementMapping{
 			Direction:        dir,
 			AmountMinorUnits: strconv.FormatInt(minor, 10),
-			OccurredOn:       normalizeBankDigits(dateVal),
-			Reference:        normalizeBankDigits(refVal),
+			OccurredOn:       jalali.FoldDigits(dateVal),
+			Reference:        jalali.FoldDigits(refVal),
 			Description:      descVal,
 		})
 
@@ -233,7 +234,7 @@ func parseBankStatementAmount(rec []string, cols bankColumns, multiplier int64) 
 }
 
 func parseSignedInt(raw string) (int64, error) {
-	norm := normalizeBankDigits(raw)
+	norm := jalali.FoldDigits(raw)
 	norm = strings.ReplaceAll(norm, ",", "")
 	norm = strings.ReplaceAll(norm, "٬", "")
 	norm = strings.ReplaceAll(norm, " ", "")
@@ -243,28 +244,12 @@ func parseSignedInt(raw string) (int64, error) {
 	return strconv.ParseInt(norm, 10, 64)
 }
 
-func normalizeBankDigits(s string) string {
-	var b strings.Builder
-	b.Grow(len(s))
-	for _, r := range s {
-		switch {
-		case r >= '۰' && r <= '۹':
-			b.WriteRune('0' + (r - '۰'))
-		case r >= '٠' && r <= '٩':
-			b.WriteRune('0' + (r - '٠'))
-		default:
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
-}
-
 func buildBankExternalID(dateVal, dir string, minor int64, refVal, descVal string, rowNo int) string {
-	refNorm := normalizeBankDigits(strings.TrimSpace(refVal))
+	refNorm := jalali.FoldDigits(strings.TrimSpace(refVal))
 	if refNorm != "" {
 		return "ref:" + refNorm
 	}
-	sum := sha256.Sum256([]byte(fmt.Sprintf("%s|%s|%d|%s|%d", normalizeBankDigits(dateVal), dir, minor, strings.TrimSpace(descVal), rowNo)))
+	sum := sha256.Sum256([]byte(fmt.Sprintf("%s|%s|%d|%s|%d", jalali.FoldDigits(dateVal), dir, minor, strings.TrimSpace(descVal), rowNo)))
 	return "row:" + hex.EncodeToString(sum[:12])
 }
 

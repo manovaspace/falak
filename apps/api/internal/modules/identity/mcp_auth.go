@@ -38,6 +38,7 @@ var allowedMCPReadPermissions = map[authorization.Permission]struct{}{
 	PermFinanceEntriesRead:    {},
 	PermFinanceEntriesReadOwn: {},
 	PermFinanceCategoriesRead: {},
+	PermFinanceChequesRead:    {},
 	PermReportsRead:           {},
 	PermInventoryBalanceRead:  {},
 	PermInventoryCatalogRead:  {},
@@ -52,6 +53,8 @@ var allowedMCPReadPermissions = map[authorization.Permission]struct{}{
 	PermDiscrepanciesRead:     {},
 	PermAssetsRead:            {},
 	PermAssetsCostRead:        {},
+	PermPeoplePayrollRead:     {},
+	PermPeopleWorkLogsRecord:  {},
 }
 
 // IsAllowedMCPReadPermission reports whether permission falls within the v1

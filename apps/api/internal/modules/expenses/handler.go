@@ -22,6 +22,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/modules/storageobjects"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/fieldconfig"
+	"github.com/manovaspace/falak/apps/api/internal/platform/jalali"
 	"github.com/manovaspace/falak/apps/api/internal/platform/observability"
 	"github.com/manovaspace/falak/apps/api/internal/platform/pagination"
 	"github.com/manovaspace/falak/apps/api/internal/platform/planlimits"
@@ -843,11 +844,7 @@ func expenseFilters(c fiber.Ctx) (string, []any, string, error) {
 }
 
 func parseFilterTime(value string, endOfDay bool) (time.Time, error) {
-	location, err := time.LoadLocation("Asia/Tehran")
-	if err != nil {
-		return time.Time{}, err
-	}
-	if date, err := time.ParseInLocation("2006-01-02", value, location); err == nil {
+	if date, err := time.ParseInLocation("2006-01-02", value, jalali.Tehran); err == nil {
 		if endOfDay {
 			return date.AddDate(0, 0, 1), nil
 		}

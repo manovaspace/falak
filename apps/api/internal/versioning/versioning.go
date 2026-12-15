@@ -44,6 +44,9 @@ func GetCurrentIdentity() VersionIdentity {
 		env = os.Getenv("DEPLOY_ENV")
 	}
 	if env == "" {
+		env = os.Getenv("DEPLOYMENT_ENVIRONMENT")
+	}
+	if env == "" {
 		env = "development"
 	}
 

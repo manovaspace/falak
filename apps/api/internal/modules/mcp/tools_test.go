@@ -303,4 +303,36 @@ func TestWhoamiIncludesSystemMetadataAndNewToolsDispatch(t *testing.T) {
 	if len(paths) != 6 {
 		t.Fatalf("dispatched %d requests (%v), want 6", len(paths), paths)
 	}
+
+	cal, ok := whoamiEnv.Data.(map[string]any)["calendar"].(map[string]any)
+	if !ok || cal["timezone"] != "Asia/Tehran" || cal["today_jalali"] == "" || cal["current_week_from"] == "" {
+		t.Fatalf("unexpected calendar in whoami: %+v", whoamiEnv.Data)
+	}
+
+	// Persian/Jalali date & period normalization + BiDi control stripping.
+	paths = nil
+	totalsEnv, refusal, _, err := runTotalsSummary(context.Background(), d, dec, map[string]any{
+		"from": "۱۴۰۵/۰۹/۲۱",
+		"to":   "1405-09-24",
+		"q":    "\u202Eتست",
+	})
+	if err != nil || refusal != nil {
+		t.Fatalf("runTotalsSummary = (%+v, %v)", refusal, err)
+	}
+	if len(paths) != 1 || paths[0] != "/api/v1/reports/totals?from=2026-12-12&to=2026-12-15&unit=TOMAN" {
+		t.Fatalf("unexpected totals path: %v", paths)
+	}
+	if totalsEnv.Meta == nil || totalsEnv.Meta["jalali_context"] == nil {
+		t.Fatalf("expected jalali_context in Meta: %+v", totalsEnv.Meta)
+	}
+
+	if _, refusal, _, err := runPeoplePayslips(context.Background(), d, dec, map[string]any{"period": "۱۴۰۵/۰۹"}); err != nil || refusal != nil {
+		t.Fatalf("runPeoplePayslips persian digits = (%+v, %v)", refusal, err)
+	}
+	if _, refusal, _, err := runPeoplePayslips(context.Background(), d, dec, map[string]any{"period": "bad"}); err != nil || refusal == nil || refusal.Reason != "invalid_period" {
+		t.Fatalf("expected actionable invalid_period refusal, got (%+v, %v)", refusal, err)
+	}
+	if got := strArg(map[string]any{"q": "\u202Eسلام\u2069"}, "q"); got != "سلام" {
+		t.Fatalf("strArg BiDi strip = %q, want سلام", got)
+	}
 }

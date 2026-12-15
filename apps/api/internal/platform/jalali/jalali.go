@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -133,6 +134,136 @@ func JalaliToGregorian(jy, jm, jd int) (time.Time, error) {
 
 func fmtKey(year, month int) string {
 	return fmt.Sprintf("%04d-%02d", year, month)
+}
+
+// FoldDigits converts Persian (۰-۹) and Arabic-Indic (٠-٩) digits to ASCII 0-9.
+func FoldDigits(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for _, r := range s {
+		switch {
+		case r >= '۰' && r <= '۹':
+			b.WriteRune('0' + (r - '۰'))
+		case r >= '٠' && r <= '٩':
+			b.WriteRune('0' + (r - '٠'))
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// Date is a Jalali civil date (year, month 1..12, day 1..31).
+type Date struct {
+	Year  int
+	Month int
+	Day   int
+}
+
+// Key returns the YYYY-MM-DD form of the Jalali date, for example 1405-09-24.
+func (d Date) Key() string {
+	return fmt.Sprintf("%04d-%02d-%02d", d.Year, d.Month, d.Day)
+}
+
+// Gregorian converts the Jalali date to its Gregorian civil date (UTC midnight).
+func (d Date) Gregorian() (time.Time, error) {
+	return JalaliToGregorian(d.Year, d.Month, d.Day)
+}
+
+// DateOf returns the Jalali civil date of at in Asia/Tehran.
+func DateOf(at time.Time) Date {
+	y, m, d := at.In(Tehran).Date()
+	jy, jm, jd := GregorianToJalali(y, int(m), d)
+	return Date{Year: jy, Month: jm, Day: jd}
+}
+
+// ParseDateKey reads a Jalali YYYY-MM-DD or YYYY/MM/DD date (accepting Persian
+// or Arabic-Indic digits) and validates it against the Solar Hijri calendar.
+func ParseDateKey(raw string) (Date, error) {
+	norm := strings.ReplaceAll(strings.TrimSpace(FoldDigits(raw)), "/", "-")
+	if len(norm) != 10 || norm[4] != '-' || norm[7] != '-' {
+		return Date{}, ErrInvalidDate
+	}
+	y, okY := digits(norm[:4])
+	m, okM := digits(norm[5:7])
+	d, okD := digits(norm[8:10])
+	if !okY || !okM || !okD {
+		return Date{}, ErrInvalidDate
+	}
+	if _, err := JalaliToGregorian(y, m, d); err != nil {
+		return Date{}, err
+	}
+	return Date{Year: y, Month: m, Day: d}, nil
+}
+
+// WeekBounds returns the inclusive Saturday-start (شنبه) and Friday-end (جمعه)
+// Tehran civil dates for the Iranian week containing at.
+func WeekBounds(at time.Time) (from time.Time, to time.Time) {
+	local := at.In(Tehran)
+	dayStart := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, Tehran)
+	// Saturday is 0 days back, Sunday is 1, ..., Friday is 6.
+	offset := (int(dayStart.Weekday()) + 1) % 7
+	from = dayStart.AddDate(0, 0, -offset)
+	to = from.AddDate(0, 0, 6)
+	return from, to
+}
+
+var monthNamesFA = [13]string{
+	"",
+	"فروردین", "اردیبهشت", "خرداد",
+	"تیر", "مرداد", "شهریور",
+	"مهر", "آبان", "آذر",
+	"دی", "بهمن", "اسفند",
+}
+
+// MonthNameFA returns the Persian name for Jalali month 1..12.
+func MonthNameFA(m int) string {
+	if m < 1 || m > 12 {
+		return ""
+	}
+	return monthNamesFA[m]
+}
+
+// WeekdayNameFA returns the Persian weekday name.
+func WeekdayNameFA(w time.Weekday) string {
+	switch w {
+	case time.Saturday:
+		return "شنبه"
+	case time.Sunday:
+		return "یکشنبه"
+	case time.Monday:
+		return "دوشنبه"
+	case time.Tuesday:
+		return "سه‌شنبه"
+	case time.Wednesday:
+		return "چهارشنبه"
+	case time.Thursday:
+		return "پنجشنبه"
+	case time.Friday:
+		return "جمعه"
+	default:
+		return ""
+	}
+}
+
+// FormatDateFA formats at as a Persian long date in Asia/Tehran (e.g. "۲۴ آذر ۱۴۰۵").
+func FormatDateFA(at time.Time) string {
+	d := DateOf(at)
+	return fmt.Sprintf("%s %s %s", toPersianDigits(d.Day), MonthNameFA(d.Month), toPersianDigits(d.Year))
+}
+
+func toPersianDigits(n int) string {
+	s := fmt.Sprintf("%d", n)
+	var b strings.Builder
+	b.Grow(len(s) * 2)
+	for i := 0; i < len(s); i++ {
+		if s[i] >= '0' && s[i] <= '9' {
+			b.WriteRune('۰' + rune(s[i]-'0'))
+		} else {
+			b.WriteByte(s[i])
+		}
+	}
+	return b.String()
 }
 
 // digits reads a string of ASCII digits as a number. It reports false for an empty string

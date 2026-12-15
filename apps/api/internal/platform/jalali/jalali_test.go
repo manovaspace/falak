@@ -141,3 +141,30 @@ func TestParseKey(t *testing.T) {
 		}
 	}
 }
+
+func TestFoldDigitsParseDateKeyAndWeekBounds(t *testing.T) {
+	if got := FoldDigits("۱۴۰۵/۰۹/۲۴-٠١٢"); got != "1405/09/24-012" {
+		t.Fatalf("FoldDigits = %q", got)
+	}
+	d, err := ParseDateKey("۱۴۰۵/۰۹/۲۴")
+	if err != nil || d.Key() != "1405-09-24" {
+		t.Fatalf("ParseDateKey = %+v, err=%v", d, err)
+	}
+	g, err := d.Gregorian()
+	if err != nil || g.Format("2006-01-02") != "2026-12-15" {
+		t.Fatalf("Gregorian(1405-09-24) = %v, err=%v", g, err)
+	}
+	if _, err := ParseDateKey("1404-12-30"); err == nil {
+		t.Fatal("expected error for non-leap 1404-12-30")
+	}
+
+	// Tuesday 2026-12-15 in Tehran -> Saturday 2026-12-12 to Friday 2026-12-18.
+	at := time.Date(2026, 12, 15, 0, 30, 0, 0, Tehran)
+	from, to := WeekBounds(at)
+	if from.Format("2006-01-02") != "2026-12-12" || to.Format("2006-01-02") != "2026-12-18" {
+		t.Fatalf("WeekBounds = %s..%s, want 2026-12-12..2026-12-18", from.Format("2006-01-02"), to.Format("2006-01-02"))
+	}
+	if got := FormatDateFA(at); got != "۲۴ آذر ۱۴۰۵" {
+		t.Fatalf("FormatDateFA = %q, want ۲۴ آذر ۱۴۰۵", got)
+	}
+}
