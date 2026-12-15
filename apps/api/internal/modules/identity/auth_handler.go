@@ -10,11 +10,11 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/gofiber/fiber/v3/middleware/limiter"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/gateway"
+	"github.com/manovaspace/falak/apps/api/internal/platform/ratelimit"
 	orbit "github.com/manovaspace/orbit-kit/observability"
 )
 
@@ -85,11 +85,12 @@ type AuthHandler struct {
 
 // AuthLimits bounds the sign-in routes. Zero fields take the defaults.
 type AuthLimits struct {
-	Disabled               bool          // tests only
-	PerIPPerMinute         int           // default 30, all three routes, counts every request
-	FailuresPerIdentity    int           // default 5, login and otp/verify, counts only failed responses
-	OTPRequestsPerIdentity int           // default 3, otp/request, counts every request
-	IdentityWindow         time.Duration // default 15 * time.Minute
+	Disabled               bool              // tests only
+	Limiter                ratelimit.Limiter // nil uses an in-memory limiter per Register call
+	PerIPPerMinute         int               // default 30, all three routes, counts every request
+	FailuresPerIdentity    int               // default 5, login and otp/verify, counts only failed responses
+	OTPRequestsPerIdentity int               // default 3, otp/request, counts every request
+	IdentityWindow         time.Duration     // default 15 * time.Minute
 }
 
 // withDefaults returns the limits with every zero (or negative) field replaced
@@ -127,9 +128,7 @@ func authIdentity(c fiber.Ctx) string {
 	return ""
 }
 
-func authLimitReached(fiber.Ctx) error {
-	return apierr.New(fiber.StatusTooManyRequests, apierr.RateLimited, "too many attempts; try again later")
-}
+const authRateLimitMsg = "too many attempts; try again later"
 
 // postGuarded registers a POST route with the non-nil guards in front of the
 // handler, in the order given.
@@ -156,32 +155,43 @@ func (h AuthHandler) Register(app fiber.Router) {
 	var perIP, failures, otpSends fiber.Handler
 	if !h.Limits.Disabled {
 		limits := h.Limits.withDefaults()
+		lim := limits.Limiter
+		if lim == nil {
+			lim = ratelimit.NewMemoryLimiter()
+		}
 		// An identity limiter skips a request whose body names no identity; the
 		// per-IP limiter still applies to it.
-		noIdentity := func(c fiber.Ctx) bool { return authIdentity(c) == "" }
-		perIP = limiter.New(limiter.Config{
-			LimiterMiddleware: limiter.SlidingWindow{},
-			Max:               limits.PerIPPerMinute,
-			Expiration:        time.Minute,
-			KeyGenerator:      func(c fiber.Ctx) string { return "auth-ip:" + c.IP() },
-			LimitReached:      authLimitReached,
+		perIP = ratelimit.FiberMiddleware(ratelimit.MiddlewareConfig{
+			Limiter: lim,
+			KeyFunc: func(c fiber.Ctx) string { return "auth-ip:" + c.IP() },
+			Limit:   limits.PerIPPerMinute,
+			Window:  time.Minute,
+			Message: authRateLimitMsg,
 		})
-		failures = limiter.New(limiter.Config{
-			LimiterMiddleware:      limiter.SlidingWindow{},
-			Max:                    limits.FailuresPerIdentity,
-			Expiration:             limits.IdentityWindow,
-			Next:                   noIdentity,
-			KeyGenerator:           func(c fiber.Ctx) string { return "auth-fail:" + authIdentity(c) },
+		failures = ratelimit.FiberMiddleware(ratelimit.MiddlewareConfig{
+			Limiter: lim,
+			KeyFunc: func(c fiber.Ctx) string {
+				if id := authIdentity(c); id != "" {
+					return "auth-fail:" + id
+				}
+				return ""
+			},
+			Limit:                  limits.FailuresPerIdentity,
+			Window:                 limits.IdentityWindow,
+			Message:                authRateLimitMsg,
 			SkipSuccessfulRequests: true,
-			LimitReached:           authLimitReached,
 		})
-		otpSends = limiter.New(limiter.Config{
-			LimiterMiddleware: limiter.SlidingWindow{},
-			Max:               limits.OTPRequestsPerIdentity,
-			Expiration:        limits.IdentityWindow,
-			Next:              noIdentity,
-			KeyGenerator:      func(c fiber.Ctx) string { return "auth-otp:" + authIdentity(c) },
-			LimitReached:      authLimitReached,
+		otpSends = ratelimit.FiberMiddleware(ratelimit.MiddlewareConfig{
+			Limiter: lim,
+			KeyFunc: func(c fiber.Ctx) string {
+				if id := authIdentity(c); id != "" {
+					return "auth-otp:" + id
+				}
+				return ""
+			},
+			Limit:   limits.OTPRequestsPerIdentity,
+			Window:  limits.IdentityWindow,
+			Message: authRateLimitMsg,
 		})
 	}
 	postGuarded(app, "/auth/otp/request", h.requestOTP, perIP, otpSends)

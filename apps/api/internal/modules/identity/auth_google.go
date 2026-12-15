@@ -15,9 +15,9 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/gofiber/fiber/v3/middleware/limiter"
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
+	"github.com/manovaspace/falak/apps/api/internal/platform/ratelimit"
 )
 
 // Google sign-in hand-off. Google accepts only exact redirect URIs, so every
@@ -104,20 +104,29 @@ func (h GoogleSSO) Register(v1 fiber.Router) {
 	var perIP, passwordFailures fiber.Handler
 	if !h.Limits.Disabled {
 		limits := h.Limits.withDefaults()
-		perIP = limiter.New(limiter.Config{
-			LimiterMiddleware: limiter.SlidingWindow{},
-			Max:               limits.PerIPPerMinute,
-			Expiration:        time.Minute,
-			KeyGenerator:      func(c fiber.Ctx) string { return "sso-ip:" + c.IP() },
-			LimitReached:      authLimitReached,
+		lim := limits.Limiter
+		if lim == nil {
+			lim = ratelimit.NewMemoryLimiter()
+		}
+		perIP = ratelimit.FiberMiddleware(ratelimit.MiddlewareConfig{
+			Limiter: lim,
+			KeyFunc: func(c fiber.Ctx) string { return "sso-ip:" + c.IP() },
+			Limit:   limits.PerIPPerMinute,
+			Window:  time.Minute,
+			Message: authRateLimitMsg,
 		})
-		passwordFailures = limiter.New(limiter.Config{
-			LimiterMiddleware:      limiter.SlidingWindow{},
-			Max:                    limits.FailuresPerIdentity,
-			Expiration:             limits.IdentityWindow,
-			KeyGenerator:           func(c fiber.Ctx) string { return "password-fail:" + Subject(c) },
+		passwordFailures = ratelimit.FiberMiddleware(ratelimit.MiddlewareConfig{
+			Limiter: lim,
+			KeyFunc: func(c fiber.Ctx) string {
+				if sub := Subject(c); sub != "" {
+					return "password-fail:" + sub
+				}
+				return ""
+			},
+			Limit:                  limits.FailuresPerIdentity,
+			Window:                 limits.IdentityWindow,
+			Message:                authRateLimitMsg,
 			SkipSuccessfulRequests: true,
-			LimitReached:           authLimitReached,
 		})
 	}
 	verified := h.Authenticator.MiddlewareVerified()

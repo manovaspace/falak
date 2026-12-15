@@ -61,3 +61,40 @@ func TestFiberMiddlewareEnforcesLimit(t *testing.T) {
 		t.Fatal("expected Retry-After header on 429")
 	}
 }
+
+func TestFiberMiddlewareSkipSuccessfulRequests(t *testing.T) {
+	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
+	lim := NewMemoryLimiter()
+	app.Post("/login", FiberMiddleware(MiddlewareConfig{
+		Limiter:                lim,
+		KeyFunc:                func(c fiber.Ctx) string { return "ip:" + c.IP() },
+		Limit:                  2,
+		Window:                 time.Minute,
+		SkipSuccessfulRequests: true,
+	}), func(c fiber.Ctx) error {
+		if c.Query("fail") == "1" {
+			return c.SendStatus(http.StatusUnauthorized)
+		}
+		return c.SendStatus(http.StatusOK)
+	})
+
+	// Successful requests do not consume budget.
+	for i := range 3 {
+		resp, err := app.Test(httptest.NewRequest(http.MethodPost, "/login", nil))
+		if err != nil || resp.StatusCode != http.StatusOK {
+			t.Fatalf("success %d status = %d, err=%v", i, resp.StatusCode, err)
+		}
+	}
+	// Two failures exhaust the budget.
+	for i := range 2 {
+		resp, err := app.Test(httptest.NewRequest(http.MethodPost, "/login?fail=1", nil))
+		if err != nil || resp.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("failure %d status = %d, err=%v", i, resp.StatusCode, err)
+		}
+	}
+	// Third request is blocked with 429.
+	resp, err := app.Test(httptest.NewRequest(http.MethodPost, "/login?fail=1", nil))
+	if err != nil || resp.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("blocked status = %d, err=%v", resp.StatusCode, err)
+	}
+}

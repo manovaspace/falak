@@ -24,6 +24,12 @@ type Limiter interface {
 	Allow(ctx context.Context, key string, limit int, window time.Duration) (Decision, error)
 }
 
+// PeekLimiter checks whether a key is currently within its rate limit without
+// incrementing its counter. Used when SkipSuccessfulRequests is enabled.
+type PeekLimiter interface {
+	Peek(ctx context.Context, key string, limit int, window time.Duration) (Decision, error)
+}
+
 // MemoryLimiter enforces in-process fixed-window rate limits for tests and
 // single-instance deployments without Redis.
 type MemoryLimiter struct {
@@ -76,6 +82,29 @@ func (l *MemoryLimiter) Allow(_ context.Context, key string, limit int, window t
 	}
 	b.count++
 	l.buckets[key] = b
+	return Decision{Allowed: true, Remaining: max(0, limit-b.count)}, nil
+}
+
+// Peek reports whether key is currently under limit without incrementing it.
+func (l *MemoryLimiter) Peek(_ context.Context, key string, limit int, window time.Duration) (Decision, error) {
+	if limit <= 0 || window <= 0 {
+		return Decision{Allowed: true, Remaining: limit}, nil
+	}
+	now := l.now()
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	b, ok := l.buckets[key]
+	if !ok || !now.Before(b.resetAt) {
+		return Decision{Allowed: true, Remaining: limit}, nil
+	}
+	if b.count >= limit {
+		retry := b.resetAt.Sub(now)
+		if retry < time.Second {
+			retry = time.Second
+		}
+		return Decision{Allowed: false, Remaining: 0, RetryAfter: retry}, nil
+	}
 	return Decision{Allowed: true, Remaining: max(0, limit-b.count)}, nil
 }
 
@@ -143,13 +172,45 @@ func (l *RedisLimiter) Allow(ctx context.Context, key string, limit int, window 
 	return Decision{Allowed: true, Remaining: max(0, limit-int(count))}, nil
 }
 
+var redisPeekScript = redis.NewScript(`
+local current = tonumber(redis.call("GET", KEYS[1]) or "0")
+local ttl = redis.call("PTTL", KEYS[1])
+return {current, ttl}
+`)
+
+// Peek reports whether key is currently under limit without incrementing it.
+func (l *RedisLimiter) Peek(ctx context.Context, key string, limit int, window time.Duration) (Decision, error) {
+	if limit <= 0 || window <= 0 {
+		return Decision{Allowed: true, Remaining: limit}, nil
+	}
+	res, err := redisPeekScript.Run(ctx, l.client, []string{l.prefix + key}).Result()
+	if err != nil {
+		return Decision{}, err
+	}
+	vals, ok := res.([]any)
+	if !ok || len(vals) != 2 {
+		return Decision{Allowed: true}, nil
+	}
+	count, _ := vals[0].(int64)
+	ttlMS, _ := vals[1].(int64)
+	if count >= int64(limit) {
+		retry := time.Duration(ttlMS) * time.Millisecond
+		if retry < time.Second {
+			retry = time.Second
+		}
+		return Decision{Allowed: false, Remaining: 0, RetryAfter: retry}, nil
+	}
+	return Decision{Allowed: true, Remaining: max(0, limit-int(count))}, nil
+}
+
 // MiddlewareConfig configures FiberMiddleware for HTTP controllers.
 type MiddlewareConfig struct {
-	Limiter Limiter
-	KeyFunc func(fiber.Ctx) string
-	Limit   int
-	Window  time.Duration
-	Message string
+	Limiter                Limiter
+	KeyFunc                func(fiber.Ctx) string
+	Limit                  int
+	Window                 time.Duration
+	Message                string
+	SkipSuccessfulRequests bool
 }
 
 // FiberMiddleware enforces a shared Limiter on HTTP routes and responds with
@@ -166,6 +227,20 @@ func FiberMiddleware(cfg MiddlewareConfig) fiber.Handler {
 		key := strings.TrimSpace(cfg.KeyFunc(c))
 		if key == "" {
 			return c.Next()
+		}
+		if cfg.SkipSuccessfulRequests {
+			if peeker, ok := cfg.Limiter.(PeekLimiter); ok {
+				dec, err := peeker.Peek(c.Context(), key, cfg.Limit, cfg.Window)
+				if err == nil && !dec.Allowed {
+					c.Set(fiber.HeaderRetryAfter, strconv.Itoa(int(dec.RetryAfter.Seconds())))
+					return apierr.New(fiber.StatusTooManyRequests, apierr.RateLimited, msg)
+				}
+			}
+			err := c.Next()
+			if err != nil || c.Response().StatusCode() >= fiber.StatusBadRequest {
+				_, _ = cfg.Limiter.Allow(c.Context(), key, cfg.Limit, cfg.Window)
+			}
+			return err
 		}
 		dec, err := cfg.Limiter.Allow(c.Context(), key, cfg.Limit, cfg.Window)
 		if err == nil && !dec.Allowed {
