@@ -56,11 +56,20 @@ func (v *InternalAccessVerifier) registerCall(subject string, orgID uuid.UUID) (
 	return token, func() { v.nonces.Delete(token) }, nil
 }
 
+// SystemInfo describes the running MCP service version and environment.
+type SystemInfo struct {
+	Service     string `json:"service"`
+	Version     string `json:"version"`
+	BuildID     string `json:"build_id,omitempty"`
+	Environment string `json:"environment,omitempty"`
+}
+
 // InternalDispatcher executes strictly read-only GET requests against Falak's
 // in-process Fiber HTTP router on behalf of an already-authorized MCP caller.
 type InternalDispatcher struct {
 	App               *fiber.App
 	Verifier          *InternalAccessVerifier
+	System            SystemInfo
 	TenantURLTemplate string
 	TenantSlug        func(ctx context.Context, orgID uuid.UUID) (string, error)
 }

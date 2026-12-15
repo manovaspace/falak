@@ -486,6 +486,72 @@ func buildToolCatalog() []toolDef {
 			},
 			Run: runCreateExpenseDraft,
 		},
+		{
+			Descriptor: ToolDescriptor{
+				Name:        "org_plan",
+				Description: "Read the organization's active subscription plan, seat/item/storage usage meters, and module states.",
+				InputSchema: objectSchema(map[string]any{}, nil),
+				Annotations: readOnlyAnnotations("Organization plan and usage"),
+			},
+			RequiredScope: identity.MCPScopeRead,
+			Run:           runOrgPlan,
+		},
+		{
+			Descriptor: ToolDescriptor{
+				Name:        "cheques",
+				Description: "Read cheques (issued or received), inspect one cheque by UUID, or fetch due/upcoming cheque reminders within permitted sites.",
+				InputSchema: objectSchema(map[string]any{
+					"cheque_id": strProp("Optional cheque UUID to fetch a single cheque detail."),
+					"reminders": boolProp("When true, returns upcoming/overdue cheque reminders instead of the cheque list."),
+					"direction": enumProp("Optional cheque direction filter.", []string{"issued", "received"}),
+					"status":    strProp("Optional cheque status filter (e.g. pending, cleared, bounced)."),
+					"site_id":   strProp("Optional site UUID filter."),
+					"q":         strProp("Optional search query (party, serial, or Sayad ID)."),
+					"page":      intProp("Page number (1-based)."),
+					"page_size": intProp("Page size (1-50)."),
+				}, nil),
+				Annotations: readOnlyAnnotations("Cheques and reminders"),
+			},
+			RequiredScope:   identity.MCPScopeRead,
+			Module:          "finance",
+			RequiredPerm:    identity.PermFinanceChequesRead,
+			AcrossScopeType: "site",
+			Run:             runCheques,
+		},
+		{
+			Descriptor: ToolDescriptor{
+				Name:        "people_payslips",
+				Description: "List payroll payslips for a Jalali month (YYYY-MM) or inspect one payslip by UUID.",
+				InputSchema: objectSchema(map[string]any{
+					"payslip_id": strProp("Optional payslip UUID to fetch one payslip detail."),
+					"period":     strProp("Jalali period YYYY-MM (required when listing payslips, e.g. 1405-09)."),
+				}, nil),
+				Annotations: readOnlyAnnotations("People payslips"),
+			},
+			RequiredScope: identity.MCPScopeRead,
+			Module:        "people",
+			RequiredPerm:  identity.PermPeoplePayrollRead,
+			SensitivityChecks: []identity.MCPSensitivityCheck{
+				{Category: "payroll", Permission: identity.PermPeoplePayrollRead},
+			},
+			Run: runPeoplePayslips,
+		},
+		{
+			Descriptor: ToolDescriptor{
+				Name:        "people_work_logs",
+				Description: "List staff work logs for a Jalali month (YYYY-MM) within permitted sites.",
+				InputSchema: objectSchema(map[string]any{
+					"period": strProp("Required Jalali period YYYY-MM (e.g. 1405-09)."),
+				}, []string{"period"}),
+				Annotations: readOnlyAnnotations("People work logs"),
+			},
+			RequiredScope:   identity.MCPScopeRead,
+			Module:          "people",
+			RequiredPerm:    identity.PermPeopleWorkLogsRecord,
+			AlternatePerm:   identity.PermPeopleManage,
+			AcrossScopeType: "site",
+			Run:             runPeopleWorkLogs,
+		},
 	}
 }
 
@@ -572,6 +638,9 @@ func runWhoami(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuthD
 			"connection_id": dec.ConnectionID,
 			"scopes":        dec.TokenScopes,
 		},
+	}
+	if d != nil && d.System.Service != "" {
+		data["system"] = d.System
 	}
 	return baseEnvelope("whoami", dec, data, ""), nil, 1, nil
 }
@@ -1257,3 +1326,78 @@ func runCreateExpenseDraft(ctx context.Context, d *InternalDispatcher, dec ident
 
 // Keep unused-import guard clean.
 var _ = http.MethodGet
+
+func runOrgPlan(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuthDecision, _ map[string]any) (DataEnvelope, *RefusalPayload, int, error) {
+	caller := CallContext{Subject: dec.Subject, OrgID: dec.OrgID, ClientID: dec.ClientID}
+	_, body, refusal, err := d.GetJSON(ctx, caller, "/api/v1/plan")
+	if err != nil || refusal != nil {
+		return DataEnvelope{}, refusal, 0, err
+	}
+	return baseEnvelope("org_plan", dec, body, ""), nil, 1, nil
+}
+
+func runCheques(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuthDecision, args map[string]any) (DataEnvelope, *RefusalPayload, int, error) {
+	caller := CallContext{Subject: dec.Subject, OrgID: dec.OrgID, ClientID: dec.ClientID}
+	if id := strArg(args, "cheque_id"); id != "" {
+		_, body, refusal, err := d.GetJSON(ctx, caller, "/api/v1/cheques/"+url.PathEscape(id))
+		if err != nil || refusal != nil {
+			return DataEnvelope{}, refusal, 0, err
+		}
+		return baseEnvelope("cheques", dec, body, ""), nil, 1, nil
+	}
+	if rem, ok := boolArg(args, "reminders"); ok && rem {
+		q := url.Values{}
+		setIfNonEmpty(q, "site_id", strArg(args, "site_id"))
+		path := "/api/v1/cheques/reminders"
+		if len(q) > 0 {
+			path += "?" + q.Encode()
+		}
+		_, body, refusal, err := d.GetJSON(ctx, caller, path)
+		if err != nil || refusal != nil {
+			return DataEnvelope{}, refusal, 0, err
+		}
+		return baseEnvelope("cheques", dec, body, ""), nil, countRows(body), nil
+	}
+	q := url.Values{}
+	setIfNonEmpty(q, "direction", strArg(args, "direction"))
+	setIfNonEmpty(q, "status", strArg(args, "status"))
+	setIfNonEmpty(q, "site_id", strArg(args, "site_id"))
+	setIfNonEmpty(q, "q", strArg(args, "q"))
+	page, pageSize := clampPage(args)
+	q.Set("page", strconv.Itoa(page))
+	q.Set("page_size", strconv.Itoa(pageSize))
+	_, body, refusal, err := d.GetJSON(ctx, caller, "/api/v1/cheques?"+q.Encode())
+	if err != nil || refusal != nil {
+		return DataEnvelope{}, refusal, 0, err
+	}
+	return baseEnvelope("cheques", dec, body, ""), nil, countRows(body), nil
+}
+
+func runPeoplePayslips(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuthDecision, args map[string]any) (DataEnvelope, *RefusalPayload, int, error) {
+	caller := CallContext{Subject: dec.Subject, OrgID: dec.OrgID, ClientID: dec.ClientID}
+	if id := strArg(args, "payslip_id"); id != "" {
+		_, body, refusal, err := d.GetJSON(ctx, caller, "/api/v1/people/payslips/"+url.PathEscape(id))
+		if err != nil || refusal != nil {
+			return DataEnvelope{}, refusal, 0, err
+		}
+		return baseEnvelope("people_payslips", dec, body, ""), nil, 1, nil
+	}
+	q := url.Values{}
+	setIfNonEmpty(q, "period", strArg(args, "period"))
+	_, body, refusal, err := d.GetJSON(ctx, caller, "/api/v1/people/payslips?"+q.Encode())
+	if err != nil || refusal != nil {
+		return DataEnvelope{}, refusal, 0, err
+	}
+	return baseEnvelope("people_payslips", dec, body, ""), nil, countRows(body), nil
+}
+
+func runPeopleWorkLogs(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuthDecision, args map[string]any) (DataEnvelope, *RefusalPayload, int, error) {
+	caller := CallContext{Subject: dec.Subject, OrgID: dec.OrgID, ClientID: dec.ClientID}
+	q := url.Values{}
+	setIfNonEmpty(q, "period", strArg(args, "period"))
+	_, body, refusal, err := d.GetJSON(ctx, caller, "/api/v1/people/work-logs?"+q.Encode())
+	if err != nil || refusal != nil {
+		return DataEnvelope{}, refusal, 0, err
+	}
+	return baseEnvelope("people_work_logs", dec, body, ""), nil, countRows(body), nil
+}
