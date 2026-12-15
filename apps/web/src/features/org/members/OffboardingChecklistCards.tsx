@@ -14,9 +14,19 @@ import {
   RowList,
 } from "@manovaspace/ui";
 import type { MessageKey } from "../../../lib/i18n";
+import { minorUnitsToToman } from "../../../lib/payment-rules";
 
 function itemKey(kind: HandoverItemRef["kind"], id: string) {
   return `${kind}:${id}`;
+}
+
+function currencyLabel(
+  currency: string,
+  t: (key: MessageKey) => string,
+): string {
+  return (currency.trim().toUpperCase() || "IRR") === "IRR"
+    ? t("toman")
+    : currency;
 }
 
 function ChecklistGroupCard({
@@ -29,12 +39,10 @@ function ChecklistGroupCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>
-          <span className="text-base">{title}</span>
-        </CardTitle>
+        <CardTitle>{title}</CardTitle>
       </CardHeader>
       <CardContent>
-        <RowList variant="flush">{children}</RowList>
+        <RowList variant="inset">{children}</RowList>
       </CardContent>
     </Card>
   );
@@ -72,9 +80,9 @@ export function OffboardingChecklistCards({
                 trailing={
                   <span className="tabular-nums text-sm">
                     {localizeDigits(
-                      String(Math.trunc(acc.balance_minor_units / 10)),
+                      String(minorUnitsToToman(acc.balance_minor_units)),
                     )}{" "}
-                    {acc.currency}
+                    {currencyLabel(acc.currency, t)}
                   </span>
                 }
               >
@@ -153,7 +161,10 @@ export function OffboardingChecklistCards({
                   <Checkbox
                     checked={selected.has(itemKey(ref.kind, ref.id))}
                     onCheckedChange={(v) => onToggleItem(ref, v === true)}
-                    aria-label={c.id}
+                    aria-label={t("offboardingChequeItem").replace(
+                      "{id}",
+                      c.id,
+                    )}
                   />
                 }
               >
@@ -175,7 +186,7 @@ export function OffboardingChecklistCards({
                   <Checkbox
                     checked={selected.has(itemKey(ref.kind, ref.id))}
                     onCheckedChange={(v) => onToggleItem(ref, v === true)}
-                    aria-label={a.id}
+                    aria-label={t("offboardingAssetItem").replace("{id}", a.id)}
                   />
                 }
               >

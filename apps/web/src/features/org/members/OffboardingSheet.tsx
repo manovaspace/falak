@@ -20,11 +20,15 @@ import {
   Skeleton,
 } from "@manovaspace/ui";
 import { Textarea } from "@manovaspace/ui/experimental";
+import { useMinimumVisible } from "@manovaspace/ui/loading";
 import { useMemo, useState } from "react";
 import { InlineLoadError } from "../../../components/InlineLoadError";
+import { MIN_SKELETON_MS } from "../../../components/loading/min-skeleton";
+import { RefusalAlert } from "../../../components/RefusalAlert";
 import ResponsiveSheet from "../../../components/Sheet";
-import { useI18n } from "../../../lib/i18n";
+import { type MessageKey, useI18n } from "../../../lib/i18n";
 import { memberDisplayName } from "../../../lib/members";
+import { errorCopyKey, refusalFromError } from "../../../shared/errors";
 import {
   useHandoverMemberOffboarding,
   useMemberOffboarding,
@@ -36,6 +40,39 @@ export type OffboardingIntent = "suspend" | "remove" | "inspect";
 
 function itemKey(kind: HandoverItemRef["kind"], id: string) {
   return `${kind}:${id}`;
+}
+
+const HANDOVER_ERROR_CODES = new Map<string, MessageKey>([
+  ["not_found", "offboardingHandoverItemNotFound"],
+  ["invalid_request", "offboardingHandoverInvalid"],
+  ["invalid_subject", "offboardingHandoverInvalid"],
+  ["invalid_id", "offboardingHandoverInvalid"],
+  ["invalid_body", "offboardingHandoverInvalid"],
+  ["conflict", "offboardingHandoverConflict"],
+]);
+
+function handoverErrorKey(error: unknown): MessageKey {
+  return errorCopyKey<MessageKey>(error, {
+    codes: HANDOVER_ERROR_CODES,
+    status: {
+      400: "offboardingHandoverInvalid",
+      404: "offboardingHandoverItemNotFound",
+      409: "offboardingHandoverConflict",
+    },
+    fallback: "offboardingHandoverFailed",
+  });
+}
+
+function checklistErrorKey(error: unknown): MessageKey {
+  return errorCopyKey<MessageKey>(error, {
+    fallback: "offboardingChecklistLoadFailed",
+  });
+}
+
+function rosterErrorKey(error: unknown): MessageKey {
+  return errorCopyKey<MessageKey>(error, {
+    fallback: "offboardingRosterLoadFailed",
+  });
 }
 
 export function OffboardingSheet({
@@ -60,8 +97,11 @@ export function OffboardingSheet({
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [toSubject, setToSubject] = useState("");
   const [reason, setReason] = useState("");
-  const [handoverError, setHandoverError] = useState<string | null>(null);
+  const [handoverError, setHandoverError] = useState<unknown>(null);
   const [handoverNotice, setHandoverNotice] = useState<string | null>(null);
+  const showChecklistSkeleton =
+    useMinimumVisible(checklistQuery.isLoading, MIN_SKELETON_MS) ||
+    checklistQuery.isLoading;
 
   const checklist = checklistQuery.data;
   const displayName = memberDisplayName(member, locale);
@@ -126,8 +166,8 @@ export function OffboardingSheet({
       setSelected(new Set());
       setReason("");
       setHandoverNotice(t("offboardingHandoverSuccess"));
-    } catch {
-      setHandoverError(t("listLoadFailed"));
+    } catch (err) {
+      setHandoverError(err);
     }
   }
 
@@ -168,7 +208,7 @@ export function OffboardingSheet({
         </div>
       }
     >
-      {checklistQuery.isLoading ? (
+      {showChecklistSkeleton ? (
         <div className="space-y-3">
           {["o1", "o2", "o3"].map((id) => (
             <div key={id} className="h-20 w-full">
@@ -178,7 +218,7 @@ export function OffboardingSheet({
         </div>
       ) : checklistQuery.isError || !checklist ? (
         <InlineLoadError
-          message={t("listLoadFailed")}
+          message={t(checklistErrorKey(checklistQuery.error))}
           onRetry={() => void checklistQuery.refetch()}
         />
       ) : totalOpen === 0 ? (
@@ -196,11 +236,16 @@ export function OffboardingSheet({
               <AlertDescription>{handoverNotice}</AlertDescription>
             </Alert>
           )}
-          {handoverError && (
-            <Alert variant="destructive">
-              <AlertDescription>{handoverError}</AlertDescription>
-            </Alert>
-          )}
+          {handoverError != null &&
+            (refusalFromError(handoverError) ? (
+              <RefusalAlert error={handoverError} />
+            ) : (
+              <Alert variant="destructive">
+                <AlertDescription>
+                  {t(handoverErrorKey(handoverError))}
+                </AlertDescription>
+              </Alert>
+            ))}
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div className="space-y-3">
@@ -227,26 +272,33 @@ export function OffboardingSheet({
 
             <Card>
               <CardHeader>
-                <CardTitle>
-                  <span className="text-base">
-                    {t("offboardingHandoverCardTitle")}
-                  </span>
-                </CardTitle>
+                <CardTitle>{t("offboardingHandoverCardTitle")}</CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
                   <Field label={t("offboardingHandoverTo")}>
-                    <Combobox
-                      trigger="button"
-                      aria-label={t("offboardingHandoverTo")}
-                      placeholder={t("offboardingHandoverPickMember")}
-                      searchPlaceholder={t("search")}
-                      emptyText={t("membersEmpty")}
-                      options={targetOptions}
-                      value={toSubject}
-                      onChange={setToSubject}
-                      locale={locale === "fa" ? "fa-IR" : "en-US"}
-                    />
+                    {activeMembersQuery.isLoading ? (
+                      <div className="h-11 w-full" aria-busy="true">
+                        <Skeleton className="w-full" />
+                      </div>
+                    ) : activeMembersQuery.isError ? (
+                      <InlineLoadError
+                        message={t(rosterErrorKey(activeMembersQuery.error))}
+                        onRetry={() => void activeMembersQuery.refetch()}
+                      />
+                    ) : (
+                      <Combobox
+                        trigger="button"
+                        aria-label={t("offboardingHandoverTo")}
+                        placeholder={t("offboardingHandoverPickMember")}
+                        searchPlaceholder={t("search")}
+                        emptyText={t("membersEmpty")}
+                        options={targetOptions}
+                        value={toSubject}
+                        onChange={setToSubject}
+                        locale={locale === "fa" ? "fa-IR" : "en-US"}
+                      />
+                    )}
                   </Field>
 
                   <Field label={t("offboardingHandoverReason")}>

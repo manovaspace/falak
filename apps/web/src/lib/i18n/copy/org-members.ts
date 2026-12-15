@@ -177,6 +177,15 @@ export const orgMembers = {
     orgMcpAuditAllowed: "مجاز",
     orgMcpAuditDenied: "ردشده",
     orgMcpAuditUnmasked: "فیلد حساس: {fields}",
+    offboardingChecklistLoadFailed: "چک‌لیست تحویل بارگذاری نشد.",
+    offboardingRosterLoadFailed: "فهرست اعضای فعال بارگذاری نشد.",
+    offboardingHandoverFailed: "تحویل انجام نشد؛ دوباره امتحان کنید.",
+    offboardingHandoverItemNotFound:
+      "یکی از موارد انتخاب‌شده دیگر باز نیست. چک‌لیست را تازه کنید.",
+    offboardingHandoverInvalid: "درخواست تحویل معتبر نیست.",
+    offboardingHandoverConflict: "عضو جایگزین دیگر فعال نیست.",
+    offboardingChequeItem: "چک {id}",
+    offboardingAssetItem: "دارایی {id}",
   },
   en: {
     profileNamePlaceholder: "Full name",
@@ -359,5 +368,14 @@ export const orgMembers = {
     orgMcpAuditAllowed: "Allowed",
     orgMcpAuditDenied: "Denied",
     orgMcpAuditUnmasked: "Unmasked: {fields}",
+    offboardingChecklistLoadFailed: "Could not load the offboarding checklist.",
+    offboardingRosterLoadFailed: "Could not load active members.",
+    offboardingHandoverFailed: "Handover did not complete. Try again.",
+    offboardingHandoverItemNotFound:
+      "One or more selected items are no longer open. Refresh the checklist.",
+    offboardingHandoverInvalid: "The handover request is not valid.",
+    offboardingHandoverConflict: "The replacement member is no longer active.",
+    offboardingChequeItem: "Cheque {id}",
+    offboardingAssetItem: "Asset {id}",
   },
 } as const;
