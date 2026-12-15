@@ -10,7 +10,12 @@ import {
   oauthRevokeConnection,
   updateIamMcpSettings,
 } from "@falak/core/api/generated";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { oauthApiClient } from "../../../lib/oauth-authorize";
 import { queryRoots } from "../../../shared/query-keys";
 
@@ -106,13 +111,14 @@ export function useOrgMcpAudit({
 }) {
   const normSub = subject?.trim() ?? "";
   const normTool = toolName?.trim() ?? "";
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: orgMcpKeys.audit(decision ?? "", normSub, normTool),
-    queryFn: () =>
+    queryFn: ({ pageParam }) =>
       unwrapGenerated(
         listIamMcpAudit({
           client: oauthApiClient,
           query: {
+            cursor: pageParam,
             decision,
             subject: normSub || undefined,
             tool_name: normTool || undefined,
@@ -120,6 +126,8 @@ export function useOrgMcpAudit({
           },
         }),
       ),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next_cursor,
     enabled,
   });
 }

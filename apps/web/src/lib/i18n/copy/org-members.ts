@@ -151,6 +151,7 @@ export const orgMembers = {
     orgMcpConnectionsTitle: "اتصال‌های دستیار هوش مصنوعی (MCP)",
     orgMcpConnectionsEmpty: "هیچ اتصال فعالی در این سازمان ثبت نشده است.",
     orgMcpConnectionsLoadFailed: "فهرست اتصال‌های هوش مصنوعی بارگذاری نشد.",
+    orgMcpRosterLoadFailed: "فهرست اعضای سازمان بارگذاری نشد.",
     orgMcpRevokeForbidden:
       "فقط مالک سازمان می‌تواند اتصال مالک یا مدیران دیگر را لغو کند.",
     orgMcpAuditTitle: "گزارش استفادهٔ دستیار هوش مصنوعی",
@@ -174,6 +175,10 @@ export const orgMembers = {
     orgMcpAuditOpenDraft: "باز کردن پیش‌نویس",
     orgMcpAuditEmpty: "هنوز فراخوانی دستیار هوش مصنوعی ثبت نشده است.",
     orgMcpAuditLoadFailed: "گزارش استفاده بارگذاری نشد.",
+    orgMcpAuditLoadMore: "نمایش موارد بیشتر",
+    orgMcpAuditDenyRateLimited: "محدودیت نرخ",
+    orgMcpAuditDenyInternalError: "خطای داخلی",
+    orgMcpAuditDenyForbidden: "بدون دسترسی",
     orgMcpAuditFilterAll: "همه تصمیم‌ها",
     orgMcpAuditAllowed: "مجاز",
     orgMcpAuditDenied: "ردشده",
@@ -343,6 +348,7 @@ export const orgMembers = {
     orgMcpConnectionsEmpty:
       "No active assistant connections in this organization.",
     orgMcpConnectionsLoadFailed: "Could not load assistant connections.",
+    orgMcpRosterLoadFailed: "Could not load organization members.",
     orgMcpRevokeForbidden:
       "Only an organization owner can revoke an owner or admin connection.",
     orgMcpAuditTitle: "AI assistant activity log",
@@ -366,6 +372,10 @@ export const orgMembers = {
     orgMcpAuditOpenDraft: "Open draft",
     orgMcpAuditEmpty: "No AI assistant tool calls recorded yet.",
     orgMcpAuditLoadFailed: "Could not load assistant activity log.",
+    orgMcpAuditLoadMore: "Load more",
+    orgMcpAuditDenyRateLimited: "Rate limited",
+    orgMcpAuditDenyInternalError: "Internal error",
+    orgMcpAuditDenyForbidden: "Forbidden",
     orgMcpAuditFilterAll: "All decisions",
     orgMcpAuditAllowed: "Allowed",
     orgMcpAuditDenied: "Denied",

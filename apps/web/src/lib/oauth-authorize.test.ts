@@ -348,7 +348,7 @@ describe("typed MCP hooks", () => {
     );
     await waitFor(() => assert.equal(audit.result.current.isSuccess, true));
     assert.equal(
-      audit.result.current.data?.items[0]?.deny_reason,
+      audit.result.current.data?.pages[0]?.items[0]?.deny_reason,
       "missing_permission",
     );
 

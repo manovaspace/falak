@@ -1,6 +1,6 @@
 "use client";
 
-import type { Member } from "@falak/core/api/generated";
+import type { Member, OAuthConnection } from "@falak/core/api/generated";
 import {
   Button,
   Card,
@@ -9,20 +9,25 @@ import {
   CardTitle,
   ConfirmDialog,
   FieldMessage,
+  Row,
+  RowList,
+  SegmentedControl,
   Skeleton,
 } from "@manovaspace/ui";
 import { useMemo, useState } from "react";
 import { InlineLoadError } from "../../../components/InlineLoadError";
 import { McpEndpointCard } from "../../../components/McpEndpointCard";
 import { ToneBadge } from "../../../components/ui";
-import { useAuthState, usePermissions } from "../../../lib/auth";
+import { useAuthState } from "../../../lib/auth";
 import { useI18n } from "../../../lib/i18n";
 import {
   canManageMember,
   type MemberTier,
   memberDisplayName,
 } from "../../../lib/members";
-import type { OAuthConnection } from "../../../lib/oauth-authorize";
+import { minorUnitsToToman } from "../../../lib/payment-rules";
+import { useCan } from "../../../shared/capabilities";
+import { formatNumber } from "../../../shared/format";
 import { formatDateTime } from "../../../shared/format-date";
 import {
   useOrgMcpAudit,
@@ -32,17 +37,31 @@ import {
 import { useMemberScan, useSelfMember } from "../api/members";
 import { McpWriteSettingsCard } from "./McpWriteSettingsCard";
 
-/** Admin/owner panel on `/org/members` to inspect and revoke connected AI assistants and view MCP activity. */
+type DecisionFilter = "" | "allowed" | "denied";
+
+function denyReasonText(
+  reason: string,
+  t: ReturnType<typeof useI18n>["t"],
+): string {
+  if (reason === "rate_limited") return t("orgMcpAuditDenyRateLimited");
+  if (reason === "internal_error") return t("orgMcpAuditDenyInternalError");
+  if (reason.startsWith("forbidden:")) {
+    const permission = reason.slice("forbidden:".length);
+    return `${t("orgMcpAuditDenyForbidden")} (${permission})`;
+  }
+  return reason;
+}
+
+/** Admin/owner panel to inspect and revoke connected AI assistants and view MCP activity. */
 export function McpConnectionsSection() {
   const { locale, t, localizeDigits } = useI18n();
-  const permissions = usePermissions();
+  const can = useCan();
   const { session } = useAuthState();
-  const canViewConnections = permissions.has("iam.roles.read");
-  const canManageMcpSettings = permissions.has("iam.assignments.manage");
-  const canViewAudit = permissions.has("iam.audit.read");
+  const canViewConnections = can("iam.roles.read");
+  const canManageMcpSettings = can("iam.assignments.manage");
+  const canViewAudit = can("iam.audit.read");
   const canRevokeOthers =
-    permissions.has("iam.members.suspend") ||
-    permissions.has("iam.assignments.manage");
+    can("iam.members.suspend") || can("iam.assignments.manage");
 
   const selfSubject = session?.subject ?? "";
   const selfMember = useSelfMember(canViewConnections ? selfSubject : null);
@@ -52,9 +71,7 @@ export function McpConnectionsSection() {
   const revokeMutation = useRevokeOrgMcpConnection();
   const roster = useMemberScan(canViewConnections || canViewAudit ? "" : null);
 
-  const [decisionFilter, setDecisionFilter] = useState<
-    "" | "allowed" | "denied"
-  >("");
+  const [decisionFilter, setDecisionFilter] = useState<DecisionFilter>("");
   const auditQuery = useOrgMcpAudit({
     decision: decisionFilter || undefined,
     enabled: canViewAudit,
@@ -77,7 +94,7 @@ export function McpConnectionsSection() {
   }, [roster.data]);
 
   const activeConnections = (connQuery.data ?? []).filter((c) => !c.revoked_at);
-  const auditItems = auditQuery.data?.items ?? [];
+  const auditItems = auditQuery.data?.pages.flatMap((page) => page.items) ?? [];
 
   if (!canViewConnections && !canViewAudit) {
     return null;
@@ -88,13 +105,20 @@ export function McpConnectionsSection() {
     if (!canRevokeOthers || !callerTier) return false;
     const target = membersBySubject.get(conn.user_id);
     if (!target) return callerTier === "owner";
+    if (target.roles.some((role) => role.key === "developer")) return false;
     return canManageMember(callerTier, target.tier);
   };
 
   const labelForSubject = (subject: string) => {
+    if (roster.isPending) return t("loading");
+    if (roster.isError) return t("memberUnnamed");
     const m = membersBySubject.get(subject);
     return m ? memberDisplayName(m, locale) : t("memberUnnamed");
   };
+
+  const clientLabel = (clientId: string) =>
+    activeConnections.find((conn) => conn.client_id === clientId)
+      ?.client_name || clientId;
 
   const handleRevoke = async () => {
     if (!confirmTarget) return;
@@ -114,13 +138,17 @@ export function McpConnectionsSection() {
       {canViewConnections && (
         <McpWriteSettingsCard canManage={canManageMcpSettings} />
       )}
+      {roster.isError && (
+        <InlineLoadError
+          message={t("orgMcpRosterLoadFailed")}
+          onRetry={() => void roster.refetch()}
+        />
+      )}
       {canViewConnections && (
         <section id="org-mcp-connections">
           <Card>
             <CardHeader>
-              <CardTitle>
-                <span className="text-base">{t("orgMcpConnectionsTitle")}</span>
-              </CardTitle>
+              <CardTitle>{t("orgMcpConnectionsTitle")}</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="grid gap-3">
@@ -133,7 +161,7 @@ export function McpConnectionsSection() {
                   </FieldMessage>
                 )}
                 {connQuery.isPending ? (
-                  <div className="h-14 w-full">
+                  <div className="h-14 w-full" aria-busy="true">
                     <Skeleton />
                   </div>
                 ) : connQuery.isError ? (
@@ -146,11 +174,23 @@ export function McpConnectionsSection() {
                     {t("orgMcpConnectionsEmpty")}
                   </p>
                 ) : (
-                  <ul className="m-0 grid list-none gap-2 p-0">
+                  <RowList variant="inset">
                     {activeConnections.map((conn) => (
-                      <li
+                      <Row
                         key={conn.id}
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/70 px-3 py-2.5"
+                        trailing={
+                          canRevokeConnection(conn) ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={revokeMutation.isPending}
+                              onClick={() => setConfirmTarget(conn)}
+                            >
+                              {t("mcpAssistantsRevoke")}
+                            </Button>
+                          ) : undefined
+                        }
                       >
                         <div className="min-w-0 grid gap-1">
                           <div className="flex flex-wrap items-center gap-2">
@@ -172,20 +212,9 @@ export function McpConnectionsSection() {
                             )}
                           </span>
                         </div>
-                        {canRevokeConnection(conn) && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={revokeMutation.isPending}
-                            onClick={() => setConfirmTarget(conn)}
-                          >
-                            {t("mcpAssistantsRevoke")}
-                          </Button>
-                        )}
-                      </li>
+                      </Row>
                     ))}
-                  </ul>
+                  </RowList>
                 )}
               </div>
             </CardContent>
@@ -198,31 +227,22 @@ export function McpConnectionsSection() {
           <Card>
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <CardTitle>
-                  <span className="text-base">{t("orgMcpAuditTitle")}</span>
-                </CardTitle>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {(["", "allowed", "denied"] as const).map((val) => (
-                    <Button
-                      key={val || "all"}
-                      type="button"
-                      size="sm"
-                      variant={decisionFilter === val ? "default" : "outline"}
-                      onClick={() => setDecisionFilter(val)}
-                    >
-                      {val === ""
-                        ? t("orgMcpAuditFilterAll")
-                        : val === "allowed"
-                          ? t("orgMcpAuditAllowed")
-                          : t("orgMcpAuditDenied")}
-                    </Button>
-                  ))}
-                </div>
+                <CardTitle>{t("orgMcpAuditTitle")}</CardTitle>
+                <SegmentedControl
+                  aria-label={t("orgMcpAuditTitle")}
+                  value={decisionFilter}
+                  onChange={(next) => setDecisionFilter(next as DecisionFilter)}
+                  options={[
+                    { value: "", label: t("orgMcpAuditFilterAll") },
+                    { value: "allowed", label: t("orgMcpAuditAllowed") },
+                    { value: "denied", label: t("orgMcpAuditDenied") },
+                  ]}
+                />
               </div>
             </CardHeader>
             <CardContent>
               {auditQuery.isPending ? (
-                <div className="h-14 w-full">
+                <div className="h-14 w-full" aria-busy="true">
                   <Skeleton />
                 </div>
               ) : auditQuery.isError ? (
@@ -235,89 +255,106 @@ export function McpConnectionsSection() {
                   {t("orgMcpAuditEmpty")}
                 </p>
               ) : (
-                <ul className="m-0 grid list-none gap-2 p-0">
-                  {auditItems.map((entry) => (
-                    <li
-                      key={entry.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/70 px-3 py-2 text-xs"
-                    >
-                      <div className="min-w-0 grid gap-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <ToneBadge
-                            tone={
-                              entry.decision === "allowed"
-                                ? "success"
-                                : "warning"
-                            }
-                          >
-                            {entry.decision === "allowed"
-                              ? t("orgMcpAuditAllowed")
-                              : t("orgMcpAuditDenied")}
-                          </ToneBadge>
-                          <span className="font-data font-medium text-foreground">
-                            {entry.tool_name}
-                          </span>
-                          <span className="text-muted-foreground">
-                            {labelForSubject(entry.subject)}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
-                          <span>{entry.client_id}</span>
-                          {entry.deny_reason && (
-                            <span>{entry.deny_reason}</span>
-                          )}
-                          {entry.unmasked_categories.length > 0 && (
-                            <span>
-                              {t("orgMcpAuditUnmasked").replace(
-                                "{fields}",
-                                entry.unmasked_categories.join(", "),
-                              )}
-                            </span>
-                          )}
-                          {entry.entity_type && (
-                            <span>
-                              {t("orgMcpAuditEntity").replace(
-                                "{entity}",
-                                entry.entity_type,
-                              )}
-                            </span>
-                          )}
-                          {entry.amount_minor_units != null && (
-                            <span className="tabular-nums">
-                              {t("orgMcpAuditAmount").replace(
-                                "{amount}",
-                                localizeDigits(
-                                  Math.round(
-                                    entry.amount_minor_units / 10,
-                                  ).toLocaleString(),
-                                ),
-                              )}
-                            </span>
-                          )}
-                          {entry.confirmation_ref &&
-                            (entry.confirmation_ref.startsWith("/") ||
-                              entry.confirmation_ref.startsWith(
-                                "https://",
-                              )) && (
-                              <a
-                                href={entry.confirmation_ref}
-                                className="text-primary underline underline-offset-2"
-                              >
-                                {t("orgMcpAuditOpenDraft")}
-                              </a>
+                <>
+                  <RowList variant="inset">
+                    {auditItems.map((entry) => (
+                      <Row
+                        key={entry.id}
+                        trailing={
+                          <span className="shrink-0 tabular-nums text-xs text-muted-foreground">
+                            {localizeDigits(
+                              formatDateTime(entry.created_at, locale, {
+                                short: true,
+                              }),
                             )}
+                          </span>
+                        }
+                      >
+                        <div className="min-w-0 grid gap-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <ToneBadge
+                              tone={
+                                entry.decision === "allowed"
+                                  ? "success"
+                                  : "warning"
+                              }
+                            >
+                              {entry.decision === "allowed"
+                                ? t("orgMcpAuditAllowed")
+                                : t("orgMcpAuditDenied")}
+                            </ToneBadge>
+                            <span className="font-data text-sm font-medium text-foreground">
+                              {entry.tool_name}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              {labelForSubject(entry.subject)}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                            <span>{clientLabel(entry.client_id)}</span>
+                            {entry.deny_reason && (
+                              <span>
+                                {denyReasonText(entry.deny_reason, t)}
+                              </span>
+                            )}
+                            {entry.unmasked_categories.length > 0 && (
+                              <span>
+                                {t("orgMcpAuditUnmasked").replace(
+                                  "{fields}",
+                                  entry.unmasked_categories.join(", "),
+                                )}
+                              </span>
+                            )}
+                            {entry.entity_type && (
+                              <span>
+                                {t("orgMcpAuditEntity").replace(
+                                  "{entity}",
+                                  entry.entity_type,
+                                )}
+                              </span>
+                            )}
+                            {entry.amount_minor_units != null && (
+                              <span className="tabular-nums">
+                                {t("orgMcpAuditAmount").replace(
+                                  "{amount}",
+                                  formatNumber(
+                                    minorUnitsToToman(entry.amount_minor_units),
+                                    locale,
+                                  ),
+                                )}
+                              </span>
+                            )}
+                            {entry.confirmation_ref &&
+                              (entry.confirmation_ref.startsWith("/") ||
+                                entry.confirmation_ref.startsWith(
+                                  "https://",
+                                )) && (
+                                <a
+                                  href={entry.confirmation_ref}
+                                  className="text-primary underline underline-offset-2"
+                                >
+                                  {t("orgMcpAuditOpenDraft")}
+                                </a>
+                              )}
+                          </div>
                         </div>
-                      </div>
-                      <span className="shrink-0 tabular-nums text-muted-foreground">
-                        {localizeDigits(
-                          formatDateTime(entry.created_at, locale, {
-                            short: true,
-                          }),
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                      </Row>
+                    ))}
+                  </RowList>
+                  {auditQuery.hasNextPage && (
+                    <div className="mt-3 flex justify-center">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={auditQuery.isFetchingNextPage}
+                        onClick={() => void auditQuery.fetchNextPage()}
+                      >
+                        {t("orgMcpAuditLoadMore")}
+                      </Button>
+                    </div>
+                  )}
+                </>
               )}
             </CardContent>
           </Card>
