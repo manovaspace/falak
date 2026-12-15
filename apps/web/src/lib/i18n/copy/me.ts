@@ -63,7 +63,7 @@ export const me = {
     mcpRequestAccessFailed: "ارسال درخواست انجام نشد؛ دوباره امتحان کنید.",
     mcpEndpointLabel: "نشانی سرور MCP",
     mcpEndpointHint:
-      "این نشانی را در بخش اتصال‌دهندهٔ MCP در ChatGPT یا Gemini وارد کنید؛ ورود و انتخاب سازمان به‌صورت خودکار انجام می‌شود.",
+      "این نشانی را در بخش اتصال‌دهندهٔ MCP در ChatGPT یا Gemini وارد کنید و نام اتصال‌دهنده را به نام کسب‌وکار خودتان بگذارید تا دستیار آن را سریع‌تر بشناسد.",
     mcpEndpointCopy: "کپی نشانی",
     mcpEndpointCopied: "نشانی کپی شد",
     mcpEndpointCopyFailed: "کپی انجام نشد؛ نشانی را دستی انتخاب کنید.",
@@ -131,7 +131,7 @@ export const me = {
     mcpRequestAccessFailed: "Could not submit access request. Try again.",
     mcpEndpointLabel: "MCP server URL",
     mcpEndpointHint:
-      "Paste this URL into ChatGPT or Gemini MCP connector settings. Sign-in and organization selection happen automatically.",
+      "Paste this URL into ChatGPT or Gemini MCP connector settings and name the connector after your business so the assistant recognizes it.",
     mcpEndpointCopy: "Copy URL",
     mcpEndpointCopied: "URL copied",
     mcpEndpointCopyFailed: "Could not copy; select the URL manually.",

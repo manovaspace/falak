@@ -453,7 +453,7 @@ func buildFrytoParties(qaren, salman uuid.UUID) []FrytoPartySpec {
 			LastName:     demoStrPtr("رضایی"),
 			NationalCode: demoStrPtr("0000000001"),
 			Mobile:       demoStrPtr("+989120000007"),
-			Description:  demoStrPtr("شریک و مدیر مجموعه فریتو"),
+			Description:  demoStrPtr("شریک و مدیر مجموعه فرایتو"),
 			Roles:        []FrytoPartyRoleSpec{{Role: PartyRoleOwner, Since: &startDate}},
 			PaymentDetails: []FrytoPaymentDetailSpec{
 				{
@@ -636,14 +636,14 @@ func buildFrytoRateQuotesAt(ref time.Time) []FrytoRateQuoteSpec {
 				RateInIRR: usdRate,
 				QuotedAt:  at,
 				Actor:     demoFinanceSubject,
-				Reason:    "نرخ مرجع نمونه فریتو (دلار)",
+				Reason:    "نرخ مرجع نمونه فرایتو (دلار)",
 			},
 			FrytoRateQuoteSpec{
 				UnitCode:  "GOLD_18K_GRAM",
 				RateInIRR: goldRate,
 				QuotedAt:  at,
 				Actor:     demoFinanceSubject,
-				Reason:    "نرخ مرجع نمونه فریتو (طلای ۱۸ عیار)",
+				Reason:    "نرخ مرجع نمونه فرایتو (طلای ۱۸ عیار)",
 			},
 		)
 	}
@@ -777,7 +777,7 @@ func buildFrytoMoneyAccounts(qaren, salman uuid.UUID, partyByKey map[string]Fryt
 			ID:         demoSeedID("money_account", "card-mellat"),
 			Key:        "card-mellat",
 			Kind:       KindBankCard,
-			Label:      "کارت خرید ملت فریتو",
+			Label:      "کارت خرید ملت فرایتو",
 			BankCode:   demoStrPtr("012"),
 			BankName:   demoStrPtr("ملت"),
 			CardNumber: demoStrPtr("0000-0000-0000-0101"),

@@ -147,7 +147,7 @@ const messages = {
     tenant_data_mfa_required:
       "در محیط عملیاتی احراز هویت چندمرحله‌ای یا توکن گام‌بالا لازم است",
     tenant_data_profile: "پروفایل دادهٔ نمونه",
-    tenant_data_profile_restaurant: "رستوران (فریتو)",
+    tenant_data_profile_restaurant: "رستوران (فرایتو)",
     tenant_data_profile_generic: "عمومی (خرده‌فروشی / استاندارد)",
     tenant_data_offset_days: "اختلاف روز نسبی (از امروز)",
     tenant_data_primary_site: "نام شعبه اول (اختیاری)",

@@ -25,7 +25,7 @@ func buildToolCatalog() []toolDef {
 		{
 			Descriptor: ToolDescriptor{
 				Name:        "whoami",
-				Description: "Return the caller's organization (e.g. Fryto / فرایتو), roles, permissions, enabled modules, server version, and current Asia/Tehran + Jalali calendar dates (including Saturday-first week bounds). Call this first when you need today's Jalali date or week range.",
+				Description: "Return the caller's connected organization (name, branding, org_id), roles, permissions, enabled modules, server version, and current Asia/Tehran + Jalali calendar dates (including Saturday-first week bounds). Call this first when you need today's Jalali date, week range, or organization details.",
 				InputSchema: objectSchema(map[string]any{}, nil),
 				Annotations: readOnlyAnnotations("Caller identity and capabilities"),
 			},

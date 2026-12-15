@@ -148,7 +148,7 @@ describe("splitAccountLabel and shortenTransferRoute", () => {
 
   it("drops a shared head and keeps distinguishing tails", () => {
     assert.deepEqual(
-      shortenTransferRoute("رستوران فریتو — سامان", "رستوران فریتو — ملت"),
+      shortenTransferRoute("رستوران فرایتو — سامان", "رستوران فرایتو — ملت"),
       { from: "سامان", to: "ملت" },
     );
   });
@@ -156,8 +156,8 @@ describe("splitAccountLabel and shortenTransferRoute", () => {
   it("normalizes ZWNJ, whitespace, and case when comparing heads", () => {
     assert.deepEqual(
       shortenTransferRoute(
-        "رستوران\u200cفریتو — سامان",
-        "رستوران   فریتو — ملت",
+        "رستوران\u200cفرایتو — سامان",
+        "رستوران   فرایتو — ملت",
       ),
       { from: "سامان", to: "ملت" },
     );
@@ -169,8 +169,8 @@ describe("splitAccountLabel and shortenTransferRoute", () => {
 
   it("keeps full names when heads differ or labels have no separator", () => {
     assert.deepEqual(
-      shortenTransferRoute("رستوران فریتو — سامان", "شعبه مرکزی — ملت"),
-      { from: "رستوران فریتو — سامان", to: "شعبه مرکزی — ملت" },
+      shortenTransferRoute("رستوران فرایتو — سامان", "شعبه مرکزی — ملت"),
+      { from: "رستوران فرایتو — سامان", to: "شعبه مرکزی — ملت" },
     );
     assert.deepEqual(shortenTransferRoute("صندوق نقدی قارن", "بانک ملت"), {
       from: "صندوق نقدی قارن",
@@ -179,12 +179,12 @@ describe("splitAccountLabel and shortenTransferRoute", () => {
   });
 
   it("keeps em-dash and does not drop anything when one or both sides are missing", () => {
-    assert.deepEqual(shortenTransferRoute(undefined, "رستوران فریتو — ملت"), {
+    assert.deepEqual(shortenTransferRoute(undefined, "رستوران فرایتو — ملت"), {
       from: "—",
-      to: "رستوران فریتو — ملت",
+      to: "رستوران فرایتو — ملت",
     });
-    assert.deepEqual(shortenTransferRoute("رستوران فریتو — سامان", ""), {
-      from: "رستوران فریتو — سامان",
+    assert.deepEqual(shortenTransferRoute("رستوران فرایتو — سامان", ""), {
+      from: "رستوران فرایتو — سامان",
       to: "—",
     });
     assert.deepEqual(shortenTransferRoute(undefined, undefined), {
@@ -266,8 +266,8 @@ describe("entryRowTitle and entryRowSlot", () => {
       entryRowSlot({
         type: "transfer",
         typeLabel: "انتقال",
-        fromAccountName: "رستوران فریتو — سامان",
-        toAccountName: "رستوران فریتو — ملت",
+        fromAccountName: "رستوران فرایتو — سامان",
+        toAccountName: "رستوران فرایتو — ملت",
       }),
       { kind: "route", from: "سامان", to: "ملت" },
     );
