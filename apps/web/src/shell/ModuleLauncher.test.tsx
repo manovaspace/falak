@@ -122,7 +122,7 @@ describe("ModuleLauncher rendered behaviour", () => {
 
     assert.equal(inventoryLink.getAttribute("href"), "/inventory");
     assert.equal(financeLink.getAttribute("href"), "/finance");
-    assert.equal(orgLink.getAttribute("href"), "/org/members");
+    assert.equal(orgLink.getAttribute("href"), "/org");
 
     assert.equal(inventoryLink.getAttribute("aria-current"), "page");
     assert.equal(financeLink.getAttribute("aria-current"), null);

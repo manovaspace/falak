@@ -151,7 +151,9 @@ const ROUTE_MATRIX: readonly RouteExpectation[] = [
   { path: "/people/staff", allowed: [true, true, false, false] },
   { path: "/people/payroll", allowed: [true, true, false, false] },
   { path: "/people/kpi", allowed: [true, true, false, false] },
+  { path: "/org", allowed: [true, true, true, true] },
   { path: "/org/members", allowed: [true, true, false, false] },
+  { path: "/org/mcp", allowed: [true, true, false, false] },
   { path: "/org/roles", allowed: [true, true, false, false] },
   { path: "/org/audit", allowed: [true, true, false, false] },
   { path: "/org/brand", allowed: [true, true, false, false] },
@@ -252,7 +254,17 @@ describe("access manifest navigation", () => {
     );
     assert.deepEqual(
       nav.organization?.sections.map((section) => section.key),
-      ["members", "parties", "roles", "accessReview", "audit", "brand", "plan"],
+      [
+        "overview",
+        "members",
+        "mcp",
+        "parties",
+        "roles",
+        "accessReview",
+        "audit",
+        "brand",
+        "plan",
+      ],
     );
   });
 
@@ -271,11 +283,11 @@ describe("access manifest navigation", () => {
 
     assert.deepEqual(sectionKeys("staff"), {
       modules: [["inventory", ["overview", "history"]]],
-      organization: ["plan"],
+      organization: ["overview", "plan"],
     });
     assert.deepEqual(sectionKeys("supervisor"), {
       modules: [["inventory", ["overview", "items", "locations", "history"]]],
-      organization: ["plan"],
+      organization: ["overview", "plan"],
     });
     assert.deepEqual(sectionKeys("admin"), {
       modules: [
@@ -299,7 +311,9 @@ describe("access manifest navigation", () => {
         ["people", ["overview", "staff", "payroll", "kpi"]],
       ],
       organization: [
+        "overview",
         "members",
+        "mcp",
         "parties",
         "roles",
         "accessReview",
@@ -375,7 +389,17 @@ describe("module-gated navigation", () => {
     assert.deepEqual(nav.modules, []);
     assert.deepEqual(
       nav.organization?.sections.map((section) => section.key),
-      ["members", "parties", "roles", "accessReview", "audit", "brand", "plan"],
+      [
+        "overview",
+        "members",
+        "mcp",
+        "parties",
+        "roles",
+        "accessReview",
+        "audit",
+        "brand",
+        "plan",
+      ],
     );
   });
 
