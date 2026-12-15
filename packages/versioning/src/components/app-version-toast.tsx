@@ -89,6 +89,7 @@ export function AppVersionToast({
   const resolvedNewVersion = version ?? newVersion;
 
   const isEnglish = locale === "en" || locale?.startsWith("en-");
+  const dir = isEnglish ? "ltr" : "rtl";
   const defaultLabels = isEnglish
     ? DEFAULT_TOAST_LABELS_EN
     : DEFAULT_TOAST_LABELS_FA;
@@ -112,7 +113,7 @@ export function AppVersionToast({
         if (!nextOpen) dismissUpdate();
       }}
     >
-      <AlertDialogContent className={className}>
+      <AlertDialogContent dir={dir} lang={locale} className={className}>
         <AlertDialogHeader>
           <AlertDialogTitle>{resolvedLabels.updateAvailable}</AlertDialogTitle>
           <AlertDialogDescription>

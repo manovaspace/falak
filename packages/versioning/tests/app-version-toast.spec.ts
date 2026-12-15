@@ -59,6 +59,11 @@ describe("AppVersionToast modal contract", () => {
     expect(source.includes('<bdi dir="ltr"')).toBe(true);
   });
 
+  it("derives dialog dir and lang from locale", () => {
+    expect(source.includes("dir={dir}")).toBe(true);
+    expect(source.includes("lang={locale}")).toBe(true);
+  });
+
   it("keeps touch targets at least 44px and uses kit AlertDialog with cancel before action", () => {
     expect(source.includes("min-h-11")).toBe(true);
     expect(source.includes("AlertDialog")).toBe(true);
