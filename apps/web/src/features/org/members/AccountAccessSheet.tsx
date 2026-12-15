@@ -23,9 +23,9 @@ import { type FormEvent, useState } from "react";
 import { useDialog } from "../../../components/Dialog";
 import { InlineLoadError } from "../../../components/InlineLoadError";
 import ResponsiveSheet from "../../../components/Sheet";
-import { usePermissions } from "../../../lib/auth";
 import { useI18n } from "../../../lib/i18n";
 import { memberDisplayName } from "../../../lib/members";
+import { useCan } from "../../../shared/capabilities";
 import { useUpdateAccountName } from "../api/accounts";
 import {
   useCreateIamAssignment,
@@ -65,12 +65,12 @@ export function AccountAccessSheet({
   onClose: () => void;
 }) {
   const { locale, t } = useI18n();
-  const permissions = usePermissions();
+  const can = useCan();
   const { confirm } = useDialog();
-  const canReadRoles = permissions.has("iam.roles.read");
-  const canReadSites = permissions.has("structure.sites.read");
-  const canAssign = permissions.has("iam.assignments.manage");
-  const canManageAdmins = permissions.has("users.admins.manage");
+  const canReadRoles = can("iam.roles.read");
+  const canReadSites = can("structure.sites.read");
+  const canAssign = can("iam.assignments.manage");
+  const canManageAdmins = can("users.admins.manage");
   const siteOptions = useSiteOptions(
     canReadRoles && canReadSites && sitesProp === undefined,
   );

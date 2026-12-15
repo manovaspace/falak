@@ -17,7 +17,6 @@ import {
 } from "@manovaspace/ui";
 import { useState } from "react";
 import { StepSection } from "../../../components/wizards/StepContent";
-import { usePermissions } from "../../../lib/auth";
 import { useI18n } from "../../../lib/i18n";
 import { inviteTierHelpKey } from "../../../lib/invite-acceptance";
 import {
@@ -30,6 +29,7 @@ import {
   systemRoleLabelKey,
 } from "../../../lib/members";
 import { toE164IranMobile } from "../../../lib/phone";
+import { useCan } from "../../../shared/capabilities";
 import { useIamRoles } from "../api/iam";
 import { useCreateMemberInvite } from "../api/members";
 import {
@@ -93,10 +93,8 @@ export function InviteMemberDialog({
   const [roleError, setRoleError] = useState(false);
   const [issued, setIssued] = useState<IssuedInvite | null>(null);
   // The access choice needs both: reading the roles and assigning them.
-  const permissions = usePermissions();
-  const canChooseRole =
-    permissions.has("iam.roles.read") &&
-    permissions.has("iam.assignments.manage");
+  const can = useCan();
+  const canChooseRole = can("iam.roles.read") && can("iam.assignments.manage");
   const roles = useIamRoles(canChooseRole);
   const assignableRoles = (roles.data ?? []).filter(
     (candidate) =>
