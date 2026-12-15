@@ -4,14 +4,14 @@ module: org
 personas: [owner, admin, site_manager, developer]
 devices: [phone, tablet, desktop]
 routes: [/org/members]
-permissions: [iam.members.suspend, users.staff.manage]
+permissions: [iam.members.suspend]
 entitlement: none
 status: "approved 2026-12-08"
 ---
 
 # Member offboarding checklist and handover (تحویل مسئولیت‌ها پیش از تعلیق یا حذف)
 
-> M3 flow spec and layout draft (#541, #455). Nothing here is owner-approved. Copy keys use the `offboarding.*` prefix and are added to `apps/web/src/lib/i18n.tsx` during implementation. Layout: [docs/ui/m3-layouts/offboarding.md](../../ui/m3-layouts/offboarding.md). Design and API source: [IAM design section 9](../../design/2026-11-27-iam-design.md#9-managing-members), `apps/api/internal/modules/identity/offboarding.go`, `apps/api/openapi/openapi.yaml`.
+> M3 flow spec and layout draft (#541, #455). Approved 2026-12-08. Copy keys use the `offboarding.*` prefix in `apps/web/src/lib/i18n/copy/org-members.ts`. Layout: [docs/ui/m3-layouts/offboarding.md](../../ui/m3-layouts/offboarding.md). Design and API source: [IAM design section 9](../../design/2026-11-27-iam-design.md#9-managing-members), `apps/api/internal/modules/identity/offboarding.go`, `apps/api/openapi/openapi.yaml`.
 
 ## Job
 Inspect a member's open responsibilities (petty cash accounts, open expense drafts, assigned discrepancies, and future cheques/assets) before suspending or removing them, and hand those items over to another active member.
@@ -37,7 +37,7 @@ Inspect a member's open responsibilities (petty cash accounts, open expense draf
    - Even if some items remain open (`total_open > 0`), the owner/admin can proceed with «ادامه به تعلیق» / «ادامه به حذف» (IAM design §9: removal is allowed with open items; each item gets a new owner or is listed in the audit), gated by `ConfirmDialog` (cancel first, destructive action last).
 
 ## States
-- **Loading:** `Skeleton` checklist cards held for `MIN_SKELETON_MS`.
+- **Loading:** `Skeleton` checklist cards held for `MIN_SKELETON_MS`. The target member roster has its own loading and retryable error state.
 - **Handing over:** submit button disabled, selections preserved.
 - **Error:** `InlineLoadError` with `common.retry` on load failure; inline `Alert` on handover failure (e.g. `404` item no longer open, `403` insufficient scope with `fixable_by`).
 
@@ -56,8 +56,8 @@ Inspect a member's open responsibilities (petty cash accounts, open expense draf
 
 ## Screens
 - `/org/members` (offboarding sheet) at 390, 768, 1440 (layout: [m3-layouts/offboarding](../../ui/m3-layouts/offboarding.md))
-- Storybook: `none yet`
+- Storybook: `pages-organdpeople--offboarding-open-items`, `pages-organdpeople--offboarding-empty`, `pages-organdpeople--offboarding-loading`, `pages-organdpeople--offboarding-error`
 
 ## Open questions
-- When `total_open == 0`, should the UI skip the offboarding sheet and go straight to the `ConfirmDialog`, or still show the sheet with «مورد بازی ندارد»? Recommended default: skip straight to `ConfirmDialog` when `total_open == 0` so clean offboardings stay fast.
-- Should «انتخاب همه» (Select all) be checked by default when `total_open > 0`? Recommended default: unchecked by default so the manager explicitly chooses what to hand over.
+- Decided: when `total_open == 0`, the UI skips the offboarding sheet and goes straight to `ConfirmDialog`.
+- Decided: «انتخاب همه» (Select all) is unchecked by default when `total_open > 0`.

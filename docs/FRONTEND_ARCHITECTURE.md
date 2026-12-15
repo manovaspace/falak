@@ -33,7 +33,7 @@ apps/web/src/
 ├── shell/                    The app frame: AppShell, navigation, module launcher, org switcher and picker,
 │                             alerts, and the access screens (pending, not a member, module unavailable)
 ├── components/               Shared UI used by more than one feature (see below)
-├── features/                 Feature folders: `org/` (members, settings, branding), `me/` (account page), `people/` (staff, payroll, KPI), `inventory/` (home, items, locations, catalog, history, reports), `finance/` (expenses, parties, accounts, providers, payments); each keeps its server data in `api/` and `model/`
+├── features/                 Feature folders: `org/` (overview, members, settings, branding, access review, data), `me/` (account page), `people/` (staff, payroll, KPI, work-logs), `inventory/` (home, items, locations, catalog, history, reports), `finance/` (expenses, parties, accounts, providers, payments, cheques, reports, imports, tips), `assets/`, `sales/`, `discrepancies/`; each keeps its server data in `api/` and `model/`
 ├── shared/                   Cross-feature code: format, format-date, numerals, errors, api client, query client, query keys, prefetch, kit locale, saved notice, forms
 ├── lib/                      Logic: store types, i18n, list state, tenant, branding
 │   ├── list/                 List state and the ListResults error panel
@@ -54,10 +54,11 @@ Route files are server components. Only `app/error.tsx` and `app/global-error.ts
 | `/login`, `/invite` | `app/(auth)/login`, `app/(auth)/invite` |
 | `/` | `app/(ops)/page.tsx` (all modules) |
 | `/me` | `app/(ops)/me` |
-| `/finance` and children | `app/(ops)/finance`: `accounts`, `categories`, `categories/[id]`, `current-accounts`, `expenses`, `payments`, `periods`, `providers`, `tips` |
+| `/finance` and children | `app/(ops)/finance`: `accounts`, `categories`, `categories/[id]`, `cheques`, `cheques/books`, `cheques/calendar`, `cheques/guarantees`, `current-accounts`, `expenses`, `imports`, `payments`, `periods`, `providers`, `reports`, `tips` |
 | `/inventory` and children | `app/(ops)/inventory`: `items`, `locations`, `catalog/[kind]`, `history`, `history/[id]`, `reports` |
-| `/people` and children | `app/(ops)/people`: `kpi`, `payroll`, `staff`, `staff/[id]` |
-| `/org` and children | `app/(ops)/org`: `audit`, `brand`, `members`, `parties`, `plan`, `roles` |
+| `/people` and children | `app/(ops)/people`: `kpi`, `payroll`, `staff`, `staff/[id]`, `work-logs` |
+| `/org` and children | `app/(ops)/org`: overview at `/org`, plus `access-review`, `audit`, `brand`, `data`, `mcp`, `members`, `parties`, `plan`, `roles` |
+| `/sales`, `/discrepancies` | `app/(ops)/sales`, `app/(ops)/discrepancies` |
 | `/privacy`, `/tenant-not-found`, `/tenant-unavailable`, `/falak-home` | `app/...` |
 
 Old paths (`/activity`, `/catalog`, `/reports`, `/team`, `/expenses`, `/settings`, `/profile`,

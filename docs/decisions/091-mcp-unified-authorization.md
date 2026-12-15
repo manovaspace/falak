@@ -1,7 +1,7 @@
 ---
 title: ADR-091 MCP server and unified authorization layer
-description: Falak serves a read-only MCP endpoint on a dedicated host (`mcp.falak.<env>`) over Orbit Auth OAuth 2.1 tokens with identical live IAM permissions, role-based MCP allowance, immediate user/admin revocation, and two-layer auditing.
-rule: "Serve MCP on one dedicated host (`mcp.falak.<env>`), authorize solely via live Falak IAM plus an org-scoped non-privileged MCP role permission (`settings.mcp.use`), enforce strict RFC 8707 token audience separation and global v1 read-only caps, support immediate user and admin revocation, and audit every lifecycle event and tool call without leaking masked fields."
+description: Falak serves an MCP endpoint on a dedicated host (`mcp.falak.<env>`) over Orbit Auth OAuth 2.1 tokens with identical live IAM permissions, role-based MCP allowance, controlled write staging, immediate user/admin revocation, and two-layer auditing.
+rule: "Serve MCP on one dedicated host (`mcp.falak.<env>`), authorize solely via live Falak IAM plus an org-scoped non-privileged MCP role permission (`settings.mcp.use`), enforce strict RFC 8707 token audience separation, keep v1 reads read-only and stage writes behind human confirmation, support immediate user and admin revocation, and audit every lifecycle event and tool call without leaking masked fields."
 status: accepted
 date: 2026-12-14
 supersedes: []
@@ -48,7 +48,7 @@ Users want to query Falak from external AI assistants (starting with ChatGPT and
 
 ### 5. Immediate user & admin revocation and two-layer audit (3b, 4)
 
-- Both users themselves (`/me` "Connected AI assistants") and owners/admins (IAM/Members, respecting role hierarchy) can list and revoke MCP connections. Revocation checks `conn_id` state on every MCP request in addition to revoking the refresh family, taking effect immediately.
+- Both users themselves (`/me` "Connected AI assistants") and owners/admins (`/org/mcp`, respecting role hierarchy) can list and revoke MCP connections. Revocation checks `conn_id` state on every MCP request in addition to revoking the refresh family, taking effect immediately.
 - **All MCP activity is audited** across two append-only, RLS-enforced tables:
   1. `identity.iam_audit` records allowance role/assignment changes, `mcp.connection.created`, and `mcp.connection.revoked`.
   2. `identity.mcp_audit` records every MCP tool call (allowed and denied) with actor, client, connection ID, tool, filter/scope summary, outcome/refusal code, and unmasked-sensitive-category flags — never raw secrets, tokens, or unmasked `RiskHigh` field values.

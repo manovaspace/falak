@@ -95,6 +95,7 @@ Copy `docs/flows/_template.md` to `docs/flows/<module>/<flow>.md`. Set `id` to `
 | Flow | Spec | Routes |
 | --- | --- | --- |
 | Members and invitations (اعضا و دعوت) | [org/members-and-invite](org/members-and-invite.md) | `/org/members`, `/invite` |
+| MCP governance (دستیارهای هوش مصنوعی) | [org/mcp](org/mcp.md) | `/org/mcp` |
 | Roles and access (نقش‌ها و دسترسی) | [org/roles](org/roles.md) | `/org/roles`, `/org/members` |
 | Plan and usage (طرح و مصرف) | [org/plan-and-usage](org/plan-and-usage.md) | `/org/plan` |
 | Brand (برند) | [org/brand](org/brand.md) | `/org/brand` |

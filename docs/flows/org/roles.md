@@ -32,7 +32,7 @@ See the Falak roles and permissions, make custom roles, and give or take roles f
 - **Read-only:** with `iam.roles.read` but without `iam.roles.manage`, the list shows with no create, clone, edit or delete actions.
 - **Empty:** no custom roles yet; system roles still show (inferred).
 - **Delete refused / move holders:** a role still granted to someone refuses direct delete (`409 role_in_use`) and offers moving holders via `DELETE /api/v1/iam/roles/{key}?move_to={target}` (`iamRoleInUseMoveHint`). The error is `iamErrorInvalidRole` for a bad name or key («نام یا کلید نقش درست نیست.»).
-- **Locked grant:** admin grants are read-only for a caller without `users.admins.manage`. Developer grants are read-only for every tenant caller.
+- **Locked grant:** admin and owner grants are read-only for a caller without `users.admins.manage`; their revoke action is disabled. Developer grants are read-only for every tenant caller.
 
 ## Rules
 - System roles are read-only templates: `developer` (Manova-only), `owner`, `admin`, `site_manager`, `accountant`, `cashier`, `supervisor`, `staff`.
@@ -40,9 +40,9 @@ See the Falak roles and permissions, make custom roles, and give or take roles f
 - Role API: `GET /api/v1/iam/roles`, `POST /api/v1/iam/roles`, `POST /api/v1/iam/roles/{key}/clone`, `PATCH|DELETE /api/v1/iam/roles/{key}` (with optional `?move_to=` on `DELETE`). Permission list: `GET /api/v1/iam/permissions`.
 - Grant API: `GET /api/v1/iam/assignments`, `POST /api/v1/iam/assignments`, `DELETE /api/v1/iam/assignments/{id}`. Grants need `iam.assignments.manage`.
 - Permission keys checked by the API, per route: read roles `iam.roles.read`; write roles `iam.roles.manage`; grants `iam.assignments.manage`; audit `iam.audit.read`.
-- Owner holds the admin set plus `users.admins.manage` and `settings.modules.manage`. Admin holds `users.staff.manage`, `iam.roles.read`, `iam.roles.manage`, `iam.assignments.manage`, `iam.audit.read`, `settings.branding.manage`, but not `users.admins.manage` or `settings.modules.manage` (`apps/api/internal/modules/identity/permissions.go`).
+- Owner holds the admin set plus `users.admins.manage` and `settings.modules.manage`. Admin holds `iam.assignments.manage`, `iam.roles.read`, `iam.roles.manage`, `iam.assignments.manage`, `iam.audit.read`, `settings.branding.manage`, but not `users.admins.manage` or `settings.modules.manage` (`apps/api/internal/modules/identity/permissions.go`).
 - Organization tier (owner, admin, member) is separate from these Falak roles. Tiers never appear in the token; Falak roles do.
-- The role picker shows every Falak role with no filter.
+- The role picker shows every tenant Falak role with translated system labels. The `developer` role is hidden from tenant callers.
 - The `iamRolesHint` copy: «نقش‌های سیستمی خواندنی‌اند؛ نقش سفارشی بسازید و دسترسی‌هایش را خودتان انتخاب کنید.» (system roles are read-only; build a custom role and choose its access yourself).
 - The organization tier is labelled «سطح دسترسی سازمان» (Organization access level) and is shown apart from product roles on the members page; this page carries a note saying so. Tiers and roles stay separate; a merge is revisited only if the confusion survives the rename (manovaspace/falak#415) (D: 2026-11-24).
 
