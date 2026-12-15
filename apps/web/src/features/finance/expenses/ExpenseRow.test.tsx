@@ -509,13 +509,18 @@ describe("Expenses Row and Directory rendering", () => {
       null,
     );
 
-    // Remaining and payment status sit together in one min-h-5.5 row.
+    // Payment status precedes remaining amount in one min-h-5.5 row (right of remaining in RTL).
     const partialStatus = within(items[0]!).getByText(
       messages.fa.statusPartial,
     );
     const statusRow = partialStatus.closest("div");
     assert.ok(statusRow?.className.includes("min-h-5.5"));
-    assert.ok(statusRow?.textContent?.includes(messages.fa.expenseRemaining));
+    const statusText = statusRow?.textContent ?? "";
+    assert.ok(statusText.includes(messages.fa.expenseRemaining));
+    assert.ok(
+      statusText.indexOf(messages.fa.statusPartial) <
+        statusText.indexOf(messages.fa.expenseRemaining),
+    );
   });
 
   it("preserves denormalized historic category names in fa and en", () => {
