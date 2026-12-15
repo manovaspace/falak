@@ -189,6 +189,7 @@ export function ExpenseRow({
             </div>
           </div>
           <div className="flex min-h-5.5 items-center justify-end gap-2">
+            {pill ? <StatusPill status={pill} className="shrink-0" /> : null}
             {showRemaining ? (
               <RemainingLine
                 remaining={expense.remaining}
@@ -197,7 +198,6 @@ export function ExpenseRow({
                 unitLabel={unitLabel}
               />
             ) : null}
-            {pill ? <StatusPill status={pill} className="shrink-0" /> : null}
           </div>
         </div>
       </div>
