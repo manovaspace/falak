@@ -11,7 +11,7 @@ status: "approved 2026-12-08"
 
 # Refusal sentence, capability manifest, and request access (پیام عدم دسترسی و درخواست دسترسی)
 
-> M3 flow spec and layout draft (#541, #455). Nothing here is owner-approved. Copy keys use the `access.*` prefix and are added to `apps/web/src/lib/i18n.tsx` during implementation. Layout: [docs/ui/m3-layouts/refusal-and-request-access.md](../../ui/m3-layouts/refusal-and-request-access.md). Design and API source: [IAM design section 7 and 8](../../design/2026-11-27-iam-design.md#8-capabilities-for-the-web), `apps/api/internal/modules/identity/capabilities.go`, `field_capabilities.go`, `structured_403.go`, `access_requests.go`.
+> M3 flow spec and layout draft (#541, #455). Approved 2026-12-08. Copy keys use the `access.*` prefix in `apps/web/src/lib/i18n/copy/access-requests.ts`. Layout: [docs/ui/m3-layouts/refusal-and-request-access.md](../../ui/m3-layouts/refusal-and-request-access.md). Design and API source: [IAM design section 7 and 8](../../design/2026-11-27-iam-design.md#8-capabilities-for-the-web), `apps/api/internal/modules/identity/capabilities.go`, `field_capabilities.go`, `structured_403.go`, `access_requests.go`.
 
 ## Job
 Ensure every refusal explains why an action or page is blocked and who can fix it, let the member send a one-tap access request with an optional note, and let managers review incoming requests.
@@ -38,17 +38,20 @@ Ensure every refusal explains why an action or page is blocked and who can fix i
    - Tapping it opens a compact `Dialog` / `Sheet` showing the requested permission label, optional site/location scope, and an optional `Textarea` note (`max 500` characters).
    - Submit calls `POST /api/v1/me/access-requests` (`{ permission, scope, note }`) and shows an inline confirmation (`Alert` «درخواست شما ارسال شد»).
 4. **Manager queue (`GET /api/v1/iam/access-requests`).**
-   - Holders of `iam.assignments.manage` see pending requests in a section on `/org/members` (`AdaptiveEntityTable`).
-   - Each row shows requester (`subject` / display name), `permission`, `scope`, `note`, `status` badge (`pending`), and `created_at` (Jalali `Asia/Tehran`), plus a shortcut to `/org/members` to grant the role.
+   - Holders of `iam.assignments.manage` see pending requests in a section below the members list on `/org/members` (`AdaptiveEntityTable`).
+   - Each row shows the resolved requester name, permission label, scope name, `note`, `status` badge (`pending`), and `created_at` (Jalali `Asia/Tehran`).
+   - The queue pages 20 requests at a time. A resolve failure shows a localized error and keeps the row.
 
 ## States
 - **Submitting request:** submit button disabled, note preserved; `400` / `429` mapped to localized inline `Alert`.
 - **Queue loading / empty / error:** `Skeleton` rows, `EmptyState` («درخواست دسترسی بازی وجود ندارد»), `InlineLoadError` with `common.retry`.
+- **Resolve failure:** localized inline `Alert`; the row stays in the queue.
+- **Pagination:** kit `Pagination` when `total > 20`; the page clamps when the total shrinks.
 
 ## Rules
 - **Never show raw server error text.** Every `reason` and error `code` maps through `apps/web/src/lib/i18n.tsx`.
 - **Developer role hidden:** `fixable_by` already excludes `developer` on the server.
-- **No direct permission checks in pages:** Pages read the capability provider and `allowed_actions` (enforced in #538).
+- **No direct permission checks in pages:** Pages read the capability provider and `allowed_actions` (enforced in #538). Org member screens use `useCan`.
 
 ## API gaps
 - Resolve and dismiss: `POST /api/v1/iam/access-requests/{id}/resolve` (#1123, merged). The request status is derived from the audit entries, and the list takes a status filter.
@@ -59,7 +62,7 @@ Ensure every refusal explains why an action or page is blocked and who can fix i
 
 ## Screens
 - Refusal + request-access dialog (cross-cutting) and the requests section on `/org/members` at 390, 768, 1440 (layout: [m3-layouts/refusal-and-request-access](../../ui/m3-layouts/refusal-and-request-access.md))
-- Storybook: `none yet`
+- Storybook: `pages-organdpeople--members`, `pages-organdpeople--members-admin`
 
 ## Open questions
 - Decided 2026-12-08 (M3 Q11): the queue is a section on `/org/members`, linked from the notification bell.

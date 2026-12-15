@@ -9,13 +9,13 @@ issue: manovaspace/falak#1355
 
 # Read-only MCP server and unified authorization layer
 
-Status: **accepted 2026-12-14** (v1 Phases 1–3 `#1356`–`#1358`, context-auth refactor `#1359`/`#1368`, and `#1373` implemented on `main`; `#1369` deferred; `#1370`/`#1371` remain `draft`). Records [manovaspace/falak#1355](https://github.com/manovaspace/falak/issues/1355).
+Status: **accepted 2026-12-14** (v1 Phases 1–3 `#1356`–`#1358`, context-auth refactor `#1359`/`#1368`, `#1373`, controlled write staging `#1371`, and staff MCP tools `#1370` implemented on `main`; `#1369` deferred). Records [manovaspace/falak#1355](https://github.com/manovaspace/falak/issues/1355).
 
 ## 1. Goal and non-goals
 
 1. **v1 goal:** Ship a read-only Model Context Protocol (MCP) server so Falak owners and managers can query their organization from ChatGPT and Gemini web apps with **identical effective permissions, scopes, masking, and module entitlements** as the Falak web app.
 2. **Long-term architecture goal:** Define one unified authorization layer shared by the web app, `/api/v1`, MCP, and future SDKs/integrations, using OAuth 2.1 + PKCE (`S256`), RFC 9728 Protected Resource Metadata, RFC 8707 audience-bound tokens, immediate user/admin connection revocation, and full two-layer auditing.
-3. **Out of scope for v1:** Any write/mutation via MCP, public developer portal/API keys/webhooks, staff-specific mobile tools, and building service accounts (`2026-11-27-iam-design.md` §11).
+3. **Out of scope for v1:** Public developer portal/API keys/webhooks and building service accounts (`2026-11-27-iam-design.md` §11). Controlled write staging (`create_expense_draft`, `mcp:write`, org ceiling, human confirmation) shipped in `#1371`.
 
 ## 2. Owner decisions (2026-12-14)
 
@@ -134,6 +134,7 @@ Stick strictly to Falak's role-based IAM ([ADR-089](https://github.com/manovaspa
 ### 6.1 Connection visibility & immediate revocation (Q3b)
 
 - **User self-service (`/me` → "Connected AI assistants"):** Lists the caller's connections in the active org (`client_name`, `connected_at`, `last_used_at`, `status`) and allows revoking any connection.
+- **Organization governance (`/org/mcp`):** Owners and admins manage MCP write settings, inspect and revoke organization connections, and read the MCP audit log. The route is listed in the org overview and manifest.
 - **Owner/Admin governance (IAM / Members):** Owners and Admins (holding `iam.members.suspend` or `iam.assignments.manage`, respecting hierarchy so Admins cannot revoke Owner/Developer connections) can list and revoke any member's connections.
 - **Offboarding / suspension / role removal:** Suspending or removing a member (`iam.members.suspend` / removal), revoking their MCP role assignment, or revoking a connection immediately invalidates their MCP access on the very next tool call.
 

@@ -1,6 +1,7 @@
 import OpsLayout from "@falak/web/app/(ops)/layout";
 import OrgAccessReviewRoute from "@falak/web/app/(ops)/org/access-review/page";
 import BrandRoute from "@falak/web/app/(ops)/org/brand/page";
+import OrgMcpRoute from "@falak/web/app/(ops)/org/mcp/page";
 import OrgMembersRoute from "@falak/web/app/(ops)/org/members/page";
 import OrgPartiesRoute from "@falak/web/app/(ops)/org/parties/page";
 import OrgPlanRoute from "@falak/web/app/(ops)/org/plan/page";
@@ -110,6 +111,11 @@ const renderBrand = () => (
 const renderMembers = () => (
   <OpsLayout>
     <OrgMembersRoute />
+  </OpsLayout>
+);
+const renderMcp = () => (
+  <OpsLayout>
+    <OrgMcpRoute />
   </OpsLayout>
 );
 const renderPlan = () => (
@@ -236,6 +242,35 @@ export const MembersBlocked: StoryObj = {
     falakMock: { permissions: [] },
   },
   render: renderMembers,
+};
+
+export const McpGovernance: StoryObj = {
+  parameters: { falakRouter: { pathname: "/org/mcp" } },
+  render: renderMcp,
+};
+
+export const McpGovernanceEmpty: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/org/mcp" },
+    falakMock: { mcpMode: "empty" },
+  },
+  render: renderMcp,
+};
+
+export const McpGovernanceError: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/org/mcp" },
+    falakMock: { mcpMode: "error" },
+  },
+  render: renderMcp,
+};
+
+export const McpGovernanceLoading: StoryObj = {
+  decorators: [
+    withOrgPeopleStoryOverride({ pendingPath: "/api/v1/iam/mcp-settings" }),
+  ],
+  parameters: { falakRouter: { pathname: "/org/mcp" } },
+  render: renderMcp,
 };
 
 const ADMIN_PERMISSIONS = ALL_PERMISSIONS.filter(

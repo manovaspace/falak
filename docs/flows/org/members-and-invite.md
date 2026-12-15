@@ -4,7 +4,7 @@ module: org
 personas: [owner, admin]
 devices: [desktop, tablet, phone]
 routes: [/org/members, /invite]
-permissions: [users.staff.manage, iam.roles.read, iam.assignments.manage]
+permissions: [iam.roles.read, iam.members.invite, iam.members.suspend, iam.assignments.manage]
 entitlement: none
 status: current
 ---
@@ -15,7 +15,7 @@ status: current
 Invite people into the organization, change their tier, suspend or remove them, and resend or revoke pending invitations.
 
 ## Entry points
-- Shell navigation to `/org/members`.
+- Shell navigation to `/org` then Members, or direct `/org/members`.
 - Button «دعوت عضو» (invite member) on the members page, shown only when my tier can invite someone.
 - Row actions on a member (tier, suspend, reactivate, remove, roles).
 - «ارسال مجدد» (resend) and «لغو» (revoke) on a pending invitation.
@@ -29,11 +29,11 @@ Invite people into the organization, change their tier, suspend or remove them, 
 6. Resend creates a new invitation with the same tier and role. A member invitation without a role opens the form pre-filled so I can pick one.
 7. Revoke asks for confirmation, then deletes the invitation.
 8. Row actions: change tier (owner only, options from `tierChangeOptions`), suspend («این عضو تعلیق شود؟» / «تعلیق»), reactivate, remove («حذف از سازمان؟» / «حذف عضو»), and «roles» to open the account access sheet (Falak role assignments, see `org/roles.md`).
-9. Connected AI assistants (`GET /api/v1/oauth/connections?scope=org`, gated by `iam.roles.read`) and AI assistant activity log (`GET /api/v1/iam/mcp-audit`, gated by `iam.audit.read`): inspect members' delegated MCP connections, revoke according to the hierarchy rule (owners can revoke anyone; admins can revoke plain members only), and filter MCP tool calls by decision (`allowed` / `denied`).
+9. MCP governance moved to `/org/mcp` (see `org/mcp.md`): write settings, connected AI assistants, and the AI assistant activity log.
 
 ## States
 - **Empty:** «هنوز عضوی نیست» (no members yet).
-- **No permission:** the page needs `users.staff.manage`. Without it, `NotAllowed` shows: «به این بخش دسترسی ندارید» (you do not have access to this section).
+- **No permission:** the page needs any of `iam.roles.read`, `iam.members.invite`, `iam.members.suspend`, or `iam.assignments.manage`. Without them, `NotAllowed` shows: «به این بخش دسترسی ندارید» (you do not have access to this section).
 - **Invite blocked (role):** member invitations need `iam.roles.read` and `iam.assignments.manage`. Without them the member option is disabled (inferred from the dialog gate).
 - **Invite refused for tier:** «فقط مالک سازمان می‌تواند مدیر یا مالک دعوت کند.» (only the owner can invite an admin or owner).
 - **Seats full:** «ظرفیت اعضای طرح شما پر شده است. یکی از دعوت‌های باز را لغو کنید یا طرح را ارتقا دهید.» (plan member seats are full; revoke an open invitation or upgrade the plan). Shown on invite and resend when the API returns `plan_limit_reached`.
@@ -41,7 +41,7 @@ Invite people into the organization, change their tier, suspend or remove them, 
 - **Error families:** `invalid_tier`, `invalid_contact`, `invite_expired`, `role_required`, `not_owner`, `session_expired` and status errors each map to their own message.
 
 ## Rules
-- Member management uses organization tiers (owner, admin, member) enforced by the API on `/api/v1/members*`. No Falak permission is checked there. The page gate `users.staff.manage` is UI only.
+- Member management uses organization tiers (owner, admin, member) enforced by the API on `/api/v1/members*`. The API also accepts `iam.roles.read`, `iam.members.invite`, `iam.members.suspend`, or `iam.assignments.manage` on the read routes. The page gate uses the capability manifest.
 - Who may invite: `invitableTiers(callerTier)` decides which tiers I see. Owner can invite owner, admin and member. Admin can invite member only.
 - Who may act on a row (`canManageMember`): owner on anyone; admin on plain members only. No row actions on my own row.
 - Owner, admin and developer are not offered as invitation roles. Admin and owner Falak roles are set only by an owner with `users.admins.manage` (see `org/roles.md`). The developer role is set only by Manova staff, never by a tenant.
@@ -50,7 +50,7 @@ Invite people into the organization, change their tier, suspend or remove them, 
 - Invitation links use `/invite#<token>`; the token stays in the fragment.
 - Pending list hides itself when I cannot manage members.
 - The organization tier is labelled «سطح دسترسی سازمان» (Organization access level) with the values «مالک سازمان» (Organization owner), «مدیر سازمان» (Organization admin) and «عضو» (Member), and is shown apart from product roles. On a member row the tier is a secondary line under the name; the Falak roles stay the main badges. The member sheet shows the tier as its subtitle. Tiers and roles stay separate; a merge is revisited only if the confusion survives the rename (manovaspace/falak#415) (D: 2026-11-24).
-- A member shows as the first non-empty of name, phone (in the reader's digits) and email. A member with none shows «عضو بدون نام» (Unnamed member). The subject id is never shown. The members list API carries the name only today, so an unnamed member shows «عضو بدون نام» until the API adds phone or email (D: 2026-11-24, manovaspace/falak#417).
+- A member shows as the first non-empty of name, phone (in the reader's digits) and email. A member with none shows «عضو بدون نام» (Unnamed member). The subject id is never shown. The members list API returns phone and email when stored (D: 2026-11-24, manovaspace/falak#417).
 - Confirm dialogs and exit prompts: cancel first, action last, like sheet footers (D: 2026-11-24, manovaspace/falak#414).
 
 ## Acceptance
@@ -65,10 +65,9 @@ Invite people into the organization, change their tier, suspend or remove them, 
 - `/org/members` at 390, 768, 1440
 - Invite dialog, step 1 and step 2, at 390, 1440
 - Confirm dialogs (suspend, remove) at 390, 1440
-- Storybook: `pages-organdpeople--members`
+- Storybook: `pages-organdpeople--members`, `pages-organdpeople--members-admin`, `pages-organdpeople--pending-invites`, `pages-organdpeople--invite-dialog`, `pages-organdpeople--account-access-sheet`
 
 ## Open questions
 - Handbook says the invite sheet shows the seat count. The members page and dialog show no seats meter; the only seat signal is the seats-full error.
 - Handbook says email invitations send the link. The dialog shows the link for both channels; decide whether email should also send it.
-- The members page gate is `users.staff.manage` in the UI only, while the API uses organization tiers. Decide whether a Falak permission should also gate the API.
 - Self-removal (leaving the organization) uses the same members endpoint (see `me/profile.md`). Confirm the API allows it for every tier, including the last owner (refused).
