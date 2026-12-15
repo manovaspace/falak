@@ -15,7 +15,9 @@ describe("page titles", () => {
     assert.equal(pageLabelKey("/inventory/history/abc"), "history");
     assert.equal(pageLabelKey("/inventory/catalog/locations"), "catalog");
     assert.equal(pageLabelKey("/people/staff/abc"), "sectionStaff");
+    assert.equal(pageLabelKey("/org"), "orgTitle");
     assert.equal(pageLabelKey("/org/members"), "sectionMembers");
+    assert.equal(pageLabelKey("/org/mcp"), "sectionMcp");
   });
 
   it("falls back to the product name for unknown routes", () => {
@@ -41,9 +43,9 @@ describe("breadcrumbs", () => {
     assert.equal(breadcrumbsFor("/"), null);
   });
 
-  it("leaves a module without an overview unlinked in the trail", () => {
+  it("links the org overview in the trail", () => {
     assert.deepEqual(breadcrumbsFor("/org/members/abc"), [
-      { labelKey: "orgTitle", href: undefined },
+      { labelKey: "orgTitle", href: "/org" },
       { labelKey: "sectionMembers", href: "/org/members" },
     ]);
   });

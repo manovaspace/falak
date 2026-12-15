@@ -45,7 +45,6 @@ import {
 } from "../api/members";
 import { AccessRequestsSection } from "./AccessRequestsSection";
 import { useLocationOptions } from "./location-options";
-import { McpConnectionsSection } from "./McpConnectionsSection";
 import type { MemberAction } from "./MemberActionsSheet";
 import { MemberListTable } from "./MemberListTable";
 import { MembersOverlays } from "./MembersOverlays";
@@ -364,7 +363,6 @@ export function MembersPage() {
 
       <div className="mx-auto mt-2 grid max-w-6xl gap-6">
         <AccessRequestsSection />
-        <McpConnectionsSection />
         {canInvite && <PendingInvites canManage={canInvite} tiers={tiers} />}
       </div>
 

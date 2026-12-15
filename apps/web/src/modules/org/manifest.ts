@@ -9,6 +9,13 @@ const org: ModuleManifest = {
   basePath: "/org",
   sections: [
     {
+      key: "overview",
+      path: "/org",
+      labelKey: "orgTitle",
+      icon: "settings",
+      permission: null,
+    },
+    {
       key: "members",
       path: "/org/members",
       labelKey: "sectionMembers",
@@ -19,6 +26,14 @@ const org: ModuleManifest = {
         "iam.members.suspend",
         "iam.assignments.manage",
       ],
+    },
+    {
+      key: "mcp",
+      path: "/org/mcp",
+      labelKey: "sectionMcp",
+      icon: "settings",
+      permission: "iam.roles.read",
+      extraPermissions: ["iam.audit.read"],
     },
     {
       key: "parties",

@@ -561,6 +561,12 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `apps/web/src/features/org/members/MembersPage.tsx`, `AccessRequestsSection.tsx`, `McpConnectionsSection.tsx`, `PendingInvites.tsx`; `MemberListTable.tsx` and `MemberListItems.tsx` use the kit entity table classes.
 - **Source:** owner, 2026-12-15; manovaspace/falak#1411.
 
+### 2026-12-15 · Org overview page and MCP governance route
+- **Decision:** Add `/org` as an overview page with `ModuleHome` and `ModuleHomeGrid`, like Finance. Move MCP write settings, connected assistants, and the MCP audit log from `/org/members` to `/org/mcp`. Keep the access request queue on `/org/members` per M3 Q11.
+- **Why:** `/org/members` hosted unrelated sections and grew into a long stack. One route per concern matches the Finance module and keeps each page focused.
+- **Where applied:** `apps/web/src/app/(ops)/org/page.tsx`, `apps/web/src/app/(ops)/org/mcp/page.tsx`, `apps/web/src/features/org/OrgHomePage.tsx`, `apps/web/src/features/org/members/McpGovernancePage.tsx`, `apps/web/src/modules/org/manifest.ts`, `apps/web/src/features/org/members/MembersPage.tsx`, `docs/ui/rules.md`.
+- **Source:** owner default accepted, 2026-12-15; manovaspace/falak#1418.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.
