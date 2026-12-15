@@ -1,6 +1,7 @@
 "use client";
 
-import { cn } from "@manovaspace/ui";
+import { Button, cn } from "@manovaspace/ui";
+import Icon from "../../../components/Icon";
 import { PriceValue } from "../../../components/PriceValue";
 import { useI18n } from "../../../lib/i18n";
 import type { Expense } from "../../../lib/store";
@@ -11,6 +12,8 @@ export type ExpenseDetailSummaryProps = {
   isTransfer: boolean;
   accountText: string | undefined;
   toAccountText: string | undefined;
+  canRecordPayment?: boolean;
+  onRecordPayment?: () => void;
 };
 
 /** Financial summary of the detail view: transfer accounts, or total, paid and remaining. */
@@ -19,6 +22,8 @@ export function ExpenseDetailSummary({
   isTransfer,
   accountText,
   toAccountText,
+  canRecordPayment = false,
+  onRecordPayment,
 }: ExpenseDetailSummaryProps) {
   const { locale, t } = useI18n();
   return (
@@ -68,34 +73,48 @@ export function ExpenseDetailSummary({
               </span>
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/50 text-xs">
-            <div>
-              <span className="text-xs text-muted-foreground block">
-                {t("paidAmount")}
-              </span>
-              <span className="text-sm font-bold text-success-ink tabular-nums">
-                <PriceValue amount={expense.paid} locale={locale} />{" "}
-                <span className="text-xs font-normal text-muted-foreground">
-                  {t("toman")}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/50 text-xs">
+            <div className="grid grid-cols-2 gap-4 flex-1 min-w-0">
+              <div>
+                <span className="text-xs text-muted-foreground block">
+                  {t("paidAmount")}
                 </span>
-              </span>
+                <span className="text-sm font-bold text-success-ink tabular-nums">
+                  <PriceValue amount={expense.paid} locale={locale} />{" "}
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {t("toman")}
+                  </span>
+                </span>
+              </div>
+              <div>
+                <span className="text-xs text-muted-foreground block">
+                  {t("remainingAmount")}
+                </span>
+                <span
+                  className={cn(
+                    "text-sm font-bold tabular-nums",
+                    expense.remaining > 0 ? "text-primary" : "text-success-ink",
+                  )}
+                >
+                  <PriceValue amount={expense.remaining} locale={locale} />{" "}
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {t("toman")}
+                  </span>
+                </span>
+              </div>
             </div>
-            <div>
-              <span className="text-xs text-muted-foreground block">
-                {t("remainingAmount")}
-              </span>
-              <span
-                className={cn(
-                  "text-sm font-bold tabular-nums",
-                  expense.remaining > 0 ? "text-primary" : "text-success-ink",
-                )}
+            {canRecordPayment && onRecordPayment && (
+              <Button
+                type="button"
+                variant="outline"
+                size="touch"
+                onClick={onRecordPayment}
+                className="shrink-0 gap-1.5"
               >
-                <PriceValue amount={expense.remaining} locale={locale} />{" "}
-                <span className="text-xs font-normal text-muted-foreground">
-                  {t("toman")}
-                </span>
-              </span>
-            </div>
+                <Icon name="plus" className="size-4" />
+                <span>{t("recordPayment")}</span>
+              </Button>
+            )}
           </div>
           <ExpensePaymentProgress
             paid={expense.paid}

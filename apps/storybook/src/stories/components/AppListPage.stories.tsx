@@ -81,12 +81,7 @@ function SampleListPage({ mode }: { mode: "ready" | "empty" | "loading" }) {
       ) : (
         <RowList variant="inset">
           {filtered.map((expense) => (
-            <ExpenseRow
-              key={expense.id}
-              expense={expense}
-              selected={false}
-              onOpen={() => {}}
-            />
+            <ExpenseRow key={expense.id} expense={expense} onOpen={() => {}} />
           ))}
         </RowList>
       )}

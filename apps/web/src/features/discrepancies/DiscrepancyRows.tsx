@@ -102,14 +102,12 @@ export function DiscrepancyCard({
   record,
   today,
   siteName,
-  selected,
   onOpen,
 }: DiscrepancyRowProps) {
   const { t } = useI18n();
   return (
     <Row
       data-row-id={record.id}
-      selected={selected}
       onPress={() => onOpen(record.id)}
       trailing={<DueDate record={record} today={today} />}
     >

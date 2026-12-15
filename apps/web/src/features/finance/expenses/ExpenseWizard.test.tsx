@@ -1451,4 +1451,98 @@ describe("ExpenseWizard behaviour and composition", () => {
     assert.equal(closed, true);
     assert.equal(discarded, true);
   });
+
+  it("filters categories by entryType ('in' hides ingredients until toggled) and nests child categories", async () => {
+    const ingCat: ExpenseCategory = {
+      ...SAMPLE_CATEGORY,
+      id: "cat-ing",
+      slug: "ingredients",
+      name_fa: "مواد اولیه",
+      name_en: "Ingredients",
+      nature: "cost_of_sales",
+      standard_category_code: "ingredients",
+      depth: 1,
+      parent_id: null,
+      sort_order: 20,
+    };
+    const meatCat: ExpenseCategory = {
+      ...SAMPLE_CATEGORY,
+      id: "cat-meat",
+      slug: "meat-poultry",
+      name_fa: "گوشت و مرغ",
+      name_en: "Meat & Poultry",
+      nature: "cost_of_sales",
+      standard_category_code: "meat_poultry",
+      depth: 2,
+      parent_id: "cat-ing",
+      sort_order: 21,
+    };
+    const incomeCat: ExpenseCategory = {
+      ...SAMPLE_CATEGORY,
+      id: "cat-inc",
+      slug: "other-income",
+      name_fa: "سایر درآمدها",
+      name_en: "Other Income",
+      nature: "other_income",
+      standard_category_code: "other_income",
+      depth: 1,
+      parent_id: null,
+      sort_order: 60,
+    };
+    const ownerContribCat: ExpenseCategory = {
+      ...SAMPLE_CATEGORY,
+      id: "cat-owner-in",
+      slug: "owner-contribution",
+      name_fa: "آورده شرکا",
+      name_en: "Owner Contribution",
+      nature: "owner",
+      standard_category_code: "owner_contribution",
+      depth: 1,
+      parent_id: null,
+      sort_order: 91,
+    };
+
+    renderWizard({
+      permissions: ["finance.entries.read", "finance.entries.write"],
+      categories: [incomeCat, ownerContribCat, ingCat, meatCat],
+    });
+
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: messages.fa.continueWithoutImage,
+      }),
+    );
+
+    // Choose "in" (درآمد) on step 2.
+    fireEvent.click(
+      within(dialog).getByRole("radio", {
+        name: new RegExp(messages.fa.entryTypeIn),
+      }),
+    );
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: messages.fa.continue }),
+    );
+
+    // Open category picker on step 3.
+    fireEvent.click(
+      within(dialog).getByLabelText(new RegExp(messages.fa.expenseCategory)),
+    );
+
+    const dialogs = screen.getAllByRole("dialog");
+    const picker = dialogs[dialogs.length - 1]!;
+    assert.ok(within(picker).getByText("سایر درآمدها"));
+    assert.ok(within(picker).getByText("آورده شرکا"));
+    assert.equal(within(picker).queryByText("مواد اولیه"), null);
+    assert.equal(within(picker).queryByText("↳ گوشت و مرغ"), null);
+
+    // Toggle opposite-direction categories on: ingredients & nested child appear.
+    fireEvent.click(
+      within(picker).getByRole("button", {
+        name: messages.fa.showOppositeCategories,
+      }),
+    );
+    assert.ok(within(picker).getByText("مواد اولیه"));
+    assert.ok(within(picker).getByText("↳ گوشت و مرغ"));
+  });
 });

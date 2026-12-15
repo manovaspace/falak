@@ -35,7 +35,6 @@ function renderRow(overrides: Partial<Expense> = {}) {
           { variant: "flush" },
           createElement(ExpenseRow, {
             expense: { ...expense, ...overrides },
-            selected: false,
             onOpen: () => undefined,
           }),
         ),

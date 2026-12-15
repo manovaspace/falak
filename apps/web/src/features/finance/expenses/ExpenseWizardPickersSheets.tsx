@@ -1,3 +1,4 @@
+import { Button } from "@manovaspace/ui";
 import { EntityPickerSheet } from "../../../components/wizards/EntityPicker";
 import type { CreateEntryKind } from "../../../lib/entry-rules";
 import { useI18n } from "../../../lib/i18n";
@@ -36,6 +37,8 @@ export function ExpenseWizardPickersSheets({
     isCategoryPageOpen,
     categoryQuery,
     setCategoryQuery,
+    showOppositeCategories,
+    setShowOppositeCategories,
     isAccountPageOpen,
     accountQuery,
     setAccountQuery,
@@ -69,6 +72,9 @@ export function ExpenseWizardPickersSheets({
     personOptions,
     closePickers,
   } = pickers;
+  const categoriesById = new Map(
+    (categoriesQuery.data ?? []).map((cat) => [cat.id, cat]),
+  );
   return (
     <>
       <EntityPickerSheet
@@ -78,12 +84,26 @@ export function ExpenseWizardPickersSheets({
         searchPlaceholder={t("searchCategories")}
         query={categoryQuery}
         onQueryChange={setCategoryQuery}
-        options={filteredCategories.map((cat: ExpenseCategory) => ({
-          id: cat.id,
-          label: locale === "fa" ? cat.name_fa : cat.name_en,
-          description: locale === "fa" ? cat.name_en : cat.name_fa,
-          icon: categoryIcons[cat.slug] || "receipt",
-        }))}
+        options={filteredCategories.map((cat: ExpenseCategory) => {
+          const parent = cat.parent_id
+            ? categoriesById.get(cat.parent_id)
+            : undefined;
+          const primaryName = locale === "fa" ? cat.name_fa : cat.name_en;
+          const secondaryName = locale === "fa" ? cat.name_en : cat.name_fa;
+          const parentName = parent
+            ? locale === "fa"
+              ? parent.name_fa
+              : parent.name_en
+            : undefined;
+          return {
+            id: cat.id,
+            label: parent ? `↳ ${primaryName}` : primaryName,
+            description: parentName
+              ? `${parentName} · ${secondaryName}`
+              : secondaryName,
+            icon: categoryIcons[cat.slug] || "receipt",
+          };
+        })}
         selectedId={categoryId}
         onSelect={(id) => {
           if (id) {
@@ -95,6 +115,21 @@ export function ExpenseWizardPickersSheets({
         isLoading={categoriesQuery.isLoading}
         isError={categoriesQuery.isError}
         onRetry={() => void categoriesQuery.refetch()}
+        listFooter={
+          entryType === "in" || entryType === "out" ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="touch"
+              onClick={() => setShowOppositeCategories((prev) => !prev)}
+              className="w-full"
+            >
+              {showOppositeCategories
+                ? t("hideOppositeCategories")
+                : t("showOppositeCategories")}
+            </Button>
+          ) : undefined
+        }
       />
       <EntityPickerSheet
         open={isAccountPageOpen}

@@ -160,7 +160,6 @@ describe("flush RowList gutter", () => {
         }}
         labels={TEST_LABELS}
         emptyState={TEST_EMPTY}
-        selectedExpenseId={null}
         onOpen={noop}
       />,
       <ItemList

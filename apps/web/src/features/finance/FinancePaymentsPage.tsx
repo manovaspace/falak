@@ -262,7 +262,6 @@ export default function FinancePaymentsPage() {
                 <Row
                   key={payment.id}
                   data-row-id={payment.id}
-                  selected={state.openId === payment.id}
                   onPress={() => state.setOpenId(payment.id)}
                   onPointerEnter={(event) => {
                     if (event.pointerType === "mouse") prefetch(payment.id);

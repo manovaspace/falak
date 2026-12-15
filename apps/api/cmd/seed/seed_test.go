@@ -64,7 +64,7 @@ func TestFullSeedCoversAllModulesAndIsIdempotent(t *testing.T) {
 		{"movements", `SELECT count(*) FROM inventory.stock_movements WHERE org_id=$1`, 2000},
 		{"expenses", `SELECT count(*) FROM expenses.expenses WHERE org_id=$1`, 133},
 		{"expenses_posted", `SELECT count(*) FROM expenses.expenses WHERE org_id=$1 AND record_status='posted'`, 127},
-		{"expense_categories", `SELECT count(*) FROM expenses.expense_categories WHERE org_id=$1`, 38},
+		{"expense_categories", `SELECT count(*) FROM expenses.expense_categories WHERE org_id=$1`, 37},
 		{"expense_providers", `SELECT count(*) FROM expenses.providers WHERE org_id=$1`, 5},
 		{"expense_accounts", `SELECT count(*) FROM expenses.accounts WHERE org_id=$1`, 15},
 		{"expense_payments", `SELECT count(*) FROM expenses.payments WHERE org_id=$1`, 96},

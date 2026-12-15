@@ -126,11 +126,7 @@ describe("list rows name themselves from their visible text", () => {
   it("does not override expense row accessible name with a separate aria-label", () => {
     renderWithProviders(
       <RowList variant="flush">
-        <ExpenseRow
-          expense={SAMPLE_EXPENSE}
-          selected={false}
-          onOpen={() => {}}
-        />
+        <ExpenseRow expense={SAMPLE_EXPENSE} onOpen={() => {}} />
       </RowList>,
     );
 
@@ -156,7 +152,6 @@ describe("expense list markup", () => {
         }}
         labels={TEST_LABELS}
         emptyState={TEST_EMPTY}
-        selectedExpenseId={null}
         onOpen={() => {}}
       />,
     );
@@ -186,7 +181,6 @@ describe("expense list markup", () => {
         }}
         labels={TEST_LABELS}
         emptyState={TEST_EMPTY}
-        selectedExpenseId={null}
         onOpen={() => {}}
       />,
     );

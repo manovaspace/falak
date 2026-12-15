@@ -128,7 +128,7 @@ export function ExpenseWizard({ onClose, orgId, draftId }: ExpenseWizardProps) {
   const selectedCategory =
     categories.find((cat) => cat.id === categoryId) || categories[0];
 
-  const pickers = useExpenseWizardPickers({ categories, fields });
+  const pickers = useExpenseWizardPickers({ categories, fields, entryType });
   const { multiSite } = pickers;
 
   const vis = entryFieldVisibility(selectedCategory, entryType);

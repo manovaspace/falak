@@ -12,7 +12,6 @@ import {
 import { useState } from "react";
 import Icon from "../../../components/Icon";
 import { PriceValue } from "../../../components/PriceValue";
-import { SheetFooterSlot } from "../../../components/Sheet";
 import {
   canAttachToEntry,
   canOverrideEntryRate,
@@ -226,6 +225,13 @@ export function ExpenseDetailView({
           isTransfer={isTransfer}
           accountText={accountText}
           toAccountText={toAccountText}
+          canRecordPayment={
+            canRecord &&
+            !isTransfer &&
+            expense.recordStatus !== "void" &&
+            expense.remaining > 0
+          }
+          onRecordPayment={onRecordPayment}
         />
 
         {/* USD and 18k Gold Valuation Snapshots */}
@@ -317,20 +323,14 @@ export function ExpenseDetailView({
           onOpenAccount={setOpenAccountId}
           onOpenProvider={setOpenProviderId}
         />
-      </div>
 
-      {/* Footer holds only the entry's primary/void actions */}
-      {((canRecord &&
-        !isTransfer &&
-        expense.recordStatus !== "void" &&
-        expense.remaining > 0) ||
-        canVoidThisEntry) && (
-        <SheetFooterSlot>
-          {canVoidThisEntry && (
+        {canVoidThisEntry && (
+          <div className="border-t border-border pt-2">
             <Button
               type="button"
               variant="destructive"
               size="touch"
+              className="w-full"
               onClick={() => {
                 setVoidError(null);
                 setVoidReason("");
@@ -339,23 +339,9 @@ export function ExpenseDetailView({
             >
               {t("voidEntryAction")}
             </Button>
-          )}
-          {canRecord &&
-            !isTransfer &&
-            expense.recordStatus !== "void" &&
-            expense.remaining > 0 && (
-              <Button
-                type="button"
-                size="touch"
-                onClick={onRecordPayment}
-                className="gap-1.5"
-              >
-                <Icon name="plus" />
-                <span>{t("recordPayment")}</span>
-              </Button>
-            )}
-        </SheetFooterSlot>
-      )}
+          </div>
+        )}
+      </div>
 
       <ExpenseVoidDialog
         voidOpen={voidOpen}

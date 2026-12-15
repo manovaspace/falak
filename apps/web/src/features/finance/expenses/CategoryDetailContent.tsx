@@ -168,7 +168,6 @@ export function CategoryExpenses({
             <ExpenseRow
               key={expense.id}
               expense={expense}
-              selected={false}
               onOpen={(opened) =>
                 router.push(`/finance/expenses?expense=${opened.id}`)
               }

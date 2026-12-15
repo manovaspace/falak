@@ -166,7 +166,6 @@ export default function ExpensesPage({
           list={list}
           labels={labels}
           emptyState={emptyState}
-          selectedExpenseId={selectedExpenseId}
           onOpen={openExpense}
           onPrefetch={prefetchExpense}
         />

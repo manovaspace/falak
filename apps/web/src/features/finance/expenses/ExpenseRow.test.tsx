@@ -71,7 +71,6 @@ describe("Expenses Row and Directory rendering", () => {
           noMatch: <div />,
           pageEmpty: <div />,
         }}
-        selectedExpenseId={null}
         onOpen={() => {}}
       />,
       { queryClient: makeClient() },
@@ -88,11 +87,7 @@ describe("Expenses Row and Directory rendering", () => {
     const opened: string[] = [];
     renderWithProviders(
       <RowList variant="flush">
-        <ExpenseRow
-          expense={BASE_EXPENSE}
-          selected={false}
-          onOpen={(e) => opened.push(e.id)}
-        />
+        <ExpenseRow expense={BASE_EXPENSE} onOpen={(e) => opened.push(e.id)} />
       </RowList>,
       { queryClient: makeClient() },
     );
@@ -109,6 +104,8 @@ describe("Expenses Row and Directory rendering", () => {
     assert.equal(buttons.length, 1);
     fireEvent.click(buttons[0]!);
     assert.deepEqual(opened, ["exp-1"]);
+    assert.equal(row.querySelector('[data-slot="row-check"]'), null);
+    assert.equal(row.getAttribute("data-selected"), null);
 
     const titleEl = screen.getByText("خرید لبنیات تازه");
     assert.ok(titleEl.classList.contains("truncate"));
@@ -339,7 +336,6 @@ describe("Expenses Row and Directory rendering", () => {
           <ExpenseRow
             key={c.label}
             expense={{ ...BASE_EXPENSE, ...c.overrides }}
-            selected={false}
             onOpen={() => {}}
           />
         ))}
@@ -424,11 +420,7 @@ describe("Expenses Row and Directory rendering", () => {
 
     renderWithProviders(
       <RowList variant="flush">
-        <ExpenseRow
-          expense={transferExpense}
-          selected={false}
-          onOpen={() => {}}
-        />
+        <ExpenseRow expense={transferExpense} onOpen={() => {}} />
       </RowList>,
       { queryClient: client, locale: "fa" },
     );
@@ -455,7 +447,6 @@ describe("Expenses Row and Directory rendering", () => {
             status: "partial",
             attachmentCount: 2,
           }}
-          selected={false}
           onOpen={() => {}}
         />
       </RowList>,
@@ -477,7 +468,7 @@ describe("Expenses Row and Directory rendering", () => {
     const client = makeClient();
     renderWithProviders(
       <RowList variant="flush">
-        <ExpenseRow expense={BASE_EXPENSE} selected={false} onOpen={() => {}} />
+        <ExpenseRow expense={BASE_EXPENSE} onOpen={() => {}} />
         <ExpenseRow
           expense={{
             ...BASE_EXPENSE,
@@ -487,7 +478,6 @@ describe("Expenses Row and Directory rendering", () => {
             remaining: 120000,
             status: "unpaid",
           }}
-          selected={false}
           onOpen={() => {}}
         />
         <ExpenseRow
@@ -499,7 +489,6 @@ describe("Expenses Row and Directory rendering", () => {
             remaining: 0,
             status: "paid",
           }}
-          selected={false}
           onOpen={() => {}}
         />
       </RowList>,
@@ -524,7 +513,7 @@ describe("Expenses Row and Directory rendering", () => {
   it("preserves denormalized historic category names in fa and en", () => {
     renderWithProviders(
       <RowList variant="flush">
-        <ExpenseRow expense={BASE_EXPENSE} selected={false} onOpen={() => {}} />
+        <ExpenseRow expense={BASE_EXPENSE} onOpen={() => {}} />
       </RowList>,
       { queryClient: makeClient(), locale: "fa" },
     );
@@ -534,7 +523,7 @@ describe("Expenses Row and Directory rendering", () => {
 
     renderWithProviders(
       <RowList variant="flush">
-        <ExpenseRow expense={BASE_EXPENSE} selected={false} onOpen={() => {}} />
+        <ExpenseRow expense={BASE_EXPENSE} onOpen={() => {}} />
       </RowList>,
       { queryClient: makeClient(), locale: "en" },
     );
