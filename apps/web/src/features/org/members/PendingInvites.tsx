@@ -144,7 +144,7 @@ export function PendingInvites({
         {t("pendingInvitesTitle")}
       </h2>
       {invites.isPending ? (
-        <RowList variant="inset" aria-busy="true">
+        <RowList variant="inset" gutter="md" aria-busy="true">
           <Row>
             <div className="grid gap-1 py-1">
               <div className="flex h-4 w-36">
@@ -181,7 +181,7 @@ export function PendingInvites({
           {t("pendingInvitesEmpty")}
         </p>
       ) : (
-        <RowList variant="inset">
+        <RowList variant="inset" gutter="md">
           {pending.map((invite) => (
             <Row key={invite.id}>
               <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">

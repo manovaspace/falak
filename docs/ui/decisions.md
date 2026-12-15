@@ -555,6 +555,12 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `apps/web/src/app/globals.css`, `apps/web/src/features/finance/model/entry-row.ts`, `apps/web/src/features/finance/expenses/ExpenseRow.tsx`, `apps/web/src/features/finance/expenses/RemainingLine.tsx`.
 - **Source:** owner, 2026-12-15.
 
+### 2026-12-15 · A list page has one list; secondary sections share the list gutter
+- **Decision:** A list page has one list. Secondary sections sit below `AppListPage` in a sibling wrapper aligned to the list content edge (`mx-auto max-w-6xl`) and use the same gutter as the list, or they get their own route. Never put a `Card` inside the `EntityBrowser` body.
+- **Why:** `EntityBrowser` body has `overflow-hidden` and no horizontal padding, so cards inside it clip their shadows and sections drift to different gutters. One list per page keeps every section aligned at 390, 768 and 1440 px.
+- **Where applied:** `apps/web/src/features/org/members/MembersPage.tsx`, `AccessRequestsSection.tsx`, `McpConnectionsSection.tsx`, `PendingInvites.tsx`; `MemberListTable.tsx` and `MemberListItems.tsx` use the kit entity table classes.
+- **Source:** owner, 2026-12-15; manovaspace/falak#1411.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.

@@ -156,7 +156,7 @@ function AccessRequestsQueue() {
   };
 
   return (
-    <section id="access-requests" className="mt-6">
+    <section id="access-requests">
       <Card>
         <CardHeader>
           <CardTitle>
