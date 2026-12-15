@@ -31,8 +31,9 @@ func TestLatestVersionIncludesCurrentModuleMigrations(t *testing.T) {
 	// 00117 adds identity.mcp_audit for delegated MCP tool call auditing (#1357).
 	// 00118 adds identity.mcp_settings and write audit columns on identity.mcp_audit (#1371).
 	// 00119 adds public.reset_org_rows for tenant factory reset over guarded tables.
-	if version != 119 {
-		t.Fatalf("latestVersion() = %d, want 119", version)
+	// 00120 redesigns seeded restaurant-template expense categories.
+	if version != 120 {
+		t.Fatalf("latestVersion() = %d, want 120", version)
 	}
 }
 

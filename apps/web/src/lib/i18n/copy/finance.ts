@@ -40,6 +40,8 @@ export const finance = {
     partySaveFailed: "ذخیره نشد؛ یه دفه دیگه امتحان کنین.",
     expenseRemaining: "مانده",
     voidReasonTooShort: "دلیل را دست‌کم در ۳ حرف بنویسید.",
+    showOppositeCategories: "نمایش دسته‌های برگشتی و سایر",
+    hideOppositeCategories: "فقط دسته‌های مرتبط",
   },
   en: {
     searchCategories: "Search categories",
@@ -81,5 +83,7 @@ export const finance = {
     partySaveFailed: "Could not save. Try again.",
     expenseRemaining: "remaining",
     voidReasonTooShort: "Give a reason of at least 3 characters.",
+    showOppositeCategories: "Show refund & other categories",
+    hideOppositeCategories: "Show matching categories only",
   },
 } as const;

@@ -3,6 +3,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@manovaspace/ui";
@@ -101,6 +102,7 @@ export function ExpenseWizardPreviewDialog({
             <img
               src={url}
               alt={filename}
+              decoding="async"
               onError={() => setFailed(true)}
               className="max-h-[70vh] w-auto object-contain rounded-lg"
             />
@@ -121,6 +123,16 @@ export function ExpenseWizardPreviewDialog({
             </Button>
           </div>
         )}
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="secondary"
+            size="touch"
+            onClick={() => onOpenChange(false)}
+          >
+            {t("back")}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

@@ -18,6 +18,7 @@ import {
   financeAccountKeys,
   moneyAccountKeys,
 } from "../api/keys";
+import { AttachmentItemRow } from "./AttachmentItemRow";
 import { ExpenseDetailDialog } from "./ExpenseDetailDialog";
 import { ExpenseDetailView } from "./ExpenseDetailView";
 
@@ -105,16 +106,12 @@ describe("ExpenseDetailDialog layout and detail view", () => {
     assert.equal(scrollContainers.length, 1);
     const scrollBody = scrollContainers[0];
     assert.equal(dialog.querySelectorAll(".overscroll-contain").length, 1);
-    const footer = recordBtn.closest("[data-slot='sheet-footer']");
     assert.ok(scrollBody);
+    assert.equal(scrollBody.contains(recordBtn), true);
+    assert.equal(recordBtn.closest("[data-slot='sheet-footer']"), null);
+    const footer = dialog.querySelector("[data-slot='sheet-footer']");
     assert.ok(footer);
-    assert.equal(scrollBody.contains(recordBtn), false);
-    assert.ok(
-      (scrollBody.compareDocumentPosition(footer) &
-        Node.DOCUMENT_POSITION_FOLLOWING) !==
-        0,
-    );
-    assert.ok(footer.className.includes("safe-area-inset-bottom"));
+    assert.equal(footer.childElementCount, 0);
   });
 
   it("shows compact preview actions when a legacy photo is attached and an empty state otherwise", () => {
@@ -351,5 +348,68 @@ describe("ExpenseDetailDialog layout and detail view", () => {
     assert.ok(
       screen.getByRole("heading", { name: messages.fa.expenseDetails }),
     );
+  });
+
+  it("asks confirmation before deleting an attachment and shows a back button in image preview footer", async () => {
+    seedTestSession(["finance.entries.read", "finance.entries.write"]);
+    const deleted: string[] = [];
+    opsApi.downloadEntryAttachmentFile = async () =>
+      new Blob(["img"], { type: "image/jpeg" });
+
+    renderWithProviders(
+      <AttachmentItemRow
+        entryId="exp-1"
+        attachment={{
+          id: "att-1",
+          owner_type: "entry",
+          owner_id: "exp-1",
+          kind: "receipt",
+          caption: null,
+          media_type: "image/jpeg",
+          original_filename: "receipt.jpg",
+          size_bytes: 1024,
+          sha256: "abc",
+          position: 0,
+          created_by_subject: "user-1",
+          created_at: "2026-11-01T10:00:00Z",
+        }}
+        canEdit={true}
+        busy={false}
+        onSaveCaption={async () => {}}
+        onDelete={async (id) => {
+          deleted.push(id);
+        }}
+      />,
+      { queryClient: makeClient() },
+    );
+
+    const previewBtn = await screen.findByRole("button", {
+      name: messages.fa.viewFullImage,
+    });
+    fireEvent.click(previewBtn);
+
+    const previewDialog = await screen.findByRole("dialog");
+    const previewFooter = previewDialog.querySelector(
+      "[data-slot='sheet-footer']",
+    );
+    assert.ok(previewFooter);
+    const footerBackBtn = within(previewFooter as HTMLElement).getByRole(
+      "button",
+      { name: messages.fa.back },
+    );
+    fireEvent.click(footerBackBtn);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: messages.fa.removeAttachment }),
+    );
+    assert.deepEqual(deleted, []);
+    const confirmDialog = await screen.findByRole("alertdialog");
+    assert.ok(
+      within(confirmDialog).getByText(messages.fa.attachmentDeleteTitle),
+    );
+    fireEvent.click(
+      within(confirmDialog).getByRole("button", { name: messages.fa.delete }),
+    );
+    assert.deepEqual(deleted, ["att-1"]);
   });
 });

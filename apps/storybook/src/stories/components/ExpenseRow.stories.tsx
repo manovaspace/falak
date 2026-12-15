@@ -38,7 +38,6 @@ type Story = StoryObj<typeof ExpenseRow>;
 export const Unpaid: Story = {
   args: {
     expense: EXPENSE_UNPAID,
-    selected: false,
     onOpen: () => {},
   },
 };
@@ -46,7 +45,6 @@ export const Unpaid: Story = {
 export const OutPartial: Story = {
   args: {
     expense: { ...EXPENSE_PARTIAL, isOverdue: false },
-    selected: false,
     onOpen: () => {},
   },
 };
@@ -54,7 +52,6 @@ export const OutPartial: Story = {
 export const OutOverdue: Story = {
   args: {
     expense: { ...EXPENSE_UNPAID, isOverdue: true },
-    selected: false,
     onOpen: () => {},
   },
 };
@@ -62,7 +59,6 @@ export const OutOverdue: Story = {
 export const PartialOverdue: Story = {
   args: {
     expense: EXPENSE_PARTIAL,
-    selected: true,
     onOpen: () => {},
   },
 };
@@ -70,7 +66,6 @@ export const PartialOverdue: Story = {
 export const Paid: Story = {
   args: {
     expense: EXPENSE_PAID,
-    selected: false,
     onOpen: () => {},
   },
 };
@@ -78,7 +73,6 @@ export const Paid: Story = {
 export const WithoutTitle: Story = {
   args: {
     expense: { ...EXPENSE_UNPAID, title: undefined },
-    selected: false,
     onOpen: () => {},
   },
 };
@@ -86,7 +80,6 @@ export const WithoutTitle: Story = {
 export const Income: Story = {
   args: {
     expense: EXPENSE_INCOME,
-    selected: false,
     onOpen: () => {},
   },
 };
@@ -94,7 +87,6 @@ export const Income: Story = {
 export const TransferSharedHead: Story = {
   args: {
     expense: EXPENSE_TRANSFER_SHARED,
-    selected: false,
     onOpen: () => {},
   },
 };
@@ -102,7 +94,6 @@ export const TransferSharedHead: Story = {
 export const TransferDifferentHeads: Story = {
   args: {
     expense: EXPENSE_TRANSFER_DIFF,
-    selected: false,
     onOpen: () => {},
   },
 };
@@ -110,7 +101,6 @@ export const TransferDifferentHeads: Story = {
 export const OpeningBalance: Story = {
   args: {
     expense: EXPENSE_OPENING,
-    selected: false,
     onOpen: () => {},
   },
 };
@@ -118,7 +108,6 @@ export const OpeningBalance: Story = {
 export const AdjustmentIn: Story = {
   args: {
     expense: EXPENSE_ADJUSTMENT_IN,
-    selected: false,
     onOpen: () => {},
   },
 };
@@ -126,7 +115,6 @@ export const AdjustmentIn: Story = {
 export const AdjustmentOut: Story = {
   args: {
     expense: EXPENSE_ADJUSTMENT_OUT,
-    selected: false,
     onOpen: () => {},
   },
 };
@@ -134,7 +122,6 @@ export const AdjustmentOut: Story = {
 export const Reversal: Story = {
   args: {
     expense: EXPENSE_REVERSAL,
-    selected: false,
     onOpen: () => {},
   },
 };
@@ -142,7 +129,6 @@ export const Reversal: Story = {
 export const Voided: Story = {
   args: {
     expense: EXPENSE_VOIDED,
-    selected: false,
     onOpen: () => {},
   },
 };
@@ -150,7 +136,6 @@ export const Voided: Story = {
 export const LongTitle: Story = {
   args: {
     expense: EXPENSE_LONG_TITLE,
-    selected: false,
     onOpen: () => {},
   },
 };
@@ -158,7 +143,6 @@ export const LongTitle: Story = {
 export const WithAttachments: Story = {
   args: {
     expense: EXPENSE_WITH_ATTACHMENTS,
-    selected: false,
     onOpen: () => {},
   },
 };

@@ -245,12 +245,14 @@ export default function ResponsiveSheet({
           onCloseAutoFocus={onCloseAutoFocus}
         >
           <div className="flex items-start justify-between gap-4">
-            <SheetHeader className="flex-1">
-              <SheetTitle ref={headingRef} tabIndex={-1}>
-                {title}
-              </SheetTitle>
-              {subtitle && <SheetDescription>{subtitle}</SheetDescription>}
-            </SheetHeader>
+            <div className="flex min-h-11 flex-1 flex-col justify-center">
+              <SheetHeader>
+                <SheetTitle ref={headingRef} tabIndex={-1}>
+                  {title}
+                </SheetTitle>
+                {subtitle && <SheetDescription>{subtitle}</SheetDescription>}
+              </SheetHeader>
+            </div>
             {closeButton}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -283,7 +285,7 @@ export default function ResponsiveSheet({
                 : "max-h-[85dvh] gap-0 overflow-y-auto"
           }
         >
-          <div className="flex items-start justify-between gap-4 border-b border-border px-5 pt-5 pb-3">
+          <div className="flex items-start justify-between gap-3 border-b border-border px-5 pt-4 pb-3">
             {full && onBack && (
               <BackButton
                 label={t("back")}
@@ -293,17 +295,17 @@ export default function ResponsiveSheet({
             )}
             <div
               data-slot="sheet-header"
-              className="flex flex-1 flex-col gap-1 text-start"
+              className="flex min-h-11 flex-1 flex-col justify-center gap-1 text-start"
             >
               <SheetTitle ref={headingRef} tabIndex={-1}>
                 {title}
               </SheetTitle>
               {subtitle && <SheetDescription>{subtitle}</SheetDescription>}
             </div>
-            {full && actions && (
-              <div className="flex items-center gap-1">{actions}</div>
-            )}
-            {closeButton}
+            <div className="flex shrink-0 items-center gap-1">
+              {full && actions}
+              {closeButton}
+            </div>
           </div>
           {pinned ? (
             <SheetFooterContext.Provider value={footerNode}>
@@ -348,12 +350,14 @@ export default function ResponsiveSheet({
         onCloseAutoFocus={onCloseAutoFocus}
       >
         <div className="flex items-start justify-between gap-4">
-          <DialogHeader className="flex-1">
-            <DialogTitle ref={headingRef} tabIndex={-1}>
-              {title}
-            </DialogTitle>
-            {subtitle && <DialogDescription>{subtitle}</DialogDescription>}
-          </DialogHeader>
+          <div className="flex min-h-11 flex-1 flex-col justify-center">
+            <DialogHeader>
+              <DialogTitle ref={headingRef} tabIndex={-1}>
+                {title}
+              </DialogTitle>
+              {subtitle && <DialogDescription>{subtitle}</DialogDescription>}
+            </DialogHeader>
+          </div>
           {closeButton}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">

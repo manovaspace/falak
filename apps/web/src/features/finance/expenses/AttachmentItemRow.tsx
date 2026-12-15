@@ -4,16 +4,14 @@ import type { Attachment } from "@falak/core/api/generated";
 import {
   Badge,
   Button,
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
+  ConfirmDialog,
   Field,
   Input,
   SegmentedControl,
 } from "@manovaspace/ui";
 import { useState } from "react";
 import Icon from "../../../components/Icon";
+import ResponsiveSheet from "../../../components/Sheet";
 import { validateAttachmentCaption } from "../../../lib/entry-rules";
 import { formatFileSize } from "../../../lib/file-size";
 import { useI18n } from "../../../lib/i18n";
@@ -43,6 +41,7 @@ export function AttachmentItemRow({
   const isImage = attachment.media_type.startsWith("image/");
   const file = useEntryAttachmentFile(entryId, attachment.id, isImage);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [caption, setCaption] = useState(attachment.caption ?? "");
   const [kind, setKind] = useState<"receipt" | "other">(attachment.kind);
@@ -82,6 +81,7 @@ export function AttachmentItemRow({
             <img
               src={file.url}
               alt={attachment.caption || attachment.original_filename}
+              decoding="async"
               className="size-full object-cover"
             />
           ) : (
@@ -198,7 +198,7 @@ export function AttachmentItemRow({
                 variant="ghost"
                 size="touch"
                 disabled={busy}
-                onClick={() => void onDelete(attachment.id)}
+                onClick={() => setConfirmDeleteOpen(true)}
               >
                 <Icon name="close" className="size-4" />
                 <span>{t("removeAttachment")}</span>
@@ -209,21 +209,54 @@ export function AttachmentItemRow({
       )}
 
       {isImage && file.url && (
-        <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>
-                {attachment.caption || attachment.original_filename}
-              </DialogTitle>
-            </DialogHeader>
+        <ResponsiveSheet
+          variant="full"
+          title={attachment.caption || attachment.original_filename}
+          open={previewOpen}
+          onClose={() => setPreviewOpen(false)}
+          onBack={() => setPreviewOpen(false)}
+          footer={
+            <Button
+              type="button"
+              variant="secondary"
+              size="touch"
+              onClick={() => setPreviewOpen(false)}
+            >
+              {t("back")}
+            </Button>
+          }
+        >
+          <div className="flex min-h-full items-center justify-center">
             <img
               src={file.url}
               alt={attachment.caption || attachment.original_filename}
+              decoding="async"
               className="max-h-[75vh] w-full rounded-lg object-contain"
             />
-          </DialogContent>
-        </Dialog>
+          </div>
+        </ResponsiveSheet>
       )}
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onOpenChange={setConfirmDeleteOpen}
+        title={t("attachmentDeleteTitle")}
+        description={
+          attachment.original_filename
+            ? t("attachmentDeleteNamedBody").replace(
+                "{name}",
+                attachment.original_filename,
+              )
+            : t("attachmentDeleteBody")
+        }
+        cancelLabel={t("cancel")}
+        confirmLabel={t("delete")}
+        variant="destructive"
+        onConfirm={() => {
+          setConfirmDeleteOpen(false);
+          void onDelete(attachment.id);
+        }}
+      />
     </div>
   );
 }

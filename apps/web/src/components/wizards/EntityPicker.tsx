@@ -97,6 +97,8 @@ export type EntityPickerSheetProps = {
   onAdd?: () => void;
   isAdding?: boolean;
   addForm?: ReactNode;
+  /** Optional footer rendered below the list when not adding or loading. */
+  listFooter?: ReactNode;
 };
 
 /**
@@ -124,6 +126,7 @@ export function EntityPickerSheet({
   onAdd,
   isAdding,
   addForm,
+  listFooter,
 }: EntityPickerSheetProps) {
   const { t } = useI18n();
   const isCoarsePointer = useIsCoarsePointer();
@@ -305,6 +308,7 @@ export function EntityPickerSheet({
               <span>{addLabel}</span>
             </Button>
           )}
+          {!isLoading && !isError && listFooter}
         </div>
       )}
     </ResponsiveSheet>

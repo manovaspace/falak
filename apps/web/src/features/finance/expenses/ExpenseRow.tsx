@@ -41,12 +41,10 @@ const ENTRY_TYPE_LABEL_KEYS: Record<
  */
 export function ExpenseRow({
   expense,
-  selected,
   onOpen,
   onPrefetch,
 }: {
   expense: Expense;
-  selected: boolean;
   onOpen: (expense: Expense) => void;
   /** Warms the detail before the row opens: on mouse hover and on press. */
   onPrefetch?: (expense: Expense) => void;
@@ -133,7 +131,6 @@ export function ExpenseRow({
   return (
     <Row
       data-row-id={expense.id}
-      selected={selected}
       gutter="sm"
       leading={<EntryTypeMarker type={type} muted={voided} />}
       onPress={() => onOpen(expense)}

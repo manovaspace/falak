@@ -24,7 +24,6 @@ export function ExpenseDirectory({
   list,
   labels,
   emptyState,
-  selectedExpenseId,
   onOpen,
   onPrefetch,
 }: {
@@ -41,7 +40,6 @@ export function ExpenseDirectory({
   };
   labels: ListLabels;
   emptyState: ListEmptyState;
-  selectedExpenseId: string | null;
   onOpen: (expense: Expense) => void;
   /** Called when a row is about to be opened, to warm its detail. */
   onPrefetch?: (expense: Expense) => void;
@@ -79,7 +77,6 @@ export function ExpenseDirectory({
             <ExpenseRow
               key={expense.id}
               expense={expense}
-              selected={selectedExpenseId === expense.id}
               onOpen={onOpen}
               onPrefetch={onPrefetch}
             />

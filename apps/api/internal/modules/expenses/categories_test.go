@@ -1007,8 +1007,8 @@ func ptrNature(n CategoryNature) *CategoryNature { return &n }
 
 func TestRestaurantTemplateToggles(t *testing.T) {
 	tpl := RestaurantTemplate()
-	if len(tpl) != 38 {
-		t.Fatalf("len(RestaurantTemplate()) = %d, want 38", len(tpl))
+	if len(tpl) != 37 {
+		t.Fatalf("len(RestaurantTemplate()) = %d, want 37", len(tpl))
 	}
 	byCode := make(map[string]CoreFieldToggles, len(tpl))
 	for _, item := range tpl {
@@ -1017,10 +1017,11 @@ func TestRestaurantTemplateToggles(t *testing.T) {
 	want := map[string]CoreFieldToggles{
 		"sales_correction":    {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldHidden},
 		"ingredients":         {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
-		"food_ingredients":    {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
 		"meat_poultry":        {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
-		"bread":               {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
+		"dairy":               {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
 		"produce":             {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
+		"bread":               {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
+		"dry_goods":           {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
 		"beverages":           {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
 		"packaging":           {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
 		"salary":              {Counterparty: FieldHidden, Person: FieldRequired, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldOptional},
@@ -1036,11 +1037,9 @@ func TestRestaurantTemplateToggles(t *testing.T) {
 		"repairs_maintenance": {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
 		"cleaning_supplies":   {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
 		"consumables":         {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
-		"rd":                  {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
 		"marketing":           {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
 		"bank_platform_fees":  {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldHidden},
 		"services":            {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldOptional, Attachment: FieldOptional, Period: FieldHidden},
-		"property_insurance":  {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldHidden},
 		"other":               {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldHidden},
 		"other_income":        {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldHidden},
 		"income_tax":          {Counterparty: FieldOptional, Person: FieldHidden, Site: FieldOptional, ItemLines: FieldHidden, Attachment: FieldOptional, Period: FieldOptional},

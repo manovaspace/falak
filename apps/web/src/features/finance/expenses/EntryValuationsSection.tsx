@@ -90,8 +90,8 @@ export function EntryValuationsSection({
   }
 
   return (
-    <section className="space-y-2">
-      <h3 className="m-0 text-xs font-semibold text-muted-foreground">
+    <section className="space-y-2.5 pt-1">
+      <h3 className="m-0 px-0.5 text-xs font-semibold text-muted-foreground">
         {t("valuationsTitle")}
       </h3>
       {savedUnit && (
@@ -159,10 +159,9 @@ export function EntryValuationsSection({
               </div>
 
               {!val.missing && (
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
+                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
                   {val.rate_in_irr && (
                     <span>
-                      {t("valuationRateLabel")}:{" "}
                       {localizeDigits(
                         new Intl.NumberFormat(
                           locale === "fa" ? "fa-IR" : "en-US",
@@ -171,16 +170,11 @@ export function EntryValuationsSection({
                       {t("toman")}
                     </span>
                   )}
-                  {val.source && (
-                    <span>
-                      · {t("valuationSourceLabel")}:{" "}
-                      {val.is_manual_override
-                        ? t("valuationSourceManual")
-                        : val.source}
-                    </span>
+                  {val.rate_in_irr && val.quoted_at && (
+                    <span aria-hidden="true">·</span>
                   )}
                   {val.quoted_at && (
-                    <span>· {formatDateTime(val.quoted_at, locale)}</span>
+                    <span>{formatDateTime(val.quoted_at, locale)}</span>
                   )}
                 </div>
               )}

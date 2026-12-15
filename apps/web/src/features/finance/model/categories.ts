@@ -86,6 +86,14 @@ export function normalDirectionForNature(nature: CategoryNature): "in" | "out" {
   }
 }
 
+/** Normal entry direction ("in" | "out") for one category, accounting for owner contributions. */
+export function normalDirectionForCategory(
+  category: Pick<ExpenseCategory, "nature" | "standard_category_code">,
+): "in" | "out" {
+  if (category.standard_category_code === "owner_contribution") return "in";
+  return normalDirectionForNature(category.nature);
+}
+
 export type CoreFieldToggleKey = keyof CoreFieldToggles;
 
 /** Six core-field toggles per category (ADR-079, Money §4.2). */

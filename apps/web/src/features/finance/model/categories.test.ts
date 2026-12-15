@@ -20,6 +20,7 @@ import {
   isCategoryConflict,
   isEligibleParent,
   MAX_CATEGORY_DEPTH,
+  normalDirectionForCategory,
   normalDirectionForNature,
   normalizeFieldToggles,
   orderCategoriesTree,
@@ -274,8 +275,8 @@ describe("expense-categories standard catalog and restaurant template", () => {
     const meat = RESTAURANT_CATEGORY_TEMPLATE.find(
       (c) => c.slug === "meat-poultry",
     );
-    assert.equal(meat?.depth, 3);
-    assert.equal(meat?.parentSlug, "food-ingredients");
+    assert.equal(meat?.depth, 2);
+    assert.equal(meat?.parentSlug, "ingredients");
   });
 });
 
@@ -489,5 +490,29 @@ describe("expense-categories data module", () => {
     assert.equal(calls.length, 1);
     assert.equal(calls[0]?.path, "/expense-categories?include_inactive=true");
     assert.equal(calls[0]?.init?.method, "GET");
+  });
+
+  it("maps owner_contribution to 'in' in normalDirectionForCategory", () => {
+    assert.equal(
+      normalDirectionForCategory({
+        nature: "owner",
+        standard_category_code: "owner_contribution",
+      }),
+      "in",
+    );
+    assert.equal(
+      normalDirectionForCategory({
+        nature: "owner",
+        standard_category_code: "owner_withdrawal",
+      }),
+      "out",
+    );
+    assert.equal(
+      normalDirectionForCategory({
+        nature: "cost_of_sales",
+        standard_category_code: "ingredients",
+      }),
+      "out",
+    );
   });
 });

@@ -357,14 +357,15 @@ func RestaurantTemplate() []TemplateCategory {
 		// 1. sales
 		{Slug: "sales-correction", Depth: 1, Nature: NatureSales, NameFA: "اصلاح فروش", NameEN: "Sales Correction", StandardCode: "sales_correction", Toggles: salesCorrectionToggles, SortOrder: 10},
 
-		// 2. cost_of_sales (depth 1 -> 2 -> 3)
+		// 2. cost_of_sales (depth 1 -> 2)
 		{Slug: "ingredients", Depth: 1, Nature: NatureCostOfSales, NameFA: "مواد اولیه", NameEN: "Ingredients", StandardCode: "ingredients", Toggles: itemLinesOnlyToggles, SortOrder: 20},
-		{Slug: "food-ingredients", ParentSlug: "ingredients", Depth: 2, Nature: NatureCostOfSales, NameFA: "خوراکی", NameEN: "Food & Beverage", StandardCode: "food_ingredients", Toggles: itemLinesOnlyToggles, SortOrder: 21},
-		{Slug: "meat-poultry", ParentSlug: "food-ingredients", Depth: 3, Nature: NatureCostOfSales, NameFA: "گوشت و مرغ", NameEN: "Meat & Poultry", StandardCode: "meat_poultry", Toggles: itemLinesOnlyToggles, SortOrder: 22},
-		{Slug: "bread", ParentSlug: "food-ingredients", Depth: 3, Nature: NatureCostOfSales, NameFA: "نان", NameEN: "Bread", StandardCode: "bread", Toggles: itemLinesOnlyToggles, SortOrder: 23},
-		{Slug: "produce", ParentSlug: "food-ingredients", Depth: 3, Nature: NatureCostOfSales, NameFA: "سبزیجات و میوه", NameEN: "Produce", StandardCode: "produce", Toggles: itemLinesOnlyToggles, SortOrder: 24},
-		{Slug: "beverages", ParentSlug: "food-ingredients", Depth: 3, Nature: NatureCostOfSales, NameFA: "نوشیدنی", NameEN: "Beverages", StandardCode: "beverages", Toggles: itemLinesOnlyToggles, SortOrder: 25},
-		{Slug: "packaging", Depth: 1, Nature: NatureCostOfSales, NameFA: "بسته‌بندی و یکبار مصرف", NameEN: "Packaging & Disposables", StandardCode: "packaging", Toggles: itemLinesOnlyToggles, SortOrder: 26},
+		{Slug: "meat-poultry", ParentSlug: "ingredients", Depth: 2, Nature: NatureCostOfSales, NameFA: "گوشت و مرغ", NameEN: "Meat & Poultry", StandardCode: "meat_poultry", Toggles: itemLinesOnlyToggles, SortOrder: 21},
+		{Slug: "dairy", ParentSlug: "ingredients", Depth: 2, Nature: NatureCostOfSales, NameFA: "لبنیات", NameEN: "Dairy", StandardCode: "dairy", Toggles: itemLinesOnlyToggles, SortOrder: 22},
+		{Slug: "produce", ParentSlug: "ingredients", Depth: 2, Nature: NatureCostOfSales, NameFA: "سبزیجات و میوه", NameEN: "Produce", StandardCode: "produce", Toggles: itemLinesOnlyToggles, SortOrder: 23},
+		{Slug: "bread", ParentSlug: "ingredients", Depth: 2, Nature: NatureCostOfSales, NameFA: "نان", NameEN: "Bread", StandardCode: "bread", Toggles: itemLinesOnlyToggles, SortOrder: 24},
+		{Slug: "dry-goods", ParentSlug: "ingredients", Depth: 2, Nature: NatureCostOfSales, NameFA: "خشکبار و ادویه", NameEN: "Dry Goods & Spices", StandardCode: "dry_goods", Toggles: itemLinesOnlyToggles, SortOrder: 25},
+		{Slug: "beverages", ParentSlug: "ingredients", Depth: 2, Nature: NatureCostOfSales, NameFA: "نوشیدنی", NameEN: "Beverages", StandardCode: "beverages", Toggles: itemLinesOnlyToggles, SortOrder: 26},
+		{Slug: "packaging", Depth: 1, Nature: NatureCostOfSales, NameFA: "بسته‌بندی و یکبار مصرف", NameEN: "Packaging & Disposables", StandardCode: "packaging", Toggles: itemLinesOnlyToggles, SortOrder: 27},
 
 		// 3. staff (person required)
 		{Slug: "salary", Depth: 1, Nature: NatureStaff, NameFA: "حقوق", NameEN: "Salary", StandardCode: "salary", Toggles: salaryToggles, SortOrder: 30},
@@ -382,11 +383,9 @@ func RestaurantTemplate() []TemplateCategory {
 		{Slug: "repairs-maintenance", Depth: 1, Nature: NatureOperating, NameFA: "تعمیرات و نگهداری", NameEN: "Repairs & Maintenance", StandardCode: "repairs_maintenance", Toggles: itemLinesOnlyToggles, SortOrder: 46},
 		{Slug: "cleaning-supplies", Depth: 1, Nature: NatureOperating, NameFA: "شوینده و بهداشتی", NameEN: "Cleaning Supplies", StandardCode: "cleaning_supplies", Toggles: itemLinesOnlyToggles, SortOrder: 47},
 		{Slug: "consumables", Depth: 1, Nature: NatureOperating, NameFA: "لوازم مصرفی", NameEN: "Consumables", StandardCode: "consumables", Toggles: itemLinesOnlyToggles, SortOrder: 48},
-		{Slug: "research-development", Depth: 1, Nature: NatureOperating, NameFA: "تحقیق و توسعه", NameEN: "Research & Development", StandardCode: "rd", Toggles: itemLinesOnlyToggles, SortOrder: 49},
 		{Slug: "marketing", Depth: 1, Nature: NatureOperating, NameFA: "بازاریابی", NameEN: "Marketing", StandardCode: "marketing", Toggles: itemLinesOnlyToggles, SortOrder: 50},
 		{Slug: "bank-platform-fees", Depth: 1, Nature: NatureOperating, NameFA: "کارمزد بانک و پلتفرم", NameEN: "Bank & Platform Fees", StandardCode: "bank_platform_fees", Toggles: minimalToggles, SortOrder: 51},
 		{Slug: "services", Depth: 1, Nature: NatureOperating, NameFA: "خدمات", NameEN: "Services", StandardCode: "services", Toggles: itemLinesOnlyToggles, SortOrder: 52},
-		{Slug: "property-insurance", Depth: 1, Nature: NatureOperating, NameFA: "بیمه اموال", NameEN: "Property Insurance", StandardCode: "property_insurance", Toggles: minimalToggles, SortOrder: 53},
 		{Slug: "other", Depth: 1, Nature: NatureOperating, NameFA: "سایر", NameEN: "Other", StandardCode: "other", Toggles: minimalToggles, SortOrder: 54},
 
 		// 5. other_income

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { EntityPickerOption } from "../../../components/wizards/EntityPicker";
+import type { CreateEntryKind } from "../../../lib/entry-rules";
 import { useI18n } from "../../../lib/i18n";
 import { useDebouncedValue } from "../../../lib/use-debounced-value";
 import { useCan } from "../../../shared/capabilities";
@@ -7,7 +8,11 @@ import { useSiteOptions } from "../../org";
 import { useCreateMoneyAccount, useMoneyAccounts } from "../api/money-accounts";
 import { usePartyLookup } from "../api/parties";
 import { useCreateProvider, useProviders } from "../api/providers";
-import type { ExpenseCategory } from "../model/categories";
+import {
+  type ExpenseCategory,
+  normalDirectionForCategory,
+  orderCategoriesTree,
+} from "../model/categories";
 import type { Provider } from "../model/providers";
 import { visibleExpenseSites } from "./ExpenseSiteField";
 import type { ExpenseWizardFields } from "./use-expense-wizard-fields";
@@ -19,9 +24,11 @@ const PICKER_SEARCH_DELAY_MS = 250;
 export function useExpenseWizardPickers({
   categories,
   fields,
+  entryType,
 }: {
   categories: ExpenseCategory[];
   fields: ExpenseWizardFields;
+  entryType: CreateEntryKind;
 }) {
   const { locale, localizeDigits } = useI18n();
   const can = useCan();
@@ -36,6 +43,7 @@ export function useExpenseWizardPickers({
 
   const [isCategoryPageOpen, setIsCategoryPageOpen] = useState(false);
   const [categoryQuery, setCategoryQuery] = useState("");
+  const [showOppositeCategories, setShowOppositeCategories] = useState(false);
   const [isAccountPageOpen, setIsAccountPageOpen] = useState(false);
   const [accountQuery, setAccountQuery] = useState("");
   const [isToAccountPageOpen, setIsToAccountPageOpen] = useState(false);
@@ -88,8 +96,16 @@ export function useExpenseWizardPickers({
   const multiSite = visibleExpenseSites(sitesQuery.sites, siteId).length > 1;
 
   const normalizedCategoryQuery = categoryQuery.trim().toLowerCase();
-  const filteredCategories = categories.filter((cat) => {
+  const matchingCategories = categories.filter((cat) => {
     if (!cat.is_active && cat.id !== categoryId) return false;
+    if (
+      !showOppositeCategories &&
+      (entryType === "in" || entryType === "out") &&
+      cat.id !== categoryId &&
+      normalDirectionForCategory(cat) !== entryType
+    ) {
+      return false;
+    }
     if (!normalizedCategoryQuery) return true;
     const name = locale === "fa" ? cat.name_fa : cat.name_en;
     const otherName = locale === "fa" ? cat.name_en : cat.name_fa;
@@ -98,6 +114,9 @@ export function useExpenseWizardPickers({
       otherName.toLowerCase().includes(normalizedCategoryQuery)
     );
   });
+  const filteredCategories = orderCategoriesTree(matchingCategories).map(
+    (node) => node.category,
+  );
 
   const normalizedAccountQuery = accountQuery.trim().toLowerCase();
   const normalizedToAccountQuery = toAccountQuery.trim().toLowerCase();
@@ -165,6 +184,7 @@ export function useExpenseWizardPickers({
   // Each picker is a bottom sheet over the form; closing one resets its add form.
   function closePickers() {
     setIsCategoryPageOpen(false);
+    setShowOppositeCategories(false);
     setIsAccountPageOpen(false);
     setIsToAccountPageOpen(false);
     setIsAddingAccount(false);
@@ -178,6 +198,8 @@ export function useExpenseWizardPickers({
     setIsCategoryPageOpen,
     categoryQuery,
     setCategoryQuery,
+    showOppositeCategories,
+    setShowOppositeCategories,
     isAccountPageOpen,
     setIsAccountPageOpen,
     accountQuery,

@@ -82,7 +82,6 @@ export function ChequeRows({ items, selectedId, onOpen, state }: RowsProps) {
             <Row
               key={cheque.id}
               data-row-id={cheque.id}
-              selected={selectedId === cheque.id}
               onPress={() => onOpen(cheque.id)}
               trailing={
                 <span className="shrink-0 text-sm font-bold tabular-nums text-foreground">
