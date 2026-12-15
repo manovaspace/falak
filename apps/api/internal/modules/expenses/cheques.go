@@ -200,6 +200,7 @@ type ChequeListFilter struct {
 	PartySearchResolved bool
 	ChequeBookID        *uuid.UUID
 	MoneyAccountID      *uuid.UUID
+	SiteID              *uuid.UUID
 	DueFrom             *time.Time
 	DueTo               *time.Time
 	Sort                string

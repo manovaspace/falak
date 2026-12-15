@@ -126,6 +126,23 @@ func (h Handler) listPayslips(c fiber.Ctx) error {
 	if !ValidPeriod(period) {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidQuery, "period must be YYYY-MM")
 	}
+	var allowedParties map[uuid.UUID]struct{}
+	if rawSite := strings.TrimSpace(c.Query("site_id")); rawSite != "" {
+		siteID, err := uuid.Parse(rawSite)
+		if err != nil || siteID == uuid.Nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "site_id must be a UUID")
+		}
+		if h.SiteParties != nil {
+			ids, err := h.SiteParties.PartyIDsBySite(c.Context(), siteID)
+			if err != nil {
+				return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to filter payslips by site")
+			}
+			allowedParties = make(map[uuid.UUID]struct{}, len(ids))
+			for _, id := range ids {
+				allowedParties[id] = struct{}{}
+			}
+		}
+	}
 	items, err := h.Payslips.ListPayslips(c.Context(), period)
 	if err != nil {
 		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load payslips")
@@ -133,6 +150,11 @@ func (h Handler) listPayslips(c fiber.Ctx) error {
 	c.Set(fiber.HeaderCacheControl, "no-store")
 	list := make([]payslipJSON, 0, len(items))
 	for _, item := range items {
+		if allowedParties != nil {
+			if _, ok := allowedParties[item.PartyID]; !ok {
+				continue
+			}
+		}
 		list = append(list, payslipResponse(item))
 	}
 	return c.JSON(fiber.Map{"period": period, "payslips": list})

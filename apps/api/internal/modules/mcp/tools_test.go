@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
@@ -24,12 +25,12 @@ func TestV1ToolSchemasAndQueryMapping(t *testing.T) {
 	// totals_summary advertises the exact group_by values reports/handler.go accepts.
 	totalsProps := byName["totals_summary"].Descriptor.InputSchema["properties"].(map[string]any)
 	groupEnum := totalsProps["group_by"].(map[string]any)["enum"].([]string)
-	for _, want := range []string{"category", "site", "recorder", "nature"} {
+	for _, want := range []string{"category", "party", "site", "recorder", "nature", "month", "payment_status"} {
 		if !slices.Contains(groupEnum, want) {
 			t.Fatalf("totals_summary.group_by enum = %v, missing %q", groupEnum, want)
 		}
 	}
-	for _, bad := range []string{"day", "month"} {
+	for _, bad := range []string{"day"} {
 		if slices.Contains(groupEnum, bad) {
 			t.Fatalf("totals_summary.group_by enum = %v, should not contain %q", groupEnum, bad)
 		}
@@ -335,4 +336,179 @@ func TestWhoamiIncludesSystemMetadataAndNewToolsDispatch(t *testing.T) {
 	if got := strArg(map[string]any{"q": "\u202Eسلام\u2069"}, "q"); got != "سلام" {
 		t.Fatalf("strArg BiDi strip = %q, want سلام", got)
 	}
+}
+
+func TestToolContractsAndSummaries(t *testing.T) {
+	registry := buildToolCatalog()
+	byName := make(map[string]toolDef, len(registry))
+	for _, tool := range registry {
+		byName[tool.Descriptor.Name] = tool
+	}
+
+	assertEnum := func(toolName, prop string, want []string) {
+		t.Helper()
+		props := byName[toolName].Descriptor.InputSchema["properties"].(map[string]any)
+		got := props[prop].(map[string]any)["enum"].([]string)
+		for _, w := range want {
+			if !slices.Contains(got, w) {
+				t.Fatalf("%s.%s enum = %v, missing %q", toolName, prop, got, w)
+			}
+		}
+	}
+
+	assertEnum("find_party", "role", []string{"supplier", "staff", "customer", "landlord", "owner", "courier", "authority"})
+	assertEnum("supplier_balances", "direction", []string{"business_owes", "party_owes", "settled"})
+	assertEnum("recent_movements", "movement_type", []string{"intake", "transfer", "usage", "waste", "adjust"})
+	assertEnum("sales_day_closes", "status", []string{"open", "closed"})
+	assertEnum("assets", "status", []string{"in_service", "in_repair", "idle", "disposed", "lost"})
+	assertEnum("discrepancies", "status", []string{"open", "resolved", "dismissed", "all"})
+	assertEnum("cheques", "mode", []string{"list", "reminders", "summary"})
+	assertEnum("stock_levels", "mode", []string{"list", "summary"})
+	assertEnum("assets", "mode", []string{"list", "reminders", "counts", "summary"})
+	assertEnum("people_payslips", "mode", []string{"list", "summary"})
+
+	if byName["spend_by_party"].RequiredPerm != identity.PermFinanceEntriesRead {
+		t.Fatalf("spend_by_party perm = %q, want %q", byName["spend_by_party"].RequiredPerm, identity.PermFinanceEntriesRead)
+	}
+
+	var requests []string
+	app := fiber.New()
+	app.Get("/api/v1/entries", func(c fiber.Ctx) error {
+		requests = append(requests, strings.Clone(c.OriginalURL()))
+		return c.JSON(fiber.Map{
+			"page":      1,
+			"page_size": 20,
+			"total":     45,
+			"items": []any{
+				fiber.Map{"id": "e1", "amount_minor_units": 638000000, "currency": "IRR"},
+				fiber.Map{"id": "e2", "amount_minor_units": 1000, "currency": "USD"},
+			},
+		})
+	})
+	app.Get("/api/v1/expenses/spend-by-party", func(c fiber.Ctx) error {
+		requests = append(requests, strings.Clone(c.OriginalURL()))
+		return c.JSON(fiber.Map{"items": []any{fiber.Map{"party_name": "پروتئین پگاه", "total_amount": 63800000}}})
+	})
+	app.Get("/api/v1/cheques", func(c fiber.Ctx) error {
+		requests = append(requests, strings.Clone(c.OriginalURL()))
+		return c.JSON(fiber.Map{"page": 1, "page_size": 20, "total": 1, "items": []any{}})
+	})
+	app.Get("/api/v1/cheques/summary", func(c fiber.Ctx) error {
+		requests = append(requests, strings.Clone(c.OriginalURL()))
+		return c.JSON(fiber.Map{"total_count": 3, "amount_minor_units": 15000000})
+	})
+	app.Get("/api/v1/dashboard-summary", func(c fiber.Ctx) error {
+		requests = append(requests, strings.Clone(c.OriginalURL()))
+		return c.JSON(fiber.Map{"low_count": 2})
+	})
+	app.Get("/api/v1/assets/summary", func(c fiber.Ctx) error {
+		requests = append(requests, strings.Clone(c.OriginalURL()))
+		return c.JSON(fiber.Map{"total_count": 5, "cost_minor_units": 50000000})
+	})
+	app.Get("/api/v1/sales/day-closes", func(c fiber.Ctx) error {
+		requests = append(requests, strings.Clone(c.OriginalURL()))
+		return c.JSON(fiber.Map{"page": 1, "page_size": 20, "total": 0, "items": []any{}})
+	})
+	app.Get("/api/v1/sales/day-closes/revenue-summary", func(c fiber.Ctx) error {
+		requests = append(requests, strings.Clone(c.OriginalURL()))
+		return c.JSON(fiber.Map{"close_count": 2, "total_sales_minor_units": 20000000})
+	})
+	app.Get("/api/v1/discrepancies", func(c fiber.Ctx) error {
+		requests = append(requests, strings.Clone(c.OriginalURL()))
+		return c.JSON(fiber.Map{"page": 1, "page_size": 20, "total": 0, "items": []any{}})
+	})
+	app.Get("/api/v1/people/payslips", func(c fiber.Ctx) error {
+		requests = append(requests, strings.Clone(c.OriginalURL()))
+		return c.JSON([]any{
+			fiber.Map{"status": "paid", "gross_minor_units": "100000000", "net_minor_units": "90000000"},
+			fiber.Map{"status": "draft", "gross_minor_units": "50000000", "net_minor_units": "45000000"},
+		})
+	})
+
+	d := &InternalDispatcher{App: app, Verifier: &InternalAccessVerifier{Base: staticVerifier{}}}
+	dec := identity.MCPAuthDecision{Subject: "u1", OrgID: uuid.New(), ClientID: "chatgpt"}
+
+	// 1. unpaid_purchases sends single request with unpaid,partial and attaches meta.pagination + TOMAN *_display.
+	upEnv, refusal, _, err := runUnpaidPurchases(context.Background(), d, dec, map[string]any{})
+	if err != nil || refusal != nil {
+		t.Fatalf("runUnpaidPurchases = (%+v, %v)", refusal, err)
+	}
+	if len(requests) != 1 || !containsSubstr(requests[0], "payment_status=unpaid%2Cpartial") {
+		t.Fatalf("unpaid_purchases requests = %v", requests)
+	}
+	pag := upEnv.Meta["pagination"].(map[string]any)
+	if pag["total"] != 45 || pag["has_more"] != true {
+		t.Fatalf("pagination = %+v", pag)
+	}
+	upItems := upEnv.Data.(map[string]any)["items"].([]any)
+	if upItems[0].(map[string]any)["amount_display"] != int64(63800000) {
+		t.Fatalf("IRR item amount_display = %v, want 63800000", upItems[0])
+	}
+	if _, hasUSDDisplay := upItems[1].(map[string]any)["amount_display"]; hasUSDDisplay {
+		t.Fatalf("non-IRR USD item should not get amount_display: %+v", upItems[1])
+	}
+
+	// 2. spend_by_party maps party_role, sort_by, limit.
+	requests = nil
+	if _, ref, _, err := runSpendByParty(context.Background(), d, dec, map[string]any{
+		"type":       "out",
+		"party_role": "supplier",
+		"sort_by":    "total_desc",
+		"limit":      3,
+	}); err != nil || ref != nil {
+		t.Fatalf("runSpendByParty = (%+v, %v)", ref, err)
+	}
+	if len(requests) != 1 || !containsSubstr(requests[0], "/api/v1/expenses/spend-by-party?") || !containsSubstr(requests[0], "party_role=supplier") || !containsSubstr(requests[0], "limit=3") {
+		t.Fatalf("spend_by_party requests = %v", requests)
+	}
+
+	// 3. Cross-module query mappings and summaries.
+	requests = nil
+	if _, ref, _, err := runCheques(context.Background(), d, dec, map[string]any{"site_id": "site-1"}); err != nil || ref != nil {
+		t.Fatalf("runCheques list = (%+v, %v)", ref, err)
+	}
+	if _, ref, _, err := runCheques(context.Background(), d, dec, map[string]any{"mode": "summary", "site_id": "site-1"}); err != nil || ref != nil {
+		t.Fatalf("runCheques summary = (%+v, %v)", ref, err)
+	}
+	if _, ref, _, err := runStockLevels(context.Background(), d, dec, map[string]any{"mode": "summary"}); err != nil || ref != nil {
+		t.Fatalf("runStockLevels summary = (%+v, %v)", ref, err)
+	}
+	if _, ref, _, err := runAssets(context.Background(), d, dec, map[string]any{"mode": "summary"}); err != nil || ref != nil {
+		t.Fatalf("runAssets summary = (%+v, %v)", ref, err)
+	}
+	if _, ref, _, err := runSalesDayCloses(context.Background(), d, dec, map[string]any{"q": "فرود", "status": "closed"}); err != nil || ref != nil {
+		t.Fatalf("runSalesDayCloses list = (%+v, %v)", ref, err)
+	}
+	if _, ref, _, err := runSalesDayCloses(context.Background(), d, dec, map[string]any{"mode": "summary"}); err != nil || ref != nil {
+		t.Fatalf("runSalesDayCloses summary = (%+v, %v)", ref, err)
+	}
+	if _, ref, _, err := runDiscrepancies(context.Background(), d, dec, map[string]any{"source_module": "inventory"}); err != nil || ref != nil {
+		t.Fatalf("runDiscrepancies = (%+v, %v)", ref, err)
+	}
+	paySumEnv, ref, _, err := runPeoplePayslips(context.Background(), d, dec, map[string]any{"period": "1405-09", "mode": "summary"})
+	if err != nil || ref != nil {
+		t.Fatalf("runPeoplePayslips summary = (%+v, %v)", ref, err)
+	}
+	payMap := paySumEnv.Data.(map[string]any)
+	if payMap["payslip_count"] != 2 || payMap["net_display"] != int64(13500000) {
+		t.Fatalf("payslip summary = %+v", payMap)
+	}
+	if !containsSubstr(requests[0], "site_id=site-1") || !containsSubstr(requests[1], "/api/v1/cheques/summary") ||
+		!containsSubstr(requests[4], "search=") || !containsSubstr(requests[5], "/api/v1/sales/day-closes/revenue-summary") ||
+		!containsSubstr(requests[6], "module=inventory") {
+		t.Fatalf("unexpected requests: %v", requests)
+	}
+}
+
+func containsSubstr(s, sub string) bool {
+	return len(sub) == 0 || (len(s) >= len(sub) && indexStr(s, sub) >= 0)
+}
+
+func indexStr(s, sub string) int {
+	for i := 0; i+len(sub) <= len(s); i++ {
+		if s[i:i+len(sub)] == sub {
+			return i
+		}
+	}
+	return -1
 }

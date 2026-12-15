@@ -1315,6 +1315,12 @@ func buildListWhere(orgID uuid.UUID, filter ListFilter) (string, []any) {
 	if filter.DueBefore != nil {
 		clauses = append(clauses, "d.due_on IS NOT NULL AND d.due_on <= "+next(filter.DueBefore.Format("2006-01-02"))+"::date")
 	}
+	if filter.From != nil {
+		clauses = append(clauses, "d.created_at >= "+next(*filter.From))
+	}
+	if filter.To != nil {
+		clauses = append(clauses, "d.created_at < "+next(*filter.To))
+	}
 	if filter.Overdue || filter.DuePreset == DuePresetOverdue {
 		clauses = append(clauses, "d.status = 'open' AND d.due_on IS NOT NULL AND d.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date")
 	} else {

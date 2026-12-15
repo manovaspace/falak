@@ -692,6 +692,35 @@ func TestMCP8RoleScopeMaskingAndEntitlementParity(t *testing.T) {
 		t.Fatalf("expected conflict on mismatched replay, got %s", rawConflict)
 	}
 
+	// 7b. #1403 aggregation, uniform filtering, summaries, and pagination metadata against Postgres.
+	if status, _, raw := callMCP("u-owner", "spend_by_party", map[string]any{"type": "out", "party_role": "supplier", "sort_by": "total_desc", "limit": 3}); status != http.StatusOK || !strings.Contains(raw, `"items"`) {
+		t.Fatalf("owner spend_by_party = (%d, %s)", status, raw)
+	}
+	if status, mgrSpend, raw := callMCP("u-sitemgr", "spend_by_party", map[string]any{"type": "out", "party_role": "supplier", "limit": 3}); status != http.StatusOK || mgrSpend.IsError {
+		t.Fatalf("site_manager spend_by_party should succeed via finance.entries.read, got (%d, %s)", status, raw)
+	}
+	if status, totRes, raw := callMCP("u-owner", "totals_summary", map[string]any{"group_by": "party", "type": "out", "sort_by": "total_desc", "limit": 5}); status != http.StatusOK || totRes.IsError || !strings.Contains(raw, `"groups"`) {
+		t.Fatalf("totals_summary(group_by=party) = (%d, %s)", status, raw)
+	}
+	if status, upRes, raw := callMCP("u-owner", "unpaid_purchases", map[string]any{}); status != http.StatusOK || upRes.IsError || !strings.Contains(raw, `"pagination"`) {
+		t.Fatalf("unpaid_purchases pagination = (%d, %s)", status, raw)
+	}
+	if status, seRes, raw := callMCP("u-owner", "search_entries", map[string]any{"party_role": "supplier"}); status != http.StatusOK || seRes.IsError || !strings.Contains(raw, `"pagination"`) {
+		t.Fatalf("search_entries(party_role=supplier) = (%d, %s)", status, raw)
+	}
+	if status, chRes, raw := callMCP("u-owner", "cheques", map[string]any{"mode": "summary"}); status != http.StatusOK || chRes.IsError || !strings.Contains(raw, `"by_direction"`) {
+		t.Fatalf("cheques(mode=summary) = (%d, %s)", status, raw)
+	}
+	if status, stRes, raw := callMCP("u-owner", "stock_levels", map[string]any{"mode": "summary"}); status != http.StatusOK || stRes.IsError {
+		t.Fatalf("stock_levels(mode=summary) = (%d, %s)", status, raw)
+	}
+	if status, asRes, raw := callMCP("u-owner", "assets", map[string]any{"mode": "summary"}); status != http.StatusOK || asRes.IsError || !strings.Contains(raw, `"by_status"`) {
+		t.Fatalf("assets(mode=summary) = (%d, %s)", status, raw)
+	}
+	if status, discRes, raw := callMCP("u-owner", "discrepancies", map[string]any{"from": "2026-01-01", "to": "2026-12-31"}); status != http.StatusOK || discRes.IsError {
+		t.Fatalf("discrepancies(from/to) = (%d, %s)", status, raw)
+	}
+
 	// 8. Disabled finance module blocks finance tools while inventory still succeeds.
 	if err := entitlementsStore.Disable(context.Background(), orgID, entitlements.ModuleFinance, "test"); err != nil {
 		t.Fatal(err)

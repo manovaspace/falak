@@ -333,6 +333,8 @@ type ListFilter struct {
 	Due       *time.Time
 	DueBefore *time.Time
 	DuePreset string
+	From      *time.Time
+	To        *time.Time
 	Overdue   bool
 	Search    string
 	Sort      string

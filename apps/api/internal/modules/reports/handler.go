@@ -3,6 +3,7 @@ package reports
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
@@ -252,14 +253,50 @@ func (h Handler) buildTotals(c fiber.Ctx) (TotalsReport, error) {
 		groupBy = GroupBySite
 	}
 	switch groupBy {
-	case GroupBySite, GroupByCategory, GroupByRecorder, GroupByNature:
+	case GroupBySite, GroupByCategory, GroupByRecorder, GroupByNature, GroupByParty, GroupByMonth, GroupByPaymentStatus:
 	default:
-		return TotalsReport{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "group_by must be site, category, recorder, or nature")
+		return TotalsReport{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "group_by must be site, category, recorder, nature, party, month, or payment_status")
 	}
 
 	filter, unitDecimals, err := h.parsePeriodReportFilter(c, true)
 	if err != nil {
 		return TotalsReport{}, err
+	}
+	if rawType := strings.ToLower(strings.TrimSpace(c.Query("type"))); rawType != "" {
+		switch rawType {
+		case EntryTypeIn, EntryTypeOut, EntryTypeTransfer:
+			filter.EntryType = rawType
+		default:
+			return TotalsReport{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "type must be in, out, or transfer")
+		}
+	}
+	if rawNature := strings.ToLower(strings.TrimSpace(c.Query("nature"))); rawNature != "" {
+		filter.Nature = rawNature
+	}
+	if rawCat := strings.TrimSpace(c.Query("category_id")); rawCat != "" {
+		cid, err := uuid.Parse(rawCat)
+		if err != nil || cid == uuid.Nil {
+			return TotalsReport{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "category_id must be a UUID")
+		}
+		filter.CategoryID = &cid
+	}
+	if rawRole := strings.ToLower(strings.TrimSpace(c.Query("party_role"))); rawRole != "" {
+		filter.PartyRole = rawRole
+	}
+	if rawSort := strings.ToLower(strings.TrimSpace(c.Query("sort_by"))); rawSort != "" {
+		switch rawSort {
+		case "total_desc", "amount_desc", "total_asc", "amount_asc", "count_desc":
+			filter.SortBy = rawSort
+		default:
+			return TotalsReport{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidSort, "sort_by must be total_desc, total_asc, or count_desc")
+		}
+	}
+	if rawLimit := strings.TrimSpace(c.Query("limit")); rawLimit != "" {
+		lim, err := strconv.Atoi(rawLimit)
+		if err != nil || lim < 1 || lim > 100 {
+			return TotalsReport{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "limit must be between 1 and 100")
+		}
+		filter.Limit = lim
 	}
 	entries, err := h.loadReportEntries(c, FinanceEntryFilter{
 		From: filter.From,

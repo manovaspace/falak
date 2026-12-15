@@ -221,6 +221,11 @@ func entryFromJournal(e JournalEntry, meta map[uuid.UUID]EntryRecord) (EntryReco
 		rec.Allocations = m.Allocations
 		rec.Valuations = m.Valuations
 		rec.PersonName = m.PersonName
+		rec.CounterpartyPartyID = m.CounterpartyPartyID
+		rec.CounterpartyName = m.CounterpartyName
+		rec.ProviderID = m.ProviderID
+		rec.PartyRoles = m.PartyRoles
+		rec.PaymentStatus = m.PaymentStatus
 		rec.SourceModule = m.SourceModule
 		rec.Extras = m.Extras
 		rec.RecordedBySubject = m.RecordedBySubject

@@ -435,6 +435,13 @@ func parseChequeListFilter(c fiber.Ctx) (ChequeListFilter, pagination.Params, er
 		}
 		filter.MoneyAccountID = &id
 	}
+	if rawSite := strings.TrimSpace(c.Query("site_id")); rawSite != "" {
+		id, err := uuid.Parse(rawSite)
+		if err != nil || id == uuid.Nil {
+			return ChequeListFilter{}, pagination.Params{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "site_id must be a UUID")
+		}
+		filter.SiteID = &id
+	}
 	if rawFrom := strings.TrimSpace(c.Query("due_from")); rawFrom != "" {
 		from, err := time.Parse("2006-01-02", rawFrom)
 		if err != nil {
@@ -498,6 +505,77 @@ func (h Handler) listCheques(c fiber.Ctx) error {
 		Page:     page.Page,
 		PageSize: page.PageSize,
 		Total:    total,
+	})
+}
+
+type chequeSummaryBucket struct {
+	Key              string `json:"key"`
+	Count            int    `json:"count"`
+	AmountMinorUnits int64  `json:"amount_minor_units"`
+}
+
+func (h Handler) getChequeSummary(c fiber.Ctx) error {
+	filter, _, err := parseChequeListFilter(c)
+	if err != nil {
+		return err
+	}
+	scope, err := siteScopeFor(c.Context(), identity.PermFinanceChequesRead)
+	if err != nil {
+		return err
+	}
+	filter.SiteScope = scope
+	filter.PageSize = 5000
+	filter.Offset = 0
+
+	if filter.Search != nil && h.Parties != nil {
+		partyIDs, searchErr := h.Parties.SearchPartyIDs(c.Context(), *filter.Search)
+		if searchErr != nil {
+			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to search cheque parties")
+		}
+		filter.MatchingPartyIDs = partyIDs
+		filter.PartySearchResolved = true
+	}
+
+	items, err := h.Store.ListCheques(c.Context(), filter)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to summarize cheques")
+	}
+
+	var totalAmount int64
+	byDir := make(map[string]*chequeSummaryBucket)
+	byStatus := make(map[string]*chequeSummaryBucket)
+	for _, ch := range items {
+		totalAmount += ch.AmountMinorUnits
+		dirKey := string(ch.Direction)
+		if b, ok := byDir[dirKey]; ok {
+			b.Count++
+			b.AmountMinorUnits += ch.AmountMinorUnits
+		} else {
+			byDir[dirKey] = &chequeSummaryBucket{Key: dirKey, Count: 1, AmountMinorUnits: ch.AmountMinorUnits}
+		}
+		stKey := string(ch.Status)
+		if b, ok := byStatus[stKey]; ok {
+			b.Count++
+			b.AmountMinorUnits += ch.AmountMinorUnits
+		} else {
+			byStatus[stKey] = &chequeSummaryBucket{Key: stKey, Count: 1, AmountMinorUnits: ch.AmountMinorUnits}
+		}
+	}
+
+	dirRows := make([]chequeSummaryBucket, 0, len(byDir))
+	for _, b := range byDir {
+		dirRows = append(dirRows, *b)
+	}
+	statusRows := make([]chequeSummaryBucket, 0, len(byStatus))
+	for _, b := range byStatus {
+		statusRows = append(statusRows, *b)
+	}
+
+	return c.JSON(fiber.Map{
+		"total_count":        len(items),
+		"amount_minor_units": totalAmount,
+		"by_direction":       dirRows,
+		"by_status":          statusRows,
 	})
 }
 

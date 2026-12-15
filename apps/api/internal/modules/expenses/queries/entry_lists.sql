@@ -67,10 +67,10 @@ WHERE r.org_id = sqlc.arg(org_id)::uuid
   ) = sqlc.narg(has_receipt)::boolean)
   AND (sqlc.narg(entry_type)::text IS NULL OR r.type = sqlc.narg(entry_type)::text)
   AND (sqlc.narg(nature)::text IS NULL OR c.nature = sqlc.narg(nature)::text)
-  AND (sqlc.narg(payment_status)::text IS NULL OR CASE WHEN sqlc.narg(payment_status)::text = 'overdue'
-    THEN (r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date AND pay.paid < (r.amount_minor_units - r.payable_reduction_minor_units))
-    ELSE (CASE WHEN pay.paid = 0 AND (r.amount_minor_units - r.payable_reduction_minor_units) > 0 THEN 'unpaid' WHEN pay.paid >= (r.amount_minor_units - r.payable_reduction_minor_units) THEN 'paid' ELSE 'partial' END) = sqlc.narg(payment_status)::text
-  END)
+  AND (sqlc.narg(payment_status)::text IS NULL OR (
+    ('overdue' = ANY(string_to_array(sqlc.narg(payment_status)::text, ',')) AND r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date AND pay.paid < (r.amount_minor_units - r.payable_reduction_minor_units))
+    OR (CASE WHEN pay.paid = 0 AND (r.amount_minor_units - r.payable_reduction_minor_units) > 0 THEN 'unpaid' WHEN pay.paid >= (r.amount_minor_units - r.payable_reduction_minor_units) THEN 'paid' ELSE 'partial' END) = ANY(string_to_array(sqlc.narg(payment_status)::text, ','))
+  ))
   AND (sqlc.narg(derived_status)::text IS NULL OR CASE WHEN sqlc.narg(derived_status)::text = 'overdue'
     THEN (r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date AND pay.paid < (r.amount_minor_units - r.payable_reduction_minor_units))
     ELSE (CASE WHEN pay.paid = 0 AND (r.amount_minor_units - r.payable_reduction_minor_units) > 0 THEN 'unpaid' WHEN pay.paid >= (r.amount_minor_units - r.payable_reduction_minor_units) THEN 'paid' ELSE 'partial' END) = sqlc.narg(derived_status)::text
@@ -90,6 +90,7 @@ WHERE r.org_id = sqlc.arg(org_id)::uuid
   AND (sqlc.narg(person_party_id)::uuid IS NULL OR r.person_party_id = sqlc.narg(person_party_id)::uuid)
   AND (sqlc.narg(site_id)::uuid IS NULL OR r.site_id = sqlc.narg(site_id)::uuid)
   AND (sqlc.narg(source_module)::text IS NULL OR r.source_module = sqlc.narg(source_module)::text)
+  AND (NOT sqlc.arg(filter_party_role)::boolean OR COALESCE(r.counterparty_party_id, r.person_party_id) = ANY(COALESCE(string_to_array(NULLIF(sqlc.arg(party_role_ids_csv)::text, ''), ',')::uuid[], '{}'::uuid[])))
   AND (sqlc.narg(purchased_from)::timestamptz IS NULL OR r.purchase_at >= sqlc.narg(purchased_from)::timestamptz)
   AND (sqlc.narg(purchased_before)::timestamptz IS NULL OR r.purchase_at < sqlc.narg(purchased_before)::timestamptz)
   AND (NOT sqlc.arg(restrict_sites)::boolean OR (
@@ -194,10 +195,10 @@ WHERE r.org_id = sqlc.arg(org_id)::uuid
   ) = sqlc.narg(has_receipt)::boolean)
   AND (sqlc.narg(entry_type)::text IS NULL OR r.type = sqlc.narg(entry_type)::text)
   AND (sqlc.narg(nature)::text IS NULL OR c.nature = sqlc.narg(nature)::text)
-  AND (sqlc.narg(payment_status)::text IS NULL OR CASE WHEN sqlc.narg(payment_status)::text = 'overdue'
-    THEN (r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date AND pay.paid < (r.amount_minor_units - r.payable_reduction_minor_units))
-    ELSE (CASE WHEN pay.paid = 0 AND (r.amount_minor_units - r.payable_reduction_minor_units) > 0 THEN 'unpaid' WHEN pay.paid >= (r.amount_minor_units - r.payable_reduction_minor_units) THEN 'paid' ELSE 'partial' END) = sqlc.narg(payment_status)::text
-  END)
+  AND (sqlc.narg(payment_status)::text IS NULL OR (
+    ('overdue' = ANY(string_to_array(sqlc.narg(payment_status)::text, ',')) AND r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date AND pay.paid < (r.amount_minor_units - r.payable_reduction_minor_units))
+    OR (CASE WHEN pay.paid = 0 AND (r.amount_minor_units - r.payable_reduction_minor_units) > 0 THEN 'unpaid' WHEN pay.paid >= (r.amount_minor_units - r.payable_reduction_minor_units) THEN 'paid' ELSE 'partial' END) = ANY(string_to_array(sqlc.narg(payment_status)::text, ','))
+  ))
   AND (sqlc.narg(derived_status)::text IS NULL OR CASE WHEN sqlc.narg(derived_status)::text = 'overdue'
     THEN (r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date AND pay.paid < (r.amount_minor_units - r.payable_reduction_minor_units))
     ELSE (CASE WHEN pay.paid = 0 AND (r.amount_minor_units - r.payable_reduction_minor_units) > 0 THEN 'unpaid' WHEN pay.paid >= (r.amount_minor_units - r.payable_reduction_minor_units) THEN 'paid' ELSE 'partial' END) = sqlc.narg(derived_status)::text
@@ -217,6 +218,7 @@ WHERE r.org_id = sqlc.arg(org_id)::uuid
   AND (sqlc.narg(person_party_id)::uuid IS NULL OR r.person_party_id = sqlc.narg(person_party_id)::uuid)
   AND (sqlc.narg(site_id)::uuid IS NULL OR r.site_id = sqlc.narg(site_id)::uuid)
   AND (sqlc.narg(source_module)::text IS NULL OR r.source_module = sqlc.narg(source_module)::text)
+  AND (NOT sqlc.arg(filter_party_role)::boolean OR COALESCE(r.counterparty_party_id, r.person_party_id) = ANY(COALESCE(string_to_array(NULLIF(sqlc.arg(party_role_ids_csv)::text, ''), ',')::uuid[], '{}'::uuid[])))
   AND (sqlc.narg(purchased_from)::timestamptz IS NULL OR r.purchase_at >= sqlc.narg(purchased_from)::timestamptz)
   AND (sqlc.narg(purchased_before)::timestamptz IS NULL OR r.purchase_at < sqlc.narg(purchased_before)::timestamptz)
   AND (NOT sqlc.arg(restrict_sites)::boolean OR (

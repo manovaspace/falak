@@ -805,6 +805,16 @@ func (h Handler) listDrafts(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	if rawSite := strings.TrimSpace(c.Query("site_id")); rawSite != "" {
+		siteID, err := uuid.Parse(rawSite)
+		if err != nil || siteID == uuid.Nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "site_id must be a UUID")
+		}
+		if scope.Restrict && !containsUUID(scope.SiteIDs, siteID) {
+			return apierr.New(fiber.StatusForbidden, apierr.Forbidden, "site is outside caller scope")
+		}
+		scope = SiteScopeFilter{Restrict: true, SiteIDs: []uuid.UUID{siteID}}
+	}
 	mine := strings.EqualFold(strings.TrimSpace(c.Query("mine")), "true")
 	staleOnly := strings.EqualFold(strings.TrimSpace(c.Query("stale")), "true")
 	authorOnly := mine

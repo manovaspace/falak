@@ -223,6 +223,18 @@ func (h Handler) listEntries(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	if rawRole := strings.ToLower(strings.TrimSpace(c.Query("party_role"))); rawRole != "" {
+		if roleReader, ok := h.Parties.(interface {
+			PartyIDsByRole(context.Context, PartyRole) ([]uuid.UUID, error)
+		}); ok {
+			ids, err := roleReader.PartyIDsByRole(c.Context(), PartyRole(rawRole))
+			if err != nil {
+				return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to filter by party_role")
+			}
+			filter.PartyRoleIDs = ids
+			filter.PartyRoleResolved = true
+		}
+	}
 	filter.Scope = scope
 	sortKey, err := expenseSortKey(c.Query("sort"))
 	if err != nil {
@@ -1456,10 +1468,23 @@ func entryListFilterFromQuery(c fiber.Ctx) (EntryListFilter, error) {
 		filter.Nature = &natureValue
 	}
 	if value := strings.TrimSpace(c.Query("payment_status")); value != "" {
-		if err := validateExpenseStatus(value); err != nil {
-			return EntryListFilter{}, err
+		parts := strings.Split(value, ",")
+		valid := make([]string, 0, len(parts))
+		for _, part := range parts {
+			st := strings.TrimSpace(part)
+			if st == "" {
+				continue
+			}
+			if err := validateExpenseStatus(st); err != nil {
+				return EntryListFilter{}, err
+			}
+			valid = append(valid, st)
 		}
-		filter.PaymentStatus = &value
+		if len(valid) == 0 {
+			return EntryListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "invalid payment_status filter")
+		}
+		joined := strings.Join(valid, ",")
+		filter.PaymentStatus = &joined
 	}
 	if value := strings.TrimSpace(c.Query("status")); value != "" {
 		if value == "posted" || value == "void" {

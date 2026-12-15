@@ -72,6 +72,10 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 		h.Auth.MiddlewareAnyScopedAcrossSites(siteQueryScopes, identity.PermSalesDayCloseRead),
 		h.dayCloseSummary,
 	)
+	g.Get("/day-closes/revenue-summary",
+		h.Auth.MiddlewareAnyScopedAcrossSites(siteQueryScopes, identity.PermSalesDayCloseRead),
+		h.dayCloseRevenueSummary,
+	)
 	g.Post("/day-closes",
 		h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermSalesDayCloseWrite),
 		h.createDayClose,

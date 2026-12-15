@@ -28,16 +28,18 @@ type EntryListFilter struct {
 	// DefaultPosted keeps posted rows only; it is set when the caller gave no status.
 	DefaultPosted bool
 	// RecordStatus is posted or void when the caller asked for one of them.
-	RecordStatus   *string
-	CategoryID     *uuid.UUID
-	MoneyAccountID *uuid.UUID
-	CounterpartyID *uuid.UUID
-	ProviderID     *uuid.UUID
-	PersonPartyID  *uuid.UUID
-	SiteID         *uuid.UUID
-	SourceModule   *string
-	From           *time.Time
-	To             *time.Time
+	RecordStatus      *string
+	CategoryID        *uuid.UUID
+	MoneyAccountID    *uuid.UUID
+	CounterpartyID    *uuid.UUID
+	ProviderID        *uuid.UUID
+	PersonPartyID     *uuid.UUID
+	SiteID            *uuid.UUID
+	SourceModule      *string
+	PartyRoleIDs      []uuid.UUID
+	PartyRoleResolved bool
+	From              *time.Time
+	To                *time.Time
 	// Ranked puts the search relevance rank ahead of the sort key.
 	Ranked   bool
 	SortKey  string
@@ -73,6 +75,8 @@ func (f EntryListFilter) countParams(orgID uuid.UUID) sqlcgen.CountEntryListPara
 		PersonPartyID:       nullUUIDFromPtr(f.PersonPartyID),
 		SiteID:              nullUUIDFromPtr(f.SiteID),
 		SourceModule:        nullTextFromPtr(f.SourceModule),
+		FilterPartyRole:     f.PartyRoleResolved,
+		PartyRoleIdsCsv:     uuidCSV(f.PartyRoleIDs),
 		PurchasedFrom:       nullTime(f.From),
 		PurchasedBefore:     nullTime(f.To),
 		RestrictSites:       restrict,
@@ -104,6 +108,8 @@ func (f EntryListFilter) listParams(orgID uuid.UUID) sqlcgen.ListEntryListParams
 		PersonPartyID:       count.PersonPartyID,
 		SiteID:              count.SiteID,
 		SourceModule:        count.SourceModule,
+		FilterPartyRole:     count.FilterPartyRole,
+		PartyRoleIdsCsv:     count.PartyRoleIdsCsv,
 		PurchasedFrom:       count.PurchasedFrom,
 		PurchasedBefore:     count.PurchasedBefore,
 		RestrictSites:       count.RestrictSites,
