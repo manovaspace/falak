@@ -7,12 +7,22 @@ import OrgPlanRoute from "@falak/web/app/(ops)/org/plan/page";
 import SettingsRolesRoute from "@falak/web/app/(ops)/org/roles/page";
 import PeopleLayout from "@falak/web/app/(ops)/people/layout";
 import { RefusalAlert } from "@falak/web/components/RefusalAlert";
+import { AccountAccessSheet as AccountAccessSheetView } from "@falak/web/features/org/members/AccountAccessSheet";
+import { InviteMemberDialog } from "@falak/web/features/org/members/InviteMemberDialog";
 import { OffboardingSheet } from "@falak/web/features/org/members/OffboardingSheet";
+import { PendingInvites as PendingInvitesSection } from "@falak/web/features/org/members/PendingInvites";
+import { roleAssignmentFor } from "@falak/web/features/org/model/accounts";
 import { PayrollPage } from "@falak/web/features/people/PayrollPage";
 import { StaffPage } from "@falak/web/features/people/StaffPage";
 import WorkLogsPage from "@falak/web/features/people/work-logs/WorkLogsPage";
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect } from "react";
+import {
+  ALL_PERMISSIONS,
+  MOCK_API_LOCATIONS,
+  MOCK_IAM_ROLES,
+  MOCK_MEMBERS,
+} from "../../mocks/fixtures";
 
 type OrgPeopleStoryOverride = {
   pendingPath?: string;
@@ -228,6 +238,79 @@ export const MembersBlocked: StoryObj = {
   render: renderMembers,
 };
 
+const ADMIN_PERMISSIONS = ALL_PERMISSIONS.filter(
+  (permission) =>
+    permission !== "users.admins.manage" &&
+    permission !== "settings.modules.manage",
+);
+
+export const MembersAdmin: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/org/members" },
+    falakMock: { permissions: ADMIN_PERMISSIONS, roles: ["admin"] },
+  },
+  render: renderMembers,
+};
+
+export const MembersMcpEmpty: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/org/members" },
+    falakMock: { mcpMode: "empty" },
+  },
+  render: renderMembers,
+};
+
+export const MembersMcpError: StoryObj = {
+  parameters: {
+    falakRouter: { pathname: "/org/members" },
+    falakMock: { mcpMode: "error" },
+  },
+  render: renderMembers,
+};
+
+export const PendingInvites: StoryObj = {
+  parameters: { falakRouter: { pathname: "/org/members" } },
+  render: () => (
+    <OpsLayout>
+      <div className="mx-auto max-w-2xl p-4">
+        <PendingInvitesSection canManage tiers={["owner", "admin", "member"]} />
+      </div>
+    </OpsLayout>
+  ),
+};
+
+export const InviteDialog: StoryObj = {
+  parameters: { falakRouter: { pathname: "/org/members" } },
+  render: () => (
+    <OpsLayout>
+      <InviteMemberDialog
+        tiers={["owner", "admin", "member"]}
+        onClose={() => {}}
+      />
+    </OpsLayout>
+  ),
+};
+
+const accountMember = MOCK_MEMBERS[1]!;
+const accountLocations = MOCK_API_LOCATIONS.slice(0, 2).map((location) => ({
+  id: location.id,
+  name: { fa: location.name_fa, en: location.name_en },
+}));
+
+export const AccountAccessSheet: StoryObj = {
+  parameters: { falakRouter: { pathname: "/org/members" } },
+  render: () => (
+    <OpsLayout>
+      <AccountAccessSheetView
+        account={roleAssignmentFor(accountMember)}
+        roles={MOCK_IAM_ROLES}
+        locations={accountLocations}
+        onClose={() => {}}
+      />
+    </OpsLayout>
+  ),
+};
+
 export const Plan: StoryObj = {
   parameters: { falakRouter: { pathname: "/org/plan" } },
   render: renderPlan,
@@ -394,6 +477,53 @@ export const OffboardingOpenItems: StoryObj = {
           cheques: [],
           assets: [],
         }}
+        onProceed={() => {}}
+        onClose={() => {}}
+      />
+    </OpsLayout>
+  ),
+};
+
+const offboardingMember = MOCK_MEMBERS[1]!;
+const offboardingPath = `/api/v1/iam/members/${offboardingMember.subject}/offboarding`;
+
+export const OffboardingEmpty: StoryObj = {
+  parameters: { falakRouter: { pathname: "/org/members" } },
+  render: () => (
+    <OpsLayout>
+      <OffboardingSheet
+        member={offboardingMember}
+        intent="suspend"
+        onProceed={() => {}}
+        onClose={() => {}}
+      />
+    </OpsLayout>
+  ),
+};
+
+export const OffboardingLoading: StoryObj = {
+  decorators: [withOrgPeopleStoryOverride({ pendingPath: offboardingPath })],
+  parameters: { falakRouter: { pathname: "/org/members" } },
+  render: () => (
+    <OpsLayout>
+      <OffboardingSheet
+        member={offboardingMember}
+        intent="suspend"
+        onProceed={() => {}}
+        onClose={() => {}}
+      />
+    </OpsLayout>
+  ),
+};
+
+export const OffboardingError: StoryObj = {
+  decorators: [withOrgPeopleStoryOverride({ errorPath: offboardingPath })],
+  parameters: { falakRouter: { pathname: "/org/members" } },
+  render: () => (
+    <OpsLayout>
+      <OffboardingSheet
+        member={offboardingMember}
+        intent="suspend"
         onProceed={() => {}}
         onClose={() => {}}
       />

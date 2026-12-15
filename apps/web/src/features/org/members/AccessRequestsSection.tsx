@@ -230,6 +230,7 @@ function AccessRequestsQueue() {
                           <Button
                             type="button"
                             size="sm"
+                            className="min-w-11"
                             variant="outline"
                             disabled={resolveMutation.isPending}
                             onClick={() =>
@@ -241,6 +242,7 @@ function AccessRequestsQueue() {
                           <Button
                             type="button"
                             size="sm"
+                            className="min-w-11"
                             disabled={resolveMutation.isPending}
                             onClick={() =>
                               void handleResolve(req.id, "approved")
@@ -306,6 +308,7 @@ function AccessRequestsQueue() {
                       <Button
                         type="button"
                         size="sm"
+                        className="min-w-11"
                         variant="outline"
                         disabled={resolveMutation.isPending}
                         onClick={() => void handleResolve(req.id, "dismissed")}
@@ -315,6 +318,7 @@ function AccessRequestsQueue() {
                       <Button
                         type="button"
                         size="sm"
+                        className="min-w-11"
                         disabled={resolveMutation.isPending}
                         onClick={() => void handleResolve(req.id, "approved")}
                       >

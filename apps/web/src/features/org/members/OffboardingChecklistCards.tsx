@@ -71,11 +71,17 @@ export function OffboardingChecklistCards({
               <Row
                 key={acc.id}
                 leading={
-                  <Checkbox
-                    checked={selected.has(itemKey(ref.kind, ref.id))}
-                    onCheckedChange={(v) => onToggleItem(ref, v === true)}
-                    aria-label={acc.label}
-                  />
+                  <label
+                    htmlFor={`offboarding-${ref.kind}-${ref.id}`}
+                    className="flex min-h-11 min-w-11 items-center justify-center"
+                  >
+                    <Checkbox
+                      id={`offboarding-${ref.kind}-${ref.id}`}
+                      checked={selected.has(itemKey(ref.kind, ref.id))}
+                      onCheckedChange={(v) => onToggleItem(ref, v === true)}
+                      aria-label={acc.label}
+                    />
+                  </label>
                 }
                 trailing={
                   <span className="tabular-nums text-sm">
@@ -102,11 +108,17 @@ export function OffboardingChecklistCards({
               <Row
                 key={draft.id}
                 leading={
-                  <Checkbox
-                    checked={selected.has(itemKey(ref.kind, ref.id))}
-                    onCheckedChange={(v) => onToggleItem(ref, v === true)}
-                    aria-label={label}
-                  />
+                  <label
+                    htmlFor={`offboarding-${ref.kind}-${ref.id}`}
+                    className="flex min-h-11 min-w-11 items-center justify-center"
+                  >
+                    <Checkbox
+                      id={`offboarding-${ref.kind}-${ref.id}`}
+                      checked={selected.has(itemKey(ref.kind, ref.id))}
+                      onCheckedChange={(v) => onToggleItem(ref, v === true)}
+                      aria-label={label}
+                    />
+                  </label>
                 }
                 trailing={
                   draft.entered_amount ? (
@@ -131,11 +143,17 @@ export function OffboardingChecklistCards({
               <Row
                 key={disc.id}
                 leading={
-                  <Checkbox
-                    checked={selected.has(itemKey(ref.kind, ref.id))}
-                    onCheckedChange={(v) => onToggleItem(ref, v === true)}
-                    aria-label={disc.kind}
-                  />
+                  <label
+                    htmlFor={`offboarding-${ref.kind}-${ref.id}`}
+                    className="flex min-h-11 min-w-11 items-center justify-center"
+                  >
+                    <Checkbox
+                      id={`offboarding-${ref.kind}-${ref.id}`}
+                      checked={selected.has(itemKey(ref.kind, ref.id))}
+                      onCheckedChange={(v) => onToggleItem(ref, v === true)}
+                      aria-label={disc.kind}
+                    />
+                  </label>
                 }
                 trailing={
                   <span className="tabular-nums text-sm">
@@ -158,14 +176,20 @@ export function OffboardingChecklistCards({
               <Row
                 key={c.id}
                 leading={
-                  <Checkbox
-                    checked={selected.has(itemKey(ref.kind, ref.id))}
-                    onCheckedChange={(v) => onToggleItem(ref, v === true)}
-                    aria-label={t("offboardingChequeItem").replace(
-                      "{id}",
-                      c.id,
-                    )}
-                  />
+                  <label
+                    htmlFor={`offboarding-${ref.kind}-${ref.id}`}
+                    className="flex min-h-11 min-w-11 items-center justify-center"
+                  >
+                    <Checkbox
+                      id={`offboarding-${ref.kind}-${ref.id}`}
+                      checked={selected.has(itemKey(ref.kind, ref.id))}
+                      onCheckedChange={(v) => onToggleItem(ref, v === true)}
+                      aria-label={t("offboardingChequeItem").replace(
+                        "{id}",
+                        c.id,
+                      )}
+                    />
+                  </label>
                 }
               >
                 {c.id}
@@ -183,11 +207,20 @@ export function OffboardingChecklistCards({
               <Row
                 key={a.id}
                 leading={
-                  <Checkbox
-                    checked={selected.has(itemKey(ref.kind, ref.id))}
-                    onCheckedChange={(v) => onToggleItem(ref, v === true)}
-                    aria-label={t("offboardingAssetItem").replace("{id}", a.id)}
-                  />
+                  <label
+                    htmlFor={`offboarding-${ref.kind}-${ref.id}`}
+                    className="flex min-h-11 min-w-11 items-center justify-center"
+                  >
+                    <Checkbox
+                      id={`offboarding-${ref.kind}-${ref.id}`}
+                      checked={selected.has(itemKey(ref.kind, ref.id))}
+                      onCheckedChange={(v) => onToggleItem(ref, v === true)}
+                      aria-label={t("offboardingAssetItem").replace(
+                        "{id}",
+                        a.id,
+                      )}
+                    />
+                  </label>
                 }
               >
                 {a.id}
