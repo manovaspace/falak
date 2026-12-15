@@ -72,6 +72,34 @@ type InternalDispatcher struct {
 	System            SystemInfo
 	TenantURLTemplate string
 	TenantSlug        func(ctx context.Context, orgID uuid.UUID) (string, error)
+	TenantDisplayName func(ctx context.Context, orgID uuid.UUID) (string, error)
+}
+
+// TenantLabel returns a human-readable label for the organization (display name
+// and/or slug) when resolvers are configured, or empty string otherwise.
+func (d *InternalDispatcher) TenantLabel(ctx context.Context, orgID uuid.UUID) string {
+	if d == nil || orgID == uuid.Nil {
+		return ""
+	}
+	var slug, name string
+	if d.TenantSlug != nil {
+		if s, err := d.TenantSlug(ctx, orgID); err == nil {
+			slug = strings.TrimSpace(s)
+		}
+	}
+	if d.TenantDisplayName != nil {
+		if n, err := d.TenantDisplayName(ctx, orgID); err == nil {
+			name = strings.TrimSpace(n)
+		}
+	}
+	switch {
+	case name != "" && slug != "" && !strings.EqualFold(name, slug):
+		return name + " (" + slug + ")"
+	case name != "":
+		return name
+	default:
+		return slug
+	}
 }
 
 // TenantBaseURL resolves the tenant's web origin (e.g. https://<slug>.falak.<env>)

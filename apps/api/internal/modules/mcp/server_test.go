@@ -127,9 +127,14 @@ func TestMCPProtectedResourceAndStreamableHTTPEndpoints(t *testing.T) {
 			States:            stubAccessStates{},
 			Authorizer:        authz,
 		},
-		Dispatcher: &mcp.InternalDispatcher{App: internalApp, Verifier: internalVerifier},
-		Audit:      audit,
-		Limiter:    ratelimit.NewMemoryLimiter(),
+		Dispatcher: &mcp.InternalDispatcher{
+			App:               internalApp,
+			Verifier:          internalVerifier,
+			TenantSlug:        func(context.Context, uuid.UUID) (string, error) { return "fryto", nil },
+			TenantDisplayName: func(context.Context, uuid.UUID) (string, error) { return "فرایتو", nil },
+		},
+		Audit:   audit,
+		Limiter: ratelimit.NewMemoryLimiter(),
 	}
 
 	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
@@ -154,11 +159,34 @@ func TestMCPProtectedResourceAndStreamableHTTPEndpoints(t *testing.T) {
 		t.Fatalf("GET /mcp = %d, want 405", getResp.StatusCode)
 	}
 
-	// initialize succeeds without bearer token.
+	// initialize succeeds without bearer token (generic org description).
 	initReq := httptest.NewRequest(http.MethodPost, "/mcp", bytes.NewBufferString(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`))
 	initResp, _ := app.Test(initReq)
 	if initResp.StatusCode != http.StatusOK {
 		t.Fatalf("initialize = %d, want 200", initResp.StatusCode)
+	}
+	var rpcInitUnauth mcp.RPCResponse
+	_ = json.NewDecoder(initResp.Body).Decode(&rpcInitUnauth)
+	initUnauthMap := rpcInitUnauth.Result.(map[string]any)
+	if info := initUnauthMap["serverInfo"].(map[string]any); info["title"] != "Falak" {
+		t.Fatalf("unauth serverInfo.title = %v, want Falak", info["title"])
+	}
+
+	// initialize with valid bearer token includes dynamic tenant identity.
+	authInitReq := httptest.NewRequest(http.MethodPost, "/mcp", bytes.NewBufferString(`{"jsonrpc":"2.0","id":11,"method":"initialize","params":{}}`))
+	authInitReq.Header.Set(fiber.HeaderAuthorization, "Bearer good-tok")
+	authInitResp, _ := app.Test(authInitReq)
+	if authInitResp.StatusCode != http.StatusOK {
+		t.Fatalf("auth initialize = %d, want 200", authInitResp.StatusCode)
+	}
+	var rpcInitAuth mcp.RPCResponse
+	_ = json.NewDecoder(authInitResp.Body).Decode(&rpcInitAuth)
+	initAuthMap := rpcInitAuth.Result.(map[string]any)
+	if info := initAuthMap["serverInfo"].(map[string]any); info["title"] != "Falak — فرایتو (fryto)" {
+		t.Fatalf("auth serverInfo.title = %v, want Falak — فرایتو (fryto)", info["title"])
+	}
+	if instr, _ := initAuthMap["instructions"].(string); !strings.Contains(instr, "فرایتو (fryto)") {
+		t.Fatalf("auth instructions missing tenant label: %q", instr)
 	}
 
 	// tools/list without bearer returns 401 with WWW-Authenticate resource_metadata.

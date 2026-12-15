@@ -43,7 +43,7 @@ export const shell = {
       "بازنشانی و بارگذاری دادهٔ نمونه در محیط عملیاتی غیرفعال است.",
     tenantDataEnvLabel: "محیط:",
     tenantDataProfile: "پروفایل دادهٔ نمونه",
-    tenantDataProfileRestaurant: "رستوران (فریتو)",
+    tenantDataProfileRestaurant: "رستوران (فرایتو)",
     tenantDataProfileGeneric: "عمومی (خرده‌فروشی / استاندارد)",
     tenantDataOffsetDays: "اختلاف روز نسبی (از امروز)",
     tenantDataPrimarySite: "نام شعبه اول (اختیاری)",

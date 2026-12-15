@@ -115,8 +115,8 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 	if _, err := seedTx.ExecContext(ctx, `
 		INSERT INTO expenses.accounts (id, org_id, holder_name, bank_name, account_ref)
 		VALUES
-			($1, $4, 'رستوران فریتو', 'سامان', '6105-1'),
-			($2, $4, 'رستوران فریتو', 'ملت', '6104-2'),
+			($1, $4, 'رستوران فرایتو', 'سامان', '6105-1'),
+			($2, $4, 'رستوران فرایتو', 'ملت', '6104-2'),
 			($3, $4, 'مدیر مجموعه', 'ملی', '6037-3')`,
 		account1ID, account2ID, account3ID, orgID); err != nil {
 		_ = seedTx.Rollback()
@@ -331,7 +331,7 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 	var holderParties int
 	if err := verifyTx.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM parties.parties
-		WHERE org_id = $1 AND display_name IN ('رستوران فریتو', 'مدیر مجموعه')`, orgID).Scan(&holderParties); err != nil {
+		WHERE org_id = $1 AND display_name IN ('رستوران فرایتو', 'مدیر مجموعه')`, orgID).Scan(&holderParties); err != nil {
 		t.Fatalf("count migrated account holder parties: %v", err)
 	}
 	if holderParties != 2 {
@@ -342,7 +342,7 @@ func TestMigrationsAfter57RunAsNonSuperuserOwnerWithoutBypassRLS(t *testing.T) {
 	// currency='IRR', is_tip_box=false, and holder_party_id linked to the 2 holder parties.
 	var fritoPartyID, ceoPartyID uuid.UUID
 	if err := verifyTx.QueryRowContext(ctx, `
-		SELECT id FROM parties.parties WHERE org_id = $1 AND display_name = 'رستوران فریتو'`, orgID).Scan(&fritoPartyID); err != nil {
+		SELECT id FROM parties.parties WHERE org_id = $1 AND display_name = 'رستوران فرایتو'`, orgID).Scan(&fritoPartyID); err != nil {
 		t.Fatalf("read frito holder party: %v", err)
 	}
 	if err := verifyTx.QueryRowContext(ctx, `

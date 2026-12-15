@@ -45,9 +45,9 @@ describe("ExpenseDetailMeta and ExpenseDetailSummary full-width layout", () => {
         isTransfer={true}
         categoryName={undefined}
         uploaderName="علی رضایی"
-        siteLabel="شعبه مرکزی رستوران فریتو — تهران"
-        accountText="رستوران فریتو — بانک سامان شعبه ولیعصر"
-        toAccountText="رستوران فریتو — بانک ملت شعبه ونک"
+        siteLabel="شعبه مرکزی رستوران فرایتو — تهران"
+        accountText="رستوران فرایتو — بانک سامان شعبه ولیعصر"
+        toAccountText="رستوران فرایتو — بانک ملت شعبه ونک"
         partyId="party-1"
         partyLabel="شرکت پخش مواد غذایی سپهر ایرانیان"
         onOpenAccount={(id) => openedAccounts.push(id)}
@@ -60,11 +60,11 @@ describe("ExpenseDetailMeta and ExpenseDetailSummary full-width layout", () => {
     assert.ok(!grid.classList.contains("grid-cols-2"));
 
     const expectedFullValues = [
-      "شعبه مرکزی رستوران فریتو — تهران",
+      "شعبه مرکزی رستوران فرایتو — تهران",
       "REF-14050920-000123456789",
       "محمدرضا حسینی‌نژاد طباطبایی",
-      "رستوران فریتو — بانک سامان شعبه ولیعصر",
-      "رستوران فریتو — بانک ملت شعبه ونک",
+      "رستوران فرایتو — بانک سامان شعبه ولیعصر",
+      "رستوران فرایتو — بانک ملت شعبه ونک",
       "شرکت پخش مواد غذایی سپهر ایرانیان",
     ];
     for (const text of expectedFullValues) {
@@ -80,10 +80,10 @@ describe("ExpenseDetailMeta and ExpenseDetailSummary full-width layout", () => {
     }
 
     const fromButton = screen
-      .getByText("رستوران فریتو — بانک سامان شعبه ولیعصر")
+      .getByText("رستوران فرایتو — بانک سامان شعبه ولیعصر")
       .closest("button");
     const toButton = screen
-      .getByText("رستوران فریتو — بانک ملت شعبه ونک")
+      .getByText("رستوران فرایتو — بانک ملت شعبه ونک")
       .closest("button");
     const providerButton = screen
       .getByText("شرکت پخش مواد غذایی سپهر ایرانیان")
@@ -110,8 +110,8 @@ describe("ExpenseDetailMeta and ExpenseDetailSummary full-width layout", () => {
       <ExpenseDetailSummary
         expense={TRANSFER_EXPENSE}
         isTransfer={true}
-        accountText="رستوران فریتو — بانک سامان شعبه ولیعصر"
-        toAccountText="رستوران فریتو — بانک ملت شعبه ونک"
+        accountText="رستوران فرایتو — بانک سامان شعبه ولیعصر"
+        toAccountText="رستوران فرایتو — بانک ملت شعبه ونک"
       />,
     );
 
@@ -119,8 +119,8 @@ describe("ExpenseDetailMeta and ExpenseDetailSummary full-width layout", () => {
     assert.ok(accountsGrid?.classList.contains("grid-cols-1"));
     assert.ok(!accountsGrid?.classList.contains("grid-cols-2"));
 
-    const fromEl = screen.getByText("رستوران فریتو — بانک سامان شعبه ولیعصر");
-    const toEl = screen.getByText("رستوران فریتو — بانک ملت شعبه ونک");
+    const fromEl = screen.getByText("رستوران فرایتو — بانک سامان شعبه ولیعصر");
+    const toEl = screen.getByText("رستوران فرایتو — بانک ملت شعبه ونک");
     assert.ok(!fromEl.classList.contains("truncate"));
     assert.ok(!toEl.classList.contains("truncate"));
     assert.ok(fromEl.classList.contains("break-words"));

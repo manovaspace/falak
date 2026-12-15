@@ -27,6 +27,7 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/ratelimit"
 	"github.com/manovaspace/falak/apps/api/internal/platform/storage"
 	"github.com/manovaspace/falak/apps/api/internal/versioning"
+	"github.com/manovaspace/orbit-auth/tenancy"
 	orbit "github.com/manovaspace/orbit-kit/observability"
 )
 
@@ -147,6 +148,16 @@ func RunMCP() error {
 					return "", err
 				}
 				return org.Slug, nil
+			},
+			TenantDisplayName: func(ctx context.Context, orgID uuid.UUID) (string, error) {
+				if bundle.dependencies.Branding == nil {
+					return "", nil
+				}
+				rec, err := bundle.dependencies.Branding.Get(tenancy.WithOrg(ctx, orgID))
+				if err != nil || rec.DisplayName == nil {
+					return "", err
+				}
+				return strings.TrimSpace(*rec.DisplayName), nil
 			},
 		},
 		Audit:   bundle.pgAccess,

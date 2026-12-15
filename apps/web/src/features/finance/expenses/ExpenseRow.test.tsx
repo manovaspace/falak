@@ -242,8 +242,8 @@ describe("Expenses Row and Directory rendering", () => {
           id: "c-transfer-posted",
           type: "transfer",
           status: "paid",
-          moneyAccountName: "رستوران فریتو — سامان",
-          toMoneyAccountName: "رستوران فریتو — ملت",
+          moneyAccountName: "رستوران فرایتو — سامان",
+          toMoneyAccountName: "رستوران فرایتو — ملت",
         },
         marker: "transfer",
       },
@@ -254,8 +254,8 @@ describe("Expenses Row and Directory rendering", () => {
           type: "transfer",
           status: "paid",
           recordStatus: "void",
-          moneyAccountName: "رستوران فریتو — سامان",
-          toMoneyAccountName: "رستوران فریتو — ملت",
+          moneyAccountName: "رستوران فرایتو — سامان",
+          toMoneyAccountName: "رستوران فرایتو — ملت",
         },
         marker: "transfer",
         pill: { text: messages.fa.voidedBadge, icon: "statusVoid" },
@@ -409,8 +409,8 @@ describe("Expenses Row and Directory rendering", () => {
       categoryId: "",
       categoryNameFA: "",
       categoryNameEN: "",
-      moneyAccountName: "رستوران فریتو — سامان",
-      toMoneyAccountName: "رستوران فریتو — ملت",
+      moneyAccountName: "رستوران فرایتو — سامان",
+      toMoneyAccountName: "رستوران فرایتو — ملت",
       attachmentCount: 3,
       hasReceipt: false,
       status: "paid",
@@ -432,7 +432,7 @@ describe("Expenses Row and Directory rendering", () => {
     const arrow = faRow.querySelector('[data-icon="back"]');
     assert.ok(arrow?.classList.contains("ltr:-scale-x-100"));
     const faButton = within(faRow).getByRole("button", {
-      name: "جابه‌جایی، انتقال، از رستوران فریتو — سامان به رستوران فریتو — ملت، ۱۲۰٬۰۰۰ تومان، ۱۰ آبان، ۳ پیوست",
+      name: "جابه‌جایی، انتقال، از رستوران فرایتو — سامان به رستوران فرایتو — ملت، ۱۲۰٬۰۰۰ تومان، ۱۰ آبان، ۳ پیوست",
     });
     assert.ok(faButton);
 

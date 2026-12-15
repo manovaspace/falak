@@ -31,7 +31,7 @@ const TEST_STORE: Store = {
 };
 
 const TEST_BRANDING = {
-  display_name: "فریتو",
+  display_name: "فرایتو",
   primary: null,
   primary_foreground: null,
   accent: null,
@@ -155,7 +155,7 @@ describe("AppShell rendered behaviour", () => {
     seedTestSession(["inventory.items.read"], { branding: TEST_BRANDING });
     renderAppShell();
     const banner = firstOf(screen.getAllByRole("banner"));
-    assert.ok(within(banner).getByText("فریتو"));
+    assert.ok(within(banner).getByText("فرایتو"));
     cleanup();
     seedTestSession(["inventory.items.read"], { branding: null });
     renderAppShell();
@@ -204,7 +204,7 @@ describe("AppShell rendered behaviour", () => {
       .getByRole("button", { name: messages.fa.menu })
       .closest("header");
     assert.ok(rootTopBar);
-    assert.ok(within(rootTopBar).getByText("فریتو"));
+    assert.ok(within(rootTopBar).getByText("فرایتو"));
 
     cleanup();
 
@@ -215,7 +215,7 @@ describe("AppShell rendered behaviour", () => {
     assert.ok(subTopBar);
     const titleSpan = within(subTopBar).getByText(messages.fa.items);
     assert.ok(titleSpan.classList.contains("truncate"));
-    assert.equal(within(subTopBar).queryByText("فریتو"), null);
+    assert.equal(within(subTopBar).queryByText("فرایتو"), null);
   });
 
   it("renders a zero-height offline status region that shows localized banner when offline", () => {
