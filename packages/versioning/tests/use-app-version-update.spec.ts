@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_RELOAD_COOLDOWN_MS,
+  isReloadAttemptCoolingDown,
   isSnoozed,
+  parseReloadAttempt,
   parseSnooze,
   resolveUpdateAvailable,
 } from "../src/use-app-version-update";
@@ -161,5 +164,56 @@ describe("isSnoozed", () => {
     expect(isSnoozed(null, "build-1", 1000)).toBe(false);
     expect(isSnoozed(snooze, null, 1000)).toBe(false);
     expect(isSnoozed(null, null, 1000)).toBe(false);
+  });
+});
+
+describe("parseReloadAttempt", () => {
+  it("parses a valid reload attempt record", () => {
+    expect(
+      parseReloadAttempt('{"buildId":"build-2","at":1700000000000}'),
+    ).toEqual({
+      buildId: "build-2",
+      at: 1700000000000,
+    });
+  });
+
+  it("returns null for missing, legacy plain-string, or malformed input", () => {
+    expect(parseReloadAttempt(null)).toBeNull();
+    expect(parseReloadAttempt("")).toBeNull();
+    expect(parseReloadAttempt("build-2")).toBeNull();
+    expect(parseReloadAttempt('{"buildId":"","at":1000}')).toBeNull();
+    expect(parseReloadAttempt('{"buildId":"build-2","at":"now"}')).toBeNull();
+  });
+});
+
+describe("isReloadAttemptCoolingDown", () => {
+  const attempt = { buildId: "build-2", at: 10_000 };
+
+  it("returns true while within cooldown for the same build", () => {
+    expect(isReloadAttemptCoolingDown(attempt, "build-2", 15_000, 10_000)).toBe(
+      true,
+    );
+  });
+
+  it("returns false once cooldown expires", () => {
+    expect(
+      isReloadAttemptCoolingDown(
+        attempt,
+        "build-2",
+        10_000 + DEFAULT_RELOAD_COOLDOWN_MS,
+      ),
+    ).toBe(false);
+  });
+
+  it("returns false for a different build id or null inputs", () => {
+    expect(isReloadAttemptCoolingDown(attempt, "build-3", 15_000, 10_000)).toBe(
+      false,
+    );
+    expect(isReloadAttemptCoolingDown(null, "build-2", 15_000, 10_000)).toBe(
+      false,
+    );
+    expect(isReloadAttemptCoolingDown(attempt, null, 15_000, 10_000)).toBe(
+      false,
+    );
   });
 });

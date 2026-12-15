@@ -5,7 +5,11 @@ FROM node:26.13.1-alpine AS builder
 COPY --from=oven/bun:1.4.5-alpine /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
 ARG API_INTERNAL_URL=http://api:10101
+ARG NEXT_PUBLIC_BUILD_ID=""
+ARG NEXT_PUBLIC_APP_VERSION=""
 ENV API_INTERNAL_URL=${API_INTERNAL_URL}
+ENV NEXT_PUBLIC_BUILD_ID=${NEXT_PUBLIC_BUILD_ID}
+ENV NEXT_PUBLIC_APP_VERSION=${NEXT_PUBLIC_APP_VERSION}
 
 COPY package.json bun.lock bunfig.toml ./
 COPY apps ./apps
@@ -18,10 +22,14 @@ ENV NEXT_STANDALONE=1
 RUN bun install --frozen-lockfile && bun run build
 
 FROM node:26.13.1-alpine AS runner
+ARG NEXT_PUBLIC_BUILD_ID=""
+ARG NEXT_PUBLIC_APP_VERSION=""
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
+ENV NEXT_PUBLIC_BUILD_ID=${NEXT_PUBLIC_BUILD_ID}
+ENV NEXT_PUBLIC_APP_VERSION=${NEXT_PUBLIC_APP_VERSION}
 
 RUN addgroup --system --gid 1001 nodejs \
   && adduser --system --uid 1001 nextjs
