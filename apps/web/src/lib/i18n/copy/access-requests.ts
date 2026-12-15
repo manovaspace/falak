@@ -32,6 +32,10 @@ export const accessRequests = {
     accessApprove: "تأیید",
     accessDismiss: "رد",
     accessQueueResolved: "درخواست بررسی شد.",
+    accessQueueResolveFailed: "کارش جور ونشد. یه دفه دیگه امتحان کنین.",
+    accessScopeOrg: "کل سازمان",
+    accessScopeSite: "شعبه",
+    accessScopeLocation: "انبار / بخش",
   },
   en: {
     accessReasonForbidden: "You do not have permission for this action.",
@@ -66,5 +70,9 @@ export const accessRequests = {
     accessApprove: "Approve",
     accessDismiss: "Dismiss",
     accessQueueResolved: "Request updated.",
+    accessQueueResolveFailed: "Could not update the request. Try again.",
+    accessScopeOrg: "Organization",
+    accessScopeSite: "Site",
+    accessScopeLocation: "Location",
   },
 } as const;
