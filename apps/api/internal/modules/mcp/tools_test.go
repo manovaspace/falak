@@ -363,12 +363,21 @@ func TestToolContractsAndSummaries(t *testing.T) {
 	assertEnum("assets", "status", []string{"in_service", "in_repair", "idle", "disposed", "lost"})
 	assertEnum("discrepancies", "status", []string{"open", "resolved", "dismissed", "all"})
 	assertEnum("cheques", "mode", []string{"list", "reminders", "summary"})
+	assertEnum("cheques", "status", []string{"drafted", "registered", "delivered", "received", "confirmed", "deposited", "cleared", "bounced", "transferred", "cancelled", "returned"})
+	chequeStatusEnum := byName["cheques"].Descriptor.InputSchema["properties"].(map[string]any)["status"].(map[string]any)["enum"].([]string)
+	if slices.Contains(chequeStatusEnum, "pending") {
+		t.Fatalf("cheques.status enum unexpectedly contains invalid 'pending': %v", chequeStatusEnum)
+	}
 	assertEnum("stock_levels", "mode", []string{"list", "summary"})
 	assertEnum("assets", "mode", []string{"list", "reminders", "counts", "summary"})
 	assertEnum("people_payslips", "mode", []string{"list", "summary"})
 
 	if byName["spend_by_party"].RequiredPerm != identity.PermFinanceEntriesRead {
 		t.Fatalf("spend_by_party perm = %q, want %q", byName["spend_by_party"].RequiredPerm, identity.PermFinanceEntriesRead)
+	}
+	if byName["people_work_logs"].RequiredPerm != identity.PermPeopleWorkLogsRecord || byName["people_work_logs"].AlternatePerm != "" {
+		t.Fatalf("people_work_logs perms = (%q, %q), want (%q, \"\")",
+			byName["people_work_logs"].RequiredPerm, byName["people_work_logs"].AlternatePerm, identity.PermPeopleWorkLogsRecord)
 	}
 
 	var requests []string
@@ -464,7 +473,11 @@ func TestToolContractsAndSummaries(t *testing.T) {
 
 	// 3. Cross-module query mappings and summaries.
 	requests = nil
-	if _, ref, _, err := runCheques(context.Background(), d, dec, map[string]any{"site_id": "site-1"}); err != nil || ref != nil {
+	if _, ref, _, err := runCheques(context.Background(), d, dec, map[string]any{
+		"site_id":  "site-1",
+		"due_from": "2026-01-01",
+		"due_to":   "2026-01-31",
+	}); err != nil || ref != nil {
 		t.Fatalf("runCheques list = (%+v, %v)", ref, err)
 	}
 	if _, ref, _, err := runCheques(context.Background(), d, dec, map[string]any{"mode": "summary", "site_id": "site-1"}); err != nil || ref != nil {
@@ -493,7 +506,8 @@ func TestToolContractsAndSummaries(t *testing.T) {
 	if payMap["payslip_count"] != 2 || payMap["net_display"] != int64(13500000) {
 		t.Fatalf("payslip summary = %+v", payMap)
 	}
-	if !containsSubstr(requests[0], "site_id=site-1") || !containsSubstr(requests[1], "/api/v1/cheques/summary") ||
+	if !containsSubstr(requests[0], "site_id=site-1") || !containsSubstr(requests[0], "due_from=2026-01-01") || !containsSubstr(requests[0], "due_to=2026-01-31") ||
+		!containsSubstr(requests[1], "/api/v1/cheques/summary") ||
 		!containsSubstr(requests[4], "search=") || !containsSubstr(requests[5], "/api/v1/sales/day-closes/revenue-summary") ||
 		!containsSubstr(requests[6], "module=inventory") {
 		t.Fatalf("unexpected requests: %v", requests)
