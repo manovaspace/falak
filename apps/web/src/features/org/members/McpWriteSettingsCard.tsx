@@ -1,33 +1,43 @@
 "use client";
 
 import {
+  AmountInput,
   Button,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
+  Field,
   FieldMessage,
-  Input,
-  Label,
   Skeleton,
 } from "@manovaspace/ui";
+import { Switch } from "@manovaspace/ui/experimental";
+import { useMinimumVisible } from "@manovaspace/ui/loading";
 import { useEffect, useState } from "react";
+import { InlineLoadError } from "../../../components/InlineLoadError";
+import { MIN_SKELETON_MS } from "../../../components/loading/min-skeleton";
 import { ToneBadge } from "../../../components/ui";
-import { useI18n } from "../../../lib/i18n";
+import { type MessageKey, useI18n } from "../../../lib/i18n";
+import { minorUnitsToToman } from "../../../lib/payment-rules";
 import { useOrgMcpSettings, useUpdateOrgMcpSettings } from "../api/mcp";
 
 /** Organization-wide MCP write enablement toggle and monetary ceiling card. */
 export function McpWriteSettingsCard({ canManage }: { canManage: boolean }) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const settingsQuery = useOrgMcpSettings(true);
   const updateSettingsMutation = useUpdateOrgMcpSettings();
 
   const [writesEnabledDraft, setWritesEnabledDraft] = useState(false);
   const [maxTomanInput, setMaxTomanInput] = useState("");
+  const [amountError, setAmountError] = useState<MessageKey | null>(null);
   const [settingsNotice, setSettingsNotice] = useState<{
     tone: "ok" | "error";
     text: string;
   } | null>(null);
+
+  const showSkeleton =
+    useMinimumVisible(settingsQuery.isPending, MIN_SKELETON_MS) ||
+    settingsQuery.isPending;
 
   useEffect(() => {
     if (!settingsQuery.data) return;
@@ -35,7 +45,7 @@ export function McpWriteSettingsCard({ canManage }: { canManage: boolean }) {
     setMaxTomanInput(
       settingsQuery.data.max_write_amount_minor_units != null
         ? String(
-            Math.floor(settingsQuery.data.max_write_amount_minor_units / 10),
+            minorUnitsToToman(settingsQuery.data.max_write_amount_minor_units),
           )
         : "",
     );
@@ -43,25 +53,24 @@ export function McpWriteSettingsCard({ canManage }: { canManage: boolean }) {
 
   const handleSaveSettings = async () => {
     setSettingsNotice(null);
+    setAmountError(null);
     const trimmed = maxTomanInput.trim();
     let maxMinor: number | null = null;
     if (trimmed !== "") {
       if (!/^\d+$/.test(trimmed)) {
-        setSettingsNotice({
-          tone: "error",
-          text: t("orgMcpSettingsInvalidAmount"),
-        });
+        setAmountError("orgMcpSettingsInvalidAmount");
         return;
       }
       const toman = Number(trimmed);
       if (!Number.isSafeInteger(toman) || toman < 0) {
-        setSettingsNotice({
-          tone: "error",
-          text: t("orgMcpSettingsInvalidAmount"),
-        });
+        setAmountError("orgMcpSettingsInvalidAmount");
         return;
       }
       maxMinor = toman * 10;
+      if (!Number.isSafeInteger(maxMinor)) {
+        setAmountError("orgMcpSettingsInvalidAmount");
+        return;
+      }
     }
     try {
       await updateSettingsMutation.mutateAsync({
@@ -74,6 +83,8 @@ export function McpWriteSettingsCard({ canManage }: { canManage: boolean }) {
     }
   };
 
+  const savedWritesEnabled = settingsQuery.data?.writes_enabled;
+
   return (
     <section id="org-mcp-write-settings">
       <Card>
@@ -82,11 +93,13 @@ export function McpWriteSettingsCard({ canManage }: { canManage: boolean }) {
             <CardTitle>
               <span className="text-base">{t("orgMcpSettingsTitle")}</span>
             </CardTitle>
-            <ToneBadge tone={writesEnabledDraft ? "success" : "neutral"}>
-              {writesEnabledDraft
-                ? t("orgMcpWritesEnabledBadge")
-                : t("orgMcpWritesDisabledBadge")}
-            </ToneBadge>
+            {savedWritesEnabled !== undefined && (
+              <ToneBadge tone={savedWritesEnabled ? "success" : "neutral"}>
+                {savedWritesEnabled
+                  ? t("orgMcpWritesEnabledBadge")
+                  : t("orgMcpWritesDisabledBadge")}
+              </ToneBadge>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -101,8 +114,13 @@ export function McpWriteSettingsCard({ canManage }: { canManage: boolean }) {
                 {settingsNotice.text}
               </FieldMessage>
             )}
-            {settingsQuery.isPending ? (
-              <div className="h-12 w-full">
+            {settingsQuery.isError ? (
+              <InlineLoadError
+                message={t("orgMcpSettingsLoadFailed")}
+                onRetry={() => void settingsQuery.refetch()}
+              />
+            ) : showSkeleton ? (
+              <div className="h-12 w-full" aria-busy="true">
                 <Skeleton />
               </div>
             ) : (
@@ -111,37 +129,38 @@ export function McpWriteSettingsCard({ canManage }: { canManage: boolean }) {
                   <span className="text-sm font-medium text-foreground">
                     {t("orgMcpWritesEnabledLabel")}
                   </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={writesEnabledDraft ? "default" : "outline"}
+                  <Switch
+                    size="touch"
+                    aria-label={t("orgMcpWritesEnabledLabel")}
+                    checked={writesEnabledDraft}
                     disabled={!canManage}
-                    onClick={() => setWritesEnabledDraft((prev) => !prev)}
-                  >
-                    {writesEnabledDraft
-                      ? t("orgMcpWritesEnabledBadge")
-                      : t("orgMcpWritesDisabledBadge")}
-                  </Button>
-                </div>
-                <div className="grid gap-1.5">
-                  <Label htmlFor="org-mcp-max-toman">
-                    {t("orgMcpMaxWriteAmountLabel")}
-                  </Label>
-                  <Input
-                    id="org-mcp-max-toman"
-                    inputMode="numeric"
-                    dir="ltr"
-                    disabled={!canManage}
-                    value={maxTomanInput}
-                    onChange={(e) => setMaxTomanInput(e.target.value)}
+                    onCheckedChange={setWritesEnabledDraft}
                   />
-                  <span className="text-xs text-muted-foreground">
-                    {t("orgMcpMaxWriteAmountHint")}
-                  </span>
                 </div>
+                <Field
+                  label={t("orgMcpMaxWriteAmountLabel")}
+                  htmlFor="org-mcp-max-toman"
+                  hint={t("orgMcpMaxWriteAmountHint")}
+                  error={amountError ? t(amountError) : undefined}
+                >
+                  <AmountInput
+                    id="org-mcp-max-toman"
+                    mode="digits"
+                    value={maxTomanInput}
+                    onValueChange={(digits) => {
+                      setMaxTomanInput(digits);
+                      setAmountError(null);
+                    }}
+                    locale={locale === "fa" ? "fa-IR" : "en-US"}
+                    unit={t("toman")}
+                    words={false}
+                    size="touch"
+                    disabled={!canManage}
+                  />
+                </Field>
               </div>
             )}
-            {canManage && (
+            {canManage && settingsQuery.isSuccess && (
               <div className="flex justify-end">
                 <Button
                   type="button"
