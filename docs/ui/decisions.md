@@ -545,6 +545,16 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `apps/web/src/lib/active-site.tsx`, `apps/web/src/shell/ActiveSiteSwitcher.tsx`, `apps/web/src/shell/OpsFrame.tsx`, `apps/web/src/shell/AppShell.tsx`, `apps/web/src/shell/AppDrawer.tsx`, `apps/web/src/features/finance/expenses/ExpenseWizard.tsx`, `ExpenseSiteField.tsx`, `docs/flows/workspace/active-site-selector.md`, `docs/flows/finance/expense-create.md`.
 - **Source:** manovaspace/falak#1354 (2026-12-14).
 
+### 2026-12-15 · Full-width list row separators and uniform finance row layout
+- **Decision:** Redesign list rows across Falak list pages:
+  1. **Full-width separators:** Remove the leading-slot inset on `.ui-row[data-has-leading]::after` (`inset-inline-start: 0`) and bleed flush `RowList`s inside `.list-page-frame` (`AppListPage`) across `--list-page-gutter` (while aligning `--ui-row-gutter` to `--list-page-gutter`), so row dividers fill the full width.
+  2. **Same-line remaining and status:** Place `RemainingLine` next to `StatusPill` on the same horizontal row (`min-h-5.5`), keeping every `ExpenseRow` the same height even when `StatusPill` is absent (e.g. transfers).
+  3. **Minimal transfer category:** Show the minimal type label (`جابه‌جایی` / `Transfer`) in `entryRowSlot` for transfers instead of the long account route; full transfer account details remain in the transaction detail sheet.
+  4. **Unpaid remaining omitted:** Do not emit `RemainingLine` when unpaid (`paid === 0`, remaining equals total).
+- **Why:** Full-width dividers scan cleanly across list pages, keeping `RemainingLine` + `StatusPill` on one fixed-height row makes all items uniform in height, and removing the route from transfer rows prevents title truncation.
+- **Where applied:** `apps/web/src/app/globals.css`, `apps/web/src/features/finance/model/entry-row.ts`, `apps/web/src/features/finance/expenses/ExpenseRow.tsx`, `apps/web/src/features/finance/expenses/RemainingLine.tsx`.
+- **Source:** owner, 2026-12-15.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.

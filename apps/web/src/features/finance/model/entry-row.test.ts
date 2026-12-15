@@ -254,7 +254,7 @@ describe("entryRowTitle and entryRowSlot", () => {
     );
   });
 
-  it("returns shortened route slot for transfers", () => {
+  it("returns minimal type label slot for titled transfers and avoids duplication", () => {
     assert.equal(
       entryRowTitle({
         type: "transfer",
@@ -265,11 +265,22 @@ describe("entryRowTitle and entryRowSlot", () => {
     assert.deepEqual(
       entryRowSlot({
         type: "transfer",
+        title: "شارژ تنخواه",
         typeLabel: "انتقال",
         fromAccountName: "رستوران فرایتو — سامان",
         toAccountName: "رستوران فرایتو — ملت",
       }),
-      { kind: "route", from: "سامان", to: "ملت" },
+      { kind: "text", text: "انتقال" },
+    );
+    assert.equal(
+      entryRowSlot({
+        type: "transfer",
+        title: "انتقال",
+        typeLabel: "انتقال",
+        fromAccountName: "رستوران فرایتو — سامان",
+        toAccountName: "رستوران فرایتو — ملت",
+      }),
+      null,
     );
     assert.equal(
       entryRowSlot({
