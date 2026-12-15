@@ -29,10 +29,16 @@ export const Persian: Story = {
   args: {
     locale: "fa",
   },
+  globals: {
+    locale: "fa",
+  },
 };
 
 export const English: Story = {
   args: {
+    locale: "en",
+  },
+  globals: {
     locale: "en",
   },
 };
