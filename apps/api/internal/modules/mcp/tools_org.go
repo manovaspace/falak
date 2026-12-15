@@ -96,7 +96,9 @@ func runFindParty(ctx context.Context, d *InternalDispatcher, dec identity.MCPAu
 	if err != nil || refusal != nil {
 		return DataEnvelope{}, refusal, 0, err
 	}
-	return baseEnvelope("find_party", dec, body, ""), nil, countRows(body), nil
+	env := baseEnvelope("find_party", dec, body, "")
+	attachPaginationMeta(&env, body, 1, pageSize)
+	return env, nil, countRows(body), nil
 }
 
 func runListSites(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuthDecision, args map[string]any) (DataEnvelope, *RefusalPayload, int, error) {

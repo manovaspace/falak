@@ -59,6 +59,10 @@ func runListMoneyAccounts(ctx context.Context, d *InternalDispatcher, dec identi
 }
 
 func runUnpaidPurchases(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuthDecision, args map[string]any) (DataEnvelope, *RefusalPayload, int, error) {
+	unit, ref := normalizeMoneyUnit(args)
+	if ref != nil {
+		return DataEnvelope{}, ref, 0, nil
+	}
 	from, ref := normalizeDateArg(args, "from")
 	if ref != nil {
 		return DataEnvelope{}, ref, 0, nil
@@ -69,72 +73,45 @@ func runUnpaidPurchases(ctx context.Context, d *InternalDispatcher, dec identity
 	}
 	caller := CallContext{Subject: dec.Subject, OrgID: dec.OrgID, ClientID: dec.ClientID}
 	page, pageSize := clampPage(args)
-	buildQuery := func(status string) string {
-		q := url.Values{}
-		q.Set("type", "out")
-		q.Set("payment_status", status)
-		setIfNonEmpty(q, "site_id", strArg(args, "site_id"))
-		setIfNonEmpty(q, "counterparty_party_id", strArg(args, "counterparty_party_id"))
-		setIfNonEmpty(q, "from", from)
-		setIfNonEmpty(q, "to", to)
-		setIfNonEmpty(q, "q", strArg(args, "q"))
-		q.Set("page", strconv.Itoa(page))
-		q.Set("page_size", strconv.Itoa(pageSize))
-		return "/api/v1/entries?" + q.Encode()
+	status := strArg(args, "payment_status")
+	if status == "" {
+		status = "unpaid,partial"
 	}
-	if status := strArg(args, "payment_status"); status != "" {
-		_, body, refusal, err := d.GetJSON(ctx, caller, buildQuery(status))
-		if err != nil || refusal != nil {
-			return DataEnvelope{}, refusal, 0, err
-		}
-		env := baseEnvelope("unpaid_purchases", dec, body, "")
-		attachJalaliMeta(&env, from, to, "", "")
-		return env, nil, countRows(body), nil
+	q := url.Values{}
+	q.Set("type", "out")
+	q.Set("payment_status", status)
+	setIfNonEmpty(q, "site_id", strArg(args, "site_id"))
+	setIfNonEmpty(q, "counterparty_party_id", strArg(args, "counterparty_party_id"))
+	setIfNonEmpty(q, "from", from)
+	setIfNonEmpty(q, "to", to)
+	setIfNonEmpty(q, "q", strArg(args, "q"))
+	setIfNonEmpty(q, "sort", strArg(args, "sort"))
+	q.Set("page", strconv.Itoa(page))
+	q.Set("page_size", strconv.Itoa(pageSize))
+	_, body, refusal, err := d.GetJSON(ctx, caller, "/api/v1/entries?"+q.Encode())
+	if err != nil || refusal != nil {
+		return DataEnvelope{}, refusal, 0, err
 	}
-
-	var combined []any
-	seen := make(map[string]struct{})
-	for _, st := range []string{"overdue", "unpaid", "partial"} {
-		_, body, refusal, err := d.GetJSON(ctx, caller, buildQuery(st))
-		if err != nil || refusal != nil {
-			return DataEnvelope{}, refusal, 0, err
-		}
-		if m, ok := body.(map[string]any); ok {
-			if items, ok := m["items"].([]any); ok {
-				for _, it := range items {
-					if obj, ok := it.(map[string]any); ok {
-						id, _ := obj["id"].(string)
-						if id != "" {
-							if _, dup := seen[id]; dup {
-								continue
-							}
-							seen[id] = struct{}{}
-						}
-					}
-					if len(combined) < pageSize {
-						combined = append(combined, it)
-					}
-				}
-			}
-		}
-	}
-	if combined == nil {
-		combined = []any{}
-	}
-	data := map[string]any{"items": combined, "page": page, "page_size": pageSize}
-	env := baseEnvelope("unpaid_purchases", dec, data, "")
+	applyMoneyUnit(body, unit)
+	env := baseEnvelope("unpaid_purchases", dec, body, unit)
 	attachJalaliMeta(&env, from, to, "", "")
-	return env, nil, len(combined), nil
+	attachPaginationMeta(&env, body, page, pageSize)
+	return env, nil, countRows(body), nil
 }
 
 func runSearchEntries(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuthDecision, args map[string]any) (DataEnvelope, *RefusalPayload, int, error) {
+	unit, ref := normalizeMoneyUnit(args)
+	if ref != nil {
+		return DataEnvelope{}, ref, 0, nil
+	}
 	caller := CallContext{Subject: dec.Subject, OrgID: dec.OrgID, ClientID: dec.ClientID}
 	if id := strArg(args, "entry_id"); id != "" {
 		_, body, refusal, err := d.GetJSON(ctx, caller, "/api/v1/entries/"+url.PathEscape(id))
 		if err != nil || refusal != nil {
 			return DataEnvelope{}, refusal, 0, err
 		}
-		return baseEnvelope("search_entries", dec, body, ""), nil, 1, nil
+		applyMoneyUnit(body, unit)
+		return baseEnvelope("search_entries", dec, body, unit), nil, 1, nil
 	}
 	from, ref := normalizeDateArg(args, "from")
 	if ref != nil {
@@ -148,31 +125,42 @@ func runSearchEntries(ctx context.Context, d *InternalDispatcher, dec identity.M
 	q := url.Values{}
 	setIfNonEmpty(q, "q", strArg(args, "q"))
 	setIfNonEmpty(q, "type", strArg(args, "type"))
+	setIfNonEmpty(q, "nature", strArg(args, "nature"))
 	setIfNonEmpty(q, "payment_status", strArg(args, "payment_status"))
+	setIfNonEmpty(q, "status", strArg(args, "record_status"))
 	setIfNonEmpty(q, "site_id", strArg(args, "site_id"))
 	setIfNonEmpty(q, "counterparty_party_id", strArg(args, "counterparty_party_id"))
+	setIfNonEmpty(q, "party_role", strArg(args, "party_role"))
 	setIfNonEmpty(q, "category_id", strArg(args, "category_id"))
 	setIfNonEmpty(q, "from", from)
 	setIfNonEmpty(q, "to", to)
+	setIfNonEmpty(q, "sort", strArg(args, "sort"))
 	q.Set("page", strconv.Itoa(page))
 	q.Set("page_size", strconv.Itoa(pageSize))
 	_, body, refusal, err := d.GetJSON(ctx, caller, "/api/v1/entries?"+q.Encode())
 	if err != nil || refusal != nil {
 		return DataEnvelope{}, refusal, 0, err
 	}
-	env := baseEnvelope("search_entries", dec, body, "")
+	applyMoneyUnit(body, unit)
+	env := baseEnvelope("search_entries", dec, body, unit)
 	attachJalaliMeta(&env, from, to, "", "")
+	attachPaginationMeta(&env, body, page, pageSize)
 	return env, nil, countRows(body), nil
 }
 
 func runSupplierBalances(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuthDecision, args map[string]any) (DataEnvelope, *RefusalPayload, int, error) {
+	unit, ref := normalizeMoneyUnit(args)
+	if ref != nil {
+		return DataEnvelope{}, ref, 0, nil
+	}
 	caller := CallContext{Subject: dec.Subject, OrgID: dec.OrgID, ClientID: dec.ClientID}
 	if partyID := strArg(args, "party_id"); partyID != "" {
 		_, body, refusal, err := d.GetJSON(ctx, caller, "/api/v1/current-accounts/"+url.PathEscape(partyID))
 		if err != nil || refusal != nil {
 			return DataEnvelope{}, refusal, 0, err
 		}
-		return baseEnvelope("supplier_balances", dec, body, ""), nil, 1, nil
+		applyMoneyUnit(body, unit)
+		return baseEnvelope("supplier_balances", dec, body, unit), nil, 1, nil
 	}
 	mode := strArg(args, "mode")
 	if dec.GrantedPermission == identity.PermFinanceEntriesReadOwn || mode == "party_balances" {
@@ -186,7 +174,10 @@ func runSupplierBalances(ctx context.Context, d *InternalDispatcher, dec identit
 		if err != nil || refusal != nil {
 			return DataEnvelope{}, refusal, 0, err
 		}
-		return baseEnvelope("supplier_balances", dec, body, ""), nil, countRows(body), nil
+		applyMoneyUnit(body, unit)
+		env := baseEnvelope("supplier_balances", dec, body, unit)
+		attachPaginationMeta(&env, body, 1, 0)
+		return env, nil, countRows(body), nil
 	}
 	page, pageSize := clampPage(args)
 	q := url.Values{}
@@ -197,7 +188,10 @@ func runSupplierBalances(ctx context.Context, d *InternalDispatcher, dec identit
 	if err != nil || refusal != nil {
 		return DataEnvelope{}, refusal, 0, err
 	}
-	return baseEnvelope("supplier_balances", dec, body, ""), nil, countRows(body), nil
+	applyMoneyUnit(body, unit)
+	env := baseEnvelope("supplier_balances", dec, body, unit)
+	attachPaginationMeta(&env, body, page, pageSize)
+	return env, nil, countRows(body), nil
 }
 
 func runListFinanceCategories(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuthDecision, args map[string]any) (DataEnvelope, *RefusalPayload, int, error) {
@@ -239,15 +233,56 @@ func runTotalsSummary(ctx context.Context, d *InternalDispatcher, dec identity.M
 	if gb := strArg(args, "group_by"); gb != "" {
 		q.Set("group_by", gb)
 	}
+	setIfNonEmpty(q, "type", strArg(args, "type"))
+	setIfNonEmpty(q, "nature", strArg(args, "nature"))
+	setIfNonEmpty(q, "party_role", strArg(args, "party_role"))
+	setIfNonEmpty(q, "category_id", strArg(args, "category_id"))
 	setIfNonEmpty(q, "from", from)
 	setIfNonEmpty(q, "to", to)
 	setIfNonEmpty(q, "site_id", strArg(args, "site_id"))
+	setIfNonEmpty(q, "sort_by", strArg(args, "sort_by"))
+	if lim := intArg(args, "limit", 0); lim > 0 {
+		q.Set("limit", strconv.Itoa(lim))
+	}
 	caller := CallContext{Subject: dec.Subject, OrgID: dec.OrgID, ClientID: dec.ClientID}
 	_, body, refusal, err := d.GetJSON(ctx, caller, "/api/v1/reports/totals?"+q.Encode())
 	if err != nil || refusal != nil {
 		return DataEnvelope{}, refusal, 0, err
 	}
 	env := baseEnvelope("totals_summary", dec, body, unit)
+	attachJalaliMeta(&env, from, to, "", "")
+	return env, nil, countRows(body), nil
+}
+
+func runSpendByParty(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuthDecision, args map[string]any) (DataEnvelope, *RefusalPayload, int, error) {
+	from, ref := normalizeDateArg(args, "from")
+	if ref != nil {
+		return DataEnvelope{}, ref, 0, nil
+	}
+	to, ref := normalizeDateArg(args, "to")
+	if ref != nil {
+		return DataEnvelope{}, ref, 0, nil
+	}
+	unit := normalizeUnit(strArg(args, "unit"))
+	q := url.Values{}
+	q.Set("unit", unit)
+	setIfNonEmpty(q, "type", strArg(args, "type"))
+	setIfNonEmpty(q, "party_role", strArg(args, "party_role"))
+	setIfNonEmpty(q, "nature", strArg(args, "nature"))
+	setIfNonEmpty(q, "category_id", strArg(args, "category_id"))
+	setIfNonEmpty(q, "site_id", strArg(args, "site_id"))
+	setIfNonEmpty(q, "from", from)
+	setIfNonEmpty(q, "to", to)
+	setIfNonEmpty(q, "sort_by", strArg(args, "sort_by"))
+	if lim := intArg(args, "limit", 0); lim > 0 {
+		q.Set("limit", strconv.Itoa(lim))
+	}
+	caller := CallContext{Subject: dec.Subject, OrgID: dec.OrgID, ClientID: dec.ClientID}
+	_, body, refusal, err := d.GetJSON(ctx, caller, "/api/v1/expenses/spend-by-party?"+q.Encode())
+	if err != nil || refusal != nil {
+		return DataEnvelope{}, refusal, 0, err
+	}
+	env := baseEnvelope("spend_by_party", dec, body, unit)
 	attachJalaliMeta(&env, from, to, "", "")
 	return env, nil, countRows(body), nil
 }
@@ -294,20 +329,26 @@ func runSalesDayCloses(ctx context.Context, d *InternalDispatcher, dec identity.
 	if ref != nil {
 		return DataEnvelope{}, ref, 0, nil
 	}
+	unit, ref := normalizeMoneyUnit(args)
+	if ref != nil {
+		return DataEnvelope{}, ref, 0, nil
+	}
 	mode := strArg(args, "mode")
 	q := url.Values{}
 	setIfNonEmpty(q, "site_id", strArg(args, "site_id"))
 	setIfNonEmpty(q, "from", from)
 	setIfNonEmpty(q, "to", to)
 	var path string
+	page, pageSize := 1, 0
 	switch mode {
 	case "summary":
-		path = "/api/v1/sales/day-closes/summary"
+		path = "/api/v1/sales/day-closes/revenue-summary"
 	case "tips_balances":
 		path = "/api/v1/sales/tips/balances"
 	default:
-		page, pageSize := clampPage(args)
+		page, pageSize = clampPage(args)
 		setIfNonEmpty(q, "status", strArg(args, "status"))
+		setIfNonEmpty(q, "search", strArg(args, "q"))
 		q.Set("page", strconv.Itoa(page))
 		q.Set("page_size", strconv.Itoa(pageSize))
 		path = "/api/v1/sales/day-closes"
@@ -319,8 +360,12 @@ func runSalesDayCloses(ctx context.Context, d *InternalDispatcher, dec identity.
 	if err != nil || refusal != nil {
 		return DataEnvelope{}, refusal, 0, err
 	}
-	env := baseEnvelope("sales_day_closes", dec, body, "")
+	applyMoneyUnit(body, unit)
+	env := baseEnvelope("sales_day_closes", dec, body, unit)
 	attachJalaliMeta(&env, from, to, "", "")
+	if pageSize > 0 {
+		attachPaginationMeta(&env, body, page, pageSize)
+	}
 	return env, nil, countRows(body), nil
 }
 
@@ -336,6 +381,7 @@ func runListExpenseDrafts(ctx context.Context, d *InternalDispatcher, dec identi
 	q := url.Values{}
 	if strArg(args, "mode") == "bill" {
 		page, pageSize := clampPage(args)
+		setIfNonEmpty(q, "site_id", strArg(args, "site_id"))
 		q.Set("page", strconv.Itoa(page))
 		q.Set("page_size", strconv.Itoa(pageSize))
 	} else {
@@ -445,15 +491,24 @@ func runCreateExpenseDraft(ctx context.Context, d *InternalDispatcher, dec ident
 }
 
 func runCheques(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuthDecision, args map[string]any) (DataEnvelope, *RefusalPayload, int, error) {
+	unit, ref := normalizeMoneyUnit(args)
+	if ref != nil {
+		return DataEnvelope{}, ref, 0, nil
+	}
 	caller := CallContext{Subject: dec.Subject, OrgID: dec.OrgID, ClientID: dec.ClientID}
 	if id := strArg(args, "cheque_id"); id != "" {
 		_, body, refusal, err := d.GetJSON(ctx, caller, "/api/v1/cheques/"+url.PathEscape(id))
 		if err != nil || refusal != nil {
 			return DataEnvelope{}, refusal, 0, err
 		}
-		return baseEnvelope("cheques", dec, body, ""), nil, 1, nil
+		applyMoneyUnit(body, unit)
+		return baseEnvelope("cheques", dec, body, unit), nil, 1, nil
 	}
+	mode := strArg(args, "mode")
 	if rem, ok := boolArg(args, "reminders"); ok && rem {
+		mode = "reminders"
+	}
+	if mode == "reminders" {
 		q := url.Values{}
 		setIfNonEmpty(q, "site_id", strArg(args, "site_id"))
 		path := "/api/v1/cheques/reminders"
@@ -464,7 +519,10 @@ func runCheques(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuth
 		if err != nil || refusal != nil {
 			return DataEnvelope{}, refusal, 0, err
 		}
-		return baseEnvelope("cheques", dec, body, ""), nil, countRows(body), nil
+		applyMoneyUnit(body, unit)
+		env := baseEnvelope("cheques", dec, body, unit)
+		attachPaginationMeta(&env, body, 1, 0)
+		return env, nil, countRows(body), nil
 	}
 	dueFrom, ref := normalizeDateArg(args, "due_from")
 	if ref != nil {
@@ -477,9 +535,25 @@ func runCheques(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuth
 	q := url.Values{}
 	setIfNonEmpty(q, "direction", strArg(args, "direction"))
 	setIfNonEmpty(q, "status", strArg(args, "status"))
+	setIfNonEmpty(q, "site_id", strArg(args, "site_id"))
 	setIfNonEmpty(q, "due_from", dueFrom)
 	setIfNonEmpty(q, "due_to", dueTo)
 	setIfNonEmpty(q, "q", strArg(args, "q"))
+	if mode == "summary" {
+		path := "/api/v1/cheques/summary"
+		if enc := q.Encode(); enc != "" {
+			path += "?" + enc
+		}
+		_, body, refusal, err := d.GetJSON(ctx, caller, path)
+		if err != nil || refusal != nil {
+			return DataEnvelope{}, refusal, 0, err
+		}
+		applyMoneyUnit(body, unit)
+		env := baseEnvelope("cheques", dec, body, unit)
+		attachJalaliMeta(&env, dueFrom, dueTo, "", "")
+		return env, nil, countRows(body), nil
+	}
+	setIfNonEmpty(q, "sort", strArg(args, "sort"))
 	page, pageSize := clampPage(args)
 	q.Set("page", strconv.Itoa(page))
 	q.Set("page_size", strconv.Itoa(pageSize))
@@ -487,7 +561,9 @@ func runCheques(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuth
 	if err != nil || refusal != nil {
 		return DataEnvelope{}, refusal, 0, err
 	}
-	env := baseEnvelope("cheques", dec, body, "")
+	applyMoneyUnit(body, unit)
+	env := baseEnvelope("cheques", dec, body, unit)
 	attachJalaliMeta(&env, dueFrom, dueTo, "", "")
+	attachPaginationMeta(&env, body, page, pageSize)
 	return env, nil, countRows(body), nil
 }

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
@@ -21,6 +22,11 @@ type Persister interface {
 	Put(ctx context.Context, expected int64, data []byte, actor string) (State, error)
 }
 
+// SitePartyReader resolves party IDs linked to a site (via engagements).
+type SitePartyReader interface {
+	PartyIDsBySite(ctx context.Context, siteID uuid.UUID) ([]uuid.UUID, error)
+}
+
 // Handler serves GET and PUT /api/v1/people/state.
 type Handler struct {
 	Store Persister
@@ -30,8 +36,9 @@ type Handler struct {
 	// payment needs. nil refuses those actions.
 	PaymentGate PaymentGate
 	// WorkLogs serves /people/work-logs and /people/engagement-rates. nil answers 503.
-	WorkLogs WorkLogPersister
-	Auth     identity.Authenticator
+	WorkLogs    WorkLogPersister
+	SiteParties SitePartyReader
+	Auth        identity.Authenticator
 }
 
 // Response is the document with its version. State is null until the first

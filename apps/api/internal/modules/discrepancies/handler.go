@@ -412,6 +412,22 @@ func parseListFilter(c fiber.Ctx) (ListFilter, error) {
 	if raw := strings.TrimSpace(c.Query("module")); raw != "" {
 		filter.Module = &raw
 	}
+	if raw := strings.TrimSpace(c.Query("from")); raw != "" {
+		t, err := time.Parse("2006-01-02", raw)
+		if err != nil {
+			return ListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "from must be YYYY-MM-DD")
+		}
+		u := t.UTC()
+		filter.From = &u
+	}
+	if raw := strings.TrimSpace(c.Query("to")); raw != "" {
+		t, err := time.Parse("2006-01-02", raw)
+		if err != nil {
+			return ListFilter{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "to must be YYYY-MM-DD")
+		}
+		u := t.AddDate(0, 0, 1).UTC()
+		filter.To = &u
+	}
 	if raw := strings.TrimSpace(c.Query("assignee")); raw != "" {
 		filter.Assignee = &raw
 	}

@@ -27,10 +27,13 @@ const (
 	UnitIRR   = "IRR"
 	UnitTOMAN = "TOMAN"
 
-	GroupBySite     = "site"
-	GroupByCategory = "category"
-	GroupByRecorder = "recorder"
-	GroupByNature   = "nature"
+	GroupBySite          = "site"
+	GroupByCategory      = "category"
+	GroupByRecorder      = "recorder"
+	GroupByNature        = "nature"
+	GroupByParty         = "party"
+	GroupByMonth         = "month"
+	GroupByPaymentStatus = "payment_status"
 )
 
 // ProfitAndLossSection identifies the fixed section of the P&L report (Money doc §3).
@@ -74,28 +77,33 @@ type EntryAllocation struct {
 
 // EntryRecord is the narrow posted-entry read model supplied by FinanceReader.
 type EntryRecord struct {
-	ID                uuid.UUID
-	Type              string
-	ReversesEntryType *string
-	CategoryID        *uuid.UUID
-	CategorySlug      string
-	CategoryNameFA    string
-	CategoryNameEN    string
-	StandardCode      string
-	Nature            *string
-	AmountMinorUnits  int64
-	OccurredAt        time.Time
-	SiteID            *uuid.UUID
-	FromAccountSiteID *uuid.UUID
-	ToAccountSiteID   *uuid.UUID
-	Allocations       []EntryAllocation
-	PersonPartyID     *uuid.UUID
-	PersonName        string
-	SourceModule      *string
-	Extras            map[string]any
-	RecordedBySubject string
-	RecordedByName    string
-	Valuations        []EntryValuation
+	ID                  uuid.UUID
+	Type                string
+	ReversesEntryType   *string
+	CategoryID          *uuid.UUID
+	CategorySlug        string
+	CategoryNameFA      string
+	CategoryNameEN      string
+	StandardCode        string
+	Nature              *string
+	AmountMinorUnits    int64
+	OccurredAt          time.Time
+	SiteID              *uuid.UUID
+	FromAccountSiteID   *uuid.UUID
+	ToAccountSiteID     *uuid.UUID
+	Allocations         []EntryAllocation
+	PersonPartyID       *uuid.UUID
+	PersonName          string
+	CounterpartyPartyID *uuid.UUID
+	CounterpartyName    string
+	ProviderID          *uuid.UUID
+	PartyRoles          []string
+	PaymentStatus       string
+	SourceModule        *string
+	Extras              map[string]any
+	RecordedBySubject   string
+	RecordedByName      string
+	Valuations          []EntryValuation
 }
 
 // MoneyAccountBalance is the narrow money-account + balance read model supplied by FinanceReader.
@@ -157,6 +165,12 @@ type ReportFilter struct {
 	At             *time.Time
 	SiteID         *uuid.UUID
 	Unit           string
+	EntryType      string
+	Nature         string
+	CategoryID     *uuid.UUID
+	PartyRole      string
+	SortBy         string
+	Limit          int
 	SiteScope      SiteScopeFilter
 	CanReadPayroll bool
 }
@@ -311,18 +325,19 @@ type TotalsReport struct {
 
 // TotalsGroupRow is one grouped bucket in GET /api/v1/reports/totals.
 type TotalsGroupRow struct {
-	Key          string  `json:"key"`
-	Label        string  `json:"label"`
-	LabelFA      *string `json:"label_fa,omitempty"`
-	LabelEN      *string `json:"label_en,omitempty"`
-	Nature       *string `json:"nature,omitempty"`
-	InAmount     string  `json:"in_amount"`
-	OutAmount    string  `json:"out_amount"`
-	NetAmount    string  `json:"net_amount"`
-	Amount       string  `json:"amount"`
-	EntryCount   int     `json:"entry_count"`
-	Masked       bool    `json:"masked,omitempty"`
-	MaskedCount  int     `json:"masked_count,omitempty"`
-	StaleCount   int     `json:"stale_count"`
-	MissingCount int     `json:"missing_count"`
+	Key          string   `json:"key"`
+	Label        string   `json:"label"`
+	LabelFA      *string  `json:"label_fa,omitempty"`
+	LabelEN      *string  `json:"label_en,omitempty"`
+	Nature       *string  `json:"nature,omitempty"`
+	PartyRoles   []string `json:"party_roles,omitempty"`
+	InAmount     string   `json:"in_amount"`
+	OutAmount    string   `json:"out_amount"`
+	NetAmount    string   `json:"net_amount"`
+	Amount       string   `json:"amount"`
+	EntryCount   int      `json:"entry_count"`
+	Masked       bool     `json:"masked,omitempty"`
+	MaskedCount  int      `json:"masked_count,omitempty"`
+	StaleCount   int      `json:"stale_count"`
+	MissingCount int      `json:"missing_count"`
 }

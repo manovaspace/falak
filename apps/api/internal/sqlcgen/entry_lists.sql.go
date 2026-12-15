@@ -77,10 +77,10 @@ WHERE r.org_id = $1::uuid
   ) = $4::boolean)
   AND ($5::text IS NULL OR r.type = $5::text)
   AND ($6::text IS NULL OR c.nature = $6::text)
-  AND ($7::text IS NULL OR CASE WHEN $7::text = 'overdue'
-    THEN (r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date AND pay.paid < (r.amount_minor_units - r.payable_reduction_minor_units))
-    ELSE (CASE WHEN pay.paid = 0 AND (r.amount_minor_units - r.payable_reduction_minor_units) > 0 THEN 'unpaid' WHEN pay.paid >= (r.amount_minor_units - r.payable_reduction_minor_units) THEN 'paid' ELSE 'partial' END) = $7::text
-  END)
+  AND ($7::text IS NULL OR (
+    ('overdue' = ANY(string_to_array($7::text, ',')) AND r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date AND pay.paid < (r.amount_minor_units - r.payable_reduction_minor_units))
+    OR (CASE WHEN pay.paid = 0 AND (r.amount_minor_units - r.payable_reduction_minor_units) > 0 THEN 'unpaid' WHEN pay.paid >= (r.amount_minor_units - r.payable_reduction_minor_units) THEN 'paid' ELSE 'partial' END) = ANY(string_to_array($7::text, ','))
+  ))
   AND ($8::text IS NULL OR CASE WHEN $8::text = 'overdue'
     THEN (r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date AND pay.paid < (r.amount_minor_units - r.payable_reduction_minor_units))
     ELSE (CASE WHEN pay.paid = 0 AND (r.amount_minor_units - r.payable_reduction_minor_units) > 0 THEN 'unpaid' WHEN pay.paid >= (r.amount_minor_units - r.payable_reduction_minor_units) THEN 'paid' ELSE 'partial' END) = $8::text
@@ -100,18 +100,19 @@ WHERE r.org_id = $1::uuid
   AND ($15::uuid IS NULL OR r.person_party_id = $15::uuid)
   AND ($16::uuid IS NULL OR r.site_id = $16::uuid)
   AND ($17::text IS NULL OR r.source_module = $17::text)
-  AND ($18::timestamptz IS NULL OR r.purchase_at >= $18::timestamptz)
-  AND ($19::timestamptz IS NULL OR r.purchase_at < $19::timestamptz)
-  AND (NOT $20::boolean OR (
-    (r.type <> 'transfer' AND r.site_id = ANY(COALESCE(string_to_array(NULLIF($21::text, ''), ',')::uuid[], '{}'::uuid[])))
-    OR (r.type = 'transfer' AND pa.site_id = ANY(COALESCE(string_to_array(NULLIF($21::text, ''), ',')::uuid[], '{}'::uuid[]))
-      AND pta.site_id = ANY(COALESCE(string_to_array(NULLIF($21::text, ''), ',')::uuid[], '{}'::uuid[])))
-    OR ($22::text IS NOT NULL AND $23::boolean AND r.uploader_subject = $22::text)
-    OR ($22::text IS NOT NULL AND NOT $23::boolean AND (
-      (r.type <> 'transfer' AND r.site_id = ANY(COALESCE(string_to_array(NULLIF($24::text, ''), ',')::uuid[], '{}'::uuid[])) AND r.uploader_subject = $22::text)
-      OR (r.type = 'transfer' AND pa.site_id = ANY(COALESCE(string_to_array(NULLIF($24::text, ''), ',')::uuid[], '{}'::uuid[]))
-        AND pta.site_id = ANY(COALESCE(string_to_array(NULLIF($24::text, ''), ',')::uuid[], '{}'::uuid[]))
-        AND r.uploader_subject = $22::text)
+  AND (NOT $18::boolean OR COALESCE(r.counterparty_party_id, r.person_party_id) = ANY(COALESCE(string_to_array(NULLIF($19::text, ''), ',')::uuid[], '{}'::uuid[])))
+  AND ($20::timestamptz IS NULL OR r.purchase_at >= $20::timestamptz)
+  AND ($21::timestamptz IS NULL OR r.purchase_at < $21::timestamptz)
+  AND (NOT $22::boolean OR (
+    (r.type <> 'transfer' AND r.site_id = ANY(COALESCE(string_to_array(NULLIF($23::text, ''), ',')::uuid[], '{}'::uuid[])))
+    OR (r.type = 'transfer' AND pa.site_id = ANY(COALESCE(string_to_array(NULLIF($23::text, ''), ',')::uuid[], '{}'::uuid[]))
+      AND pta.site_id = ANY(COALESCE(string_to_array(NULLIF($23::text, ''), ',')::uuid[], '{}'::uuid[])))
+    OR ($24::text IS NOT NULL AND $25::boolean AND r.uploader_subject = $24::text)
+    OR ($24::text IS NOT NULL AND NOT $25::boolean AND (
+      (r.type <> 'transfer' AND r.site_id = ANY(COALESCE(string_to_array(NULLIF($26::text, ''), ',')::uuid[], '{}'::uuid[])) AND r.uploader_subject = $24::text)
+      OR (r.type = 'transfer' AND pa.site_id = ANY(COALESCE(string_to_array(NULLIF($26::text, ''), ',')::uuid[], '{}'::uuid[]))
+        AND pta.site_id = ANY(COALESCE(string_to_array(NULLIF($26::text, ''), ',')::uuid[], '{}'::uuid[]))
+        AND r.uploader_subject = $24::text)
     ))
   ))
 `
@@ -134,6 +135,8 @@ type CountEntryListParams struct {
 	PersonPartyID       uuid.NullUUID
 	SiteID              uuid.NullUUID
 	SourceModule        sql.NullString
+	FilterPartyRole     bool
+	PartyRoleIdsCsv     string
 	PurchasedFrom       sql.NullTime
 	PurchasedBefore     sql.NullTime
 	RestrictSites       bool
@@ -168,6 +171,8 @@ func (q *Queries) CountEntryList(ctx context.Context, arg CountEntryListParams) 
 		arg.PersonPartyID,
 		arg.SiteID,
 		arg.SourceModule,
+		arg.FilterPartyRole,
+		arg.PartyRoleIdsCsv,
 		arg.PurchasedFrom,
 		arg.PurchasedBefore,
 		arg.RestrictSites,
@@ -268,10 +273,10 @@ WHERE r.org_id = $1::uuid
   ) = $4::boolean)
   AND ($5::text IS NULL OR r.type = $5::text)
   AND ($6::text IS NULL OR c.nature = $6::text)
-  AND ($7::text IS NULL OR CASE WHEN $7::text = 'overdue'
-    THEN (r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date AND pay.paid < (r.amount_minor_units - r.payable_reduction_minor_units))
-    ELSE (CASE WHEN pay.paid = 0 AND (r.amount_minor_units - r.payable_reduction_minor_units) > 0 THEN 'unpaid' WHEN pay.paid >= (r.amount_minor_units - r.payable_reduction_minor_units) THEN 'paid' ELSE 'partial' END) = $7::text
-  END)
+  AND ($7::text IS NULL OR (
+    ('overdue' = ANY(string_to_array($7::text, ',')) AND r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date AND pay.paid < (r.amount_minor_units - r.payable_reduction_minor_units))
+    OR (CASE WHEN pay.paid = 0 AND (r.amount_minor_units - r.payable_reduction_minor_units) > 0 THEN 'unpaid' WHEN pay.paid >= (r.amount_minor_units - r.payable_reduction_minor_units) THEN 'paid' ELSE 'partial' END) = ANY(string_to_array($7::text, ','))
+  ))
   AND ($8::text IS NULL OR CASE WHEN $8::text = 'overdue'
     THEN (r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date AND pay.paid < (r.amount_minor_units - r.payable_reduction_minor_units))
     ELSE (CASE WHEN pay.paid = 0 AND (r.amount_minor_units - r.payable_reduction_minor_units) > 0 THEN 'unpaid' WHEN pay.paid >= (r.amount_minor_units - r.payable_reduction_minor_units) THEN 'paid' ELSE 'partial' END) = $8::text
@@ -291,22 +296,23 @@ WHERE r.org_id = $1::uuid
   AND ($15::uuid IS NULL OR r.person_party_id = $15::uuid)
   AND ($16::uuid IS NULL OR r.site_id = $16::uuid)
   AND ($17::text IS NULL OR r.source_module = $17::text)
-  AND ($18::timestamptz IS NULL OR r.purchase_at >= $18::timestamptz)
-  AND ($19::timestamptz IS NULL OR r.purchase_at < $19::timestamptz)
-  AND (NOT $20::boolean OR (
-    (r.type <> 'transfer' AND r.site_id = ANY(COALESCE(string_to_array(NULLIF($21::text, ''), ',')::uuid[], '{}'::uuid[])))
-    OR (r.type = 'transfer' AND pa.site_id = ANY(COALESCE(string_to_array(NULLIF($21::text, ''), ',')::uuid[], '{}'::uuid[]))
-      AND pta.site_id = ANY(COALESCE(string_to_array(NULLIF($21::text, ''), ',')::uuid[], '{}'::uuid[])))
-    OR ($22::text IS NOT NULL AND $23::boolean AND r.uploader_subject = $22::text)
-    OR ($22::text IS NOT NULL AND NOT $23::boolean AND (
-      (r.type <> 'transfer' AND r.site_id = ANY(COALESCE(string_to_array(NULLIF($24::text, ''), ',')::uuid[], '{}'::uuid[])) AND r.uploader_subject = $22::text)
-      OR (r.type = 'transfer' AND pa.site_id = ANY(COALESCE(string_to_array(NULLIF($24::text, ''), ',')::uuid[], '{}'::uuid[]))
-        AND pta.site_id = ANY(COALESCE(string_to_array(NULLIF($24::text, ''), ',')::uuid[], '{}'::uuid[]))
-        AND r.uploader_subject = $22::text)
+  AND (NOT $18::boolean OR COALESCE(r.counterparty_party_id, r.person_party_id) = ANY(COALESCE(string_to_array(NULLIF($19::text, ''), ',')::uuid[], '{}'::uuid[])))
+  AND ($20::timestamptz IS NULL OR r.purchase_at >= $20::timestamptz)
+  AND ($21::timestamptz IS NULL OR r.purchase_at < $21::timestamptz)
+  AND (NOT $22::boolean OR (
+    (r.type <> 'transfer' AND r.site_id = ANY(COALESCE(string_to_array(NULLIF($23::text, ''), ',')::uuid[], '{}'::uuid[])))
+    OR (r.type = 'transfer' AND pa.site_id = ANY(COALESCE(string_to_array(NULLIF($23::text, ''), ',')::uuid[], '{}'::uuid[]))
+      AND pta.site_id = ANY(COALESCE(string_to_array(NULLIF($23::text, ''), ',')::uuid[], '{}'::uuid[])))
+    OR ($24::text IS NOT NULL AND $25::boolean AND r.uploader_subject = $24::text)
+    OR ($24::text IS NOT NULL AND NOT $25::boolean AND (
+      (r.type <> 'transfer' AND r.site_id = ANY(COALESCE(string_to_array(NULLIF($26::text, ''), ',')::uuid[], '{}'::uuid[])) AND r.uploader_subject = $24::text)
+      OR (r.type = 'transfer' AND pa.site_id = ANY(COALESCE(string_to_array(NULLIF($26::text, ''), ',')::uuid[], '{}'::uuid[]))
+        AND pta.site_id = ANY(COALESCE(string_to_array(NULLIF($26::text, ''), ',')::uuid[], '{}'::uuid[]))
+        AND r.uploader_subject = $24::text)
     ))
   ))
 ORDER BY
-  CASE WHEN $25::boolean THEN
+  CASE WHEN $27::boolean THEN
     CASE WHEN search_norm(r.title) LIKE search_norm($3::text) || '%'
       OR search_norm(r.notes) LIKE search_norm($3::text) || '%'
       OR EXISTS (SELECT 1 FROM expenses.attachments att_q WHERE att_q.org_id = r.org_id AND att_q.owner_type = 'entry' AND att_q.owner_id = r.id AND att_q.removed_at IS NULL
@@ -320,17 +326,17 @@ ORDER BY
       ELSE 2
     END
   ELSE 0 END ASC,
-  CASE WHEN $26::text = 'newest' THEN r.purchase_at END DESC,
-  CASE WHEN $26::text = 'newest' THEN r.created_at END DESC,
-  CASE WHEN $26::text = 'oldest' THEN r.purchase_at END ASC,
-  CASE WHEN $26::text = 'oldest' THEN r.created_at END ASC,
-  CASE WHEN $26::text = 'amount_desc' THEN r.amount_minor_units END DESC,
-  CASE WHEN $26::text = 'amount_asc' THEN r.amount_minor_units END ASC,
-  CASE WHEN $26::text = 'remaining_desc' THEN (r.amount_minor_units - r.payable_reduction_minor_units - pay.paid) END DESC,
-  CASE WHEN $26::text = 'due_asc' THEN r.due_on END ASC NULLS LAST,
-  CASE WHEN $26::text IN ('newest', 'amount_desc', 'remaining_desc') THEN r.id END DESC,
-  CASE WHEN $26::text IN ('oldest', 'amount_asc', 'due_asc') THEN r.id END ASC
-LIMIT $28::bigint OFFSET $27::bigint
+  CASE WHEN $28::text = 'newest' THEN r.purchase_at END DESC,
+  CASE WHEN $28::text = 'newest' THEN r.created_at END DESC,
+  CASE WHEN $28::text = 'oldest' THEN r.purchase_at END ASC,
+  CASE WHEN $28::text = 'oldest' THEN r.created_at END ASC,
+  CASE WHEN $28::text = 'amount_desc' THEN r.amount_minor_units END DESC,
+  CASE WHEN $28::text = 'amount_asc' THEN r.amount_minor_units END ASC,
+  CASE WHEN $28::text = 'remaining_desc' THEN (r.amount_minor_units - r.payable_reduction_minor_units - pay.paid) END DESC,
+  CASE WHEN $28::text = 'due_asc' THEN r.due_on END ASC NULLS LAST,
+  CASE WHEN $28::text IN ('newest', 'amount_desc', 'remaining_desc') THEN r.id END DESC,
+  CASE WHEN $28::text IN ('oldest', 'amount_asc', 'due_asc') THEN r.id END ASC
+LIMIT $30::bigint OFFSET $29::bigint
 `
 
 type ListEntryListParams struct {
@@ -351,6 +357,8 @@ type ListEntryListParams struct {
 	PersonPartyID       uuid.NullUUID
 	SiteID              uuid.NullUUID
 	SourceModule        sql.NullString
+	FilterPartyRole     bool
+	PartyRoleIdsCsv     string
 	PurchasedFrom       sql.NullTime
 	PurchasedBefore     sql.NullTime
 	RestrictSites       bool
@@ -442,6 +450,8 @@ func (q *Queries) ListEntryList(ctx context.Context, arg ListEntryListParams) ([
 		arg.PersonPartyID,
 		arg.SiteID,
 		arg.SourceModule,
+		arg.FilterPartyRole,
+		arg.PartyRoleIdsCsv,
 		arg.PurchasedFrom,
 		arg.PurchasedBefore,
 		arg.RestrictSites,

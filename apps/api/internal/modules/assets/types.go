@@ -112,6 +112,9 @@ type ListFilter struct {
 	SiteID   *uuid.UUID
 	ClassID  *uuid.UUID
 	Status   string
+	Search   string
+	From     *time.Time
+	To       *time.Time
 	Page     int
 	PageSize int
 }

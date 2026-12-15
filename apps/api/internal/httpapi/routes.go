@@ -568,6 +568,36 @@ func (p partyPort) PartyRoles(ctx context.Context, ids []uuid.UUID) (map[uuid.UU
 	return out, nil
 }
 
+func (p partyPort) PartyIDsByRole(ctx context.Context, role expenses.PartyRole) ([]uuid.UUID, error) {
+	if p.store == nil {
+		return nil, nil
+	}
+	rows, err := p.store.LookupPartyNames(ctx, parties.PartyLookupFilter{Role: parties.PartyRole(role), Limit: 5000})
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]uuid.UUID, len(rows))
+	for i, row := range rows {
+		ids[i] = row.ID
+	}
+	return ids, nil
+}
+
+func (p partyPort) PartyIDsBySite(ctx context.Context, siteID uuid.UUID) ([]uuid.UUID, error) {
+	if p.store == nil {
+		return nil, nil
+	}
+	rows, err := p.store.LookupPartyNames(ctx, parties.PartyLookupFilter{SiteID: &siteID, Limit: 5000})
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]uuid.UUID, len(rows))
+	for i, row := range rows {
+		ids[i] = row.ID
+	}
+	return ids, nil
+}
+
 func (p partyPort) PartyPaymentDetailBelongsToParty(ctx context.Context, partyID, detailID uuid.UUID) (bool, error) {
 	if p.store == nil {
 		return false, nil
@@ -615,7 +645,7 @@ func RegisterPeople(app *fiber.App, dependencies RouteDependencies) {
 	v1 := app.Group("/api/v1")
 	people.Handler{
 		Store: dependencies.People, Payslips: dependencies.PeoplePayslips, WorkLogs: dependencies.PeopleWorkLogs,
-		PaymentGate: dependencies.PeoplePaymentGate, Auth: dependencies.Authenticator,
+		PaymentGate: dependencies.PeoplePaymentGate, SiteParties: partyPort{store: dependencies.PartyStore}, Auth: dependencies.Authenticator,
 	}.RegisterRoutes(v1)
 }
 
@@ -1286,28 +1316,33 @@ func (p reportFinancePort) ListReportEntries(ctx context.Context, filter reports
 			}
 		}
 		out[i] = reports.EntryRecord{
-			ID:                r.ID,
-			Type:              r.Type,
-			ReversesEntryType: r.ReversesEntryType,
-			CategoryID:        r.CategoryID,
-			CategorySlug:      r.CategorySlug,
-			CategoryNameFA:    r.CategoryNameFA,
-			CategoryNameEN:    r.CategoryNameEN,
-			StandardCode:      r.StandardCode,
-			Nature:            r.Nature,
-			AmountMinorUnits:  r.AmountMinorUnits,
-			OccurredAt:        r.OccurredAt,
-			SiteID:            r.SiteID,
-			FromAccountSiteID: r.FromAccountSiteID,
-			ToAccountSiteID:   r.ToAccountSiteID,
-			Allocations:       allocs,
-			PersonPartyID:     r.PersonPartyID,
-			PersonName:        r.PersonName,
-			SourceModule:      r.SourceModule,
-			Extras:            r.Extras,
-			RecordedBySubject: r.RecordedBySubject,
-			RecordedByName:    r.RecordedByName,
-			Valuations:        vals,
+			ID:                  r.ID,
+			Type:                r.Type,
+			ReversesEntryType:   r.ReversesEntryType,
+			CategoryID:          r.CategoryID,
+			CategorySlug:        r.CategorySlug,
+			CategoryNameFA:      r.CategoryNameFA,
+			CategoryNameEN:      r.CategoryNameEN,
+			StandardCode:        r.StandardCode,
+			Nature:              r.Nature,
+			AmountMinorUnits:    r.AmountMinorUnits,
+			OccurredAt:          r.OccurredAt,
+			SiteID:              r.SiteID,
+			FromAccountSiteID:   r.FromAccountSiteID,
+			ToAccountSiteID:     r.ToAccountSiteID,
+			Allocations:         allocs,
+			PersonPartyID:       r.PersonPartyID,
+			PersonName:          r.PersonName,
+			CounterpartyPartyID: r.CounterpartyPartyID,
+			CounterpartyName:    r.CounterpartyName,
+			ProviderID:          r.ProviderID,
+			PartyRoles:          r.PartyRoles,
+			PaymentStatus:       r.PaymentStatus,
+			SourceModule:        r.SourceModule,
+			Extras:              r.Extras,
+			RecordedBySubject:   r.RecordedBySubject,
+			RecordedByName:      r.RecordedByName,
+			Valuations:          vals,
 		}
 	}
 	return out, nil

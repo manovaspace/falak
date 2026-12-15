@@ -99,6 +99,13 @@ func nullDate(raw *string) (sql.NullTime, error) {
 	return sql.NullTime{Time: t, Valid: true}, nil
 }
 
+func nullTimePtr(t *time.Time) sql.NullTime {
+	if t == nil {
+		return sql.NullTime{}
+	}
+	return sql.NullTime{Time: *t, Valid: true}
+}
+
 func optUUID(v uuid.NullUUID) *uuid.UUID {
 	if !v.Valid {
 		return nil
@@ -324,6 +331,9 @@ func (s *PostgresStore) ListAssets(ctx context.Context, f ListFilter) ([]Asset, 
 		SiteID:        nullUUID(f.SiteID),
 		ClassID:       nullUUID(f.ClassID),
 		Status:        f.Status,
+		Search:        f.Search,
+		FromDate:      nullTimePtr(f.From),
+		ToDate:        nullTimePtr(f.To),
 	}
 	total, err := s.queries.CountAssets(ctx, base)
 	if err != nil {
@@ -336,6 +346,9 @@ func (s *PostgresStore) ListAssets(ctx context.Context, f ListFilter) ([]Asset, 
 		SiteID:        base.SiteID,
 		ClassID:       base.ClassID,
 		Status:        base.Status,
+		Search:        base.Search,
+		FromDate:      base.FromDate,
+		ToDate:        base.ToDate,
 		PageOffset:    int32((f.Page - 1) * f.PageSize),
 		PageLimit:     int32(f.PageSize),
 	})

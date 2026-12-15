@@ -74,6 +74,11 @@ SELECT
   pa.site_id AS from_account_site_id,
   pta.site_id AS to_account_site_id,
   r.person_party_id,
+  r.counterparty_party_id,
+  r.provider_id,
+  r.due_on,
+  r.payable_reduction_minor_units::bigint AS payable_reduction_minor_units,
+  COALESCE(pay.paid, 0)::bigint AS paid_minor_units,
   r.source_module,
   r.extras,
   r.uploader_subject
@@ -81,6 +86,23 @@ FROM expenses.expenses r
 LEFT JOIN expenses.expense_categories c ON c.org_id = r.org_id AND c.id = r.category_id
 LEFT JOIN expenses.accounts pa ON pa.org_id = r.org_id AND pa.id = r.account_id
 LEFT JOIN expenses.accounts pta ON pta.org_id = r.org_id AND pta.id = r.to_money_account_id
+LEFT JOIN LATERAL (
+  SELECT COALESCE(SUM(alloc.amount_minor_units), 0) AS paid
+  FROM expenses.payment_allocations alloc
+  JOIN expenses.payments p ON p.org_id = alloc.org_id AND p.id = alloc.payment_id
+  WHERE alloc.org_id = r.org_id AND alloc.entry_id = r.id AND p.voided_at IS NULL
+    AND (
+      p.cheque_id IS NULL
+      OR EXISTS (
+        SELECT 1 FROM expenses.cheques ch
+        WHERE ch.org_id = p.org_id AND ch.id = p.cheque_id
+          AND (
+            (p.direction = 'out' AND ((ch.direction = 'issued' AND ch.status IN ('delivered', 'cleared')) OR (ch.direction = 'received' AND ch.status = 'transferred')))
+            OR (p.direction = 'in' AND ch.direction = 'received' AND ch.status IN ('received', 'confirmed', 'deposited', 'cleared', 'transferred'))
+          )
+      )
+    )
+) pay ON true
 LEFT JOIN expenses.expenses orig ON orig.org_id = r.org_id
   AND r.type = 'reversal'
   AND (r.extras->>'reversed_entry_id') ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
@@ -100,24 +122,29 @@ type ListReportEntriesParams struct {
 }
 
 type ListReportEntriesRow struct {
-	ID                   uuid.UUID
-	Type                 string
-	ReversesEntryType    sql.NullString
-	CategoryID           uuid.NullUUID
-	Slug                 string
-	NameFa               string
-	NameEn               string
-	StandardCategoryCode string
-	Nature               sql.NullString
-	AmountMinorUnits     int64
-	PurchaseAt           sql.NullTime
-	SiteID               uuid.NullUUID
-	FromAccountSiteID    uuid.NullUUID
-	ToAccountSiteID      uuid.NullUUID
-	PersonPartyID        uuid.NullUUID
-	SourceModule         sql.NullString
-	Extras               json.RawMessage
-	UploaderSubject      string
+	ID                         uuid.UUID
+	Type                       string
+	ReversesEntryType          sql.NullString
+	CategoryID                 uuid.NullUUID
+	Slug                       string
+	NameFa                     string
+	NameEn                     string
+	StandardCategoryCode       string
+	Nature                     sql.NullString
+	AmountMinorUnits           int64
+	PurchaseAt                 sql.NullTime
+	SiteID                     uuid.NullUUID
+	FromAccountSiteID          uuid.NullUUID
+	ToAccountSiteID            uuid.NullUUID
+	PersonPartyID              uuid.NullUUID
+	CounterpartyPartyID        uuid.NullUUID
+	ProviderID                 uuid.NullUUID
+	DueOn                      sql.NullTime
+	PayableReductionMinorUnits int64
+	PaidMinorUnits             int64
+	SourceModule               sql.NullString
+	Extras                     json.RawMessage
+	UploaderSubject            string
 }
 
 // Report reads for the reports port: posted entries with their categories and
@@ -147,6 +174,11 @@ func (q *Queries) ListReportEntries(ctx context.Context, arg ListReportEntriesPa
 			&i.FromAccountSiteID,
 			&i.ToAccountSiteID,
 			&i.PersonPartyID,
+			&i.CounterpartyPartyID,
+			&i.ProviderID,
+			&i.DueOn,
+			&i.PayableReductionMinorUnits,
+			&i.PaidMinorUnits,
 			&i.SourceModule,
 			&i.Extras,
 			&i.UploaderSubject,

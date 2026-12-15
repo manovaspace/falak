@@ -184,6 +184,55 @@ func (h Handler) listDayCloses(c fiber.Ctx) error {
 	})
 }
 
+func (h Handler) dayCloseRevenueSummary(c fiber.Ctx) error {
+	if h.DayCloses == nil {
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "sales day close service unavailable")
+	}
+	filter, err := parseDayCloseListFilter(c)
+	if err != nil {
+		return err
+	}
+	scope, err := siteScopeFor(c.Context(), identity.PermSalesDayCloseRead)
+	if err != nil {
+		return err
+	}
+	filter.SiteScope = scope
+	filter.Page = 1
+	filter.PageSize = 5000
+	items, _, err := h.DayCloses.ListDayCloses(c.Context(), filter)
+	if err != nil {
+		return salesError(err)
+	}
+	var openCount, closedCount int
+	var totalMinor, tipsMinor int64
+	var orderCount int
+	byMethod := make(map[string]int64)
+	for _, dc := range items {
+		if dc.Status == DayCloseStatusOpen {
+			openCount++
+		} else {
+			closedCount++
+		}
+		totalMinor += dc.TotalMinor
+		tipsMinor += dc.TipsTotalMinor
+		for _, ln := range dc.Lines {
+			byMethod[ln.PaymentMethod] += ln.AmountMinor
+			if ln.OrderCount != nil {
+				orderCount += int(*ln.OrderCount)
+			}
+		}
+	}
+	return c.JSON(fiber.Map{
+		"close_count":             len(items),
+		"open_count":              openCount,
+		"closed_count":            closedCount,
+		"total_sales_minor_units": totalMinor,
+		"tips_minor_units":        tipsMinor,
+		"order_count":             orderCount,
+		"by_payment_method_minor": byMethod,
+	})
+}
+
 func (h Handler) dayCloseSummary(c fiber.Ctx) error {
 	if h.DayCloses == nil || h.Sites == nil {
 		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "sales day close service unavailable")

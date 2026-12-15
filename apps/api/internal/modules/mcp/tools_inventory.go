@@ -11,6 +11,14 @@ import (
 )
 
 func runStockLevels(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuthDecision, args map[string]any) (DataEnvelope, *RefusalPayload, int, error) {
+	caller := CallContext{Subject: dec.Subject, OrgID: dec.OrgID, ClientID: dec.ClientID}
+	if strArg(args, "mode") == "summary" {
+		_, body, refusal, err := d.GetJSON(ctx, caller, "/api/v1/dashboard-summary")
+		if err != nil || refusal != nil {
+			return DataEnvelope{}, refusal, 0, err
+		}
+		return baseEnvelope("stock_levels", dec, body, ""), nil, countRows(body), nil
+	}
 	page, pageSize := clampPage(args)
 	q := url.Values{}
 	setIfNonEmpty(q, "q", strArg(args, "q"))
@@ -19,12 +27,13 @@ func runStockLevels(ctx context.Context, d *InternalDispatcher, dec identity.MCP
 	setIfNonEmpty(q, "status", strArg(args, "status"))
 	q.Set("page", strconv.Itoa(page))
 	q.Set("page_size", strconv.Itoa(pageSize))
-	caller := CallContext{Subject: dec.Subject, OrgID: dec.OrgID, ClientID: dec.ClientID}
 	_, body, refusal, err := d.GetJSON(ctx, caller, "/api/v1/balances?"+q.Encode())
 	if err != nil || refusal != nil {
 		return DataEnvelope{}, refusal, 0, err
 	}
-	return baseEnvelope("stock_levels", dec, body, ""), nil, countRows(body), nil
+	env := baseEnvelope("stock_levels", dec, body, "")
+	attachPaginationMeta(&env, body, page, pageSize)
+	return env, nil, countRows(body), nil
 }
 
 func runListItems(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuthDecision, args map[string]any) (DataEnvelope, *RefusalPayload, int, error) {
@@ -50,7 +59,9 @@ func runListItems(ctx context.Context, d *InternalDispatcher, dec identity.MCPAu
 	if err != nil || refusal != nil {
 		return DataEnvelope{}, refusal, 0, err
 	}
-	return baseEnvelope("list_items", dec, body, ""), nil, countRows(body), nil
+	env := baseEnvelope("list_items", dec, body, "")
+	attachPaginationMeta(&env, body, page, pageSize)
+	return env, nil, countRows(body), nil
 }
 
 func runRecentMovements(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuthDecision, args map[string]any) (DataEnvelope, *RefusalPayload, int, error) {
@@ -95,10 +106,12 @@ func runRecentMovements(ctx context.Context, d *InternalDispatcher, dec identity
 		}
 		env := baseEnvelope("recent_movements", dec, map[string]any{"movements": movements, "summary": summary}, "")
 		attachJalaliMeta(&env, sFrom, sTo, "", "")
+		attachPaginationMeta(&env, movements, page, pageSize)
 		return env, nil, rows, nil
 	}
 	env := baseEnvelope("recent_movements", dec, movements, "")
 	attachJalaliMeta(&env, from, to, "", "")
+	attachPaginationMeta(&env, movements, page, pageSize)
 	return env, nil, rows, nil
 }
 
@@ -111,11 +124,21 @@ func runDiscrepancies(ctx context.Context, d *InternalDispatcher, dec identity.M
 		}
 		return baseEnvelope("discrepancies", dec, body, ""), nil, 1, nil
 	}
+	from, ref := normalizeDateArg(args, "from")
+	if ref != nil {
+		return DataEnvelope{}, ref, 0, nil
+	}
+	to, ref := normalizeDateArg(args, "to")
+	if ref != nil {
+		return DataEnvelope{}, ref, 0, nil
+	}
 	page, pageSize := clampPage(args)
 	q := url.Values{}
 	setIfNonEmpty(q, "site_id", strArg(args, "site_id"))
 	setIfNonEmpty(q, "status", strArg(args, "status"))
-	setIfNonEmpty(q, "source_module", strArg(args, "source_module"))
+	setIfNonEmpty(q, "module", strArg(args, "source_module"))
+	setIfNonEmpty(q, "from", from)
+	setIfNonEmpty(q, "to", to)
 	q.Set("page", strconv.Itoa(page))
 	q.Set("page_size", strconv.Itoa(pageSize))
 	_, listBody, refusal, err := d.GetJSON(ctx, caller, "/api/v1/discrepancies?"+q.Encode())
@@ -134,19 +157,37 @@ func runDiscrepancies(ctx context.Context, d *InternalDispatcher, dec identity.M
 		if sumErr != nil || sumRefusal != nil {
 			return DataEnvelope{}, sumRefusal, 0, sumErr
 		}
-		return baseEnvelope("discrepancies", dec, map[string]any{"discrepancies": listBody, "summary": sumBody}, ""), nil, rows, nil
+		env := baseEnvelope("discrepancies", dec, map[string]any{"discrepancies": listBody, "summary": sumBody}, "")
+		attachPaginationMeta(&env, listBody, page, pageSize)
+		return env, nil, rows, nil
 	}
-	return baseEnvelope("discrepancies", dec, listBody, ""), nil, rows, nil
+	env := baseEnvelope("discrepancies", dec, listBody, "")
+	attachJalaliMeta(&env, from, to, "", "")
+	attachPaginationMeta(&env, listBody, page, pageSize)
+	return env, nil, rows, nil
 }
 
 func runAssets(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuthDecision, args map[string]any) (DataEnvelope, *RefusalPayload, int, error) {
+	unit, ref := normalizeMoneyUnit(args)
+	if ref != nil {
+		return DataEnvelope{}, ref, 0, nil
+	}
 	caller := CallContext{Subject: dec.Subject, OrgID: dec.OrgID, ClientID: dec.ClientID}
 	if id := strArg(args, "asset_id"); id != "" {
 		_, body, refusal, err := d.GetJSON(ctx, caller, "/api/v1/assets/"+url.PathEscape(id))
 		if err != nil || refusal != nil {
 			return DataEnvelope{}, refusal, 0, err
 		}
-		return baseEnvelope("assets", dec, body, ""), nil, 1, nil
+		applyMoneyUnit(body, unit)
+		return baseEnvelope("assets", dec, body, unit), nil, 1, nil
+	}
+	from, ref := normalizeDateArg(args, "from")
+	if ref != nil {
+		return DataEnvelope{}, ref, 0, nil
+	}
+	to, ref := normalizeDateArg(args, "to")
+	if ref != nil {
+		return DataEnvelope{}, ref, 0, nil
 	}
 	page, pageSize := clampPage(args)
 	q := url.Values{}
@@ -154,19 +195,31 @@ func runAssets(ctx context.Context, d *InternalDispatcher, dec identity.MCPAuthD
 	q.Set("page", strconv.Itoa(page))
 	q.Set("page_size", strconv.Itoa(pageSize))
 	var path string
-	switch strArg(args, "mode") {
+	mode := strArg(args, "mode")
+	switch mode {
 	case "reminders":
 		path = "/api/v1/assets/reminders"
 	case "counts":
 		path = "/api/v1/assets/counts"
+	case "summary":
+		setIfNonEmpty(q, "status", strArg(args, "status"))
+		path = "/api/v1/assets/summary"
 	default:
 		setIfNonEmpty(q, "status", strArg(args, "status"))
 		setIfNonEmpty(q, "q", strArg(args, "q"))
+		setIfNonEmpty(q, "from", from)
+		setIfNonEmpty(q, "to", to)
 		path = "/api/v1/assets"
 	}
 	_, body, refusal, err := d.GetJSON(ctx, caller, path+"?"+q.Encode())
 	if err != nil || refusal != nil {
 		return DataEnvelope{}, refusal, 0, err
 	}
-	return baseEnvelope("assets", dec, body, ""), nil, countRows(body), nil
+	applyMoneyUnit(body, unit)
+	env := baseEnvelope("assets", dec, body, unit)
+	attachJalaliMeta(&env, from, to, "", "")
+	if mode != "counts" && mode != "summary" {
+		attachPaginationMeta(&env, body, page, pageSize)
+	}
+	return env, nil, countRows(body), nil
 }

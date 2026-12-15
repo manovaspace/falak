@@ -168,16 +168,196 @@ func countRows(body any) int {
 	if body == nil {
 		return 0
 	}
+	if arr, ok := body.([]any); ok {
+		return len(arr)
+	}
 	m, ok := body.(map[string]any)
 	if !ok {
 		return 1
 	}
-	for _, key := range []string{"items", "accounts", "entries", "rows", "categories", "balances", "movements"} {
+	for _, key := range []string{
+		"items", "accounts", "entries", "rows", "categories", "balances",
+		"movements", "cheques", "assets", "payslips", "work_logs",
+		"sites", "locations", "drafts", "discrepancies", "parties", "groups",
+	} {
 		if arr, ok := m[key].([]any); ok {
 			return len(arr)
 		}
 	}
 	return 1
+}
+
+func normalizeMoneyUnit(args map[string]any) (string, *RefusalPayload) {
+	raw := strings.ToUpper(strings.TrimSpace(strArg(args, "unit")))
+	if raw == "" {
+		return "TOMAN", nil
+	}
+	if raw != "TOMAN" && raw != "IRR" {
+		return "", &RefusalPayload{
+			Code:    "invalid_unit",
+			Reason:  "unit must be TOMAN or IRR",
+			Message: "unit must be TOMAN or IRR",
+		}
+	}
+	return raw, nil
+}
+
+func attachPaginationMeta(env *DataEnvelope, body any, requestedPage, requestedPageSize int) {
+	if env == nil || body == nil {
+		return
+	}
+	if arr, ok := body.([]any); ok {
+		n := len(arr)
+		if env.Meta == nil {
+			env.Meta = make(map[string]any, 1)
+		}
+		env.Meta["pagination"] = map[string]any{
+			"page":      1,
+			"page_size": n,
+			"total":     n,
+			"has_more":  false,
+		}
+		return
+	}
+	m, ok := body.(map[string]any)
+	if !ok {
+		return
+	}
+	totalVal, hasTotal := jsonNumberToInt(m["total"])
+	if !hasTotal {
+		// Unpaginated wrapped list (e.g. items/accounts/balances without total)
+		for _, key := range []string{"items", "accounts", "entries", "rows", "categories", "balances", "movements", "cheques", "assets", "payslips", "work_logs", "sites", "locations", "drafts", "discrepancies", "parties"} {
+			if arr, ok := m[key].([]any); ok {
+				n := len(arr)
+				if env.Meta == nil {
+					env.Meta = make(map[string]any, 1)
+				}
+				env.Meta["pagination"] = map[string]any{
+					"page":      1,
+					"page_size": n,
+					"total":     n,
+					"has_more":  false,
+				}
+				return
+			}
+		}
+		return
+	}
+	page, hasPage := jsonNumberToInt(m["page"])
+	if !hasPage || page <= 0 {
+		page = requestedPage
+		if page <= 0 {
+			page = 1
+		}
+	}
+	pageSize, hasPageSize := jsonNumberToInt(m["page_size"])
+	if !hasPageSize || pageSize <= 0 {
+		pageSize = requestedPageSize
+		if pageSize <= 0 {
+			pageSize = DefaultPageSize
+		}
+	}
+	if env.Meta == nil {
+		env.Meta = make(map[string]any, 1)
+	}
+	env.Meta["pagination"] = map[string]any{
+		"page":      page,
+		"page_size": pageSize,
+		"total":     totalVal,
+		"has_more":  (page * pageSize) < totalVal,
+	}
+}
+
+func jsonNumberToInt(v any) (int, bool) {
+	switch n := v.(type) {
+	case int:
+		return n, true
+	case int64:
+		return int(n), true
+	case float64:
+		return int(n), true
+	default:
+		return 0, false
+	}
+}
+
+func applyMoneyUnit(body any, unit string) {
+	if body == nil {
+		return
+	}
+	if unit == "" {
+		unit = "TOMAN"
+	}
+	switch v := body.(type) {
+	case []any:
+		for _, item := range v {
+			applyMoneyUnit(item, unit)
+		}
+	case map[string]any:
+		cur, _ := v["currency"].(string)
+		isIRR := cur == "" || strings.EqualFold(cur, "IRR")
+		if isIRR {
+			added := false
+			for k, raw := range v {
+				var prefix string
+				switch {
+				case strings.HasSuffix(k, "_minor_units"):
+					prefix = strings.TrimSuffix(k, "_minor_units")
+				case strings.HasSuffix(k, "_minor"):
+					prefix = strings.TrimSuffix(k, "_minor")
+				default:
+					continue
+				}
+				num, ok := jsonNumberToFloat(raw)
+				if !ok {
+					continue
+				}
+				if unit == "TOMAN" {
+					toman := num / 10.0
+					if math.Abs(toman-math.Round(toman)) < 1e-9 {
+						v[prefix+"_display"] = int64(math.Round(toman))
+					} else {
+						v[prefix+"_display"] = toman
+					}
+				} else {
+					v[prefix+"_display"] = int64(math.Round(num))
+				}
+				added = true
+			}
+			if added {
+				v["display_unit"] = unit
+			}
+		}
+		for _, child := range v {
+			switch child.(type) {
+			case map[string]any, []any:
+				applyMoneyUnit(child, unit)
+			}
+		}
+	}
+}
+
+func jsonNumberToFloat(v any) (float64, bool) {
+	switch n := v.(type) {
+	case int:
+		return float64(n), true
+	case int64:
+		return float64(n), true
+	case float64:
+		return n, true
+	case string:
+		s := strings.TrimSpace(n)
+		if s == "" {
+			return 0, false
+		}
+		f, err := strconv.ParseFloat(s, 64)
+		if err != nil {
+			return 0, false
+		}
+		return f, true
+	default:
+		return 0, false
+	}
 }
 
 func parseDraftAmount(args map[string]any) (toman int64, minorIRR int64, err error) {

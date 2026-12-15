@@ -22,6 +22,9 @@ WHERE org_id = $1
   AND ($4::uuid IS NULL OR site_id = $4::uuid)
   AND ($5::uuid IS NULL OR class_id = $5::uuid)
   AND ($6::text = '' OR status = $6::text)
+  AND ($7::text = '' OR code ILIKE '%' || $7::text || '%' OR name ILIKE '%' || $7::text || '%' OR COALESCE(brand, '') ILIKE '%' || $7::text || '%' OR COALESCE(model, '') ILIKE '%' || $7::text || '%' OR COALESCE(serial, '') ILIKE '%' || $7::text || '%' OR COALESCE(location_label, '') ILIKE '%' || $7::text || '%')
+  AND ($8::date IS NULL OR COALESCE(acquired_on, created_at::date) >= $8::date)
+  AND ($9::date IS NULL OR COALESCE(acquired_on, created_at::date) <= $9::date)
 `
 
 type CountAssetsParams struct {
@@ -31,6 +34,9 @@ type CountAssetsParams struct {
 	SiteID        uuid.NullUUID
 	ClassID       uuid.NullUUID
 	Status        string
+	Search        string
+	FromDate      sql.NullTime
+	ToDate        sql.NullTime
 }
 
 func (q *Queries) CountAssets(ctx context.Context, arg CountAssetsParams) (int64, error) {
@@ -41,6 +47,9 @@ func (q *Queries) CountAssets(ctx context.Context, arg CountAssetsParams) (int64
 		arg.SiteID,
 		arg.ClassID,
 		arg.Status,
+		arg.Search,
+		arg.FromDate,
+		arg.ToDate,
 	)
 	var count int64
 	err := row.Scan(&count)
@@ -683,8 +692,11 @@ WHERE org_id = $1
   AND ($4::uuid IS NULL OR site_id = $4::uuid)
   AND ($5::uuid IS NULL OR class_id = $5::uuid)
   AND ($6::text = '' OR status = $6::text)
+  AND ($7::text = '' OR code ILIKE '%' || $7::text || '%' OR name ILIKE '%' || $7::text || '%' OR COALESCE(brand, '') ILIKE '%' || $7::text || '%' OR COALESCE(model, '') ILIKE '%' || $7::text || '%' OR COALESCE(serial, '') ILIKE '%' || $7::text || '%' OR COALESCE(location_label, '') ILIKE '%' || $7::text || '%')
+  AND ($8::date IS NULL OR COALESCE(acquired_on, created_at::date) >= $8::date)
+  AND ($9::date IS NULL OR COALESCE(acquired_on, created_at::date) <= $9::date)
 ORDER BY code ASC, id ASC
-LIMIT $8 OFFSET $7
+LIMIT $11 OFFSET $10
 `
 
 type ListAssetsParams struct {
@@ -694,6 +706,9 @@ type ListAssetsParams struct {
 	SiteID        uuid.NullUUID
 	ClassID       uuid.NullUUID
 	Status        string
+	Search        string
+	FromDate      sql.NullTime
+	ToDate        sql.NullTime
 	PageOffset    int32
 	PageLimit     int32
 }
@@ -735,6 +750,9 @@ func (q *Queries) ListAssets(ctx context.Context, arg ListAssetsParams) ([]ListA
 		arg.SiteID,
 		arg.ClassID,
 		arg.Status,
+		arg.Search,
+		arg.FromDate,
+		arg.ToDate,
 		arg.PageOffset,
 		arg.PageLimit,
 	)

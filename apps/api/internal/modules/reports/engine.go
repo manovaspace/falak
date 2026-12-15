@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/csv"
 	"errors"
+	"fmt"
 	"math/big"
 	"sort"
 	"strconv"
@@ -11,11 +12,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/platform/jalali"
 )
 
 var (
 	// ErrInvalidGroupBy indicates an unsupported group_by parameter for totals.
-	ErrInvalidGroupBy = errors.New("group_by must be one of site, category, recorder, nature")
+	ErrInvalidGroupBy = errors.New("group_by must be one of site, category, recorder, nature, party, month, payment_status")
 	// ErrInvalidUnit indicates an invalid or unknown valuation unit.
 	ErrInvalidUnit = errors.New("unsupported valuation unit")
 )
@@ -870,6 +872,7 @@ type totalsGroupAcc struct {
 	LabelFA      *string
 	LabelEN      *string
 	Nature       *string
+	PartyRoles   []string
 	InAmount     *big.Rat
 	OutAmount    *big.Rat
 	NetAmount    *big.Rat
@@ -885,7 +888,7 @@ type totalsGroupAcc struct {
 func ComputeTotals(entries []EntryRecord, sites []SiteInfo, groupBy string, filter ReportFilter, unitDecimals int) (TotalsReport, error) {
 	gb := strings.ToLower(strings.TrimSpace(groupBy))
 	switch gb {
-	case GroupBySite, GroupByCategory, GroupByRecorder, GroupByNature:
+	case GroupBySite, GroupByCategory, GroupByRecorder, GroupByNature, GroupByParty, GroupByMonth, GroupByPaymentStatus:
 	default:
 		return TotalsReport{}, ErrInvalidGroupBy
 	}
@@ -952,6 +955,18 @@ func ComputeTotals(entries []EntryRecord, sites []SiteInfo, groupBy string, filt
 			}
 			effType = *entry.ReversesEntryType
 		default:
+			continue
+		}
+		if filter.EntryType != "" && effType != filter.EntryType {
+			continue
+		}
+		if filter.Nature != "" && (entry.Nature == nil || *entry.Nature != filter.Nature) {
+			continue
+		}
+		if filter.CategoryID != nil && *filter.CategoryID != uuid.Nil && (entry.CategoryID == nil || *entry.CategoryID != *filter.CategoryID) {
+			continue
+		}
+		if filter.PartyRole != "" && !hasString(entry.PartyRoles, filter.PartyRole) {
 			continue
 		}
 
@@ -1026,6 +1041,45 @@ func ComputeTotals(entries []EntryRecord, sites []SiteInfo, groupBy string, filt
 					}
 					g = getGroup(subj, lbl, nil, nil, nil)
 				}
+			case GroupByParty:
+				if maskedPayroll {
+					fa, en := "حقوق و دستمزد (محدود)", "Payroll (restricted)"
+					g = getGroup("masked:payroll", en, &fa, &en, nil)
+				} else {
+					var pid uuid.UUID
+					var pname string
+					if entry.CounterpartyPartyID != nil && *entry.CounterpartyPartyID != uuid.Nil {
+						pid = *entry.CounterpartyPartyID
+						pname = strings.TrimSpace(entry.CounterpartyName)
+					} else if entry.PersonPartyID != nil && *entry.PersonPartyID != uuid.Nil {
+						pid = *entry.PersonPartyID
+						pname = strings.TrimSpace(entry.PersonName)
+					}
+					if pid == uuid.Nil {
+						fa, en := "بدون طرف حساب", "Unassigned"
+						g = getGroup("unassigned", en, &fa, &en, nil)
+					} else {
+						if pname == "" {
+							pname = pid.String()
+						}
+						g = getGroup(pid.String(), pname, nil, nil, nil)
+						if len(g.PartyRoles) == 0 && len(entry.PartyRoles) > 0 {
+							g.PartyRoles = append([]string(nil), entry.PartyRoles...)
+						}
+					}
+				}
+			case GroupByMonth:
+				jDate := jalali.DateOf(entry.OccurredAt.In(jalali.Tehran))
+				key := fmt.Sprintf("%04d-%02d", jDate.Year, jDate.Month)
+				fa := jalali.MonthNameFA(jDate.Month) + " " + jalali.FoldDigits(strconv.Itoa(jDate.Year))
+				en := key
+				g = getGroup(key, key, &fa, &en, nil)
+			case GroupByPaymentStatus:
+				st := strings.TrimSpace(entry.PaymentStatus)
+				if st == "" {
+					st = "none"
+				}
+				g = getGroup(st, st, nil, nil, nil)
 			}
 
 			g.InAmount.Add(g.InAmount, inDelta)
@@ -1096,14 +1150,43 @@ func ComputeTotals(entries []EntryRecord, sites []SiteInfo, groupBy string, filt
 		}
 	}
 
-	groupRows := make([]TotalsGroupRow, 0, len(groups))
+	groupList := make([]*totalsGroupAcc, 0, len(groups))
 	for _, g := range groups {
+		groupList = append(groupList, g)
+	}
+	sort.Slice(groupList, func(i, j int) bool {
+		switch filter.SortBy {
+		case "total_desc", "amount_desc":
+			if cmp := groupList[i].Amount.Cmp(groupList[j].Amount); cmp != 0 {
+				return cmp > 0
+			}
+		case "total_asc", "amount_asc":
+			if cmp := groupList[i].Amount.Cmp(groupList[j].Amount); cmp != 0 {
+				return cmp < 0
+			}
+		case "count_desc":
+			if groupList[i].EntryCount != groupList[j].EntryCount {
+				return groupList[i].EntryCount > groupList[j].EntryCount
+			}
+		}
+		if groupList[i].Key != groupList[j].Key {
+			return groupList[i].Key < groupList[j].Key
+		}
+		return groupList[i].Label < groupList[j].Label
+	})
+	if filter.Limit > 0 && len(groupList) > filter.Limit {
+		groupList = groupList[:filter.Limit]
+	}
+
+	groupRows := make([]TotalsGroupRow, 0, len(groupList))
+	for _, g := range groupList {
 		groupRows = append(groupRows, TotalsGroupRow{
 			Key:          g.Key,
 			Label:        g.Label,
 			LabelFA:      g.LabelFA,
 			LabelEN:      g.LabelEN,
 			Nature:       g.Nature,
+			PartyRoles:   g.PartyRoles,
 			InAmount:     formatAmount(g.InAmount, unit, unitDecimals),
 			OutAmount:    formatAmount(g.OutAmount, unit, unitDecimals),
 			NetAmount:    formatAmount(g.NetAmount, unit, unitDecimals),
@@ -1115,12 +1198,6 @@ func ComputeTotals(entries []EntryRecord, sites []SiteInfo, groupBy string, filt
 			MissingCount: g.MissingCount,
 		})
 	}
-	sort.Slice(groupRows, func(i, j int) bool {
-		if groupRows[i].Key != groupRows[j].Key {
-			return groupRows[i].Key < groupRows[j].Key
-		}
-		return groupRows[i].Label < groupRows[j].Label
-	})
 
 	return TotalsReport{
 		GroupBy:    gb,
@@ -1141,6 +1218,15 @@ func ComputeTotals(entries []EntryRecord, sites []SiteInfo, groupBy string, filt
 			MissingIRRMinor: formatDecimalHalfAwayFromZero(warnMissingIRR, 0),
 		},
 	}, nil
+}
+
+func hasString(list []string, target string) bool {
+	for _, item := range list {
+		if item == target {
+			return true
+		}
+	}
+	return false
 }
 
 func entryDeltas(rawType, effType string, weightedVal *big.Rat, slices []siteSlice, splitTransfersBySite bool) (inD, outD, netD, amtD *big.Rat) {

@@ -49,6 +49,7 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	g.Get("/reminders", h.Auth.MiddlewareAnyScopedAcrossSites(assetQueryScopes, identity.PermAssetsRead), h.listReminders)
 
 	g.Get("/scan", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermAssetsRead), h.scanAsset)
+	g.Get("/summary", h.Auth.MiddlewareAnyScopedAcrossSites(assetQueryScopes, identity.PermAssetsRead), h.assetSummary)
 	g.Get("", h.Auth.MiddlewareAnyScopedAcrossSites(assetQueryScopes, identity.PermAssetsRead), h.listAssets)
 	g.Post("", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermAssetsWrite), h.createAsset)
 	g.Get("/:id", h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermAssetsRead), h.getAsset)
@@ -244,7 +245,7 @@ func (h Handler) listAssets(c fiber.Ctx) error {
 	if err != nil {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidPagination, err.Error())
 	}
-	filter := ListFilter{Page: page.Page, PageSize: page.PageSize, Status: strings.TrimSpace(c.Query("status"))}
+	filter := ListFilter{Page: page.Page, PageSize: page.PageSize, Status: strings.TrimSpace(c.Query("status")), Search: strings.TrimSpace(c.Query("q"))}
 	if filter.Status != "" && !ValidStatus(Status(filter.Status)) {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidQuery, "status is not a known asset status")
 	}
@@ -262,6 +263,22 @@ func (h Handler) listAssets(c fiber.Ctx) error {
 		}
 		filter.ClassID = &id
 	}
+	if raw := strings.TrimSpace(c.Query("from")); raw != "" {
+		t, err := time.Parse("2006-01-02", raw)
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "from must be YYYY-MM-DD")
+		}
+		u := t.UTC()
+		filter.From = &u
+	}
+	if raw := strings.TrimSpace(c.Query("to")); raw != "" {
+		t, err := time.Parse("2006-01-02", raw)
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "to must be YYYY-MM-DD")
+		}
+		u := t.UTC()
+		filter.To = &u
+	}
 	scope, err := siteScopeFor(c.Context(), identity.PermAssetsRead)
 	if err != nil {
 		return err
@@ -276,6 +293,77 @@ func (h Handler) listAssets(c fiber.Ctx) error {
 		maskAsset(c.Context(), &items[i])
 	}
 	return c.JSON(pagination.Result[Asset]{Items: items, Page: filter.Page, PageSize: filter.PageSize, Total: total})
+}
+
+func (h Handler) assetSummary(c fiber.Ctx) error {
+	if err := h.ready(c); err != nil {
+		return err
+	}
+	filter := ListFilter{Page: 1, PageSize: 5000, Status: strings.TrimSpace(c.Query("status"))}
+	if filter.Status != "" && !ValidStatus(Status(filter.Status)) {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidQuery, "status is not a known asset status")
+	}
+	if raw := strings.TrimSpace(c.Query("site_id")); raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil || id == uuid.Nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidQuery, "invalid site_id")
+		}
+		filter.SiteID = &id
+	}
+	scope, err := siteScopeFor(c.Context(), identity.PermAssetsRead)
+	if err != nil {
+		return err
+	}
+	filter.Scope = scope
+	items, total, err := h.Store.ListAssets(c.Context(), filter)
+	if err != nil {
+		return assetError(err)
+	}
+	type statusBucket struct {
+		Status         string `json:"status"`
+		Count          int    `json:"count"`
+		CostMinorUnits *int64 `json:"cost_minor_units,omitempty"`
+	}
+	buckets := make(map[string]*statusBucket)
+	var totalCost int64
+	costVisible := false
+	for i := range items {
+		maskAsset(c.Context(), &items[i])
+		st := string(items[i].Status)
+		b, ok := buckets[st]
+		if !ok {
+			b = &statusBucket{Status: st}
+			buckets[st] = b
+		}
+		b.Count++
+		if items[i].CostMinorUnits != nil {
+			costVisible = true
+			qty := int64(items[i].Quantity)
+			if qty <= 0 {
+				qty = 1
+			}
+			lineCost := *items[i].CostMinorUnits * qty
+			totalCost += lineCost
+			if b.CostMinorUnits == nil {
+				var z int64
+				b.CostMinorUnits = &z
+			}
+			*b.CostMinorUnits += lineCost
+		}
+	}
+	byStatus := make([]statusBucket, 0, len(buckets))
+	for _, b := range buckets {
+		byStatus = append(byStatus, *b)
+	}
+	resp := fiber.Map{
+		"total_count": total,
+		"cost_masked": !costVisible,
+		"by_status":   byStatus,
+	}
+	if costVisible {
+		resp["cost_minor_units"] = totalCost
+	}
+	return c.JSON(resp)
 }
 
 // assetRequest is the create body. Nullable fields are json.RawMessage so a

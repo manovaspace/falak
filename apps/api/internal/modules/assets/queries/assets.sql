@@ -38,6 +38,9 @@ WHERE org_id = sqlc.arg(org_id)
   AND (sqlc.narg(site_id)::uuid IS NULL OR site_id = sqlc.narg(site_id)::uuid)
   AND (sqlc.narg(class_id)::uuid IS NULL OR class_id = sqlc.narg(class_id)::uuid)
   AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text)
+  AND (sqlc.arg(search)::text = '' OR code ILIKE '%' || sqlc.arg(search)::text || '%' OR name ILIKE '%' || sqlc.arg(search)::text || '%' OR COALESCE(brand, '') ILIKE '%' || sqlc.arg(search)::text || '%' OR COALESCE(model, '') ILIKE '%' || sqlc.arg(search)::text || '%' OR COALESCE(serial, '') ILIKE '%' || sqlc.arg(search)::text || '%' OR COALESCE(location_label, '') ILIKE '%' || sqlc.arg(search)::text || '%')
+  AND (sqlc.narg(from_date)::date IS NULL OR COALESCE(acquired_on, created_at::date) >= sqlc.narg(from_date)::date)
+  AND (sqlc.narg(to_date)::date IS NULL OR COALESCE(acquired_on, created_at::date) <= sqlc.narg(to_date)::date)
 ORDER BY code ASC, id ASC
 LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
 
@@ -48,7 +51,10 @@ WHERE org_id = sqlc.arg(org_id)
   AND (NOT sqlc.arg(restrict_sites)::boolean OR site_id = ANY(string_to_array(NULLIF(sqlc.arg(site_ids_csv)::text, ''), ',')::uuid[]))
   AND (sqlc.narg(site_id)::uuid IS NULL OR site_id = sqlc.narg(site_id)::uuid)
   AND (sqlc.narg(class_id)::uuid IS NULL OR class_id = sqlc.narg(class_id)::uuid)
-  AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text);
+  AND (sqlc.arg(status)::text = '' OR status = sqlc.arg(status)::text)
+  AND (sqlc.arg(search)::text = '' OR code ILIKE '%' || sqlc.arg(search)::text || '%' OR name ILIKE '%' || sqlc.arg(search)::text || '%' OR COALESCE(brand, '') ILIKE '%' || sqlc.arg(search)::text || '%' OR COALESCE(model, '') ILIKE '%' || sqlc.arg(search)::text || '%' OR COALESCE(serial, '') ILIKE '%' || sqlc.arg(search)::text || '%' OR COALESCE(location_label, '') ILIKE '%' || sqlc.arg(search)::text || '%')
+  AND (sqlc.narg(from_date)::date IS NULL OR COALESCE(acquired_on, created_at::date) >= sqlc.narg(from_date)::date)
+  AND (sqlc.narg(to_date)::date IS NULL OR COALESCE(acquired_on, created_at::date) <= sqlc.narg(to_date)::date);
 
 -- name: GetAsset :one
 SELECT id, org_id, class_id, code, name, brand, model, serial, site_id, location_label, custodian_party_id,

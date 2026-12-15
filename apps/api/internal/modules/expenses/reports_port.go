@@ -32,28 +32,33 @@ type ReportEntryAllocation struct {
 
 // ReportEntry is the narrow posted-entry read model exposed to reports via port (ADR-052).
 type ReportEntry struct {
-	ID                uuid.UUID
-	Type              string
-	ReversesEntryType *string
-	CategoryID        *uuid.UUID
-	CategorySlug      string
-	CategoryNameFA    string
-	CategoryNameEN    string
-	StandardCode      string
-	Nature            *string
-	AmountMinorUnits  int64
-	OccurredAt        time.Time
-	SiteID            *uuid.UUID
-	FromAccountSiteID *uuid.UUID
-	ToAccountSiteID   *uuid.UUID
-	Allocations       []ReportEntryAllocation
-	PersonPartyID     *uuid.UUID
-	PersonName        string
-	SourceModule      *string
-	Extras            map[string]any
-	RecordedBySubject string
-	RecordedByName    string
-	Valuations        []ReportEntryValuation
+	ID                  uuid.UUID
+	Type                string
+	ReversesEntryType   *string
+	CategoryID          *uuid.UUID
+	CategorySlug        string
+	CategoryNameFA      string
+	CategoryNameEN      string
+	StandardCode        string
+	Nature              *string
+	AmountMinorUnits    int64
+	OccurredAt          time.Time
+	SiteID              *uuid.UUID
+	FromAccountSiteID   *uuid.UUID
+	ToAccountSiteID     *uuid.UUID
+	Allocations         []ReportEntryAllocation
+	PersonPartyID       *uuid.UUID
+	PersonName          string
+	CounterpartyPartyID *uuid.UUID
+	CounterpartyName    string
+	ProviderID          *uuid.UUID
+	PartyRoles          []string
+	PaymentStatus       string
+	SourceModule        *string
+	Extras              map[string]any
+	RecordedBySubject   string
+	RecordedByName      string
+	Valuations          []ReportEntryValuation
 }
 
 // ReportMoneyAccount is the narrow money-account balance read model exposed to reports via port (ADR-052).
@@ -114,6 +119,9 @@ func (s *PostgresStore) ListReportEntries(ctx context.Context, filter ReportEntr
 		rec.FromAccountSiteID = nullUUIDPtr(row.FromAccountSiteID)
 		rec.ToAccountSiteID = nullUUIDPtr(row.ToAccountSiteID)
 		rec.PersonPartyID = nullUUIDPtr(row.PersonPartyID)
+		rec.CounterpartyPartyID = nullUUIDPtr(row.CounterpartyPartyID)
+		rec.ProviderID = nullUUIDPtr(row.ProviderID)
+		rec.PaymentStatus = deriveReportPaymentStatus(row.AmountMinorUnits, row.PayableReductionMinorUnits, row.PaidMinorUnits, row.DueOn)
 		rec.SourceModule = nullStrPtr(row.SourceModule)
 		decodedExtras, decErr := decodeExpenseExtras(row.Extras)
 		if decErr != nil {
@@ -141,6 +149,12 @@ func (s *PostgresStore) ListReportEntries(ctx context.Context, filter ReportEntr
 				personIDs = append(personIDs, *e.PersonPartyID)
 			}
 		}
+		if e.CounterpartyPartyID != nil && *e.CounterpartyPartyID != uuid.Nil {
+			if _, seen := personSet[*e.CounterpartyPartyID]; !seen {
+				personSet[*e.CounterpartyPartyID] = struct{}{}
+				personIDs = append(personIDs, *e.CounterpartyPartyID)
+			}
+		}
 	}
 
 	allocsByEntry, err := loadReportEntryAllocations(ctx, s.db, orgID, entryIDs)
@@ -166,8 +180,13 @@ func (s *PostgresStore) ListReportEntries(ctx context.Context, filter ReportEntr
 		return nil, err
 	}
 	personNames := map[uuid.UUID]string{}
+	partyRoles := map[uuid.UUID][]PartyRole{}
 	if s.partyReader != nil && len(personIDs) > 0 {
 		personNames, err = s.partyReader.PartyNames(ctx, personIDs)
+		if err != nil {
+			return nil, err
+		}
+		partyRoles, err = s.partyReader.PartyRoles(ctx, personIDs)
 		if err != nil {
 			return nil, err
 		}
@@ -180,8 +199,47 @@ func (s *PostgresStore) ListReportEntries(ctx context.Context, filter ReportEntr
 		if entries[i].PersonPartyID != nil {
 			entries[i].PersonName = personNames[*entries[i].PersonPartyID]
 		}
+		if entries[i].CounterpartyPartyID != nil {
+			entries[i].CounterpartyName = personNames[*entries[i].CounterpartyPartyID]
+		}
+		var effPartyID uuid.UUID
+		if entries[i].CounterpartyPartyID != nil && *entries[i].CounterpartyPartyID != uuid.Nil {
+			effPartyID = *entries[i].CounterpartyPartyID
+		} else if entries[i].PersonPartyID != nil && *entries[i].PersonPartyID != uuid.Nil {
+			effPartyID = *entries[i].PersonPartyID
+		}
+		if effPartyID != uuid.Nil {
+			if roles := partyRoles[effPartyID]; len(roles) > 0 {
+				rs := make([]string, len(roles))
+				for j, r := range roles {
+					rs[j] = string(r)
+				}
+				entries[i].PartyRoles = rs
+			}
+		}
 	}
 	return entries, nil
+}
+
+func deriveReportPaymentStatus(amountMinor, reductionMinor, paidMinor int64, dueOn sql.NullTime) string {
+	netDue := amountMinor - reductionMinor
+	if dueOn.Valid && paidMinor < netDue {
+		tehranLoc, _ := time.LoadLocation("Asia/Tehran")
+		if tehranLoc == nil {
+			tehranLoc = time.FixedZone("Asia/Tehran", 3*3600+1800)
+		}
+		today := time.Now().In(tehranLoc).Format("2006-01-02")
+		if dueOn.Time.Format("2006-01-02") < today {
+			return "overdue"
+		}
+	}
+	if paidMinor == 0 && netDue > 0 {
+		return "unpaid"
+	}
+	if paidMinor >= netDue {
+		return "paid"
+	}
+	return "partial"
 }
 
 func loadReportEntryAllocations(ctx context.Context, db sqlcgen.DBTX, orgID uuid.UUID, entryIDs []uuid.UUID) (map[uuid.UUID][]ReportEntryAllocation, error) {
