@@ -29,7 +29,10 @@ describe("formatBuildTime", () => {
 
   it("formats a Persian locale in Jalali calendar and Tehran time", () => {
     expect(formatBuildTime("2026-09-03T04:45:00Z", "fa-IR")).toBe(
-      "۱۲ شهریور، ۰۸:۱۵",
+      "۱۲ شهریور ساعت ۰۸:۱۵",
+    );
+    expect(formatBuildTime("2026-12-11T15:05:00Z", "fa-IR")).toBe(
+      "۲۰ آذر ساعت ۱۸:۳۵",
     );
   });
 });
