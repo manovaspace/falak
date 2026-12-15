@@ -12,6 +12,7 @@ import type {
 import {
   keepPreviousData,
   type QueryClient,
+  queryOptions,
   useMutation,
   useQuery,
   useQueryClient,
@@ -128,13 +129,19 @@ export function useRemoveMember() {
   });
 }
 
+export function memberOffboardingQueryOptions(subject: string) {
+  return queryOptions({
+    queryKey: memberKeys.offboarding(subject),
+    queryFn: () => opsApi.getMemberOffboarding(subject),
+  });
+}
+
 export function useMemberOffboarding(
   subject: string | null,
   initialData?: OffboardingChecklist,
 ) {
   return useQuery({
-    queryKey: memberKeys.offboarding(subject ?? ""),
-    queryFn: () => opsApi.getMemberOffboarding(subject ?? ""),
+    ...memberOffboardingQueryOptions(subject ?? ""),
     enabled: Boolean(subject),
     initialData,
   });

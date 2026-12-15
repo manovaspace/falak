@@ -1,10 +1,11 @@
 "use client";
 
 import type { Member, OffboardingChecklist } from "@falak/core/api/generated";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Locale, MessageKey } from "../../../lib/i18n";
 import { memberDisplayName } from "../../../lib/members";
-import { opsApi } from "../../../shared/api";
+import { memberOffboardingQueryOptions } from "../api/members";
 import type { OffboardingIntent } from "./OffboardingSheet";
 
 export function offboardingConfirmOptions(
@@ -41,6 +42,7 @@ export function useOffboardingTarget(
   locale: Locale,
   t: (key: MessageKey) => string,
 ) {
+  const queryClient = useQueryClient();
   const [target, setTarget] = useState<OffboardingTarget | null>(null);
 
   async function openBeforeDestructive(
@@ -48,7 +50,9 @@ export function useOffboardingTarget(
     intent: "suspend" | "remove",
   ): Promise<boolean> {
     try {
-      const checklist = await opsApi.getMemberOffboarding(member.subject);
+      const checklist = await queryClient.fetchQuery(
+        memberOffboardingQueryOptions(member.subject),
+      );
       if (checklist.total_open > 0) {
         setTarget({ member, intent, initialChecklist: checklist });
         return true;

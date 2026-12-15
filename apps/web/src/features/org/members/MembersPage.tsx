@@ -12,7 +12,7 @@ import Icon from "../../../components/Icon";
 import { InlineLoadError } from "../../../components/InlineLoadError";
 import NotAllowed from "../../../components/NotAllowed";
 import { AppListPage } from "../../../components/page/AppListPage";
-import { useAuthState, usePermissions } from "../../../lib/auth";
+import { useAuthState } from "../../../lib/auth";
 import { useI18n } from "../../../lib/i18n";
 import { singleField } from "../../../lib/list/filter-fields";
 import {
@@ -32,6 +32,7 @@ import {
 } from "../../../lib/members";
 import { reduceMembersOverlay } from "../../../lib/members-overlay";
 import { useDebouncedValue } from "../../../lib/use-debounced-value";
+import { useCan } from "../../../shared/capabilities";
 import { isForbidden } from "../../../shared/errors";
 import { useIamRoles, useSiteOptions } from "../api/iam";
 import {
@@ -59,16 +60,16 @@ type Notice = { tone: "success" | "error"; text: string };
  */
 export function MembersPage() {
   const { locale, localizeDigits, t } = useI18n();
-  const permissions = usePermissions();
+  const can = useCan();
   const { session } = useAuthState();
   const { confirm } = useDialog();
   const canRead =
-    permissions.has("iam.roles.read") ||
-    permissions.has("iam.members.invite") ||
-    permissions.has("iam.members.suspend") ||
-    permissions.has("iam.assignments.manage");
-  const canReadRoles = permissions.has("iam.roles.read");
-  const canReadSites = permissions.has("structure.sites.read");
+    can("iam.roles.read") ||
+    can("iam.members.invite") ||
+    can("iam.members.suspend") ||
+    can("iam.assignments.manage");
+  const canReadRoles = can("iam.roles.read");
+  const canReadSites = can("structure.sites.read");
   const self = session?.subject ?? null;
 
   // The caller's own tier decides which actions are offered. It is read from
