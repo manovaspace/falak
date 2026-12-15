@@ -16,7 +16,7 @@ export function RemainingLine({
   unitLabel: string;
 }) {
   return (
-    <span className="text-xs text-muted-foreground tabular-nums">
+    <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground tabular-nums">
       {label}{" "}
       <PriceValue
         amount={remaining}

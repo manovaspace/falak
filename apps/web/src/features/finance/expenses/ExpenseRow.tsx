@@ -90,15 +90,7 @@ export function ExpenseRow({
   const attachmentCount = expense.attachmentCount ?? 0;
   const unitLabel = t("toman");
 
-  const categoryOrRouteAria =
-    type === "transfer" &&
-    (expense.moneyAccountName?.trim() || expense.toMoneyAccountName?.trim())
-      ? t("entryRouteAria")
-          .replace("{from}", expense.moneyAccountName?.trim() || "—")
-          .replace("{to}", expense.toMoneyAccountName?.trim() || "—")
-      : slot?.kind === "text"
-        ? slot.text
-        : undefined;
+  const categoryOrRouteAria = slot?.kind === "text" ? slot.text : undefined;
 
   const directionLabel =
     sign === "+"
@@ -179,14 +171,14 @@ export function ExpenseRow({
               </>
             ) : null}
           </div>
-          <div className="flex min-w-0 items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2.5 text-xs text-muted-foreground tabular-nums">
               <span>{dateText}</span>
               {attachmentCount > 0 ? (
                 <AttachmentIndicator count={attachmentCount} />
               ) : null}
             </div>
-            <div className="flex shrink-0 flex-col items-end gap-1 text-end">
+            <div className="shrink-0 text-end">
               <MoneyAmount
                 amount={expense.amount}
                 sign={sign}
@@ -194,16 +186,18 @@ export function ExpenseRow({
                 unitLabel={unitLabel}
                 voided={voided}
               />
-              {showRemaining ? (
-                <RemainingLine
-                  remaining={expense.remaining}
-                  locale={locale}
-                  label={t("expenseRemaining")}
-                  unitLabel={unitLabel}
-                />
-              ) : null}
-              {pill ? <StatusPill status={pill} /> : null}
             </div>
+          </div>
+          <div className="flex min-h-5.5 items-center justify-end gap-2">
+            {showRemaining ? (
+              <RemainingLine
+                remaining={expense.remaining}
+                locale={locale}
+                label={t("expenseRemaining")}
+                unitLabel={unitLabel}
+              />
+            ) : null}
+            {pill ? <StatusPill status={pill} className="shrink-0" /> : null}
           </div>
         </div>
       </div>

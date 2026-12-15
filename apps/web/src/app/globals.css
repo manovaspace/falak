@@ -140,6 +140,11 @@
   padding-block: 0.75rem;
 }
 
+/* Full-width row separators across all RowList items, including rows with a leading slot. */
+.ui-row:not(:last-child)[data-has-leading]::after {
+  inset-inline-start: 0;
+}
+
 /* The token stylesheet derives every dark role; this is product-only. */
 .dark {
   --success-ink: var(--md-sys-color-on-success-container, #85f8c4);
@@ -216,6 +221,16 @@
 .list-page-frame {
   --list-page-gutter: 1rem;
   --list-page-bottom-padding: 1rem;
+}
+
+.list-page-frame [data-slot="entity-browser-body"] {
+  --page-gutter: var(--list-page-gutter, 1rem);
+}
+
+.list-page-frame
+  [data-slot="row-list"][data-variant="flush"]:not([data-bleed="false"])
+  > .ui-row {
+  --ui-row-gutter: var(--list-page-gutter, 1rem);
 }
 
 @media (min-width: 640px) {

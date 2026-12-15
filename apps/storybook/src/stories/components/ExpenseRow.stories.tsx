@@ -35,6 +35,40 @@ const meta: Meta<typeof ExpenseRow> = {
 export default meta;
 type Story = StoryObj<typeof ExpenseRow>;
 
+export const AllScenarios: Story = {
+  render: () => (
+    <RowList variant="flush">
+      <ExpenseRow expense={EXPENSE_UNPAID} onOpen={() => {}} />
+      <ExpenseRow
+        expense={{ ...EXPENSE_PARTIAL, isOverdue: false }}
+        onOpen={() => {}}
+      />
+      <ExpenseRow
+        expense={{ ...EXPENSE_UNPAID, id: "exp-out-overdue", isOverdue: true }}
+        onOpen={() => {}}
+      />
+      <ExpenseRow expense={EXPENSE_PARTIAL} onOpen={() => {}} />
+      <ExpenseRow expense={EXPENSE_PAID} onOpen={() => {}} />
+      <ExpenseRow expense={EXPENSE_INCOME} onOpen={() => {}} />
+      <ExpenseRow expense={EXPENSE_TRANSFER_SHARED} onOpen={() => {}} />
+      <ExpenseRow expense={EXPENSE_OPENING} onOpen={() => {}} />
+      <ExpenseRow expense={EXPENSE_ADJUSTMENT_IN} onOpen={() => {}} />
+      <ExpenseRow expense={EXPENSE_ADJUSTMENT_OUT} onOpen={() => {}} />
+      <ExpenseRow expense={EXPENSE_REVERSAL} onOpen={() => {}} />
+      <ExpenseRow expense={EXPENSE_VOIDED} onOpen={() => {}} />
+      <ExpenseRow expense={EXPENSE_LONG_TITLE} onOpen={() => {}} />
+      <ExpenseRow expense={EXPENSE_WITH_ATTACHMENTS} onOpen={() => {}} />
+    </RowList>
+  ),
+  decorators: [
+    (Story) => (
+      <div className="mx-auto max-w-2xl">
+        <Story />
+      </div>
+    ),
+  ],
+};
+
 export const Unpaid: Story = {
   args: {
     expense: EXPENSE_UNPAID,

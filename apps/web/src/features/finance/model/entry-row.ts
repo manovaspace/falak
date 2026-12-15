@@ -128,21 +128,18 @@ export function entryRowSlot(params: {
   toAccountName?: string;
 }): EntryRowSlot | null {
   const type = params.type ?? "out";
-  if (type === "transfer") {
-    if (!params.fromAccountName?.trim() && !params.toAccountName?.trim()) {
-      return null;
-    }
-    return {
-      kind: "route",
-      ...shortenTransferRoute(params.fromAccountName, params.toAccountName),
-    };
-  }
-
   const resolvedTitle = entryRowTitle(params);
   const category = params.categoryLabel?.trim();
   if (type === "out" || type === "in") {
     return category && category !== resolvedTitle
       ? { kind: "text", text: category }
+      : null;
+  }
+
+  if (type === "transfer") {
+    const label = params.typeLabel.trim();
+    return label && label !== resolvedTitle
+      ? { kind: "text", text: label }
       : null;
   }
 

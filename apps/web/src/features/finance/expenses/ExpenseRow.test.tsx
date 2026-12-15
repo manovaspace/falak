@@ -399,13 +399,13 @@ describe("Expenses Row and Directory rendering", () => {
     });
   });
 
-  it("renders paperclip with localized count, short transfer route without →, and §A.7 accessible name in fa and en", () => {
+  it("renders paperclip with localized count, minimal transfer type slot without route, and §A.7 accessible name in fa and en", () => {
     const client = makeClient();
     const transferExpense: Expense = {
       ...BASE_EXPENSE,
       id: "exp-tr",
       type: "transfer",
-      title: "انتقال",
+      title: "شارژ تنخواه آشپزخانه",
       categoryId: "",
       categoryNameFA: "",
       categoryNameEN: "",
@@ -429,10 +429,10 @@ describe("Expenses Row and Directory rendering", () => {
     assert.ok(faRow.querySelector('[data-icon="paperclip"]'));
     assert.ok(faRow.textContent?.includes("۳"));
     assert.ok(!faRow.textContent?.includes("→"));
-    const arrow = faRow.querySelector('[data-icon="back"]');
-    assert.ok(arrow?.classList.contains("ltr:-scale-x-100"));
+    assert.ok(!faRow.textContent?.includes("سامان"));
+    assert.ok(faRow.textContent?.includes(messages.fa.entryTypeTransfer));
     const faButton = within(faRow).getByRole("button", {
-      name: "جابه‌جایی، انتقال، از رستوران فرایتو — سامان به رستوران فرایتو — ملت، ۱۲۰٬۰۰۰ تومان، ۱۰ آبان، ۳ پیوست",
+      name: "جابه‌جایی، شارژ تنخواه آشپزخانه، جابه‌جایی، ۱۲۰٬۰۰۰ تومان، ۱۰ آبان، ۳ پیوست",
     });
     assert.ok(faButton);
 
@@ -508,6 +508,14 @@ describe("Expenses Row and Directory rendering", () => {
       within(items[2]!).queryByText(new RegExp(messages.fa.expenseRemaining)),
       null,
     );
+
+    // Remaining and payment status sit together in one min-h-5.5 row.
+    const partialStatus = within(items[0]!).getByText(
+      messages.fa.statusPartial,
+    );
+    const statusRow = partialStatus.closest("div");
+    assert.ok(statusRow?.className.includes("min-h-5.5"));
+    assert.ok(statusRow?.textContent?.includes(messages.fa.expenseRemaining));
   });
 
   it("preserves denormalized historic category names in fa and en", () => {
