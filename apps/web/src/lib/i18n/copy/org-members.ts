@@ -163,6 +163,7 @@ export const orgMembers = {
     orgMcpMaxWriteAmountLabel: "سقف مبلغ سازمان برای هر پیش‌نویس (تومان)",
     orgMcpMaxWriteAmountHint:
       "خالی گذاشتن این فیلد به معنای نداشتن سقف سازمانی است؛ در هر حال کمترین مقدار بین سقف نقش کاربر و سقف سازمان اعمال می‌شود.",
+    orgMcpSettingsLoadFailed: "تنظیمات نوشتن دستیار هوشمند بارگذاری نشد.",
     orgMcpSettingsSave: "ذخیرهٔ تنظیمات MCP",
     orgMcpSettingsSaved: "تنظیمات نوشتن MCP ذخیره شد.",
     orgMcpSettingsSaveFailed: "ذخیرهٔ تنظیمات نوشتن MCP انجام نشد.",
@@ -354,6 +355,7 @@ export const orgMembers = {
     orgMcpMaxWriteAmountLabel: "Organization ceiling per draft (Toman)",
     orgMcpMaxWriteAmountHint:
       "Leave blank for no organization ceiling; the tighter of the user's role limit and this ceiling always applies.",
+    orgMcpSettingsLoadFailed: "Could not load MCP write settings.",
     orgMcpSettingsSave: "Save MCP settings",
     orgMcpSettingsSaved: "MCP write settings saved.",
     orgMcpSettingsSaveFailed: "Could not save MCP write settings.",
