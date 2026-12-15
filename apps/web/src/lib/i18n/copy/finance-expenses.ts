@@ -197,6 +197,7 @@ export const financeExpenses = {
     viewFullImage: "مشاهده بزرگ تصویر",
     downloadImage: "دانلود تصویر",
     expenseSite: "مرکز",
+    searchSites: "جست‌وجوی مرکز...",
     activeSiteMismatchWarning:
       "ثبت برای {chosen}، در حالی که مرکز فعال شما {active} است.",
     noAccount: "بدون حساب",
@@ -470,6 +471,7 @@ export const financeExpenses = {
     viewFullImage: "View full size image",
     downloadImage: "Download image",
     expenseSite: "Site",
+    searchSites: "Search sites...",
     activeSiteMismatchWarning:
       "Recording for {chosen}, while your active site is {active}.",
     noAccount: "No account",

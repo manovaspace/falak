@@ -27,18 +27,20 @@ import {
   type WizardPurchaseLinesConfig,
 } from "./ExpenseWizardDetailFields";
 import type { ExpenseWizardInstallmentsProps } from "./ExpenseWizardInstallmentsSection";
+import { ExpenseWizardTypeBanner } from "./ExpenseWizardTypeBanner";
 import { categoryIcons } from "./expense-wizard-category-icons";
 import { salesCorrectionHintNode } from "./SalesCorrectionHint";
 import type { ExpenseWizardFields } from "./use-expense-wizard-fields";
 import type { ExpenseWizardPickers } from "./use-expense-wizard-pickers";
 
-/** Step 2 of the wizard: the banner, the date, category, title, amounts, accounts and notes. */
+/** Step 3 of the wizard: type summary, attachments, date, category, title, amounts, accounts and notes. */
 export function ExpenseWizardFieldsStep({
   entryType,
   attachments,
   onPreviewAttachment,
   loadAttachmentFile,
   onBackToAttachments,
+  onBackToType,
   markDirty,
   fields,
   pickers,
@@ -60,6 +62,7 @@ export function ExpenseWizardFieldsStep({
   onPreviewAttachment: (id: string) => void;
   loadAttachmentFile?: AttachmentFileLoader;
   onBackToAttachments?: () => void;
+  onBackToType?: () => void;
   markDirty: () => void;
   fields: ExpenseWizardFields;
   pickers: ExpenseWizardPickers;
@@ -95,6 +98,10 @@ export function ExpenseWizardFieldsStep({
   );
   return (
     <StepSection>
+      <ExpenseWizardTypeBanner
+        entryType={entryType}
+        onBackToType={onBackToType}
+      />
       {fieldErrors.attachment && entryType !== "transfer" && (
         <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs font-medium flex items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-2 min-w-0">
@@ -114,8 +121,6 @@ export function ExpenseWizardFieldsStep({
           )}
         </div>
       )}
-
-      {/* Top attached expense mini banner / strip */}
       {firstAttachment && (
         <div className="p-2.5 px-3 rounded-xl border border-border bg-card/80 flex items-center justify-between gap-3 mb-4 shadow-2xs">
           <div className="flex items-center gap-2 min-w-0 overflow-x-auto">

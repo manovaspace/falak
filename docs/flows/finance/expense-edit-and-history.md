@@ -53,7 +53,7 @@ Fix a wrong field on a purchase, and see or restore an earlier version of it.
 - Clearing an optional field sends null: title, due date, account, provider, site, notes.
 - Moving an expense between sites (or between a site and organization-wide) requires `finance.entries.write` on both source and target scopes; single-site organizations see no site field in detail or edit views.
 - Amount cannot go below the amount already paid. Account is required once paid is above zero. The account cannot be cleared after a payment («بعد از ثبت پرداخت، حساب رو نمی‌شه خالی کرد.»).
-- When «اصلاح فروش» (`sales_correction`) is selected on an `in` or `out` entry, show the same informational two-line hint under the category (`role="status"`, never blocks saving): «فقط برای اصلاح فروش قبلی یا بازگشت کسر پلتفرم.» (`in`) or «برای بازپرداخت به مشتری یا کسر پلتفرم.» (`out`), followed by «اشتباه تایپی را با «ابطال ثبت» و ثبت دوباره اصلاح کنید.».
+- When «اصلاح» (`sales_correction`) is selected on an `in` or `out` entry, show the same informational two-line hint under the category (`role="status"`, never blocks saving): «فقط برای اصلاح فروش قبلی یا بازگشت کسر پلتفرم.» (`in`) or «برای بازپرداخت به مشتری یا کسر پلتفرم.» (`out`), followed by «اشتباه تایپی را با «ابطال ثبت» و ثبت دوباره اصلاح کنید.».
 - The category picker offers active categories plus the expense's current one. The account and provider pickers offer active rows plus the current one if it is inactive.
 - The pen shows from the first frame, decided by the permission only, not by whether the detail loaded (`expense-edit-gate.ts`).
 - Every edit, payment, void and restore appends a history revision. Actions: created, edited, restored, payment recorded, payment voided, voided.

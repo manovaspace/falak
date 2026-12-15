@@ -200,6 +200,11 @@ export function ExpenseWizard({ onClose, orgId, draftId }: ExpenseWizardProps) {
     setEntryType(next);
     fields.form.clearErrors();
   };
+  const goToStep = (next: 0 | 1 | 2) => {
+    markDirty();
+    submitState.reset();
+    setStep(next);
+  };
 
   const dialogSteps = [
     { id: "image", label: t("stepReceipt") },
@@ -268,15 +273,7 @@ export function ExpenseWizard({ onClose, orgId, draftId }: ExpenseWizardProps) {
         steps={dialogSteps}
         stepIndex={step}
         progress="segments"
-        onBack={
-          step > 0
-            ? () => {
-                markDirty();
-                submitState.reset();
-                setStep(step === 2 ? 1 : 0);
-              }
-            : undefined
-        }
+        onBack={step > 0 ? () => goToStep(step === 2 ? 1 : 0) : undefined}
         primaryAction={primaryAction}
         error={submitState.error}
         errorAction={{
@@ -316,11 +313,8 @@ export function ExpenseWizard({ onClose, orgId, draftId }: ExpenseWizardProps) {
             entryType={entryType}
             attachments={receipt.attachments}
             onPreviewAttachment={receipt.openPreview}
-            onBackToAttachments={() => {
-              markDirty();
-              submitState.reset();
-              setStep(0);
-            }}
+            onBackToAttachments={() => goToStep(0)}
+            onBackToType={() => goToStep(1)}
             markDirty={markDirty}
             fields={fields}
             pickers={pickers}

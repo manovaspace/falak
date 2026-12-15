@@ -32,8 +32,9 @@ func TestLatestVersionIncludesCurrentModuleMigrations(t *testing.T) {
 	// 00118 adds identity.mcp_settings and write audit columns on identity.mcp_audit (#1371).
 	// 00119 adds public.reset_org_rows for tenant factory reset over guarded tables.
 	// 00120 redesigns seeded restaurant-template expense categories.
-	if version != 120 {
-		t.Fatalf("latestVersion() = %d, want 120", version)
+	// 00121 renames sales_correction default label to "Correction" / "اصلاح".
+	if version != 121 {
+		t.Fatalf("latestVersion() = %d, want 121", version)
 	}
 }
 
