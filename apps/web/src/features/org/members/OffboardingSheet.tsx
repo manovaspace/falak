@@ -251,7 +251,7 @@ export function OffboardingSheet({
             <div className="space-y-3">
               <label
                 htmlFor="offboarding-select-all"
-                className="flex items-center gap-2 text-sm font-medium"
+                className="flex min-h-11 items-center gap-2 text-sm font-medium"
               >
                 <Checkbox
                   id="offboarding-select-all"

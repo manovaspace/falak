@@ -17,9 +17,11 @@ import type {
   FinancePaymentCreate,
   LinkPartyMemberInput,
   ManualValuationOverrideRequest,
+  McpSettings,
   MoneyAccount,
   MoneyAccountCreate,
   MoneyAccountPatch,
+  OAuthConnection,
   Party,
   PartyPaymentDetailInput,
   PartyRole,
@@ -58,6 +60,9 @@ import {
   MOCK_IAM_PERMISSIONS,
   MOCK_IAM_ROLES,
   MOCK_INVITES,
+  MOCK_MCP_AUDIT,
+  MOCK_MCP_CONNECTIONS,
+  MOCK_MCP_SETTINGS,
   MOCK_MEMBERS,
   MOCK_MODULES,
   MOCK_MONEY_ACCOUNTS,
@@ -89,6 +94,7 @@ export type FalakMockOptions = {
   roles?: string[];
   brandingOverride?: Partial<Branding>;
   wizardDraft?: WizardDraftMockOptions;
+  mcpMode?: MockMode;
 };
 
 let activeConfig: FalakMockOptions = {
@@ -135,11 +141,19 @@ let currentAccountsDb: CurrentAccountDetail[] = structuredClone(
 );
 let providersDb: Provider[] = structuredClone(MOCK_PROVIDERS);
 let brandingDb: Branding = structuredClone(BRANDING_PRESETS.default);
+let mcpSettingsDb: McpSettings = structuredClone(MOCK_MCP_SETTINGS);
+let mcpConnectionsDb: OAuthConnection[] = structuredClone(MOCK_MCP_CONNECTIONS);
 let idCounter = 1;
 
 const nativeFetch = globalThis.fetch.bind(globalThis);
 let installed = false;
 let wizardDraftMock = new WizardDraftMock();
+
+function effectiveMcpMode(): MockMode {
+  return (
+    activeConfig.mcpMode ?? (activeConfig.mode === "empty" ? "empty" : "ready")
+  );
+}
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -1892,13 +1906,146 @@ async function handleApiRequest(
     return jsonResponse({ invites: isEmpty ? [] : MOCK_INVITES });
   }
   if (path === "/api/v1/iam/permissions") {
-    return jsonResponse(MOCK_IAM_PERMISSIONS);
+    const groups = new Map<string, typeof MOCK_IAM_PERMISSIONS>();
+    for (const permission of MOCK_IAM_PERMISSIONS) {
+      const bucket = groups.get(permission.module);
+      if (bucket) bucket.push(permission);
+      else groups.set(permission.module, [permission]);
+    }
+    return jsonResponse(
+      [...groups.entries()]
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([module, permissions]) => ({ module, permissions })),
+    );
   }
   if (path === "/api/v1/iam/roles") {
     return jsonResponse(MOCK_IAM_ROLES);
   }
   if (path === "/api/v1/iam/assignments") {
-    return jsonResponse(MOCK_IAM_ASSIGNMENTS);
+    const subject = url.searchParams.get("subject");
+    return jsonResponse(
+      subject
+        ? MOCK_IAM_ASSIGNMENTS.filter((entry) => entry.subject === subject)
+        : MOCK_IAM_ASSIGNMENTS,
+    );
+  }
+  if (path === "/api/v1/iam/mcp-settings") {
+    const mcpMode = effectiveMcpMode();
+    if (mcpMode === "error") {
+      return errorResponse(500, "internal_error", "simulated MCP error");
+    }
+    if (method === "PUT") {
+      const input = parseBody<{
+        writes_enabled?: boolean;
+        max_write_amount_minor_units?: number | null;
+      }>(init);
+      mcpSettingsDb = {
+        ...mcpSettingsDb,
+        writes_enabled: input.writes_enabled ?? mcpSettingsDb.writes_enabled,
+        max_write_amount_minor_units:
+          input.max_write_amount_minor_units !== undefined
+            ? input.max_write_amount_minor_units
+            : mcpSettingsDb.max_write_amount_minor_units,
+        updated_by: MOCK_USER_SUBJECT,
+        updated_at: new Date().toISOString(),
+      };
+      return jsonResponse(mcpSettingsDb);
+    }
+    if (mcpMode === "empty") {
+      return jsonResponse({
+        writes_enabled: false,
+        max_write_amount_minor_units: null,
+      });
+    }
+    return jsonResponse(mcpSettingsDb);
+  }
+  if (path === "/api/v1/oauth/connections" && method === "GET") {
+    const mcpMode = effectiveMcpMode();
+    if (mcpMode === "error") {
+      return errorResponse(500, "internal_error", "simulated MCP error");
+    }
+    if (mcpMode === "empty") return jsonResponse({ connections: [] });
+    const scope = url.searchParams.get("scope");
+    const userId = url.searchParams.get("user_id");
+    let connections = mcpConnectionsDb;
+    if (scope === "self") {
+      connections = connections.filter(
+        (entry) => entry.user_id === MOCK_USER_SUBJECT,
+      );
+    }
+    if (userId) {
+      connections = connections.filter((entry) => entry.user_id === userId);
+    }
+    return jsonResponse({ connections });
+  }
+  const oauthConnectionMatch = /^\/api\/v1\/oauth\/connections\/([^/]+)$/.exec(
+    path,
+  );
+  if (oauthConnectionMatch && method === "DELETE") {
+    if (effectiveMcpMode() === "error") {
+      return errorResponse(500, "internal_error", "simulated MCP error");
+    }
+    const id = decodeURIComponent(oauthConnectionMatch[1] ?? "");
+    const idx = mcpConnectionsDb.findIndex((entry) => entry.id === id);
+    if (idx === -1) return errorResponse(404, "not_found");
+    mcpConnectionsDb[idx] = {
+      ...mcpConnectionsDb[idx]!,
+      revoked_at: new Date().toISOString(),
+    };
+    return jsonResponse({ status: "revoked" });
+  }
+  if (path === "/api/v1/iam/mcp-audit" && method === "GET") {
+    const mcpMode = effectiveMcpMode();
+    if (mcpMode === "error") {
+      return errorResponse(500, "internal_error", "simulated MCP error");
+    }
+    const decision = url.searchParams.get("decision");
+    const subject = url.searchParams.get("subject");
+    const toolName = url.searchParams.get("tool_name");
+    const pageSizeRaw = Number(url.searchParams.get("page_size") ?? "20");
+    const pageSize = Number.isFinite(pageSizeRaw)
+      ? Math.min(Math.max(Math.trunc(pageSizeRaw), 1), 100)
+      : 20;
+    const cursorRaw = url.searchParams.get("cursor");
+    const parsedOffset = cursorRaw
+      ? Number.parseInt(cursorRaw.replace(/^cursor:/, ""), 10)
+      : 0;
+    const start =
+      Number.isFinite(parsedOffset) && parsedOffset > 0 ? parsedOffset : 0;
+    const filtered =
+      mcpMode === "empty"
+        ? []
+        : MOCK_MCP_AUDIT.filter((entry) => {
+            if (decision && entry.decision !== decision) return false;
+            if (subject && entry.subject !== subject) return false;
+            if (toolName && entry.tool_name !== toolName) return false;
+            return true;
+          });
+    const items = filtered.slice(start, start + pageSize);
+    const nextOffset = start + items.length;
+    return jsonResponse({
+      items,
+      page: Math.floor(start / pageSize) + 1,
+      page_size: pageSize,
+      total: filtered.length,
+      ...(nextOffset < filtered.length
+        ? { next_cursor: `cursor:${nextOffset}` }
+        : {}),
+    });
+  }
+  const offboardingMatch =
+    /^\/api\/v1\/iam\/members\/([^/]+)\/offboarding$/.exec(path);
+  if (offboardingMatch && method === "GET") {
+    const subject = decodeURIComponent(offboardingMatch[1] ?? "");
+    return jsonResponse({
+      subject,
+      total_open: 0,
+      petty_cash_accounts: [],
+      drafts: [],
+      discrepancies: [],
+      cheques: [],
+      assets: [],
+    });
   }
   if (path === "/api/v1/iam/audit") {
     return jsonResponse({ items: [], page: 1, page_size: 20, total: 0 });
@@ -1956,7 +2103,7 @@ async function handleApiRequest(
         : [
             {
               id: "ar-1",
-              subject: "سارا محمدی",
+              subject: "usr-story-staff-2",
               permission: "finance.entries.write",
               note: "نیاز به ثبت خرید",
               status: "pending",
@@ -2188,6 +2335,8 @@ export function installFalakApiMock(options: FalakMockOptions = {}): void {
   partiesDb = structuredClone(MOCK_PARTIES);
   currentAccountsDb = structuredClone(MOCK_CURRENT_ACCOUNTS);
   providersDb = structuredClone(MOCK_PROVIDERS);
+  mcpSettingsDb = structuredClone(MOCK_MCP_SETTINGS);
+  mcpConnectionsDb = structuredClone(MOCK_MCP_CONNECTIONS);
   brandingDb = {
     ...structuredClone(BRANDING_PRESETS[brand]),
     ...options.brandingOverride,

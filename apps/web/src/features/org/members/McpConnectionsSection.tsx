@@ -331,7 +331,7 @@ export function McpConnectionsSection() {
                                 )) && (
                                 <a
                                   href={entry.confirmation_ref}
-                                  className="text-primary underline underline-offset-2"
+                                  className="inline-flex min-h-11 items-center text-primary underline underline-offset-2"
                                 >
                                   {t("orgMcpAuditOpenDraft")}
                                 </a>
