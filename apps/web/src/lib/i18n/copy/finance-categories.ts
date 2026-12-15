@@ -58,7 +58,7 @@ export const financeCategories = {
     categoryInvalidTogglesError: "تنظیم فیلدهای ثبت معتبر نیست.",
     categoryInvalidNameError:
       "نام انگلیسی باید دست‌کم یک حرف یا عدد انگلیسی داشته باشد.",
-    stdCat_sales_correction: "اصلاح فروش",
+    stdCat_sales_correction: "اصلاح",
     stdCat_ingredients: "مواد اولیه",
     stdCat_food_ingredients: "خوراکی",
     stdCat_meat_poultry: "گوشت و مرغ",
@@ -158,7 +158,7 @@ export const financeCategories = {
     categoryInvalidTogglesError: "The entry field rules are invalid.",
     categoryInvalidNameError:
       "English name must include at least one alphanumeric character.",
-    stdCat_sales_correction: "Sales Correction",
+    stdCat_sales_correction: "Correction",
     stdCat_ingredients: "Ingredients",
     stdCat_food_ingredients: "Food & Beverage",
     stdCat_meat_poultry: "Meat & Poultry",

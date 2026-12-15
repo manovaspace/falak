@@ -333,6 +333,11 @@
   }
 }
 
+/* Keep WheelColumn snap-center options immune to the kit's [tabindex] sticky-header scroll-margin. */
+[role="listbox"] > [role="option"] {
+  scroll-margin: 0;
+}
+
 /* Fix EntityFilterBar chips styling, alignment, and icon scale */
 [data-slot="entity-filter-meta-row"] [data-slot="badge"] {
   display: inline-flex !important;

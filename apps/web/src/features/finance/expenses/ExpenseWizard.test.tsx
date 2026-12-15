@@ -1288,10 +1288,19 @@ describe("ExpenseWizard behaviour and composition", () => {
     fireEvent.click(
       within(dialog).getByRole("button", { name: messages.fa.continue }),
     );
-    const siteTrigger = within(dialog).getByRole("combobox", {
-      name: messages.fa.expenseSite,
-    });
+    const siteTrigger = document.getElementById("wizard-expense-site");
+    assert.ok(siteTrigger);
     assert.ok(siteTrigger.textContent?.includes("مرکز الف"));
+    // Clicking the site trigger opens a dedicated searchable picker sheet.
+    fireEvent.click(siteTrigger);
+    const searchSites = screen.getByPlaceholderText(messages.fa.searchSites);
+    fireEvent.change(searchSites, { target: { value: "ب" } });
+    fireEvent.click(screen.getByText("مرکز ب"));
+    assert.ok(
+      document
+        .getElementById("wizard-expense-site")
+        ?.textContent?.includes("مرکز ب"),
+    );
     cleanup();
 
     // 2. Does not auto-fill when category hides site.
@@ -1317,12 +1326,7 @@ describe("ExpenseWizard behaviour and composition", () => {
     fireEvent.click(
       within(dialog).getByRole("button", { name: messages.fa.continue }),
     );
-    assert.equal(
-      within(dialog).queryByRole("combobox", {
-        name: messages.fa.expenseSite,
-      }),
-      null,
-    );
+    assert.equal(document.getElementById("wizard-expense-site"), null);
     cleanup();
 
     // 3. Restored draft preserves its saved site ("") instead of overwriting with active site.
@@ -1394,9 +1398,9 @@ describe("ExpenseWizard behaviour and composition", () => {
       },
     );
     dialog = screen.getByRole("dialog");
-    const restoredTrigger = await within(dialog).findByRole("combobox", {
-      name: messages.fa.expenseSite,
-    });
+    await within(dialog).findByText(messages.fa.expenseSiteWholeOrg);
+    const restoredTrigger = document.getElementById("wizard-expense-site");
+    assert.ok(restoredTrigger);
     assert.ok(
       restoredTrigger.textContent?.includes(messages.fa.expenseSiteWholeOrg),
     );
@@ -1544,5 +1548,52 @@ describe("ExpenseWizard behaviour and composition", () => {
     );
     assert.ok(within(picker).getByText("مواد اولیه"));
     assert.ok(within(picker).getByText("↳ گوشت و مرغ"));
+  });
+
+  it("shows the selected transaction type summary on step 3 and lets the user return to step 2 to change it", () => {
+    seedTestSession([
+      "finance.entries.read",
+      "finance.entries.write",
+      "finance.transfers.record",
+    ]);
+    const queryClient = setupClient([SAMPLE_CATEGORY]);
+    renderWithProviders(
+      <DialogProvider>
+        <ExpenseWizard
+          onSubmit={async () => {}}
+          onClose={() => {}}
+          orgId="org-type-summary"
+          userId="u1"
+        />
+      </DialogProvider>,
+      { queryClient },
+    );
+
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: messages.fa.continueWithoutImage,
+      }),
+    );
+    fireEvent.click(
+      within(dialog).getByRole("radio", {
+        name: new RegExp(messages.fa.entryTypeTransfer),
+      }),
+    );
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: messages.fa.continue }),
+    );
+
+    const summary = within(dialog).getByTestId("wizard-entry-type-summary");
+    assert.ok(summary.textContent?.includes(messages.fa.entryTypeTransfer));
+
+    fireEvent.click(
+      within(summary).getByRole("button", { name: messages.fa.change }),
+    );
+    assert.ok(
+      within(dialog).getByRole("radio", {
+        name: new RegExp(messages.fa.entryTypeIn),
+      }),
+    );
   });
 });

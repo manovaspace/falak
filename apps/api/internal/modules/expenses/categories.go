@@ -355,7 +355,7 @@ func RestaurantTemplate() []TemplateCategory {
 
 	return []TemplateCategory{
 		// 1. sales
-		{Slug: "sales-correction", Depth: 1, Nature: NatureSales, NameFA: "اصلاح فروش", NameEN: "Sales Correction", StandardCode: "sales_correction", Toggles: salesCorrectionToggles, SortOrder: 10},
+		{Slug: "sales-correction", Depth: 1, Nature: NatureSales, NameFA: "اصلاح", NameEN: "Correction", StandardCode: "sales_correction", Toggles: salesCorrectionToggles, SortOrder: 10},
 
 		// 2. cost_of_sales (depth 1 -> 2)
 		{Slug: "ingredients", Depth: 1, Nature: NatureCostOfSales, NameFA: "مواد اولیه", NameEN: "Ingredients", StandardCode: "ingredients", Toggles: itemLinesOnlyToggles, SortOrder: 20},

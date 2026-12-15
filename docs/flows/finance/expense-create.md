@@ -48,14 +48,14 @@ Show «هزینه / خرید», «درآمد / دریافت», and «جابه‌
 
 ### 3. Transaction details («جزئیات تراکنش»)
 
-Show the compact attachment strip above the fields. Both steps use the same preview and document actions. A preview identifies the selected file by its filename.
+Show the selected transaction type summary (`هزینه / خرید`, `درآمد / دریافت`, or `جابه‌جایی`) with a «تغییر» link back to Step 2, and the compact attachment strip above the fields. Both steps use the same preview and document actions. A preview identifies the selected file by its filename.
 
 If the selected category requires an attachment, show an inline warning when none exists. Include an action that returns to Step 1.
 
 Fields appear in this order when relevant to the transaction type and category:
 
 - Transaction date and time use `WheelDateTimePicker`. Default to now in `Asia/Tehran`. «امروز» and «دیروز» preserve the selected time.
-- Category opens a searchable picker and defaults to the first active category. Transfers do not require a category. When «اصلاح فروش» (`sales_correction`) is selected, show an informational two-line hint under the category (`role="status"`, never blocks saving):
+- Category opens a searchable picker and defaults to the first active category. Transfers do not require a category. When «اصلاح» (`sales_correction`) is selected, show an informational two-line hint under the category (`role="status"`, never blocks saving):
   - `in`: «فقط برای اصلاح فروش قبلی یا بازگشت کسر پلتفرم.» and «اشتباه تایپی را با «ابطال ثبت» و ثبت دوباره اصلاح کنید.»
   - `out`: «برای بازپرداخت به مشتری یا کسر پلتفرم.» and «اشتباه تایپی را با «ابطال ثبت» و ثبت دوباره اصلاح کنید.»
 - Title is optional. Invoice/reference number is optional and unique per `(org_id, counterparty_party_id)` for non-void entries.
@@ -67,7 +67,7 @@ Fields appear in this order when relevant to the transaction type and category:
 - Payment date defaults to the transaction date until the user changes it. Preserve that manual choice after reload.
 - Due date and the installment toggle appear while the transaction remains partly unpaid. An enabled installment schedule must sum to the transaction total.
 - Credit-note/refund allocations can link an incoming credit or refund to open outgoing bills for the same counterparty.
-- Person, period, and site fields follow the selected category. Multiple active sites expose «مرکز» with an organization-wide choice. When an active site is selected in the shell (`workspace/active-site-selector`) and the user can write to it, new transactions default `siteId` to that active site unless the category hides `site` or a draft is restored. Overriding `siteId` to differ from the active site shows an inline warning («ثبت برای {chosen}، در حالی که مرکز فعال شما {active} است.»).
+- Person, period, and site fields follow the selected category. Multiple active sites expose «مرکز» as a dedicated searchable picker sheet with an organization-wide choice. When an active site is selected in the shell (`workspace/active-site-selector`) and the user can write to it, new transactions default `siteId` to that active site unless the category hides `site` or a draft is restored. Overriding `siteId` to differ from the active site shows an inline warning («ثبت برای {chosen}، در حالی که مرکز فعال شما {active} است.»).
 - Notes remain separate from line descriptions.
 - Outgoing item lines follow `field_toggles.item_lines`. Inventory-enabled callers with `inventory.catalog.read` can select items, supplier units, and receive allocations.
 - Other callers retain free-text lines without stock controls. Preserve the existing line-total action and inventory permission rules from #1243 and #1310.
