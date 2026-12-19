@@ -1,5 +1,54 @@
 # Changelog
 
+## [0.55.0](https://github.com/manovaspace/falak/compare/v0.54.0...v0.55.0) (2026-12-19)
+
+
+### Features
+
+* **api,web:** add MCP settings and connections OpenAPI schemas ([#1426](https://github.com/manovaspace/falak/issues/1426)) ([4c66770](https://github.com/manovaspace/falak/commit/4c6677040fc1aa86fe989828fe9076d0679afd19)), closes [#1419](https://github.com/manovaspace/falak/issues/1419)
+* **mcp,jalali,web:** add Persian/Jalali support, RBAC tools/list filtering, and PR fixes ([#1400](https://github.com/manovaspace/falak/issues/1400)) ([c8f71c5](https://github.com/manovaspace/falak/commit/c8f71c520bea15739d1207d8bcdbb97a98d8699f))
+* **mcp:** add server-side aggregation, uniform filtering, and pagination metadata ([#1405](https://github.com/manovaspace/falak/issues/1405)) ([a3cd10c](https://github.com/manovaspace/falak/commit/a3cd10c1cb21ca911805763c4c01e420f94929ec))
+* **mcp:** expose system metadata in whoami, fix instructions, and add plan/cheques/people tools ([#1394](https://github.com/manovaspace/falak/issues/1394)) ([482775d](https://github.com/manovaspace/falak/commit/482775dacfc1ce6a1eb6682852d38d7f2821dc29))
+* **storybook:** add AppVersionToast component stories ([910a2ec](https://github.com/manovaspace/falak/commit/910a2ecf5a486f584489bfcabbddb243011de663))
+* **storybook:** add AppVersionToast component stories ([0d97bc3](https://github.com/manovaspace/falak/commit/0d97bc3670738df57393de216816f96ee8ac265c))
+* **web:** add org overview and MCP governance route ([#1432](https://github.com/manovaspace/falak/issues/1432)) ([2033380](https://github.com/manovaspace/falak/commit/2033380dd106c4360134d5d76c1677b27e4b7c64)), closes [#1418](https://github.com/manovaspace/falak/issues/1418)
+* **web:** redesign list rows with full-width dividers and uniform height ([#1402](https://github.com/manovaspace/falak/issues/1402)) ([d1a01dd](https://github.com/manovaspace/falak/commit/d1a01dd9c6483fdddf6c6ed8abd8694c308b5a6c))
+
+
+### Bug Fixes
+
+* **finance:** allow closing ExpenseWizard after upload failure and improve mobile UX ([#1386](https://github.com/manovaspace/falak/issues/1386)) ([bb957d6](https://github.com/manovaspace/falak/commit/bb957d6ca300165d6490691c4c91c670bc35b257))
+* **finance:** place expense row status pill before remaining amount ([6d73a91](https://github.com/manovaspace/falak/commit/6d73a9129a5a0653889d4478bf59e7958a17db69))
+* **finance:** place expense row status pill before remaining amount ([c38c81f](https://github.com/manovaspace/falak/commit/c38c81f0e9e806c816e719d08e1a8cc218489d8b))
+* **finance:** polish transaction rows, detail sheet, and category picker ([cc1cbd8](https://github.com/manovaspace/falak/commit/cc1cbd8bd0ca30507cbdcb5571247b4f86146db9))
+* **finance:** polish transaction rows, detail sheet, and category picker ([1a6d0e7](https://github.com/manovaspace/falak/commit/1a6d0e70403f683bd8f64b46427678fcd7607f67))
+* **finance:** refine transaction wizard type banner, site sheet, correction label, and wheel alignment ([#1404](https://github.com/manovaspace/falak/issues/1404)) ([be1154d](https://github.com/manovaspace/falak/commit/be1154d25f96415cac36f84c87f45de9a83a4664))
+* **identity,mcp,web:** migrate identity rate limiting to platform/ratelimit and add [#1399](https://github.com/manovaspace/falak/issues/1399) verification tests ([19faef3](https://github.com/manovaspace/falak/commit/19faef3572a3c62aa27dd21ad274e67f2f5fd475))
+* **identity,mcp,web:** migrate identity rate limiting to platform/ratelimit and complete [#1399](https://github.com/manovaspace/falak/issues/1399)/[#1387](https://github.com/manovaspace/falak/issues/1387) ([1fd367e](https://github.com/manovaspace/falak/commit/1fd367e7cabd0ba931334876d6024655e4cda77f))
+* **mcp,web,seed:** resolve tenant name dynamically in MCP and fix فرایتو spelling ([#1401](https://github.com/manovaspace/falak/issues/1401)) ([978c44c](https://github.com/manovaspace/falak/commit/978c44cca9633b62b7ea1f97762c73b352ea807b))
+* **storybook:** render AppVersionToast modal via controlled open prop ([d0eb60c](https://github.com/manovaspace/falak/commit/d0eb60cc4fa3dd7a22a98d7895bee8bcc2dd45d4))
+* **storybook:** render AppVersionToast modal via controlled open prop ([e6896ab](https://github.com/manovaspace/falak/commit/e6896ab92e76ef0eaef724dc213a0f1b918a266d))
+* **versioning,storybook:** align AppVersionToast direction and lang with locale ([b4eb9ee](https://github.com/manovaspace/falak/commit/b4eb9eedaeb0622c8aba6742461f885bb83e6467))
+* **versioning,storybook:** align AppVersionToast direction and lang with locale ([a725def](https://github.com/manovaspace/falak/commit/a725defff2271d81960af02657e504fdaa840b6d)), closes [#1425](https://github.com/manovaspace/falak/issues/1425)
+* **versioning,web:** replace blocking update modal with in-flow banner ([51a3371](https://github.com/manovaspace/falak/commit/51a3371a554ccbd617dbdc3d712fbe63e4e11f64))
+* **versioning,web:** replace blocking update modal with in-flow banner ([d2e0062](https://github.com/manovaspace/falak/commit/d2e00620d449ece809073dddbbd69a2cf0173327)), closes [#1395](https://github.com/manovaspace/falak/issues/1395)
+* **versioning,web:** restore AlertDialog update modal and document rule ([5ede6ea](https://github.com/manovaspace/falak/commit/5ede6ea165df4985de9067425edac1fcecb4eae2))
+* **versioning,web:** restore AlertDialog update modal and document rule ([95535a8](https://github.com/manovaspace/falak/commit/95535a84164a79f79f5ab89ad3810145a7cd5d63))
+* **versioning:** show Persian build date and time in SystemVersion ([e5d827d](https://github.com/manovaspace/falak/commit/e5d827d93793d6d6198bd20cb0895a2ffdc180b9))
+* **versioning:** show Persian build date and time in SystemVersion ([24660ce](https://github.com/manovaspace/falak/commit/24660ce312aef331940ce042bd1ecd348a619ff4))
+* **web:** align members page sections with list gutter ([#1429](https://github.com/manovaspace/falak/issues/1429)) ([579dfb2](https://github.com/manovaspace/falak/commit/579dfb2bc92c21291d516330ad5d9e163c073c0b)), closes [#1411](https://github.com/manovaspace/falak/issues/1411)
+* **web:** fix access request table markup, error handling, and identifiers ([#1422](https://github.com/manovaspace/falak/issues/1422)) ([a03594c](https://github.com/manovaspace/falak/commit/a03594cd4b294c288b10c55d458d88982cd59f4e)), closes [#1412](https://github.com/manovaspace/falak/issues/1412)
+* **web:** fix MCP write settings states and controls ([#1428](https://github.com/manovaspace/falak/issues/1428)) ([eea8dae](https://github.com/manovaspace/falak/commit/eea8daecfacb7926ddd82404499e3a52eb16ddb5)), closes [#1413](https://github.com/manovaspace/falak/issues/1413)
+* **web:** fix offboarding loading, error copy, and checklist rows ([#1424](https://github.com/manovaspace/falak/issues/1424)) ([41e7121](https://github.com/manovaspace/falak/commit/41e71218a40f71d84d3474884d95c0b5922ca1c5)), closes [#1421](https://github.com/manovaspace/falak/issues/1421)
+* **web:** improve MCP connections and audit UI ([#1431](https://github.com/manovaspace/falak/issues/1431)) ([5163f99](https://github.com/manovaspace/falak/commit/5163f991c9bb46b04bfdc86674fbdb223c2df9fb)), closes [#1414](https://github.com/manovaspace/falak/issues/1414)
+* **web:** lock admin grants and label roles in AccountAccessSheet ([#1423](https://github.com/manovaspace/falak/issues/1423)) ([b144a1a](https://github.com/manovaspace/falak/commit/b144a1aa2662ff3bf5fd8eb68b3342abf10f3b41)), closes [#1420](https://github.com/manovaspace/falak/issues/1420)
+
+
+### Code Refactoring
+
+* **mcp,web:** extract platform ratelimit, service boundaries, and setup UI ([#1392](https://github.com/manovaspace/falak/issues/1392)) ([ee1bbd0](https://github.com/manovaspace/falak/commit/ee1bbd076af3d9ffa2b249850b0453bc3616b5e7))
+* **web:** standardize org member permissions and helpers ([#1434](https://github.com/manovaspace/falak/issues/1434)) ([069ef72](https://github.com/manovaspace/falak/commit/069ef7270aa5aa0147270de1c8ec4a8c289d0294)), closes [#1417](https://github.com/manovaspace/falak/issues/1417)
+
 ## [0.54.0](https://github.com/manovaspace/falak/compare/v0.53.0...v0.54.0) (2026-12-14)
 
 
