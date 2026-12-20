@@ -1237,6 +1237,13 @@ func (h Handler) resolveEntryCounterparty(c fiber.Ctx, providerRaw, counterparty
 			}
 		}
 	}
+	// Mirror deprecated provider_id when counterparty_party_id matches a provider.
+	if providerID == nil && counterpartyID != nil {
+		if p, err := h.Store.Provider(c.Context(), *counterpartyID); err == nil && p.IsActive {
+			id := *counterpartyID
+			providerID = &id
+		}
+	}
 	return providerID, counterpartyID, nil
 }
 
@@ -1277,6 +1284,17 @@ func (h Handler) resolveUpdatedCounterparty(c fiber.Ctx, provRaw, cpRaw json.Raw
 			if exists {
 				cp := *provID
 				cpID = &cp
+			}
+		}
+	}
+	// Mirror or clear deprecated provider_id whenever counterparty_party_id changes.
+	if setCP && !setProv {
+		setProv = true
+		provID = nil
+		if cpID != nil {
+			if p, err := h.Store.Provider(c.Context(), *cpID); err == nil && p.IsActive {
+				id := *cpID
+				provID = &id
 			}
 		}
 	}

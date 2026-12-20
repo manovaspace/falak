@@ -391,7 +391,14 @@ LEFT JOIN LATERAL (
       OR (p.direction = 'out' AND ((ch.direction = 'issued' AND ch.status IN ('delivered', 'cleared')) OR (ch.direction = 'received' AND ch.status = 'transferred')))
       OR (p.direction = 'in' AND ch.direction = 'received' AND ch.status IN ('received', 'confirmed', 'deposited', 'cleared', 'transferred'))
     )
-) s ON TRUE
+) s_raw ON TRUE
+CROSS JOIN LATERAL (
+  SELECT (COALESCE(s_raw.paid, 0) + COALESCE((
+    SELECT SUM(ca.amount_minor_units)
+    FROM expenses.credit_allocations ca
+    WHERE ca.org_id = r.org_id AND (ca.target_entry_id = r.id OR ca.credit_entry_id = r.id)
+  ), 0)) AS paid
+) s
 WHERE r.org_id=$1 AND r.account_id=$2 AND r.type='out' AND r.record_status='posted'
   AND (NOT sqlc.arg(restrict_sites)::boolean OR r.site_id = ANY(string_to_array(NULLIF(sqlc.arg(allowed_sites_csv)::text, ''), ',')::uuid[]))
   AND (NOT sqlc.arg(owner_only)::boolean OR r.uploader_subject = sqlc.arg(owner_subject)::text);
@@ -415,8 +422,15 @@ LEFT JOIN LATERAL (
       OR (p.direction = 'out' AND ((ch.direction = 'issued' AND ch.status IN ('delivered', 'cleared')) OR (ch.direction = 'received' AND ch.status = 'transferred')))
       OR (p.direction = 'in' AND ch.direction = 'received' AND ch.status IN ('received', 'confirmed', 'deposited', 'cleared', 'transferred'))
     )
-) s ON TRUE
-WHERE r.org_id=$1 AND r.provider_id=$2 AND r.type='out' AND r.record_status='posted'
+) s_raw ON TRUE
+CROSS JOIN LATERAL (
+  SELECT (COALESCE(s_raw.paid, 0) + COALESCE((
+    SELECT SUM(ca.amount_minor_units)
+    FROM expenses.credit_allocations ca
+    WHERE ca.org_id = r.org_id AND (ca.target_entry_id = r.id OR ca.credit_entry_id = r.id)
+  ), 0)) AS paid
+) s
+WHERE r.org_id=$1 AND COALESCE(r.counterparty_party_id, r.provider_id)=sqlc.narg(provider_id)::uuid AND r.type='out' AND r.record_status='posted'
   AND (NOT sqlc.arg(restrict_sites)::boolean OR r.site_id = ANY(string_to_array(NULLIF(sqlc.arg(allowed_sites_csv)::text, ''), ',')::uuid[]))
   AND (NOT sqlc.arg(owner_only)::boolean OR r.uploader_subject = sqlc.arg(owner_subject)::text);
 
@@ -441,7 +455,14 @@ LEFT JOIN LATERAL (
           )
       )
     )
-) pay ON TRUE
+) pay_raw ON TRUE
+CROSS JOIN LATERAL (
+  SELECT (COALESCE(pay_raw.paid, 0) + COALESCE((
+    SELECT SUM(ca.amount_minor_units)
+    FROM expenses.credit_allocations ca
+    WHERE ca.org_id = r.org_id AND (ca.target_entry_id = r.id OR ca.credit_entry_id = r.id)
+  ), 0)) AS paid
+) pay
 WHERE r.org_id=$1 AND r.type='out' AND r.record_status='posted'
   AND (
     r.account_id = sqlc.arg(account_id)::uuid

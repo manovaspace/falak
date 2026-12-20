@@ -46,7 +46,14 @@ LEFT JOIN LATERAL (
           )
       )
     )
-) pay ON true
+) pay_raw ON true
+CROSS JOIN LATERAL (
+  SELECT (COALESCE(pay_raw.paid, 0) + COALESCE((
+    SELECT SUM(ca.amount_minor_units)
+    FROM expenses.credit_allocations ca
+    WHERE ca.org_id = r.org_id AND (ca.target_entry_id = r.id OR ca.credit_entry_id = r.id)
+  ), 0)) AS paid
+) pay
 LEFT JOIN expenses.expenses orig ON orig.org_id = r.org_id
   AND r.type = 'reversal'
   AND (r.extras->>'reversed_entry_id') ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'

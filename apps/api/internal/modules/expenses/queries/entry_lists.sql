@@ -86,7 +86,7 @@ WHERE r.org_id = sqlc.arg(org_id)::uuid
       WHERE alloc_acc.org_id = r.org_id AND alloc_acc.entry_id = r.id AND pay_acc.voided_at IS NULL AND pay_acc.money_account_id = sqlc.narg(money_account_id)::uuid
     ))
   AND (sqlc.narg(counterparty_party_id)::uuid IS NULL OR r.counterparty_party_id = sqlc.narg(counterparty_party_id)::uuid)
-  AND (sqlc.narg(provider_id)::uuid IS NULL OR r.provider_id = sqlc.narg(provider_id)::uuid)
+  AND (sqlc.narg(provider_id)::uuid IS NULL OR COALESCE(r.counterparty_party_id, r.provider_id) = sqlc.narg(provider_id)::uuid)
   AND (sqlc.narg(person_party_id)::uuid IS NULL OR r.person_party_id = sqlc.narg(person_party_id)::uuid)
   AND (sqlc.narg(site_id)::uuid IS NULL OR r.site_id = sqlc.narg(site_id)::uuid)
   AND (sqlc.narg(source_module)::text IS NULL OR r.source_module = sqlc.narg(source_module)::text)
@@ -214,7 +214,7 @@ WHERE r.org_id = sqlc.arg(org_id)::uuid
       WHERE alloc_acc.org_id = r.org_id AND alloc_acc.entry_id = r.id AND pay_acc.voided_at IS NULL AND pay_acc.money_account_id = sqlc.narg(money_account_id)::uuid
     ))
   AND (sqlc.narg(counterparty_party_id)::uuid IS NULL OR r.counterparty_party_id = sqlc.narg(counterparty_party_id)::uuid)
-  AND (sqlc.narg(provider_id)::uuid IS NULL OR r.provider_id = sqlc.narg(provider_id)::uuid)
+  AND (sqlc.narg(provider_id)::uuid IS NULL OR COALESCE(r.counterparty_party_id, r.provider_id) = sqlc.narg(provider_id)::uuid)
   AND (sqlc.narg(person_party_id)::uuid IS NULL OR r.person_party_id = sqlc.narg(person_party_id)::uuid)
   AND (sqlc.narg(site_id)::uuid IS NULL OR r.site_id = sqlc.narg(site_id)::uuid)
   AND (sqlc.narg(source_module)::text IS NULL OR r.source_module = sqlc.narg(source_module)::text)

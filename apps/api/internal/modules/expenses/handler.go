@@ -816,7 +816,7 @@ func expenseFilters(c fiber.Ctx) (string, []any, string, error) {
 		if err != nil {
 			return "", nil, "", apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "provider_id must be a UUID")
 		}
-		add(`r.provider_id=$%d`, providerID)
+		add(`COALESCE(r.counterparty_party_id, r.provider_id)=$%d`, providerID)
 	}
 	if value := strings.TrimSpace(c.Query("site_id")); value != "" {
 		siteID, err := uuid.Parse(value)

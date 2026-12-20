@@ -11,7 +11,27 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { canReadPayments } from "../../../lib/payment-rules";
 import { opsApi } from "../../../shared/api";
 import { useCan } from "../../../shared/capabilities";
-import { expenseKeys, financePaymentKeys, moneyAccountKeys } from "./keys";
+import { queryRoots } from "../../../shared/query-keys";
+import {
+  expenseKeys,
+  financePaymentKeys,
+  moneyAccountKeys,
+  providerKeys,
+} from "./keys";
+import { partyBalanceKeys } from "./party-balances";
+
+function invalidatePaymentDependents(
+  client: ReturnType<typeof useQueryClient>,
+  payment: FinancePayment,
+) {
+  void client.invalidateQueries({ queryKey: financePaymentKeys.all });
+  void client.invalidateQueries({ queryKey: expenseKeys.all });
+  void client.invalidateQueries({ queryKey: moneyAccountKeys.all });
+  void client.invalidateQueries({ queryKey: providerKeys.all });
+  void client.invalidateQueries({ queryKey: partyBalanceKeys.all });
+  void client.invalidateQueries({ queryKey: queryRoots.currentAccounts });
+  client.setQueryData(financePaymentKeys.detail(payment.id), payment);
+}
 
 export function useFinancePayments(
   query: NonNullable<ListFinancePaymentsData["query"]> = {},
@@ -64,10 +84,7 @@ export function useRecordFinancePayment() {
     mutationFn: (body: FinancePaymentCreate) =>
       opsApi.recordFinancePayment(body),
     onSuccess: (payment: FinancePayment) => {
-      void client.invalidateQueries({ queryKey: financePaymentKeys.all });
-      void client.invalidateQueries({ queryKey: expenseKeys.all });
-      void client.invalidateQueries({ queryKey: moneyAccountKeys.all });
-      client.setQueryData(financePaymentKeys.detail(payment.id), payment);
+      invalidatePaymentDependents(client, payment);
     },
   });
 }
@@ -78,10 +95,7 @@ export function useAllocateFinancePayment() {
     mutationFn: ({ id, body }: { id: string; body: PaymentAllocateInput }) =>
       opsApi.allocateFinancePayment(id, body),
     onSuccess: (payment: FinancePayment) => {
-      void client.invalidateQueries({ queryKey: financePaymentKeys.all });
-      void client.invalidateQueries({ queryKey: expenseKeys.all });
-      void client.invalidateQueries({ queryKey: moneyAccountKeys.all });
-      client.setQueryData(financePaymentKeys.detail(payment.id), payment);
+      invalidatePaymentDependents(client, payment);
     },
   });
 }
@@ -92,10 +106,7 @@ export function useVoidFinancePayment() {
     mutationFn: ({ id, reason }: { id: string; reason: string }) =>
       opsApi.voidFinancePayment(id, { reason }),
     onSuccess: (payment: FinancePayment) => {
-      void client.invalidateQueries({ queryKey: financePaymentKeys.all });
-      void client.invalidateQueries({ queryKey: expenseKeys.all });
-      void client.invalidateQueries({ queryKey: moneyAccountKeys.all });
-      client.setQueryData(financePaymentKeys.detail(payment.id), payment);
+      invalidatePaymentDependents(client, payment);
     },
   });
 }

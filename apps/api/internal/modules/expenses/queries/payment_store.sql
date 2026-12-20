@@ -33,24 +33,33 @@ ORDER BY id ASC
 FOR UPDATE;
 
 -- name: CommittedPaidMinorForEntries :many
-SELECT pa.entry_id, COALESCE(SUM(pa.amount_minor_units), 0)::bigint AS paid_minor
-FROM expenses.payment_allocations pa
-JOIN expenses.payments p ON p.org_id = pa.org_id AND p.id = pa.payment_id
-WHERE pa.org_id = sqlc.arg(org_id)
-  AND pa.entry_id = ANY(string_to_array(NULLIF(sqlc.arg(entry_ids_csv)::text, ''), ',')::uuid[])
-  AND p.voided_at IS NULL
-  AND (
-    p.cheque_id IS NULL
-    OR EXISTS (
-      SELECT 1 FROM expenses.cheques ch
-      WHERE ch.org_id = p.org_id AND ch.id = p.cheque_id
-        AND (
-          (p.direction = 'out' AND ((ch.direction = 'issued' AND ch.status IN ('drafted', 'registered', 'delivered', 'cleared')) OR (ch.direction = 'received' AND ch.status = 'transferred')))
-          OR (p.direction = 'in' AND ch.direction = 'received' AND ch.status IN ('received', 'confirmed', 'deposited', 'cleared', 'transferred'))
+SELECT e.id AS entry_id,
+  (COALESCE((
+    SELECT SUM(pa.amount_minor_units)
+    FROM expenses.payment_allocations pa
+    JOIN expenses.payments p ON p.org_id = pa.org_id AND p.id = pa.payment_id
+    WHERE pa.org_id = e.org_id
+      AND pa.entry_id = e.id
+      AND p.voided_at IS NULL
+      AND (
+        p.cheque_id IS NULL
+        OR EXISTS (
+          SELECT 1 FROM expenses.cheques ch
+          WHERE ch.org_id = p.org_id AND ch.id = p.cheque_id
+            AND (
+              (p.direction = 'out' AND ((ch.direction = 'issued' AND ch.status IN ('drafted', 'registered', 'delivered', 'cleared')) OR (ch.direction = 'received' AND ch.status = 'transferred')))
+              OR (p.direction = 'in' AND ch.direction = 'received' AND ch.status IN ('received', 'confirmed', 'deposited', 'cleared', 'transferred'))
+            )
         )
-    )
-  )
-GROUP BY pa.entry_id;
+      )
+  ), 0) + COALESCE((
+    SELECT SUM(ca.amount_minor_units)
+    FROM expenses.credit_allocations ca
+    WHERE ca.org_id = e.org_id AND (ca.target_entry_id = e.id OR ca.credit_entry_id = e.id)
+  ), 0))::bigint AS paid_minor
+FROM expenses.expenses e
+WHERE e.org_id = sqlc.arg(org_id)
+  AND e.id = ANY(string_to_array(NULLIF(sqlc.arg(entry_ids_csv)::text, ''), ',')::uuid[]);
 
 -- name: InsertFinancePaymentIfNew :one
 INSERT INTO expenses.payments(
@@ -148,16 +157,23 @@ LEFT JOIN LATERAL (
         SELECT 1 FROM expenses.cheques ch
         WHERE ch.org_id = p.org_id AND ch.id = p.cheque_id
           AND (
-            (p.direction = 'out' AND ((ch.direction = 'issued' AND ch.status IN ('delivered', 'cleared')) OR (ch.direction = 'received' AND ch.status = 'transferred')))
+            (p.direction = 'out' AND ((ch.direction = 'issued' AND ch.status IN ('drafted', 'registered', 'delivered', 'cleared')) OR (ch.direction = 'received' AND ch.status = 'transferred')))
             OR (p.direction = 'in' AND ch.direction = 'received' AND ch.status IN ('received', 'confirmed', 'deposited', 'cleared', 'transferred'))
           )
       )
     )
-) pay ON TRUE
+) pay_raw ON TRUE
+CROSS JOIN LATERAL (
+  SELECT (COALESCE(pay_raw.paid, 0) + COALESCE((
+    SELECT SUM(ca.amount_minor_units)
+    FROM expenses.credit_allocations ca
+    WHERE ca.org_id = r.org_id AND (ca.target_entry_id = r.id OR ca.credit_entry_id = r.id)
+  ), 0)) AS paid
+) pay
 WHERE r.org_id = sqlc.arg(org_id)
   AND r.record_status = 'posted'
   AND r.type = sqlc.arg(direction)::text
-  AND r.counterparty_party_id = sqlc.arg(counterparty_party_id)::uuid
+  AND COALESCE(r.counterparty_party_id, r.provider_id) = sqlc.arg(counterparty_party_id)::uuid
   AND NOT (
     lower(btrim(COALESCE(r.source_module, ''))) = 'people'
     OR (COALESCE(jsonb_typeof(COALESCE(r.extras, '{}'::jsonb)->'source_module'), '') = 'string'

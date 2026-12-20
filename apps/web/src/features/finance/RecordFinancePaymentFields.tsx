@@ -67,6 +67,8 @@ export function RecordPaymentDirectionAmountFields({
             value={amount}
             onValueChange={(v) => {
               setAmount(v);
+              setSpreadRows([]);
+              setSpreadLoaded(false);
               send({ type: "edited" });
             }}
             unit={t("toman")}

@@ -33,8 +33,9 @@ func TestLatestVersionIncludesCurrentModuleMigrations(t *testing.T) {
 	// 00119 adds public.reset_org_rows for tenant factory reset over guarded tables.
 	// 00120 redesigns seeded restaurant-template expense categories.
 	// 00121 renames sales_correction default label to "Correction" / "اصلاح".
-	if version != 121 {
-		t.Fatalf("latestVersion() = %d, want 121", version)
+	// 00122 backfills deprecated expenses.provider_id from counterparty_party_id (#1442).
+	if version != 122 {
+		t.Fatalf("latestVersion() = %d, want 122", version)
 	}
 }
 

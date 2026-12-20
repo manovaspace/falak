@@ -40,7 +40,14 @@ LEFT JOIN LATERAL (
           )
       )
     )
-) pay ON TRUE
+) pay_raw ON TRUE
+CROSS JOIN LATERAL (
+  SELECT (COALESCE(pay_raw.paid, 0) + COALESCE((
+    SELECT SUM(ca.amount_minor_units)
+    FROM expenses.credit_allocations ca
+    WHERE ca.org_id = r.org_id AND (ca.target_entry_id = r.id OR ca.credit_entry_id = r.id)
+  ), 0)) AS paid
+) pay
 WHERE r.org_id = sqlc.arg(org_id)
   AND r.record_status = 'posted'
   AND r.type = 'out'
@@ -61,7 +68,7 @@ WHERE r.org_id = sqlc.arg(org_id)
   AND (NOT sqlc.arg(overdue)::boolean OR (r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date AND pay.paid < (r.amount_minor_units - r.payable_reduction_minor_units)))
   AND (sqlc.narg(category_id)::uuid IS NULL OR r.category_id = sqlc.narg(category_id)::uuid)
   AND (sqlc.narg(account_id)::uuid IS NULL OR r.account_id = sqlc.narg(account_id)::uuid)
-  AND (sqlc.narg(provider_id)::uuid IS NULL OR r.provider_id = sqlc.narg(provider_id)::uuid)
+  AND (sqlc.narg(provider_id)::uuid IS NULL OR COALESCE(r.counterparty_party_id, r.provider_id) = sqlc.narg(provider_id)::uuid)
   AND (sqlc.narg(site_id)::uuid IS NULL OR r.site_id = sqlc.narg(site_id)::uuid)
   AND (sqlc.narg(purchase_from)::timestamptz IS NULL OR r.purchase_at >= sqlc.narg(purchase_from)::timestamptz)
   AND (sqlc.narg(purchase_to)::timestamptz IS NULL OR r.purchase_at < sqlc.narg(purchase_to)::timestamptz)
