@@ -48,10 +48,12 @@ export function useInventoryItemsPage(
   enabled: boolean,
   inStock = false,
   isActive?: boolean,
+  categoryId?: string,
 ): InventoryItemsPageResult {
   const params = {
     ...inventoryItemsQuery(state, inStock),
     ...(isActive === undefined ? {} : { is_active: isActive }),
+    ...(categoryId ? { category_id: categoryId } : {}),
   };
   const result = useQuery({
     queryKey: [...inventoryKeys.items, "page", params],

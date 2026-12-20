@@ -154,6 +154,10 @@ export const inventory = {
       "این کالا موجودی یا سابقه‌ی گردش داره. واسه حفظ تاریخچه، غیرفعالش کنین.",
     cannotDeleteCategoryWithItems:
       "این دسته‌بندی کالا داره. اول کالاهاشو جابه‌جا یا پاک کنین.",
+    cannotDeactivateCategoryWithChildren:
+      "این دسته‌بندی زیرمجموعه‌ی فعال داره. اول زیرمجموعه‌هاشو غیرفعال کنین.",
+    cannotDeactivateCategoryWithItems:
+      "این دسته‌بندی کالای فعال داره. اول کالاهاشو جابه‌جا یا غیرفعال کنین.",
     cannotDeleteLocationWithStock:
       "این انبار هنوز پُر کالاست. اول کالاهاشو جابه‌جا کنین، بعد پاکش کنین.",
     cannotDeleteReasonWithMovements:
@@ -377,6 +381,10 @@ export const inventory = {
       "This item has existing stock or movement records. Deactivate it instead to keep ledger history intact.",
     cannotDeleteCategoryWithItems:
       "This category has items assigned to it. Reassign or remove items before deleting.",
+    cannotDeactivateCategoryWithChildren:
+      "This category has active child categories. Deactivate them first.",
+    cannotDeactivateCategoryWithItems:
+      "This category has active items. Reassign or deactivate them first.",
     cannotDeleteLocationWithStock:
       "This location contains stored inventory. Transfer all stock before deleting.",
     cannotDeleteReasonWithMovements:

@@ -11,6 +11,7 @@ import {
   canCategoryAction,
   canSaveCategory,
   categoryErrorKey,
+  categoryMatchesDirection,
   categoryName,
   categoryPatch,
   DEFAULT_CORE_FIELD_TOGGLES,
@@ -513,6 +514,37 @@ describe("expense-categories data module", () => {
         standard_category_code: "ingredients",
       }),
       "out",
+    );
+  });
+
+  it("allows both directions for custom owner categories without a standard code", () => {
+    assert.equal(
+      categoryMatchesDirection(
+        { nature: "owner", standard_category_code: null },
+        "in",
+      ),
+      true,
+    );
+    assert.equal(
+      categoryMatchesDirection(
+        { nature: "owner", standard_category_code: null },
+        "out",
+      ),
+      true,
+    );
+    assert.equal(
+      categoryMatchesDirection(
+        { nature: "owner", standard_category_code: "owner_withdrawal" },
+        "in",
+      ),
+      false,
+    );
+    assert.equal(
+      categoryMatchesDirection(
+        { nature: "owner", standard_category_code: "owner_contribution" },
+        "in",
+      ),
+      true,
     );
   });
 });

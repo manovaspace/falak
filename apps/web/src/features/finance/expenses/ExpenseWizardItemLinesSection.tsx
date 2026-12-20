@@ -1,6 +1,14 @@
 "use client";
 
-import { Button, FieldMessage } from "@manovaspace/ui";
+import {
+  Button,
+  FieldMessage,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@manovaspace/ui";
 import { useId, useState } from "react";
 import Icon from "../../../components/Icon";
 import { PriceValue } from "../../../components/PriceValue";
@@ -9,6 +17,7 @@ import { useI18n } from "../../../lib/i18n";
 import { defaultInventoryListState } from "../../../lib/inventory-list";
 import type { Item } from "../../../lib/store";
 import {
+  useCategories,
   useInventoryItemsPage,
   useInventoryLocationsPage,
 } from "../../inventory";
@@ -55,6 +64,7 @@ export function ExpenseWizardItemLinesSection({
   );
   const [itemPickerLineId, setItemPickerLineId] = useState<string | null>(null);
   const [itemQuery, setItemQuery] = useState("");
+  const [itemCategoryId, setItemCategoryId] = useState("");
   const [locationPickerTarget, setLocationPickerTarget] = useState<{
     lineId: string;
     allocId: string;
@@ -62,11 +72,18 @@ export function ExpenseWizardItemLinesSection({
   const [locationQuery, setLocationQuery] = useState("");
 
   const canQueryCatalog = inventoryEnabled && canReadCatalog;
+  const inventoryCategories = useCategories(
+    itemPickerLineId !== null && canQueryCatalog,
+  );
+  const activeItemCategories = (inventoryCategories.data ?? []).filter(
+    (category) => category.active !== false,
+  );
   const itemsPage = useInventoryItemsPage(
     { ...defaultInventoryListState, q: itemQuery },
     itemPickerLineId !== null && canQueryCatalog,
     false,
     true,
+    itemCategoryId || undefined,
   );
   const locationsPage = useInventoryLocationsPage(
     { ...defaultInventoryListState, q: locationQuery },
@@ -210,6 +227,32 @@ export function ExpenseWizardItemLinesSection({
         searchPlaceholder={t("purchaseLineSearchItems")}
         query={itemQuery}
         onQueryChange={setItemQuery}
+        subheaderExtra={
+          activeItemCategories.length > 0 ? (
+            <Select
+              value={itemCategoryId || "__all__"}
+              onValueChange={(value) =>
+                setItemCategoryId(value === "__all__" ? "" : value)
+              }
+            >
+              <SelectTrigger
+                aria-label={t("category")}
+                size="touch"
+                className="w-full"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__all__">{t("allCategories")}</SelectItem>
+                {activeItemCategories.map((category) => (
+                  <SelectItem key={category.id} value={category.id}>
+                    {locale === "fa" ? category.name.fa : category.name.en}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : undefined
+        }
         options={itemsPage.items.map((item) => ({
           id: item.id,
           label: locale === "fa" ? item.name.fa : item.name.en,
