@@ -116,8 +116,7 @@ The movement batch write response continues to return its complete ledger rows.
 
 SQL parameters bind all values and page bounds; count and row queries share
 predicates and ordering includes unique IDs. Balances page active item/location
-pairs before summing their complete ledger history. The active expense-category
-option lookup remains a small unpaged array. OpenAPI and the generated client
+pairs before summing their complete ledger history. OpenAPI and the generated client
 must describe and consume these page responses in the collection contract slice.
 
 ## Application and persistence boundary

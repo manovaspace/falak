@@ -72,8 +72,11 @@ func ValidNature(value CategoryNature) bool {
 // return, sale, or correction of that same nature.
 func NormalDirection(nature CategoryNature) (normal, opposite string, ok bool) {
 	switch nature {
-	case NatureSales, NatureOtherIncome, NatureHeldForOthers:
+	case NatureSales, NatureHeldForOthers:
 		return "in", "out", true
+	case NatureOtherIncome:
+		// Matches ledger/chart.go (OtherAllowed: false); closes known-gaps.md D4.
+		return "in", "", true
 	case NatureCostOfSales, NatureStaff, NatureOperating, NatureTax, NatureAssets, NatureOwner, NatureFinancing:
 		return "out", "in", true
 	default:

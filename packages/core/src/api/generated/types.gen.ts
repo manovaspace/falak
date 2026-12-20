@@ -2332,6 +2332,7 @@ export type CategoryInput = {
     parent_id?: string | null;
     slug: string;
     name_fa: string;
+    name_en?: string;
     icon_slug?: string;
     sort_order?: number;
 };
