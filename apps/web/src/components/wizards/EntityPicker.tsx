@@ -99,6 +99,8 @@ export type EntityPickerSheetProps = {
   addForm?: ReactNode;
   /** Optional footer rendered below the list when not adding or loading. */
   listFooter?: ReactNode;
+  /** Optional control (e.g. a category filter select) below the search input. */
+  subheaderExtra?: ReactNode;
 };
 
 /**
@@ -127,6 +129,7 @@ export function EntityPickerSheet({
   isAdding,
   addForm,
   listFooter,
+  subheaderExtra,
 }: EntityPickerSheetProps) {
   const { t } = useI18n();
   const isCoarsePointer = useIsCoarsePointer();
@@ -140,6 +143,7 @@ export function EntityPickerSheet({
         onChange={(event) => onQueryChange(event.target.value)}
         placeholder={searchPlaceholder}
       />
+      {subheaderExtra}
       {multi && (multi.onSelectAll || multi.onClear) && (
         <div className="flex gap-2">
           {multi.onSelectAll && (

@@ -7,7 +7,7 @@ export {
   useInventoryLocationsPage,
 } from "./api/inventory";
 export { inventoryKeys } from "./api/keys";
-export { useNames, useStockAlerts } from "./api/lookups";
+export { useCategories, useNames, useStockAlerts } from "./api/lookups";
 export { useItemUnitConversions } from "./api/unit-conversions";
 export type { AlertStatus } from "./model/alerts";
 export { units } from "./model/catalog-entry";
