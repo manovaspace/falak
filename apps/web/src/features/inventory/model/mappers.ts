@@ -263,11 +263,22 @@ function suffix(random: () => number): string {
 
 export function categoryInputFromUi(
   entry: NamedEntity,
+  stored?: Category,
   random: () => number = Math.random,
 ): CategoryInput {
+  const nameFa = entry.name.fa.trim();
+  const inputNameEn = entry.name.en.trim();
+  const nameEn =
+    inputNameEn && inputNameEn !== nameFa ? inputNameEn : stored?.name_en;
   return {
-    slug: `${slugify(entry.name.fa) || "category"}-${suffix(random)}`,
-    name_fa: entry.name.fa.trim(),
+    slug: stored?.slug ?? `${slugify(nameFa) || "category"}-${suffix(random)}`,
+    name_fa: nameFa,
+    ...(nameEn ? { name_en: nameEn } : {}),
+    ...(stored?.parent_id ? { parent_id: stored.parent_id } : {}),
+    ...(stored?.icon_slug ? { icon_slug: stored.icon_slug } : {}),
+    ...(stored?.sort_order !== undefined
+      ? { sort_order: stored.sort_order }
+      : {}),
   };
 }
 

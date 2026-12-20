@@ -42,7 +42,7 @@ export type ExpenseEditBody = ExpenseUpdateInput & { expected_version: number };
 export type EntryUpdateBody = EntryUpdate;
 
 export type ExpenseEditErrors = Partial<
-  Record<keyof ExpenseEditForm, MessageKey>
+  Record<keyof ExpenseEditForm | "attachment" | "itemLines", MessageKey>
 >;
 
 /** Whole Toman in the amount field; 0 when the field is empty. */

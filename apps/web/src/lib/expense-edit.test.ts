@@ -272,4 +272,29 @@ describe("entryUpdateBody and entryEditErrors", () => {
       },
     );
   });
+
+  it("flags required attachment and item_lines when missing", () => {
+    const entry = {
+      ...original,
+      type: "out" as const,
+      hasReceipt: false,
+      attachments: [],
+      attachmentCount: 0,
+      lines: [],
+    } as unknown as Expense;
+    const category = {
+      nature: "cost_of_sales" as const,
+      field_toggles: {
+        counterparty: "optional" as const,
+        person: "hidden" as const,
+        site: "optional" as const,
+        item_lines: "required" as const,
+        attachment: "required" as const,
+        period: "hidden" as const,
+      },
+    };
+    const errs = entryEditErrors(entry, entryEditFormFrom(entry), category);
+    assert.equal(errs.attachment, "entryCoreFieldRequired");
+    assert.equal(errs.itemLines, "entryCoreFieldRequired");
+  });
 });

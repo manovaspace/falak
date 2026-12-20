@@ -179,6 +179,7 @@ type CategoryInput struct {
 	ParentID  *uuid.UUID `json:"parent_id,omitempty"`
 	Slug      string     `json:"slug"`
 	NameFA    string     `json:"name_fa"`
+	NameEN    string     `json:"name_en,omitempty"`
 	Icon      string     `json:"icon_slug"`
 	SortOrder int        `json:"sort_order"`
 }

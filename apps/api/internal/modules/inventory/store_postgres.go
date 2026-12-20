@@ -309,7 +309,9 @@ const itemListWhere = `
 	  (search_norm(i.sku) % search_norm($2) AND similarity(search_norm(i.sku), search_norm($2)) > 0.3) OR
 	  (search_norm(i.name_fa) % search_norm($2) AND similarity(search_norm(i.name_fa), search_norm($2)) > 0.3) OR
 	  (search_norm(i.name_en) % search_norm($2) AND similarity(search_norm(i.name_en), search_norm($2)) > 0.3))
-	AND ($3::uuid IS NULL OR i.category_id=$3) AND ($4::boolean IS NULL OR i.is_active=$4)
+	AND ($3::uuid IS NULL OR i.category_id IN (
+	       SELECT sc.id FROM inventory.categories sc JOIN inventory.categories root ON root.id=$3
+	       WHERE sc.org_id=$1 AND root.org_id=$1 AND sc.path <@ root.path)) AND ($4::boolean IS NULL OR i.is_active=$4)
 	AND ($5::uuid IS NULL OR EXISTS (SELECT 1 FROM inventory.stock_balances sb WHERE sb.org_id=$1 AND sb.item_id=i.id AND sb.location_id=$5))
 	AND ($6::uuid[] IS NULL OR i.id = ANY($6::uuid[]))`
 

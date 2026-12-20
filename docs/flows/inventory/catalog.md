@@ -40,7 +40,7 @@ I set up what the business stocks and where it is kept: items, locations, catego
    - Reason: reason type, requires a description, «تعداد استفاده» (Usage count). Read only.
 
 ## States
-- **Loading:** list and detail show their own loading. Items and locations are server-backed; categories and reasons come from memory.
+- **Loading:** list and detail show their own loading. Items, locations, and categories load from the API (`/api/v1/items`, `/api/v1/locations`, `/api/v1/categories`); reasons load from `/api/v1/reasons` with web constants as initial fallback while loading.
 - **Empty (no entries):** «هنوز موردی ثبت نشده» (No entries yet.) for the kind (`noEntriesYet`).
 - **Empty (search or status filter):** «چیزی پیدا نشد. یک کلمه‌ی دیگر را امتحان کنید.» (Nothing found. Try another word.) (`noResults`).
 - **Error (load):** «اطلاعات نیومد! یه دفه دیگه امتحان کنین.» (Error loading data.) Retry by reloading the page (inferred: no retry control verified).
@@ -79,9 +79,7 @@ I set up what the business stocks and where it is kept: items, locations, catego
 - Add item dialog at 390
 - Storybook: `none yet`
 
-## Open questions
-- Refused deactivation shows generic conflict copy only. Owner must decide whether to show the stock reason (for example «این کالا هنوز در انبار موجود است»).
-- Reasons are web constants with no add path, so the reasons add button is unreachable (inferred). Owner must say whether reasons become editable data.
-- Handbook says deactivation rules match code. Confirm the category rule (refused with active children or items) is intended.
-- Staff deactivate has no confirm dialog (inferred; staff cannot open the catalog route).
-- Pagination uses the expenses copy key `expensesPageOf`. Owner must confirm the shared copy is acceptable or add a catalog key.
+## Resolved notes (D: 2026-12-20, #1449)
+- Refused inventory category deactivation returns specific reasons (active child categories vs active items) with specific UI copy (8A).
+- Reasons remain read-only for now (8A).
+- Category deactivation rule (refused with active children or active items) is confirmed.
