@@ -16,7 +16,8 @@ import {
 } from "@manovaspace/ui";
 import { useDelayedLoading } from "@manovaspace/ui/loading";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import Icon from "../../../components/Icon";
 import { InlineLoadError } from "../../../components/InlineLoadError";
 import { SKELETON_DELAY_MS } from "../../../components/loading/min-skeleton";
@@ -41,10 +42,18 @@ export default function AssetCountsPage() {
   const canManageAny = can("assets.counts.manage");
   const canReadSites = can("structure.sites.read");
 
+  const searchParams = useSearchParams();
+  const openParam = searchParams.get("open");
   const [siteFilter, setSiteFilter] = useState("");
   const [search, setSearch] = useState("");
   const [openModal, setOpenModal] = useState(false);
-  const [selectedCountId, setSelectedCountId] = useState<string | null>(null);
+  const [selectedCountId, setSelectedCountId] = useState<string | null>(
+    openParam,
+  );
+
+  useEffect(() => {
+    if (openParam) setSelectedCountId(openParam);
+  }, [openParam]);
 
   const sitesQuery = useSiteOptions(allowed && canReadSites);
   const countsQuery = useAssetCounts(siteFilter || undefined, allowed);

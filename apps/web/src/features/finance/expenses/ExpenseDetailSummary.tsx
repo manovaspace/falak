@@ -26,6 +26,10 @@ export function ExpenseDetailSummary({
   onRecordPayment,
 }: ExpenseDetailSummaryProps) {
   const { locale, t } = useI18n();
+  const reduction = Math.max(
+    0,
+    expense.amount - expense.paid - expense.remaining,
+  );
   return (
     <>
       {isTransfer ? (
@@ -73,6 +77,19 @@ export function ExpenseDetailSummary({
               </span>
             </span>
           </div>
+          {reduction > 0 && (
+            <div className="flex items-baseline justify-between gap-2 text-xs">
+              <span className="text-muted-foreground">
+                {t("payableReductionLabel")}
+              </span>
+              <span className="font-medium text-foreground tabular-nums">
+                −<PriceValue amount={reduction} locale={locale} />{" "}
+                <span className="font-normal text-muted-foreground">
+                  {t("toman")}
+                </span>
+              </span>
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/50 text-xs">
             <div className="grid grid-cols-2 gap-4 flex-1 min-w-0">
               <div>

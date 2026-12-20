@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/big"
 	"time"
 
 	"github.com/google/uuid"
@@ -170,14 +171,26 @@ func (s *PostgresStore) loadBillLineSnapshot(ctx context.Context, orgID, expense
 			}
 		}
 	}
-	baseline, err := q.GetPriceBaselineForItem(ctx, sqlcgen.GetPriceBaselineForItemParams{
+	baselineRow, err := q.GetPriceBaselineForItem(ctx, sqlcgen.GetPriceBaselineForItemParams{
 		OrgID:     orgID,
 		ItemID:    uuid.NullUUID{UUID: snap.itemID, Valid: true},
 		ExpenseID: expenseID,
 	})
 	switch {
 	case err == nil:
-		snap.priceBaseline = baseline
+		snap.priceBaseline = baselineRow.UnitPrice
+		if baselineRow.SupplierUnit.Valid && baselineRow.SupplierUnit.String != "" && baselineRow.SupplierPartyID.Valid {
+			if reader, ok := s.receiveDiscrepancies.(UnitConversionReader); ok {
+				if factor, found, convErr := reader.LookupUnitConversion(ctx, baselineRow.SupplierPartyID.UUID, snap.itemID, baselineRow.SupplierUnit.String); convErr == nil && found {
+					if priceRat, pErr := parseDecimal(baselineRow.UnitPrice); pErr == nil {
+						if factorRat, fErr := parseDecimal(factor); fErr == nil && factorRat.Sign() > 0 {
+							norm := new(big.Rat).Quo(priceRat, factorRat)
+							snap.priceBaseline = norm.FloatString(6)
+						}
+					}
+				}
+			}
+		}
 	case errors.Is(err, sql.ErrNoRows):
 	default:
 		return billLineSnapshot{}, false, fmt.Errorf("expenses: read price baseline: %w", err)
@@ -307,7 +320,15 @@ func (s *PostgresStore) reconcileBillLine(ctx context.Context, orgID, expenseID,
 		DetectedAt:       time.Now().UTC(),
 	}
 	if posted {
-		facts.BillPrice = snap.billPrice
+		billPrice := snap.billPrice
+		if snap.conversionFactor != "" {
+			if priceRat, pErr := parseDecimal(snap.billPrice); pErr == nil {
+				if factorRat, fErr := parseDecimal(snap.conversionFactor); fErr == nil && factorRat.Sign() > 0 {
+					billPrice = new(big.Rat).Quo(priceRat, factorRat).FloatString(6)
+				}
+			}
+		}
+		facts.BillPrice = billPrice
 		facts.PriceBaseline = snap.priceBaseline
 	}
 	return s.receiveDiscrepancies.ReconcileBillLine(ctx, facts)

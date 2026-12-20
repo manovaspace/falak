@@ -10,12 +10,14 @@ import {
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import AdaptiveEntityTable from "../../components/AdaptiveEntityTable";
+import AttentionStrip from "../../components/AttentionStrip";
 import Icon from "../../components/Icon";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import { AppListPage } from "../../components/page/AppListPage";
 import { useI18n } from "../../lib/i18n";
 import { useDebouncedValue } from "../../lib/use-debounced-value";
 import { useCan } from "../../shared/capabilities";
+import { useAttention } from "../attention";
 import { useDayCloseList, useSalesSites } from "./api/day-closes";
 import { useDayCloseListControls } from "./DayCloseListControls";
 import { DayCloseMobileRow, DayCloseTableRow } from "./DayCloseRow";
@@ -34,6 +36,7 @@ export default function DayClosesPage() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const urlState = dayCloseStateFromSearch(searchParams);
+  const attention = useAttention("sales");
   const canRead = can("sales.day_close.read");
   const canWrite = can("sales.day_close.write");
   const canListSites = can("structure.sites.read");
@@ -137,6 +140,13 @@ export default function DayClosesPage() {
     <>
       <AppListPage
         aria-label={t("salesDayClosesTitle")}
+        lead={
+          <AttentionStrip
+            entries={attention.entries}
+            loadFailed={attention.loadFailed}
+            onRetry={attention.retry}
+          />
+        }
         addAction={
           canWrite
             ? {

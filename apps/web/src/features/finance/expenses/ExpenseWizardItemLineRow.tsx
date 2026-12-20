@@ -155,9 +155,9 @@ export function ExpenseWizardItemLineRow({
                 placeholder={localizeDigits("1")}
               />
             </div>
-            {stockUnitLabel && (
+            {(line.supplierUnit?.trim() || stockUnitLabel) && (
               <span className="shrink-0 text-xs text-muted-foreground">
-                {stockUnitLabel}
+                {line.supplierUnit?.trim() || stockUnitLabel}
               </span>
             )}
           </div>

@@ -84,7 +84,9 @@ func (q *Queries) GetBillLineForDiscrepancies(ctx context.Context, arg GetBillLi
 }
 
 const getPriceBaselineForItem = `-- name: GetPriceBaselineForItem :one
-SELECT p.unit_price
+SELECT p.unit_price,
+       p.supplier_unit,
+       COALESCE(pe.counterparty_party_id, pe.provider_id) AS supplier_party_id
 FROM expenses.expense_lines p
 JOIN expenses.expenses pe ON pe.org_id = p.org_id AND pe.id = p.expense_id
 WHERE p.org_id = $1
@@ -102,13 +104,19 @@ type GetPriceBaselineForItemParams struct {
 	ExpenseID uuid.UUID
 }
 
-// The unit price of the latest posted purchase of an item, other than expense_id. No row
-// means there is no baseline yet, so no price judgement is made.
-func (q *Queries) GetPriceBaselineForItem(ctx context.Context, arg GetPriceBaselineForItemParams) (string, error) {
+type GetPriceBaselineForItemRow struct {
+	UnitPrice       string
+	SupplierUnit    sql.NullString
+	SupplierPartyID uuid.NullUUID
+}
+
+// The unit price of the latest posted purchase of an item, other than expense_id,
+// together with its supplier unit and party so callers normalize to stock unit (#1443 Q7A).
+func (q *Queries) GetPriceBaselineForItem(ctx context.Context, arg GetPriceBaselineForItemParams) (GetPriceBaselineForItemRow, error) {
 	row := q.db.QueryRowContext(ctx, getPriceBaselineForItem, arg.OrgID, arg.ItemID, arg.ExpenseID)
-	var unit_price string
-	err := row.Scan(&unit_price)
-	return unit_price, err
+	var i GetPriceBaselineForItemRow
+	err := row.Scan(&i.UnitPrice, &i.SupplierUnit, &i.SupplierPartyID)
+	return i, err
 }
 
 const getReceiveAllocationForOutcome = `-- name: GetReceiveAllocationForOutcome :one
