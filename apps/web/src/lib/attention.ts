@@ -81,8 +81,9 @@ export const ATTENTION_SCOPES: Partial<
   ],
   finance: ["discrepancies", "unreconciledAccounts", "unpaidExpenses"],
   inventory: ["discrepancies", "outOfStock", "lowStock"],
-  people: ["discrepancies", "pendingInvites"],
+  people: ["pendingInvites"],
   sales: ["discrepancies", "unclosedDayCloses"],
+  assets: ["discrepancies"],
 };
 
 const LABEL_KEYS: Readonly<Record<AttentionKind, AttentionEntry["labelKey"]>> =

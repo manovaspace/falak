@@ -30,12 +30,24 @@ const INBOX_PARAM_KEYS = [
  */
 export function useInboxState() {
   const searchParams = useSearchParams();
+  const paramsKey = searchParams.toString();
   const [state, setState] = useState<InboxState>(() =>
     parseInboxState(searchParams),
   );
   const [pageCount, setPageCount] = useState(1);
   const [searchDraft, setSearchDraft] = useState(state.q);
   const [assigneeDraft, setAssigneeDraft] = useState(state.assignee ?? "");
+
+  // Re-sync state when in-page navigation (e.g. NotificationsSheet) changes query params.
+  useEffect(() => {
+    const next = parseInboxState(new URLSearchParams(paramsKey));
+    setState((prev) => {
+      const prevKey = buildInboxSearchParams(prev).toString();
+      const nextKey = buildInboxSearchParams(next).toString();
+      if (prevKey === nextKey) return prev;
+      return next;
+    });
+  }, [paramsKey]);
 
   // Writes the filter state to the URL with replace, so back does not replay keystrokes.
   useEffect(() => {

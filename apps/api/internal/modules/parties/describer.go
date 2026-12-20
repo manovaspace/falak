@@ -80,7 +80,7 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 				Accessible: true,
 				Label:      displayName,
 				Status:     activeStatusLabel(isActive),
-				Path:       "/parties/" + id.String(),
+				Path:       "/org/parties?open=" + id.String(),
 			}
 		}
 		if err := rows.Err(); err != nil {
@@ -118,7 +118,7 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 				Accessible: true,
 				Label:      label,
 				Status:     activeStatusLabel(isActive),
-				Path:       "/parties/" + partyID.String(),
+				Path:       "/org/parties?open=" + partyID.String(),
 			}
 		}
 		if err := rows.Err(); err != nil {
@@ -148,7 +148,7 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 				Accessible: true,
 				Label:      displayName + " · " + engType,
 				Status:     activeStatusLabel(isActive),
-				Path:       "/parties/" + partyID.String(),
+				Path:       "/org/parties?open=" + partyID.String(),
 			}
 		}
 		if err := rows.Err(); err != nil {

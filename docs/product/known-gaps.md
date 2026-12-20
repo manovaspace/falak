@@ -19,7 +19,6 @@ It has no pages for:
 | Sales day close and channels | `sales` | Built (`apps/api/internal/modules/sales/handler.go`). |
 | Payslips | `people` | Built (`apps/api/internal/modules/people/payslip_handler.go`). |
 | Assets | `assets` | Built. |
-| Discrepancies | core | Built (`apps/api/internal/modules/discrepancies/handler.go`). |
 | Imports | `imports` | Built, but no source adapter (see below). |
 | Reports | `finance` | Built (`apps/api/internal/modules/reports/handler.go`). |
 

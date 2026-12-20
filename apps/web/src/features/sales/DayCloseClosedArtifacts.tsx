@@ -4,6 +4,7 @@ import type { DayClose } from "@falak/core/api/generated";
 import { Alert, AlertDescription, Row, RowList } from "@manovaspace/ui";
 import Link from "next/link";
 import { useI18n } from "../../lib/i18n";
+import { useCan } from "../../shared/capabilities";
 import { formatDateTime } from "../../shared/format-date";
 
 /** Closing records of a closed day: valuation, posted entries, the note and the linked discrepancies. */
@@ -13,6 +14,8 @@ export default function DayCloseClosedArtifacts({
   record: DayClose;
 }) {
   const { t, locale } = useI18n();
+  const can = useCan();
+  const canReadDiscrepancies = can("discrepancies.read");
   const closedAt = record.closed_at
     ? formatDateTime(record.closed_at, locale)
     : "";
@@ -77,26 +80,27 @@ export default function DayCloseClosedArtifacts({
           </p>
         </div>
       )}
-      {(record.discrepancy_id || record.tip_box_discrepancy_id) && (
-        <div className="flex flex-col gap-2">
-          {record.discrepancy_id && (
-            <Link
-              className="text-sm font-semibold text-primary underline min-h-11 inline-flex items-center"
-              href={`/discrepancies?open=${record.discrepancy_id}`}
-            >
-              {t("dayCloseCashDiscrepancy")}
-            </Link>
-          )}
-          {record.tip_box_discrepancy_id && (
-            <Link
-              className="text-sm font-semibold text-primary underline min-h-11 inline-flex items-center"
-              href={`/discrepancies?open=${record.tip_box_discrepancy_id}`}
-            >
-              {t("dayCloseTipDiscrepancy")}
-            </Link>
-          )}
-        </div>
-      )}
+      {canReadDiscrepancies &&
+        (record.discrepancy_id || record.tip_box_discrepancy_id) && (
+          <div className="flex flex-col gap-2">
+            {record.discrepancy_id && (
+              <Link
+                className="text-sm font-semibold text-primary underline min-h-11 inline-flex items-center"
+                href={`/discrepancies?open=${record.discrepancy_id}`}
+              >
+                {t("dayCloseCashDiscrepancy")}
+              </Link>
+            )}
+            {record.tip_box_discrepancy_id && (
+              <Link
+                className="text-sm font-semibold text-primary underline min-h-11 inline-flex items-center"
+                href={`/discrepancies?open=${record.tip_box_discrepancy_id}`}
+              >
+                {t("dayCloseTipDiscrepancy")}
+              </Link>
+            )}
+          </div>
+        )}
     </section>
   );
 }

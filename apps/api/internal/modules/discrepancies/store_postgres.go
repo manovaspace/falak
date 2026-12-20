@@ -1304,7 +1304,12 @@ func buildListWhere(orgID uuid.UUID, filter ListFilter) (string, []any) {
 		clauses = append(clauses, "d.site_id = "+next(*filter.SiteID))
 	}
 	if filter.Module != nil && strings.TrimSpace(*filter.Module) != "" {
-		clauses = append(clauses, "EXISTS (SELECT 1 FROM discrepancies.discrepancy_refs dr WHERE dr.org_id = d.org_id AND dr.discrepancy_id = d.id AND dr.ref_role = 'source' AND dr.module = "+next(strings.TrimSpace(*filter.Module))+")")
+		mod := strings.TrimSpace(*filter.Module)
+		if mod == SourceModuleInventory {
+			clauses = append(clauses, "(d.kind IN ('quantity_short', 'quantity_over') OR EXISTS (SELECT 1 FROM discrepancies.discrepancy_refs dr WHERE dr.org_id = d.org_id AND dr.discrepancy_id = d.id AND dr.ref_role = 'source' AND dr.module = "+next(mod)+"))")
+		} else {
+			clauses = append(clauses, "EXISTS (SELECT 1 FROM discrepancies.discrepancy_refs dr WHERE dr.org_id = d.org_id AND dr.discrepancy_id = d.id AND dr.ref_role = 'source' AND dr.module = "+next(mod)+")")
+		}
 	}
 	if filter.Assignee != nil && strings.TrimSpace(*filter.Assignee) != "" {
 		clauses = append(clauses, "d.assignee_subject = "+next(strings.TrimSpace(*filter.Assignee)))

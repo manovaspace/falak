@@ -78,12 +78,15 @@ export default function DiscrepanciesPage() {
     buildInboxSearchParams({ ...state, open: null }).toString() !== "";
 
   const sites = sitesQuery.sites;
+  const openSiteIds = (summary.data?.by_site ?? []).flatMap((row) =>
+    row.site_id ? [row.site_id] : [],
+  );
   const siteIds = [
-    ...new Set(
-      (summary.data?.by_site ?? []).flatMap((row) =>
-        row.site_id ? [row.site_id] : [],
-      ),
-    ),
+    ...new Set([
+      ...openSiteIds,
+      ...(state.status !== "open" ? sites.map((site) => site.id) : []),
+      ...(state.siteId ? [state.siteId] : []),
+    ]),
   ];
   const multiSite = siteIds.length > 1;
   const siteName = (id: string | null | undefined): string | null =>

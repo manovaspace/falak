@@ -88,7 +88,7 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 			recIDs = append(recIDs, ref.ID)
 		case "cheque":
 			chqIDs = append(chqIDs, ref.ID)
-		case refTypeBillLine, refTypeBillLinePrice:
+		case refTypeBillLine, refTypeBillLinePrice, "document_line_conversion":
 			lineIDs = append(lineIDs, ref.ID)
 		}
 	}
@@ -260,7 +260,7 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 	callerSubject := middleware.SubjectFromContext(ctx)
 	for i, ref := range targetRefs {
 		switch ref.Type {
-		case refTypeBillLine, refTypeBillLinePrice:
+		case refTypeBillLine, refTypeBillLinePrice, "document_line_conversion":
 			rec, ok := lineByID[ref.ID]
 			if !ok || rec.entryType != EntryTypeOut || !entryDescriberAccessible(rec.entryType, rec.siteID, uuid.NullUUID{}, uuid.NullUUID{}, rec.uploaderSubject, callerSubject, fullAll, fullSet, ownAll, ownSet) {
 				out[i] = refs.RestrictedSummary(ref)
@@ -287,7 +287,7 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 				Accessible: true,
 				Label:      label,
 				Status:     rec.recordStatus,
-				Path:       "/expenses/" + rec.expenseID.String(),
+				Path:       "/finance/expenses?expense=" + rec.expenseID.String(),
 			})
 			continue
 		case "cheque":
@@ -301,7 +301,7 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 				Accessible: true,
 				Label:      "چک " + rec.serial,
 				Status:     rec.status,
-				Path:       "/cheques/" + ref.ID.String(),
+				Path:       "/finance/cheques?open=" + ref.ID.String(),
 				Amount:     &refs.Money{AmountMinorUnits: fmt.Sprintf("%d", rec.amountMinor), Currency: rec.currency},
 			})
 			continue
@@ -327,7 +327,7 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 				Accessible: true,
 				Label:      label,
 				Status:     status,
-				Path:       "/payments/" + ref.ID.String(),
+				Path:       "/finance/payments?open=" + ref.ID.String(),
 				Amount:     &refs.Money{AmountMinorUnits: rec.amountMinor, Currency: "IRR"},
 			})
 			continue
@@ -350,7 +350,7 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 				Accessible: true,
 				Label:      fmt.Sprintf("تطبیق حساب %s", rec.label),
 				Status:     status,
-				Path:       "/money-accounts/" + rec.accountID.String(),
+				Path:       "/finance/accounts?open=" + rec.accountID.String(),
 				Amount:     &refs.Money{AmountMinorUnits: fmt.Sprintf("%d", absDiff), Currency: rec.currency},
 			})
 			continue
@@ -398,10 +398,7 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 			label = revisions.RedactedPlaceholder
 			amount = nil
 		}
-		path := "/entries/" + ref.ID.String()
-		if ref.Type == "expense" {
-			path = "/expenses/" + ref.ID.String()
-		}
+		path := "/finance/expenses?expense=" + ref.ID.String()
 		out[i] = refs.SanitizeSummary(refs.Summary{
 			Ref:        ref,
 			Accessible: true,

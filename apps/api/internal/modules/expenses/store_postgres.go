@@ -1044,7 +1044,11 @@ func (s *PostgresStore) InsertExpense(ctx context.Context, input ExpenseInsert) 
 	if err := metering.RecordUsageTx(ctx, tx, orgID, metering.MeterExpenses, 1, uuid.NewString(), metering.SubjectExpensesCreated, expensePayload); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.ReconcileBillLinesAfterCommit(ctx, orgID, expenseID, nil, nil, input.UploaderSubject)
+	return nil
 }
 
 func (s *PostgresStore) resolveUpdateCounterparty(ctx context.Context, update ExpenseUpdate) (uuid.NullUUID, error) {

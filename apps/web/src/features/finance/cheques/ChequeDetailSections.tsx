@@ -14,6 +14,7 @@ import { ToneBadge } from "../../../components/ui";
 import { formatFileSize } from "../../../lib/file-size";
 import { type Locale, type MessageKey, useI18n } from "../../../lib/i18n";
 import { minorUnitsToToman } from "../../../lib/payment-rules";
+import { useCan } from "../../../shared/capabilities";
 import { formatDateTime } from "../../../shared/format-date";
 import { saveChequeAttachment } from "./api/cheques";
 import { counterpartyName } from "./ChequeRows";
@@ -162,7 +163,7 @@ export function SayadSection({ cheque }: ChequeSectionProps) {
 
 /** Bounce block: only for a bounced cheque. Links the discrepancy when there is one. */
 export function BounceSection({ cheque }: ChequeSectionProps) {
-  const { t, locale } = useI18n();
+  const { locale } = useI18n();
   return (
     <SectionCard title="chequesSheetBounce">
       <dl className="m-0 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -184,13 +185,22 @@ export function BounceSection({ cheque }: ChequeSectionProps) {
         )}
       </dl>
       {cheque.discrepancy_id && (
-        <Button asChild variant="ghost" size="touch" className="justify-start">
-          <Link href={`/discrepancies?open=${cheque.discrepancy_id}`}>
-            {t("chequesDiscrepancyLink")}
-          </Link>
-        </Button>
+        <BounceDiscrepancyLink id={cheque.discrepancy_id} />
       )}
     </SectionCard>
+  );
+}
+
+function BounceDiscrepancyLink({ id }: { id: string }) {
+  const { t } = useI18n();
+  const can = useCan();
+  if (!can("discrepancies.read")) return null;
+  return (
+    <Button asChild variant="ghost" size="touch" className="justify-start">
+      <Link href={`/discrepancies?open=${id}`}>
+        {t("chequesDiscrepancyLink")}
+      </Link>
+    </Button>
   );
 }
 

@@ -19,6 +19,8 @@ const moduleLabelKeys: Partial<Record<string, MessageKey>> = {
   inventory: "orgModuleInventory",
   finance: "orgModuleFinance",
   people: "orgModulePeople",
+  sales: "salesModuleLabel",
+  assets: "assetsModuleLabel",
 };
 
 const statusFilterKeys = {

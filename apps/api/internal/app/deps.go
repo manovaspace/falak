@@ -198,6 +198,11 @@ func buildRuntimeBundle(
 	internalDescribers.Register("inventory", inventoryStore)
 	describerRegistry.Register("finance", expenseStore)
 	internalDescribers.Register("finance", expenseStore)
+	salesStore := sales.NewPostgresStore(db)
+	describerRegistry.Register("sales", salesStore)
+	internalDescribers.Register("sales", salesStore)
+	describerRegistry.Register("assets", assetStore)
+	internalDescribers.Register("assets", assetStore)
 	describerRegistry.Register("expenses", expenses.NewLegacyLineDescriber(expenseStore))
 	internalDescribers.Register("expenses", expenses.NewLegacyLineDescriber(expenseStore))
 
@@ -220,12 +225,13 @@ func buildRuntimeBundle(
 		PeoplePaymentGate:  expenses.NewPayslipGate(expenseStore),
 		StructureStore:     structureStore,
 		PartyStore:         partiesStore,
-		SalesStore:         sales.NewPostgresStore(db),
+		SalesStore:         salesStore,
 		AssetStore:         assetStore,
 		ImportStore:        imports.NewPostgresStore(db),
 		AssetCounts:        newAssetCountDiscrepancyPort(discrepancies.NewPort(discrepancyStore)),
 		SalesDiscrepancies: newSalesDiscrepancyPort(discrepancies.NewPort(discrepancyStore)),
 		DiscrepancyStore:   discrepancyStore,
+		DiscrepancyMembers: newDiscrepancyMemberLookup(db),
 		LedgerPeriods:      ledgerstore.NewPeriodStore(db),
 		LedgerReports:      ledgerstore.NewReportReader(db),
 		NotificationStore:  notificationStore,
