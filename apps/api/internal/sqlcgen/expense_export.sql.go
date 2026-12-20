@@ -47,7 +47,14 @@ LEFT JOIN LATERAL (
           )
       )
     )
-) pay ON TRUE
+) pay_raw ON TRUE
+CROSS JOIN LATERAL (
+  SELECT (COALESCE(pay_raw.paid, 0) + COALESCE((
+    SELECT SUM(ca.amount_minor_units)
+    FROM expenses.credit_allocations ca
+    WHERE ca.org_id = r.org_id AND (ca.target_entry_id = r.id OR ca.credit_entry_id = r.id)
+  ), 0)) AS paid
+) pay
 WHERE r.org_id = $1
   AND r.record_status = 'posted'
   AND r.type = 'out'
@@ -68,7 +75,7 @@ WHERE r.org_id = $1
   AND (NOT $4::boolean OR (r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date AND pay.paid < (r.amount_minor_units - r.payable_reduction_minor_units)))
   AND ($5::uuid IS NULL OR r.category_id = $5::uuid)
   AND ($6::uuid IS NULL OR r.account_id = $6::uuid)
-  AND ($7::uuid IS NULL OR r.provider_id = $7::uuid)
+  AND ($7::uuid IS NULL OR COALESCE(r.counterparty_party_id, r.provider_id) = $7::uuid)
   AND ($8::uuid IS NULL OR r.site_id = $8::uuid)
   AND ($9::timestamptz IS NULL OR r.purchase_at >= $9::timestamptz)
   AND ($10::timestamptz IS NULL OR r.purchase_at < $10::timestamptz)

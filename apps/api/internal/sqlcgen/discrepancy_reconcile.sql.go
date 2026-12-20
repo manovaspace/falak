@@ -17,7 +17,7 @@ const getBillLineForDiscrepancies = `-- name: GetBillLineForDiscrepancies :one
 
 SELECT el.item_id,
   e.site_id,
-  e.provider_id,
+  COALESCE(e.counterparty_party_id, e.provider_id) AS provider_id,
   el.supplier_unit,
   el.quantity::text AS quantity,
   el.unit_price::text AS unit_price,

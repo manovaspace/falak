@@ -24,7 +24,14 @@ LEFT JOIN LATERAL (
           )
       )
     )
-) pay ON TRUE
+) pay_raw ON TRUE
+CROSS JOIN LATERAL (
+  SELECT (COALESCE(pay_raw.paid, 0) + COALESCE((
+    SELECT SUM(ca.amount_minor_units)
+    FROM expenses.credit_allocations ca
+    WHERE ca.org_id = r.org_id AND (ca.target_entry_id = r.id OR ca.credit_entry_id = r.id)
+  ), 0)) AS paid
+) pay
 WHERE r.org_id = sqlc.arg(org_id)::uuid
   AND r.record_status = 'posted'
   AND r.type = 'out'
@@ -45,7 +52,7 @@ WHERE r.org_id = sqlc.arg(org_id)::uuid
   END)
   AND (sqlc.narg(category_id)::uuid IS NULL OR r.category_id = sqlc.narg(category_id)::uuid)
   AND (sqlc.narg(account_id)::uuid IS NULL OR r.account_id = sqlc.narg(account_id)::uuid)
-  AND (sqlc.narg(provider_id)::uuid IS NULL OR r.provider_id = sqlc.narg(provider_id)::uuid)
+  AND (sqlc.narg(provider_id)::uuid IS NULL OR COALESCE(r.counterparty_party_id, r.provider_id) = sqlc.narg(provider_id)::uuid)
   AND (sqlc.narg(site_id)::uuid IS NULL OR r.site_id = sqlc.narg(site_id)::uuid)
   AND (sqlc.narg(purchase_from)::timestamptz IS NULL OR r.purchase_at >= sqlc.narg(purchase_from)::timestamptz)
   AND (sqlc.narg(purchase_to)::timestamptz IS NULL OR r.purchase_at < sqlc.narg(purchase_to)::timestamptz)
@@ -79,7 +86,7 @@ SELECT r.id, r.title, r.category_id, c.name_fa, c.name_en, r.currency_code, r.de
 FROM expenses.expenses r
 JOIN expenses.expense_categories c ON c.org_id = r.org_id AND c.id = r.category_id
 LEFT JOIN expenses.accounts pa ON pa.org_id = r.org_id AND pa.id = r.account_id
-LEFT JOIN expenses.providers rc ON rc.org_id = r.org_id AND rc.id = r.provider_id
+LEFT JOIN expenses.providers rc ON rc.org_id = r.org_id AND rc.id = COALESCE(r.counterparty_party_id, r.provider_id)
 LEFT JOIN LATERAL (
   SELECT COALESCE(SUM(pa2.amount_minor_units), 0) AS paid
   FROM expenses.payment_allocations pa2
@@ -96,7 +103,14 @@ LEFT JOIN LATERAL (
           )
       )
     )
-) pay ON TRUE
+) pay_raw ON TRUE
+CROSS JOIN LATERAL (
+  SELECT (COALESCE(pay_raw.paid, 0) + COALESCE((
+    SELECT SUM(ca.amount_minor_units)
+    FROM expenses.credit_allocations ca
+    WHERE ca.org_id = r.org_id AND (ca.target_entry_id = r.id OR ca.credit_entry_id = r.id)
+  ), 0)) AS paid
+) pay
 LEFT JOIN LATERAL (
   SELECT COUNT(*)::int AS attachment_count, COALESCE(BOOL_OR(a.kind = 'receipt'), false) AS has_receipt
   FROM expenses.attachments a
@@ -129,7 +143,7 @@ WHERE r.org_id = sqlc.arg(org_id)::uuid
   END)
   AND (sqlc.narg(category_id)::uuid IS NULL OR r.category_id = sqlc.narg(category_id)::uuid)
   AND (sqlc.narg(account_id)::uuid IS NULL OR r.account_id = sqlc.narg(account_id)::uuid)
-  AND (sqlc.narg(provider_id)::uuid IS NULL OR r.provider_id = sqlc.narg(provider_id)::uuid)
+  AND (sqlc.narg(provider_id)::uuid IS NULL OR COALESCE(r.counterparty_party_id, r.provider_id) = sqlc.narg(provider_id)::uuid)
   AND (sqlc.narg(site_id)::uuid IS NULL OR r.site_id = sqlc.narg(site_id)::uuid)
   AND (sqlc.narg(purchase_from)::timestamptz IS NULL OR r.purchase_at >= sqlc.narg(purchase_from)::timestamptz)
   AND (sqlc.narg(purchase_to)::timestamptz IS NULL OR r.purchase_at < sqlc.narg(purchase_to)::timestamptz)

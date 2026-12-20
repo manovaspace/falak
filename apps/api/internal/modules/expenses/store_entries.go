@@ -146,6 +146,14 @@ func (s *PostgresStore) InsertEntry(ctx context.Context, in EntryInsert) error {
 	var counterpartyArg any
 	if in.CounterpartyPartyID != nil {
 		counterpartyArg = *in.CounterpartyPartyID
+		if in.ProviderID == nil {
+			if p, pErr := s.Provider(ctx, *in.CounterpartyPartyID); pErr == nil && p.IsActive {
+				id := *in.CounterpartyPartyID
+				in.ProviderID = &id
+			} else if pErr != nil && !errors.Is(pErr, ErrProviderNotFound) {
+				return pErr
+			}
+		}
 	} else if in.ProviderID != nil {
 		cp, cpErr := s.counterpartyForProvider(ctx, uuid.NullUUID{UUID: *in.ProviderID, Valid: true})
 		if cpErr != nil {

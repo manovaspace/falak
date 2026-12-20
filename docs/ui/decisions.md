@@ -567,6 +567,18 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `apps/web/src/app/(ops)/org/page.tsx`, `apps/web/src/app/(ops)/org/mcp/page.tsx`, `apps/web/src/features/org/OrgHomePage.tsx`, `apps/web/src/features/org/members/McpGovernancePage.tsx`, `apps/web/src/modules/org/manifest.ts`, `apps/web/src/features/org/members/MembersPage.tsx`, `docs/ui/rules.md`.
 - **Source:** owner default accepted, 2026-12-15; manovaspace/falak#1418.
 
+### 2026-12-20 · Canonical counterparty_party_id, single ProviderDetailSheet balance, credit/cheque parity (#1442)
+- **Decision:**
+  1. **Canonical supplier link (1A, 1i):** Treat `counterparty_party_id` as canonical across all reads and filters (`ProviderExpenseSummary`, `ListEntryList`/`CountEntryList`, `ListExpenseList`, `ListExpensesForExport`, `expenseFilters`, `GetBillLineForDiscrepancies`). Mirror `provider_id` during transition (clearing stale `provider_id` when `counterparty_party_id` changes on `PUT /api/v1/entries/:id`), and deprecate `provider_id` for future column removal in a follow-up migration/PR.
+  2. **Single balance widget (1ii):** Show one unified balance widget on `ProviderDetailSheet.tsx` (single source of truth matching `ListPartyBalances`), removing duplicate balance figures. Unblocks `#1438` (`ProviderStatusSheet`).
+  3. **Issued cheque reservations (2A):** Exclude amounts reserved by `drafted` and `registered` issued-cheque allocations in `ListOpenEntriesForCounterparty` (matching `CommittedPaidMinorForEntries`) so `SpreadPayment` never proposes allocations that `CreateFinancePayment` rejects.
+  4. **Credit allocations parity (3A):** Include `expenses.credit_allocations` in the shared settled/remaining definition (`payment_allocations` + `credit_allocations` + `payable_reduction_minor_units`) across `ListOpenEntriesForCounterparty`, `CommittedPaidMinorForEntries`, and expense/provider/account summaries.
+  5. **Spread draft UX (4A clear):** Clear `spreadRows` and reset `spreadLoaded = false` when payment `amount` changes after clicking "Spread bills" (matching `direction` and `counterpartyId`).
+  6. **Seed and backfill migration (5A):** Update `preview_seed.go` to set `ProviderID` alongside `CounterpartyPartyID`, and prepare a backfill migration for rows where `provider_id IS NULL` and a matching `expenses.providers` row exists. Executing any live DB backfill requires separate explicit owner confirmation.
+- **Why:** Resolves the live `2026-12-17` mismatch where `پروتئین پگاه` showed `10.4M` vs `22.3M` Toman on the same `ProviderDetailSheet` (and `بسته‌بندی نوین` showed `30.0M` vs `51.5M`), prevents credit/cheque over-allocation bugs, and clears stale caches after payment writes.
+- **Where applied:** `apps/api/internal/modules/expenses/queries/*.sql`, `entries.go`, `store_entries.go`, `handler.go`, `preview_seed.go`, `apps/api/internal/platform/migrations/`, `apps/web/src/features/finance/ProviderDetailSheet.tsx`, `apps/web/src/features/finance/api/payments.ts`, `apps/web/src/features/finance/RecordFinancePaymentFields.tsx` / `use-record-finance-payment-sheet.ts`.
+- **Source:** owner decision, 2026-12-20; manovaspace/falak#1442.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.

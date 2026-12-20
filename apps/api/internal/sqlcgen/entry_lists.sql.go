@@ -96,7 +96,7 @@ WHERE r.org_id = $1::uuid
       WHERE alloc_acc.org_id = r.org_id AND alloc_acc.entry_id = r.id AND pay_acc.voided_at IS NULL AND pay_acc.money_account_id = $12::uuid
     ))
   AND ($13::uuid IS NULL OR r.counterparty_party_id = $13::uuid)
-  AND ($14::uuid IS NULL OR r.provider_id = $14::uuid)
+  AND ($14::uuid IS NULL OR COALESCE(r.counterparty_party_id, r.provider_id) = $14::uuid)
   AND ($15::uuid IS NULL OR r.person_party_id = $15::uuid)
   AND ($16::uuid IS NULL OR r.site_id = $16::uuid)
   AND ($17::text IS NULL OR r.source_module = $17::text)
@@ -292,7 +292,7 @@ WHERE r.org_id = $1::uuid
       WHERE alloc_acc.org_id = r.org_id AND alloc_acc.entry_id = r.id AND pay_acc.voided_at IS NULL AND pay_acc.money_account_id = $12::uuid
     ))
   AND ($13::uuid IS NULL OR r.counterparty_party_id = $13::uuid)
-  AND ($14::uuid IS NULL OR r.provider_id = $14::uuid)
+  AND ($14::uuid IS NULL OR COALESCE(r.counterparty_party_id, r.provider_id) = $14::uuid)
   AND ($15::uuid IS NULL OR r.person_party_id = $15::uuid)
   AND ($16::uuid IS NULL OR r.site_id = $16::uuid)
   AND ($17::text IS NULL OR r.source_module = $17::text)

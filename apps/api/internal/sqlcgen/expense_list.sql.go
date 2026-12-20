@@ -35,7 +35,14 @@ LEFT JOIN LATERAL (
           )
       )
     )
-) pay ON TRUE
+) pay_raw ON TRUE
+CROSS JOIN LATERAL (
+  SELECT (COALESCE(pay_raw.paid, 0) + COALESCE((
+    SELECT SUM(ca.amount_minor_units)
+    FROM expenses.credit_allocations ca
+    WHERE ca.org_id = r.org_id AND (ca.target_entry_id = r.id OR ca.credit_entry_id = r.id)
+  ), 0)) AS paid
+) pay
 WHERE r.org_id = $1::uuid
   AND r.record_status = 'posted'
   AND r.type = 'out'
@@ -56,7 +63,7 @@ WHERE r.org_id = $1::uuid
   END)
   AND ($4::uuid IS NULL OR r.category_id = $4::uuid)
   AND ($5::uuid IS NULL OR r.account_id = $5::uuid)
-  AND ($6::uuid IS NULL OR r.provider_id = $6::uuid)
+  AND ($6::uuid IS NULL OR COALESCE(r.counterparty_party_id, r.provider_id) = $6::uuid)
   AND ($7::uuid IS NULL OR r.site_id = $7::uuid)
   AND ($8::timestamptz IS NULL OR r.purchase_at >= $8::timestamptz)
   AND ($9::timestamptz IS NULL OR r.purchase_at < $9::timestamptz)
@@ -139,7 +146,7 @@ SELECT r.id, r.title, r.category_id, c.name_fa, c.name_en, r.currency_code, r.de
 FROM expenses.expenses r
 JOIN expenses.expense_categories c ON c.org_id = r.org_id AND c.id = r.category_id
 LEFT JOIN expenses.accounts pa ON pa.org_id = r.org_id AND pa.id = r.account_id
-LEFT JOIN expenses.providers rc ON rc.org_id = r.org_id AND rc.id = r.provider_id
+LEFT JOIN expenses.providers rc ON rc.org_id = r.org_id AND rc.id = COALESCE(r.counterparty_party_id, r.provider_id)
 LEFT JOIN LATERAL (
   SELECT COALESCE(SUM(pa2.amount_minor_units), 0) AS paid
   FROM expenses.payment_allocations pa2
@@ -156,7 +163,14 @@ LEFT JOIN LATERAL (
           )
       )
     )
-) pay ON TRUE
+) pay_raw ON TRUE
+CROSS JOIN LATERAL (
+  SELECT (COALESCE(pay_raw.paid, 0) + COALESCE((
+    SELECT SUM(ca.amount_minor_units)
+    FROM expenses.credit_allocations ca
+    WHERE ca.org_id = r.org_id AND (ca.target_entry_id = r.id OR ca.credit_entry_id = r.id)
+  ), 0)) AS paid
+) pay
 LEFT JOIN LATERAL (
   SELECT COUNT(*)::int AS attachment_count, COALESCE(BOOL_OR(a.kind = 'receipt'), false) AS has_receipt
   FROM expenses.attachments a
@@ -189,7 +203,7 @@ WHERE r.org_id = $1::uuid
   END)
   AND ($4::uuid IS NULL OR r.category_id = $4::uuid)
   AND ($5::uuid IS NULL OR r.account_id = $5::uuid)
-  AND ($6::uuid IS NULL OR r.provider_id = $6::uuid)
+  AND ($6::uuid IS NULL OR COALESCE(r.counterparty_party_id, r.provider_id) = $6::uuid)
   AND ($7::uuid IS NULL OR r.site_id = $7::uuid)
   AND ($8::timestamptz IS NULL OR r.purchase_at >= $8::timestamptz)
   AND ($9::timestamptz IS NULL OR r.purchase_at < $9::timestamptz)

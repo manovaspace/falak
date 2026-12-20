@@ -21,7 +21,6 @@ import type { Provider, ProviderInput } from "./model/providers";
 import { PartyFact } from "./PartyFact";
 import { PartyFactsSkeleton } from "./PartyFactsSkeleton";
 import { PartyStatusToggle } from "./PartyStatusToggle";
-import { PartySummaryCards } from "./PartySummaryCards";
 import { type PartyDetailView, showsPartyEditPen } from "./party-detail-view";
 import { providerPatch } from "./party-patch";
 import { partySummaryView } from "./party-summary";
@@ -61,7 +60,6 @@ export function ProviderDetailSheet({
   const provider: Provider | undefined = detail.data ?? row;
   const summary = detail.data?.summary;
   const partyBalance = findPartyBalance(partyBalances.data?.items, providerId);
-  const summaryPending = providerId !== null && detail.isPending;
   // Deep link before the list loaded: no row yet, so the facts wait for the detail.
   const factsPending =
     provider === undefined && providerId !== null && detail.isPending;
@@ -162,14 +160,13 @@ export function ProviderDetailSheet({
             </p>
           )}
 
-          <PartySummaryCards
-            summary={summary}
-            pending={summaryPending}
-            failed={detail.isError}
-            onRetry={() => void detail.refetch()}
-          />
-
-          {partyBalance && (
+          {/* Single unified balance widget (decision 2026-12-20, #1442 Q1ii). */}
+          {partyBalances.isError ? (
+            <InlineLoadError
+              message={t("partyLoadFailed")}
+              onRetry={() => void partyBalances.refetch()}
+            />
+          ) : partyBalance ? (
             <div className="space-y-2 rounded-xl border border-border bg-card p-3 text-xs">
               <div className="grid grid-cols-3 gap-2">
                 <div>
@@ -255,7 +252,7 @@ export function ProviderDetailSheet({
                 </div>
               </div>
             </div>
-          )}
+          ) : null}
 
           {showFactsSkeleton ? (
             <PartyFactsSkeleton cells={["full", "full", "full", "full"]} />
