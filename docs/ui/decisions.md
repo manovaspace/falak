@@ -579,6 +579,19 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `apps/api/internal/modules/expenses/queries/*.sql`, `entries.go`, `store_entries.go`, `handler.go`, `preview_seed.go`, `apps/api/internal/platform/migrations/`, `apps/web/src/features/finance/ProviderDetailSheet.tsx`, `apps/web/src/features/finance/api/payments.ts`, `apps/web/src/features/finance/RecordFinancePaymentFields.tsx` / `use-record-finance-payment-sheet.ts`.
 - **Source:** owner decision, 2026-12-20; manovaspace/falak#1442.
 
+### 2026-12-20 · Sheet routing (intercepting routes), proxy RSC cache, delayed skeletons, and client perf (#1441)
+- **Decision:** Owner locked in all seven defaults (`1A, 2A, 3A, 4A, 5A (60s TTL), 6A, 7A`):
+  1. **Canonical URL pattern (`1A`):** Migrate record detail sheets to Next.js Parallel + Intercepting Routes (`/[id]` with `@sheet` slot, `(.)[id]/page.tsx` keeping `ResponsiveSheet` `variant="full"` over the mounted list with clean `router.back()` close, and standalone `[id]/page.tsx` for cold deep links without full-list fetches).
+  2. **Rollout scope (`2A`):** Pilot on `/finance/accounts` first (also establishing link targets for `#1444`, `#1445`, and `#1449`), then roll out uniformly to the remaining 11 query-driven pages (`providers`, `parties`, `current-accounts`, `payments`, `categories`, `cheques`, `cheques/books`, `cheques/guarantees`, `discrepancies`, `sales/day-closes`, `transactions?transaction=`).
+  3. **Backward compatibility and rules (`3A`):** Keep `?open=<id>` → `/[id]` redirects on migrated routes so existing notifications and bookmarks keep working, and update `docs/ui/rules.md` plus `legacy-routes.test.ts` / `navigation.test.ts`.
+  4. **Skeleton loading (`4A`):** Replace forced `useMinimumVisible(..., MIN_SKELETON_MS)` (`400` ms floor) with `useDelayedLoading(..., 150)` across Falak so fast responses render immediately without skeleton flash, updating specs that cite `MIN_SKELETON_MS`.
+  5. **Tenant proxy caching (`5A`):** Skip `lookupTenant(slug)` on client-side RSC prefetches/navigations (`?_rsc=...` / `RSC: 1`) where the shell already resolved the tenant, and add a `60_000` ms TTL cache on cold document lookups (do not cache errors; accept up to 60 s lag on renamed/retired slug redirects).
+  6. **Cold-boot auth bootstrap (`6A`):** Add a combined bootstrap payload in `apps/api` (or enrich `GET /api/v1/auth/session` with orgs and capabilities) so cold loads collapse from serial `refresh` → `session` → `orgs` + `capabilities` to `refresh` → 1 call.
+  7. **Bundle and pagination phasing (`7A`):** Phase 1 = low-risk frontend-only wins (`next/dynamic` wizards/sheets, move `useInventoryStore()` out of `OpsFrame.tsx`, tier `staleTime` for reference catalogs while keeping financial balances short, prefetch `moneyAccountReconciliations`). Phase 2 = split `lib/i18n/messages.ts` by locale/feature and add server-side filtering/pagination to `useMoneyAccounts`.
+- **Why:** Fixes Back-button sheet dismissal and heavy cold deep links, removes artificial 400 ms skeleton stalls and per-click uncached tenant lookups, shrinks the root `(ops)` bundle, and keeps rollout phased without big-bang regressions.
+- **Where applied:** Phase 1 in `apps/web/src/proxy.ts`, `apps/web/src/lib/tenant/proxy-logic.ts`, `apps/web/src/shell/OpsFrame.tsx`, `apps/web/src/shell/AppShell.tsx`, `apps/web/src/features/finance/api/account-reconciliations.ts`, `apps/web/src/features/finance/FinanceAccountsPage.tsx`, `apps/web/src/features/inventory/use-inventory-store.ts`, `apps/web/src/components/loading/min-skeleton.ts`. Follow-up PRs cover the `/finance/accounts/[id]` pilot (`1A`–`3A`) and `apps/api` combined bootstrap (`6A`).
+- **Source:** owner decision, 2026-12-20; manovaspace/falak#1441.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.

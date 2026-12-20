@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { HostTenant } from "./host-tenant";
 import {
+  createTenantLookupCache,
   decideTenant,
+  isRscRequest,
   lookupFromResponse,
   type TenantLookup,
 } from "./proxy-logic";
@@ -378,5 +380,75 @@ describe("product hosts", () => {
         `${host}${pathAndQuery}`,
       );
     }
+  });
+});
+
+describe("isRscRequest", () => {
+  it("detects RSC header and _rsc query parameter", () => {
+    assert.equal(isRscRequest("", "1"), true);
+    assert.equal(isRscRequest("?_rsc=abc123", null), true);
+    assert.equal(isRscRequest("?open=1&_rsc=xyz", null), true);
+    assert.equal(isRscRequest("?open=1", null), false);
+    assert.equal(isRscRequest("", null), false);
+    assert.equal(isRscRequest("", "0"), false);
+  });
+});
+
+describe("createTenantLookupCache", () => {
+  it("caches found and missing responses until TTL expires", async () => {
+    let clock = 1_000;
+    let calls = 0;
+    const cached = createTenantLookupCache(
+      async () => {
+        calls += 1;
+        return { status: "found", tenant: TENANT };
+      },
+      { ttlMs: 60_000, now: () => clock },
+    );
+
+    assert.equal((await cached("fryto")).status, "found");
+    clock = 30_000;
+    assert.equal((await cached("fryto")).status, "found");
+    assert.equal(calls, 1);
+
+    clock = 61_000;
+    assert.equal((await cached("fryto")).status, "found");
+    assert.equal(calls, 2);
+  });
+
+  it("never caches error responses", async () => {
+    let calls = 0;
+    const cached = createTenantLookupCache(async () => {
+      calls += 1;
+      return calls === 1
+        ? { status: "error" }
+        : { status: "found", tenant: TENANT };
+    });
+
+    assert.equal((await cached("fryto")).status, "error");
+    assert.equal((await cached("fryto")).status, "found");
+    assert.equal(calls, 2);
+  });
+
+  it("evicts oldest entry when maxEntries is reached", async () => {
+    let calls = 0;
+    const cached = createTenantLookupCache(
+      async (slug) => {
+        calls += 1;
+        return { status: "found", tenant: { ...TENANT, slug } };
+      },
+      { maxEntries: 2, ttlMs: 60_000 },
+    );
+
+    await cached("a");
+    await cached("b");
+    await cached("c");
+    assert.equal(calls, 3);
+    // "b" and "c" remain cached; "a" was evicted.
+    await cached("b");
+    await cached("c");
+    assert.equal(calls, 3);
+    await cached("a");
+    assert.equal(calls, 4);
   });
 });

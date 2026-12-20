@@ -8,12 +8,7 @@ import { BootScreen } from "../components/loading/BootScreen";
 import { ServerUnavailable } from "../components/loading/ServerUnavailable";
 import NotAllowed from "../components/NotAllowed";
 import { ShellOrgProvider } from "../components/shell-org";
-import { ExpenseWizard, useExpenseActions } from "../features/finance";
-import {
-  AdjustWizard,
-  MovementWizard,
-  useInventoryStore,
-} from "../features/inventory";
+import { useExpenseActions } from "../features/finance";
 import { canAccess, canUseModule, routeModuleFor } from "../lib/access";
 import {
   useAccessBlock,
@@ -48,6 +43,7 @@ import AppShell from "./AppShell";
 import AccessBlocked from "./access-blocked";
 import ModuleUnavailable from "./ModuleUnavailable";
 import NotTenantMember from "./NotTenantMember";
+import { OpsActiveWizard } from "./OpsWizards";
 import { OrgPicker } from "./org-picker";
 import PendingAccess from "./PendingAccess";
 
@@ -114,7 +110,6 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
     permitted,
   });
 
-  const { store, addTransaction, setActualBalance } = useInventoryStore();
   const { createExpense } = useExpenseActions();
 
   const activeAction = operationFromParam(
@@ -274,7 +269,6 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
         <AppShell
           title={blockedTitle}
           user={user}
-          store={store}
           modules={modules}
           org={sessionOrg}
           orgs={orgs}
@@ -305,7 +299,6 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
         >
           <AppShell
             user={user}
-            store={store}
             modules={modules}
             org={sessionOrg}
             orgs={orgs}
@@ -316,33 +309,18 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
             {children}
           </AppShell>
           <AppVersionToast locale={locale} />
-          {activeAction &&
-            (activeAction === "adjust" ? (
-              <AdjustWizard
-                store={store}
-                user={user}
-                onSubmit={setActualBalance}
-                onClose={closeAction}
-              />
-            ) : activeAction === "expense" ? (
-              <ExpenseWizard
-                orgId={sessionOrg?.id ?? null}
-                userId={user.id}
-                draftId={activeDraftId}
-                onSubmit={async (draft) => {
-                  await createExpense(draft);
-                }}
-                onClose={closeAction}
-              />
-            ) : (
-              <MovementWizard
-                type={activeAction}
-                store={store}
-                user={user}
-                onSubmit={addTransaction}
-                onClose={closeAction}
-              />
-            ))}
+          {activeAction && (
+            <OpsActiveWizard
+              action={activeAction}
+              orgId={sessionOrg?.id ?? null}
+              user={user}
+              draftId={activeDraftId}
+              onCreateExpense={async (draft) => {
+                await createExpense(draft);
+              }}
+              onClose={closeAction}
+            />
+          )}
         </OperationsContext.Provider>
       </ShellActiveSiteProvider>
     </ShellOrgProvider>

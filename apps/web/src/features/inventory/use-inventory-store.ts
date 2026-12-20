@@ -24,6 +24,7 @@ export function useInventoryStore() {
     queryKey: [...inventoryKeys.all, "reasons", "waste"],
     queryFn: () =>
       opsApi.listReasons({ type: "waste", is_active: true, page_size: 100 }),
+    staleTime: 5 * 60_000,
     enabled: inventoryEnabled,
   });
 

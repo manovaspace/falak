@@ -63,6 +63,7 @@ export function usePartyOptions(
         }),
       );
     },
+    staleTime: 5 * 60_000,
     enabled: options.enabled ?? true,
   });
   return {
@@ -108,6 +109,7 @@ export function usePartyLookup(
         }),
       );
     },
+    staleTime: 5 * 60_000,
     enabled: canLookup && (options.enabled ?? true),
   });
   return {

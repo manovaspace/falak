@@ -10,9 +10,9 @@ import {
 } from "../model/money-account-reconcile";
 import { moneyAccountKeys } from "./keys";
 
-/** Reconciliation history of one money account, newest first (first page). */
-export function useMoneyAccountReconciliations(id: string, enabled = true) {
-  return useQuery({
+/** Shared query options for one money account's reconciliation history (newest first, first page). */
+export function moneyAccountReconciliationsQueryOptions(id: string) {
+  return {
     queryKey: moneyAccountKeys.reconciliations(id),
     queryFn: async (): Promise<AccountReconciliation[]> => {
       const page = await opsApi.listMoneyAccountReconciliations(id, {
@@ -20,6 +20,13 @@ export function useMoneyAccountReconciliations(id: string, enabled = true) {
       });
       return page.items.map(reconciliationFromApi);
     },
+  };
+}
+
+/** Reconciliation history of one money account, newest first (first page). */
+export function useMoneyAccountReconciliations(id: string, enabled = true) {
+  return useQuery({
+    ...moneyAccountReconciliationsQueryOptions(id),
     enabled: enabled && id !== "",
   });
 }

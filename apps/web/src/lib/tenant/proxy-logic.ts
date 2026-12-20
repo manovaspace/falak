@@ -42,6 +42,55 @@ export type TenantLookup =
   | { status: "missing" }
   | { status: "error" };
 
+/** Default TTL for cached cold tenant lookups in `proxy.ts` (owner decision #1441: 5A). */
+export const TENANT_LOOKUP_TTL_MS = 60_000;
+
+/**
+ * True for Next.js App Router client-side RSC navigations and prefetches.
+ * The document request already resolved the tenant and the API enforces
+ * tenant authorization on every call, so skipping the edge lookup here
+ * removes an extra roundtrip per in-app click.
+ */
+export function isRscRequest(
+  search: string,
+  rscHeader: string | null,
+): boolean {
+  if (rscHeader === "1") return true;
+  if (!search) return false;
+  return new URLSearchParams(search).has("_rsc");
+}
+
+/**
+ * Small bounded TTL cache for tenant lookups. Never caches `{ status: "error" }`
+ * so transient API outages recover immediately on the next request.
+ */
+export function createTenantLookupCache(
+  lookup: (slug: string) => Promise<TenantLookup>,
+  options: { ttlMs?: number; maxEntries?: number; now?: () => number } = {},
+): (slug: string) => Promise<TenantLookup> {
+  const ttlMs = options.ttlMs ?? TENANT_LOOKUP_TTL_MS;
+  const maxEntries = options.maxEntries ?? 256;
+  const now = options.now ?? Date.now;
+  const entries = new Map<string, { value: TenantLookup; expiresAt: number }>();
+
+  return async (slug: string) => {
+    const t = now();
+    const cached = entries.get(slug);
+    if (cached && cached.expiresAt > t) return cached.value;
+    if (cached) entries.delete(slug);
+
+    const value = await lookup(slug);
+    if (value.status !== "error") {
+      if (entries.size >= maxEntries) {
+        const oldest = entries.keys().next().value;
+        if (oldest !== undefined) entries.delete(oldest);
+      }
+      entries.set(slug, { value, expiresAt: t + ttlMs });
+    }
+    return value;
+  };
+}
+
 export type TenantDecision =
   /**
    * Localhost, an unknown host, or a public path (/privacy): served as is. This
