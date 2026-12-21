@@ -3642,6 +3642,38 @@ export type SupplierUnitConversion = {
     updated_at: string;
 };
 
+export type ToleranceInput = {
+    target_type: 'item' | 'category';
+    target_id: string;
+    /**
+     * Non-negative percentage tolerance accepted by the server numeric parser.
+     */
+    percent?: string;
+    /**
+     * Non-negative absolute tolerance accepted by the server numeric parser.
+     */
+    absolute_amount?: string;
+    /**
+     * Unit for absolute_amount (required when absolute_amount is set).
+     */
+    unit?: string;
+};
+
+export type Tolerance = {
+    id?: string;
+    target_type?: 'item' | 'category';
+    target_id?: string;
+    percent?: string;
+    absolute_amount?: string;
+    unit?: string;
+    created_at?: string;
+    updated_at?: string;
+};
+
+export type ToleranceResponse = {
+    tolerance: Tolerance;
+};
+
 export type StaffUpdateReportSourceRequest = {
     report_source: 'entries' | 'ledger';
     /**
@@ -18358,6 +18390,99 @@ export type DeleteSupplierUnitConversionResponses = {
 };
 
 export type DeleteSupplierUnitConversionResponse = DeleteSupplierUnitConversionResponses[keyof DeleteSupplierUnitConversionResponses];
+
+export type GetToleranceData = {
+    body?: never;
+    path?: never;
+    query: {
+        target_type: 'item' | 'category';
+        target_id: string;
+    };
+    url: '/api/v1/discrepancies/tolerances';
+};
+
+export type GetToleranceErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    500: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetToleranceError = GetToleranceErrors[keyof GetToleranceErrors];
+
+export type GetToleranceResponses = {
+    /**
+     * Tolerance rule for the target, or null when unset.
+     */
+    200: ToleranceResponse;
+};
+
+export type GetToleranceResponse = GetToleranceResponses[keyof GetToleranceResponses];
+
+export type UpsertToleranceData = {
+    body: ToleranceInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/discrepancies/tolerances';
+};
+
+export type UpsertToleranceErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    500: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpsertToleranceError = UpsertToleranceErrors[keyof UpsertToleranceErrors];
+
+export type UpsertToleranceResponses = {
+    /**
+     * Created or updated tolerance rule.
+     */
+    200: Tolerance;
+};
+
+export type UpsertToleranceResponse = UpsertToleranceResponses[keyof UpsertToleranceResponses];
 
 export type UpdateStaffTenantReportSourceData = {
     body: StaffUpdateReportSourceRequest;

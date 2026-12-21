@@ -20,6 +20,25 @@ export type UpsertUnitConversionInput = {
   factor: string;
 };
 
+export type DiscrepancyTolerance = {
+  id?: string;
+  target_type?: "item" | "category";
+  target_id?: string;
+  percent?: string | null;
+  absolute_amount?: string | null;
+  unit?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type UpsertToleranceInput = {
+  target_type: "item" | "category";
+  target_id: string;
+  percent?: string | null;
+  absolute_amount?: string | null;
+  unit?: string | null;
+};
+
 export type ImportBankStatementInput = {
   idempotency_key?: string;
   account_id: string;
@@ -2961,6 +2980,29 @@ export class OpsApiClient {
         url: `/api/v1/discrepancies/unit-conversions/${encodeURIComponent(id)}`,
       }),
     );
+  }
+
+  /** Get the discrepancy tolerance rule for an item or category (discrepancies.read or inventory.catalog.read). */
+  getTolerance(query: {
+    target_type: "item" | "category";
+    target_id: string;
+  }): Promise<{ tolerance: DiscrepancyTolerance | null }> {
+    return this.read(
+      this.sdkClient.get({
+        url: "/api/v1/discrepancies/tolerances",
+        query,
+      }),
+    ) as Promise<{ tolerance: DiscrepancyTolerance | null }>;
+  }
+
+  /** Create or update a discrepancy tolerance rule for an item or category (inventory.catalog.manage). */
+  upsertTolerance(body: UpsertToleranceInput): Promise<DiscrepancyTolerance> {
+    return this.read(
+      this.sdkClient.put({
+        url: "/api/v1/discrepancies/tolerances",
+        body,
+      }),
+    ) as Promise<DiscrepancyTolerance>;
   }
 
   /** List import batches in the sites the caller may read (imports.read). */

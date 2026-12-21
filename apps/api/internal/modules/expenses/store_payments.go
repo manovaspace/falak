@@ -376,14 +376,14 @@ func (s *PostgresStore) closeSettledBouncedChequesTx(ctx context.Context, tx *sq
 
 		var remaining int64
 		if err := tx.QueryRowContext(ctx, `
-			SELECT e.amount_minor_units - e.payable_reduction_minor_units
+			SELECT (e.amount_minor_units - e.payable_reduction_minor_units
 			     - COALESCE((SELECT SUM(pa.amount_minor_units)
 			                   FROM expenses.payment_allocations pa
 			                   JOIN expenses.payments p ON p.org_id = pa.org_id AND p.id = pa.payment_id
-			                  WHERE pa.org_id = e.org_id AND pa.expense_id = e.id AND NOT p.voided), 0)
+			                  WHERE pa.org_id = e.org_id AND pa.entry_id = e.id AND p.voided_at IS NULL), 0)
 			     - COALESCE((SELECT SUM(ca.amount_minor_units)
 			                   FROM expenses.credit_allocations ca
-			                  WHERE ca.org_id = e.org_id AND ca.target_entry_id = e.id), 0)
+			                  WHERE ca.org_id = e.org_id AND ca.target_entry_id = e.id), 0))::bigint
 			FROM expenses.expenses e
 			WHERE e.org_id = $1 AND e.id = $2`, orgID, alloc.EntryID).Scan(&remaining); err != nil {
 			return err
@@ -396,7 +396,7 @@ func (s *PostgresStore) closeSettledBouncedChequesTx(ctx context.Context, tx *sq
 			FROM expenses.cheques c
 			JOIN expenses.payments p ON p.org_id = c.org_id AND p.cheque_id = c.id
 			JOIN expenses.payment_allocations pa ON pa.org_id = p.org_id AND pa.payment_id = p.id
-			WHERE c.org_id = $1 AND pa.expense_id = $2 AND c.status = 'bounced'`, orgID, alloc.EntryID)
+			WHERE c.org_id = $1 AND pa.entry_id = $2 AND c.status = 'bounced'`, orgID, alloc.EntryID)
 		if err != nil {
 			return err
 		}
@@ -489,6 +489,11 @@ func (s *PostgresStore) AllocateFinancePayment(ctx context.Context, paymentID uu
 
 	if err := insertPaymentAllocationsTx(ctx, q, orgID, paymentID, actor, allocations); err != nil {
 		return FinancePayment{}, err
+	}
+	if s.discrepancies != nil && !chequeID.Valid && len(allocations) > 0 {
+		if err := s.closeSettledBouncedChequesTx(ctx, tx, orgID, allocations, paymentID, actor); err != nil {
+			return FinancePayment{}, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return FinancePayment{}, err
