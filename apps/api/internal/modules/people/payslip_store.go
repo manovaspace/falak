@@ -30,6 +30,7 @@ type PayslipPersister interface {
 	// Staff advances (#546): the settlement a draft carries, its pay, and the advance itself.
 	SetAdvanceSettlement(ctx context.Context, id uuid.UUID, expected int64, amountMinor int64, actor string) (Payslip, error)
 	AdvanceSettlementMinor(ctx context.Context, id uuid.UUID) (int64, error)
+	AdvanceSummary(ctx context.Context, partyID uuid.UUID) (AdvanceSummary, error)
 	RecordAdvance(ctx context.Context, in NewAdvance, actor string) (AdvanceResult, error)
 }
 

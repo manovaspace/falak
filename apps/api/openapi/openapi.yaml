@@ -3712,6 +3712,26 @@ paths:
         "403": { $ref: "#/components/responses/ApiError", description: "The caller lacks people.manage or finance.payments.record on the account's site" }
         "404": { $ref: "#/components/responses/ApiError", description: Payslip or money account not found (payslip_not_found) }
         "409": { $ref: "#/components/responses/ApiError", description: "The payslip is not approved (payslip_not_approved), its net is not payable (payslip_net_not_payable), or the version changed (version_conflict, current_version)" }
+  /api/v1/people/advances/summary:
+    get:
+      operationId: getPeopleAdvanceSummary
+      summary: Read unsettled advance balance for the employee linked to a party (requires people.payroll.read)
+      description: |
+        Returns the total unsettled advance balance owed by the employee linked to `party_id`, in Rial
+        minor units. Returns `linked: false` and `"0"` when the party is not linked to an employee, and
+        clamps negative financing balances to `"0"`.
+      parameters:
+        - { name: party_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Unsettled advance balance summary for the party.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PeopleAdvanceSummary" }
+        "400": { $ref: "#/components/responses/ApiError", description: "party_id is missing or not a valid UUID (invalid_id)" }
+        "403": { $ref: "#/components/responses/ApiError", description: "The caller lacks people.payroll.read" }
+        "503": { $ref: "#/components/responses/ApiError", description: "People payslips or finance ledger is unavailable" }
   /api/v1/people/advances:
     post:
       operationId: recordPeopleAdvance
@@ -8084,6 +8104,14 @@ components:
         amount_minor_units: { type: string }
         money_account_id: { type: string, format: uuid }
         paid_at: { type: string, format: date-time }
+    PeopleAdvanceSummary:
+      type: object
+      required: [party_id, employee_id, linked, unsettled_minor_units]
+      properties:
+        party_id: { type: string, format: uuid }
+        employee_id: { type: [string, "null"], description: Linked People employee ID, or null if not linked }
+        linked: { type: boolean, description: Whether the party is linked to a People employee }
+        unsettled_minor_units: { type: string, description: Unsettled advance balance owed by the employee in Rial minor units ("0" when none or not linked) }
     PayslipGeneration:
       type: object
       required: [period, created, refreshed, unchanged, locked, inactive, unlinked, invalid, stale_drafts]

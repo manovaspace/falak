@@ -243,6 +243,7 @@ import type {
   PayslipDetail,
   PayslipGeneration,
   PeopleAdvance,
+  PeopleAdvanceSummary,
   PeopleDocument,
   PlanStatus,
   PresignAttachmentUploadInput,
@@ -406,6 +407,7 @@ import {
   getMovementSummary,
   getMyCapabilities,
   getParty,
+  getPeopleAdvanceSummary,
   getPeopleDocument,
   getPeopleEngagementRates,
   getPeoplePayslip,
@@ -2552,6 +2554,16 @@ export class OpsApiClient {
         client: this.sdkClient,
         path: { id },
         body: { reason },
+      }),
+    );
+  }
+
+  /** Read unsettled advance balance for the employee linked to a party. */
+  getPeopleAdvanceSummary(partyId: string): Promise<PeopleAdvanceSummary> {
+    return this.read(
+      getPeopleAdvanceSummary({
+        client: this.sdkClient,
+        query: { party_id: partyId },
       }),
     );
   }

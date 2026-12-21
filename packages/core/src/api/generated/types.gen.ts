@@ -347,6 +347,22 @@ export type PeopleAdvance = {
     paid_at: string;
 };
 
+export type PeopleAdvanceSummary = {
+    party_id: string;
+    /**
+     * Linked People employee ID
+     */
+    employee_id: string | null;
+    /**
+     * Whether the party is linked to a People employee
+     */
+    linked: boolean;
+    /**
+     * Unsettled advance balance owed by the employee in Rial minor units ("0" when none or not linked)
+     */
+    unsettled_minor_units: string;
+};
+
 export type PayslipGeneration = {
     period: string;
     created: number;
@@ -12948,6 +12964,45 @@ export type PayPeoplePayslipResponses = {
 };
 
 export type PayPeoplePayslipResponse = PayPeoplePayslipResponses[keyof PayPeoplePayslipResponses];
+
+export type GetPeopleAdvanceSummaryData = {
+    body?: never;
+    path?: never;
+    query: {
+        party_id: string;
+    };
+    url: '/api/v1/people/advances/summary';
+};
+
+export type GetPeopleAdvanceSummaryErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetPeopleAdvanceSummaryError = GetPeopleAdvanceSummaryErrors[keyof GetPeopleAdvanceSummaryErrors];
+
+export type GetPeopleAdvanceSummaryResponses = {
+    /**
+     * Unsettled advance balance summary for the party.
+     */
+    200: PeopleAdvanceSummary;
+};
+
+export type GetPeopleAdvanceSummaryResponse = GetPeopleAdvanceSummaryResponses[keyof GetPeopleAdvanceSummaryResponses];
 
 export type RecordPeopleAdvanceData = {
     body: {
