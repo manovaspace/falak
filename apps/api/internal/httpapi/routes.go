@@ -1183,27 +1183,43 @@ func (p salesFinancePort) PostDayCloseEntries(ctx context.Context, input sales.P
 			DeltaMinor:     input.CashAdjustment.DeltaMinor,
 		}
 	}
-	return p.poster.PostDayCloseEntries(ctx, expenses.DayClosePostInput{
-		DayCloseID:     input.DayCloseID,
-		SiteID:         input.SiteID,
-		BusinessDate:   input.BusinessDate.String(),
-		Version:        input.Version,
-		OccurredAt:     input.OccurredAt,
-		ActorSubject:   input.ActorSubject,
-		AccountTotals:  totals,
-		TipPostings:    tips,
-		CashAdjustment: adj,
+	var tipAdj *expenses.DayCloseCashAdjustment
+	if input.TipBoxAdjustment != nil {
+		tipAdj = &expenses.DayCloseCashAdjustment{
+			MoneyAccountID: input.TipBoxAdjustment.MoneyAccountID,
+			DeltaMinor:     input.TipBoxAdjustment.DeltaMinor,
+		}
+	}
+	ids, err := p.poster.PostDayCloseEntries(ctx, expenses.DayClosePostInput{
+		DayCloseID:       input.DayCloseID,
+		SiteID:           input.SiteID,
+		BusinessDate:     input.BusinessDate.String(),
+		Version:          input.Version,
+		OccurredAt:       input.OccurredAt,
+		ActorSubject:     input.ActorSubject,
+		AccountTotals:    totals,
+		TipPostings:      tips,
+		CashAdjustment:   adj,
+		TipBoxAdjustment: tipAdj,
 	})
+	if errors.Is(err, expenses.ErrPeriodClosed) {
+		return nil, sales.ErrPeriodClosed
+	}
+	return ids, err
 }
 
 func (p salesFinancePort) ReverseDayCloseEntries(ctx context.Context, input sales.ReverseDayCloseInput) error {
-	return p.poster.ReverseDayCloseEntries(ctx, expenses.DayCloseReverseInput{
+	err := p.poster.ReverseDayCloseEntries(ctx, expenses.DayCloseReverseInput{
 		DayCloseID:    input.DayCloseID,
 		ClosedVersion: input.ClosedVersion,
 		ReopenVersion: input.ReopenVersion,
 		ActorSubject:  input.ActorSubject,
 		Reason:        input.Reason,
 	})
+	if errors.Is(err, expenses.ErrPeriodClosed) {
+		return sales.ErrPeriodClosed
+	}
+	return err
 }
 
 func (p salesFinancePort) DayCloseArtifacts(ctx context.Context, keys []sales.DayCloseArtifactKey) (map[uuid.UUID]sales.DayCloseArtifacts, error) {

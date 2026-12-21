@@ -2,7 +2,7 @@
 
 Status date: 2026-12-05. Code at `origin/main` `20f2f067`.
 
-This file covers the sales module: sales channels, the daily close of cash and the tip box, and tip balances and payouts. The sales module has an API but no web pages yet. Its entitlement key is `sales` (`apps/api/internal/modules/entitlements/entitlements.go`). Routes are in `apps/api/internal/modules/sales/handler.go:36-96`.
+This file covers the sales module: sales channels, the daily close of cash and the tip box, and tip balances and payouts. Web routes live at `/sales/day-closes` and `/sales/settings` (tips payout lives at `/finance/tips` pending `#1447`). Its entitlement key is `sales` (`apps/api/internal/modules/entitlements/entitlements.go`). Routes are in `apps/api/internal/modules/sales/handler.go:36-96`.
 
 ## Sales channels
 
@@ -34,7 +34,7 @@ Permissions: `sales.channels.read` and `sales.channels.manage`, both org scope. 
 A business day is not the calendar day. A sale made after midnight but before the cut-off still belongs to the previous business day.
 
 - Default cut-off: 04:00 (`apps/api/internal/platform/businessday/businessday.go:16-18`, `DefaultCutoff` of 4 hours).
-- The owner answered on 2026-11-28 that the cut-off is set per organization, with an optional value per site. The code reviewed has one default and no per-site setting. See [known-gaps.md](known-gaps.md).
+- The owner answered on 2026-11-28 that the cut-off is set per organization, with an optional value per site. Per-site cut-off is implemented (`structure.sites.business_day_cutoff`, migration `00070`). See [known-gaps.md](known-gaps.md).
 
 ## Day close
 

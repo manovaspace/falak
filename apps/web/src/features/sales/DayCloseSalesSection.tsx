@@ -16,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@manovaspace/ui";
+import Link from "next/link";
 import Icon from "../../components/Icon";
 import { PriceValue } from "../../components/PriceValue";
 import { IconButton } from "../../components/ui";
@@ -37,6 +38,8 @@ export type DayCloseSalesSectionProps = {
   channels: SalesChannel[];
   paymentMethods: SalesPaymentMethod[];
   mappings: PaymentMethodAccount[];
+  siteId?: string;
+  canFixMapping?: boolean;
 };
 
 export function toMappingCandidates(
@@ -64,7 +67,12 @@ export default function DayCloseSalesSection({
   channels,
   paymentMethods,
   mappings,
+  siteId = "",
+  canFixMapping = false,
 }: DayCloseSalesSectionProps) {
+  const settingsHref = siteId
+    ? `/sales/settings?site=${encodeURIComponent(siteId)}`
+    : "/sales/settings";
   const { t, locale } = useI18n();
   const candidates = toMappingCandidates(mappings);
   const channelName = (id: string | null) =>
@@ -230,13 +238,25 @@ export default function DayCloseSalesSection({
                 size="touch"
               />
             </Field>
-            <p className="text-xs text-muted-foreground md:col-span-4">
-              {mapping.mapped
-                ? t("dayCloseMappedAccount").replace(
-                    "{name}",
-                    mapping.moneyAccountName ?? "",
-                  )
-                : t("dayCloseNotMapped")}
+            <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground md:col-span-4">
+              {mapping.mapped ? (
+                t("dayCloseMappedAccount").replace(
+                  "{name}",
+                  mapping.moneyAccountName ?? "",
+                )
+              ) : (
+                <>
+                  <span>{t("dayCloseNotMapped")}</span>
+                  {canFixMapping && (
+                    <Link
+                      href={settingsHref}
+                      className="inline-flex min-h-11 items-center font-semibold text-primary underline"
+                    >
+                      {t("dayCloseFixMapping")}
+                    </Link>
+                  )}
+                </>
+              )}
             </p>
             {editable && (
               <IconButton

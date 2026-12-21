@@ -680,6 +680,21 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** Phase 1 in `apps/web/src/modules/finance/manifest.ts`, `apps/web/src/modules/finance/manifest.test.ts`, `apps/web/src/features/finance/cheques/ChequeSectionNav.tsx`, `apps/web/src/features/finance/cheques/ChequesRegisterPage.tsx`, `apps/web/src/features/finance/cheques/books/ChequeBooksPage.tsx`, `apps/web/src/features/finance/cheques/books/ChequeBookDetailSheet.tsx`, `apps/web/src/features/finance/cheques/calendar/ChequeCalendarPage.tsx`, `apps/web/src/features/finance/cheques/guarantees/api/guarantees.ts`, `apps/web/src/features/finance/cheques/guarantees/GuaranteeTransitionDialog.tsx`, `apps/web/src/features/finance/cheques/guarantees/GuaranteeDetailSheet.tsx`, `apps/web/src/features/finance/FinanceAccountDetailSheet.tsx`, `apps/web/src/lib/i18n/copy/guarantees.ts`, `docs/flows/finance/guarantees.md`.
 - **Source:** recommended defaults, 2026-12-21; manovaspace/falak#1446.
 
+### 2026-12-21 · Sales day close review defaults (#1437)
+- **Decision:** Recommended defaults from `manovaspace/falak#1437` applied for the sales day-close scope (tips-only items `#4`, `#7`, and moving `/finance/tips` -> `/sales/tips` are handled in `#1447` to avoid overlap):
+  1. **Setup screen:** Add `/sales/settings` for sales channels (`sales.channels.manage`) and per-site payment method account mappings (`sales.channels.manage` or `sales.day_close.finalize`), and link to it from unmapped lines and `sales_payment_method_account_missing` errors via `dayCloseFixMapping`.
+  2. **Failed close after create:** Keep the newly created record in `DayCloseSheet` state when `closeDayClose` fails after `createDayClose` succeeds, so retrying updates that record instead of triggering a duplicate error. Provide `dayCloseOpenExisting` on `dayCloseDuplicate` to jump to the existing record.
+  3. **Cashier lookups:** Load sales channels with `sales.day_close.read || sales.channels.read` and person options via `GET /api/v1/parties/lookup` (`parties.read || parties.names.read`). Discrepancy links in closed artifacts stay gated on `discrepancies.read`.
+  4. **Counted cash required:** Require `counted_cash_minor` before closing on both server (`day_close_postgres.go`) and client (`DayCloseSheet.tsx`).
+  5. **Tip-box difference adjustment:** Post a tip-box adjustment entry (`TipBoxAdjustment`) on close when `tip_box_counted_minor != tip_box_expected_minor`, matching cash-box behavior.
+  6. **Closed fiscal period error:** Wrap `expenses.ErrPeriodClosed` as `sales.ErrPeriodClosed` in `salesFinancePort` and return `403 period_closed` instead of `500`.
+  7. **Business date default & future rejection:** Default new multi-site day closes to `summary.by_site[0].current_business_date` instead of raw Tehran calendar date, and reject future `business_date` on `POST /api/v1/sales/day-closes`.
+  8. **Sheet UX details:** Replace version-conflict draft on "Reload", show delayed `Skeleton` loading state (`useDelayedLoading` / `SKELETON_DELAY_MS`), and use «مرکز» and clearer Persian labels (`dayCloseSaveAction`, `dayCloseNotMapped`, `dayCloseSearchPlaceholder`) across `sales` copy.
+  9. **Left for `#1447`:** Shared tip pool recipient selection (`#4`), negative tip balance guard on reopen (`#7`), and moving `/finance/tips` -> `/sales/tips` (`#8`).
+- **Why:** Resolves the high/medium/low day-close gaps from `#1437` without conflicting with the parallel `#1447` tips review branch.
+- **Where applied:** `apps/api/internal/modules/sales/`, `apps/api/internal/modules/expenses/day_close.go`, `apps/api/internal/httpapi/routes.go`, `packages/core/src/api/client.ts`, `apps/web/src/features/sales/`, `apps/web/src/app/(ops)/sales/settings/`, `apps/web/src/modules/sales/manifest.ts`, `apps/web/src/lib/i18n/copy/sales.ts`, `apps/api/docs/modules/sales.md`, `docs/product/sales-tips.md`, `docs/product/README.md`.
+- **Source:** recommended defaults, 2026-12-21; manovaspace/falak#1437.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.

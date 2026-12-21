@@ -472,19 +472,24 @@ func (s *PostgresStore) CloseDayClose(ctx context.Context, id uuid.UUID, input C
 	}
 
 	var (
-		boxes           SiteCashBoxesSummary
-		tipBoxID        *uuid.UUID
-		cashBoxID       *uuid.UUID
-		openingCash     = current.OpeningCashMinor
-		expectedCash    *int64
-		overShort       *int64
-		tipBoxOpening   = current.TipBoxOpeningMinor
-		tipBoxExpected  *int64
-		tipBoxOverShort *int64
-		cashAdjustment  *DayCloseCashAdjustment
-		cashUnit        = "IRR"
-		tipBoxUnit      = "IRR"
+		boxes            SiteCashBoxesSummary
+		tipBoxID         *uuid.UUID
+		cashBoxID        *uuid.UUID
+		openingCash      = current.OpeningCashMinor
+		expectedCash     *int64
+		overShort        *int64
+		tipBoxOpening    = current.TipBoxOpeningMinor
+		tipBoxExpected   *int64
+		tipBoxOverShort  *int64
+		cashAdjustment   *DayCloseCashAdjustment
+		tipBoxAdjustment *DayCloseCashAdjustment
+		cashUnit         = "IRR"
+		tipBoxUnit       = "IRR"
 	)
+
+	if current.CountedCashMinor == nil {
+		return DayClose{}, invalidError(apierr.InvalidRequest, "counted_cash_minor is required to close a day")
+	}
 
 	diffNote, err := normalizeNoteField(input.DifferenceNote, "difference_note")
 	if err != nil {
@@ -562,6 +567,12 @@ func (s *PostgresStore) CloseDayClose(ctx context.Context, id uuid.UUID, input C
 		tipOsVal := OverOrShort(*current.TipBoxCountedMinor, tipExpVal)
 		tipBoxExpected = &tipExpVal
 		tipBoxOverShort = &tipOsVal
+		if tipOsVal != 0 {
+			tipBoxAdjustment = &DayCloseCashAdjustment{
+				MoneyAccountID: boxes.TipBox.AccountID,
+				DeltaMinor:     tipOsVal,
+			}
+		}
 	}
 
 	hasCashDiff := overShort != nil && *overShort != 0
@@ -631,15 +642,16 @@ func (s *PostgresStore) CloseDayClose(ctx context.Context, id uuid.UUID, input C
 		return DayClose{}, err
 	}
 	postedIDs, err := input.Poster.PostDayCloseEntries(database.WithTx(ctx, tx), PostDayCloseInput{
-		DayCloseID:     id,
-		SiteID:         after.SiteID,
-		BusinessDate:   parsedDate,
-		Version:        res.Version,
-		OccurredAt:     input.OccurredAt,
-		ActorSubject:   input.ActorSubject,
-		AccountTotals:  totals,
-		TipPostings:    tipPostings,
-		CashAdjustment: cashAdjustment,
+		DayCloseID:       id,
+		SiteID:           after.SiteID,
+		BusinessDate:     parsedDate,
+		Version:          res.Version,
+		OccurredAt:       input.OccurredAt,
+		ActorSubject:     input.ActorSubject,
+		AccountTotals:    totals,
+		TipPostings:      tipPostings,
+		CashAdjustment:   cashAdjustment,
+		TipBoxAdjustment: tipBoxAdjustment,
 	})
 	if err != nil {
 		return DayClose{}, err

@@ -11,22 +11,20 @@ export type PersonOption = {
   isActive: boolean;
 };
 
-/** Active person parties for the tip split picker (needs parties.read). */
+/** Active person parties for the tip split picker (needs parties.read or parties.names.read). */
 export function usePersonOptions(enabled: boolean) {
   return useQuery({
     queryKey: salesKeys.people(),
     queryFn: async (): Promise<PersonOption[]> => {
-      const page = await opsApi.listParties({
-        include_inactive: false,
-        page_size: 100,
+      const page = await opsApi.lookupParties({
+        type: "person",
+        limit: 200,
       });
-      return (page.items ?? [])
-        .filter((party) => party.kind === "person")
-        .map((party) => ({
-          id: party.id,
-          displayName: party.display_name,
-          isActive: party.is_active,
-        }));
+      return (page.items ?? []).map((party) => ({
+        id: party.id,
+        displayName: party.name,
+        isActive: party.status === "active",
+      }));
     },
     enabled,
   });
