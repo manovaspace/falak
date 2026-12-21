@@ -2,7 +2,7 @@
 
 import { Button, EmptyState, RowList } from "@manovaspace/ui";
 import { useMinimumVisible } from "@manovaspace/ui/loading";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   type ReactNode,
   useCallback,
@@ -38,7 +38,6 @@ import {
 } from "./api/money-accounts";
 import { usePartyOptions } from "./api/parties";
 import { PartyFormFooter } from "./expenses/ExpensePartyForms";
-import { FinanceAccountDetailSheet } from "./FinanceAccountDetailSheet";
 import { MoneyAccountForm } from "./MoneyAccountForm";
 import { accountSortToApi } from "./model/money-account-reconcile";
 import {
@@ -64,13 +63,20 @@ export default function FinanceAccountsPage() {
   const canReadSites = can("structure.sites.read");
   const canReadParties = can("parties.read");
   const canReadSensitive = can("parties.sensitive.read");
+  const router = useRouter();
   const prefetchQuery = usePrefetch();
   const searchParams = useSearchParams();
   const state = usePartyListState();
-  const { setOpenId } = state;
   const [kindFilter, setKindFilter] = useState<MoneyAccountKindFilter>(() =>
     moneyAccountKindFromParam(searchParams.get("kind")),
   );
+
+  // Backward-compatible redirect from legacy `?open=<id>` links to `/[id]` (decision #1441: 3A).
+  const legacyOpenId = searchParams.get("open");
+  useEffect(() => {
+    if (!legacyOpenId) return;
+    router.replace(`/finance/accounts/${encodeURIComponent(legacyOpenId)}`);
+  }, [legacyOpenId, router]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -122,10 +128,18 @@ export default function FinanceAccountsPage() {
   );
   const loading = list.isPending;
   const showSkeleton = useMinimumVisible(loading, MIN_SKELETON_MS) || loading;
-  const openRow = all.find((row) => row.id === state.openId);
   const [createOpen, setCreateOpen] = useState(false);
   const create = useCreateMoneyAccount();
   const [createCanSave, setCreateCanSave] = useState(false);
+
+  const openAccount = useCallback(
+    (id: string) => {
+      router.push(`/finance/accounts/${encodeURIComponent(id)}`, {
+        scroll: false,
+      });
+    },
+    [router],
+  );
 
   const prefetch = useCallback(
     (id: string) => {
@@ -135,8 +149,6 @@ export default function FinanceAccountsPage() {
     [prefetchQuery],
   );
 
-  const onMissing = useCallback(() => setOpenId(null), [setOpenId]);
-  const closeOpen = useCallback(() => setOpenId(null), [setOpenId]);
   const openCreate = () => setCreateOpen(true);
   const closeCreate = () => setCreateOpen(false);
   const clearAll = () => {
@@ -147,7 +159,7 @@ export default function FinanceAccountsPage() {
   const submitCreate = async (input: MoneyAccountInput) => {
     const created = await create.mutateAsync(input);
     setCreateOpen(false);
-    setOpenId(created.id);
+    openAccount(created.id);
   };
 
   const baseControls = usePartyListControls({
@@ -252,7 +264,7 @@ export default function FinanceAccountsPage() {
                 key={row.id}
                 account={row}
                 metaParts={accountMetaParts(row)}
-                onOpen={() => setOpenId(row.id)}
+                onOpen={() => openAccount(row.id)}
                 onPrefetch={() => prefetch(row.id)}
               />
             ))}
@@ -268,7 +280,7 @@ export default function FinanceAccountsPage() {
                 ? (siteNames.get(row.siteId) ?? "")
                 : t("expenseSiteWholeOrg")
             }
-            onOpen={() => setOpenId(row.id)}
+            onOpen={() => openAccount(row.id)}
             onPrefetch={() => prefetch(row.id)}
           />
         ))}
@@ -293,17 +305,6 @@ export default function FinanceAccountsPage() {
       >
         {body}
       </AppListPage>
-
-      <FinanceAccountDetailSheet
-        accountId={state.openId}
-        row={openRow}
-        sites={sites}
-        parties={parties}
-        canReadSites={canReadSites}
-        canReadParties={canReadParties}
-        onClose={closeOpen}
-        onMissing={onMissing}
-      />
 
       <ResponsiveSheet
         variant="full"
