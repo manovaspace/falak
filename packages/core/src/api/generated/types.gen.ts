@@ -4331,6 +4331,41 @@ export type TipPayoutLine = {
     amount_minor: number;
 };
 
+export type TipSplitPreviewInput = {
+    site_id: string;
+    /**
+     * Optional total in Rial minor units (whole Toman, multiple of 10). When omitted, uses the site's current shared tip balance.
+     */
+    total_minor?: number;
+    /**
+     * Hours requires period.
+     */
+    split_mode: 'equal' | 'hours';
+    /**
+     * YYYY-MM for an hours split; minutes come from work logs at the site.
+     */
+    period?: string;
+    recipient_party_ids: Array<string>;
+};
+
+export type TipSplitPreview = {
+    site_id: string;
+    split_mode: 'equal' | 'hours';
+    period?: string;
+    total_minor: number;
+    allocations: Array<TipSplitPreviewLine>;
+};
+
+export type TipSplitPreviewLine = {
+    recipient_party_id: string;
+    party_name?: string;
+    /**
+     * Minutes worked in the period
+     */
+    minutes?: number;
+    amount_minor: number;
+};
+
 export type ReopenDayCloseInput = {
     reason: string;
     expected_version?: number | null;
@@ -20049,6 +20084,43 @@ export type GetTipBalancesResponses = {
 };
 
 export type GetTipBalancesResponse = GetTipBalancesResponses[keyof GetTipBalancesResponses];
+
+export type PreviewTipSplitData = {
+    body: TipSplitPreviewInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sales/tips/split-preview';
+};
+
+export type PreviewTipSplitErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type PreviewTipSplitError = PreviewTipSplitErrors[keyof PreviewTipSplitErrors];
+
+export type PreviewTipSplitResponses = {
+    /**
+     * Dry-run per-recipient tip allocations in minor units.
+     */
+    200: TipSplitPreview;
+};
+
+export type PreviewTipSplitResponse = PreviewTipSplitResponses[keyof PreviewTipSplitResponses];
 
 export type CreateTipPayoutData = {
     body: TipPayoutInput;

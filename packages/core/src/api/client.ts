@@ -290,6 +290,8 @@ import type {
   TipBalances,
   TipPayout,
   TipPayoutInput,
+  TipSplitPreview,
+  TipSplitPreviewInput,
   TotalsReport,
   TransferCreate,
   UnbilledReceiptList,
@@ -492,6 +494,7 @@ import {
   presignChequeAttachmentUpload,
   presignEntryAttachmentUpload,
   presignExpenseDraftAttachmentUpload,
+  previewTipSplit,
   putPeopleDocument,
   reactivateMember,
   reassignDiscrepancy,
@@ -2660,6 +2663,11 @@ export class OpsApiClient {
     return this.read(
       getTipBalances({ client: this.sdkClient, query: { site_id: siteId } }),
     );
+  }
+
+  /** Preview a shared tip pool split without posting any payout or Finance entry (sales.tips.payout). */
+  previewTipSplit(body: TipSplitPreviewInput): Promise<TipSplitPreview> {
+    return this.read(previewTipSplit({ client: this.sdkClient, body }));
   }
 
   /** Pay held tips out of the tip box (sales.tips.payout). */

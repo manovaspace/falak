@@ -7407,6 +7407,25 @@ paths:
               schema: { $ref: "#/components/schemas/TipBalances" }
         "400": { $ref: "#/components/responses/ApiError", description: site_id missing or invalid }
         "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+  /api/v1/sales/tips/split-preview:
+    post:
+      operationId: previewTipSplit
+      summary: Preview a shared tip pool split without posting any payout or Finance entry (requires sales.tips.payout in the site)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TipSplitPreviewInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Dry-run per-recipient tip allocations in minor units.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TipSplitPreview" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Invalid site_id, split_mode, period, recipients, or total_minor (fractional_toman when total_minor or shared pool is not a whole Toman)" }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+        "503": { $ref: "#/components/responses/ApiError", description: Tip balance or tip hours service unavailable }
   /api/v1/sales/tips/payouts:
     post:
       operationId: createTipPayout
@@ -11801,6 +11820,34 @@ components:
       required: [recipient_party_id, amount_minor]
       properties:
         recipient_party_id: { type: string, format: uuid }
+        minutes: { type: integer, format: int64, description: Minutes worked in the period, for an hours split only. }
+        amount_minor: { type: integer, format: int64 }
+    TipSplitPreviewInput:
+      type: object
+      required: [site_id, split_mode, recipient_party_ids]
+      properties:
+        site_id: { type: string, format: uuid }
+        total_minor: { type: integer, format: int64, description: "Optional total in Rial minor units (whole Toman, multiple of 10). When omitted, uses the site's current shared tip balance." }
+        split_mode: { type: string, enum: [equal, hours], description: "Hours requires period." }
+        period: { type: string, pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$", description: "YYYY-MM for an hours split; minutes come from work logs at the site." }
+        recipient_party_ids: { type: array, items: { type: string, format: uuid } }
+    TipSplitPreview:
+      type: object
+      required: [site_id, split_mode, total_minor, allocations]
+      properties:
+        site_id: { type: string, format: uuid }
+        split_mode: { type: string, enum: [equal, hours] }
+        period: { type: string }
+        total_minor: { type: integer, format: int64 }
+        allocations:
+          type: array
+          items: { $ref: "#/components/schemas/TipSplitPreviewLine" }
+    TipSplitPreviewLine:
+      type: object
+      required: [recipient_party_id, amount_minor]
+      properties:
+        recipient_party_id: { type: string, format: uuid }
+        party_name: { type: string }
         minutes: { type: integer, format: int64, description: Minutes worked in the period, for an hours split only. }
         amount_minor: { type: integer, format: int64 }
     ReopenDayCloseInput:
