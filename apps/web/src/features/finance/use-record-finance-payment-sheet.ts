@@ -29,6 +29,7 @@ import { useCan } from "../../shared/capabilities";
 import { apiErrorMessageKey } from "../../shared/errors";
 import { useMoneyAccounts } from "./api/money-accounts";
 import { usePartyLookup } from "./api/parties";
+import { uploadPendingPaymentAttachments } from "./api/payment-attachments";
 import {
   usePartyPaymentDetails,
   useRecordFinancePayment,
@@ -76,6 +77,8 @@ export function useRecordFinancePaymentSheet({
   const [selectedCheque, setSelectedCheque] = useState<Cheque | null>(null);
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [savedPaymentId, setSavedPaymentId] = useState<string | null>(null);
   const [spreadRows, setSpreadRows] = useState<SpreadDraftRow[]>([]);
   const [spreadLoaded, setSpreadLoaded] = useState(false);
 
@@ -128,6 +131,8 @@ export function useRecordFinancePaymentSheet({
     setSelectedCheque(null);
     setReference("");
     setNote("");
+    setPendingFiles([]);
+    setSavedPaymentId(null);
     setSpreadRows([]);
     setSpreadLoaded(false);
     idempotencyKey.current = crypto.randomUUID();
@@ -217,8 +222,10 @@ export function useRecordFinancePaymentSheet({
 
   const canSubmit =
     canSubmitPhase(phase) &&
-    Object.keys(validation).length === 0 &&
-    (method !== "cheque" || selectedCheque !== null);
+    (savedPaymentId !== null
+      ? pendingFiles.length > 0
+      : Object.keys(validation).length === 0 &&
+        (method !== "cheque" || selectedCheque !== null));
 
   async function runSpreadPreview() {
     if (!counterpartyId || parsedAmount <= 0) return;
@@ -249,9 +256,29 @@ export function useRecordFinancePaymentSheet({
     if (canClose(phaseRef.current)) onOpenChange(false);
   }
 
+  async function uploadQueuedFiles(paymentId: string) {
+    const failed = await uploadPendingPaymentAttachments(
+      paymentId,
+      pendingFiles,
+    );
+    if (failed.length > 0) {
+      setPendingFiles(failed);
+      send({ type: "failed", error: t("paymentSavedAttachFailed") });
+      return;
+    }
+    setPendingFiles([]);
+    send({ type: "succeeded" });
+    onOpenChange(false);
+    onRecorded?.(paymentId);
+  }
+
   async function handleSubmit() {
     if (!canSubmit || !canSubmitPhase(phaseRef.current)) return;
     send({ type: "submit" });
+    if (savedPaymentId) {
+      await uploadQueuedFiles(savedPaymentId);
+      return;
+    }
     try {
       const allocations = spreadRows
         .filter((row) => row.allocatedToman > 0)
@@ -275,6 +302,11 @@ export function useRecordFinancePaymentSheet({
         idempotency_key: idempotencyKey.current,
         ...(allocations.length > 0 ? { allocations } : {}),
       });
+      if (pendingFiles.length > 0) {
+        setSavedPaymentId(created.id);
+        await uploadQueuedFiles(created.id);
+        return;
+      }
       send({ type: "succeeded" });
       onOpenChange(false);
       onRecorded?.(created.id);
@@ -326,6 +358,9 @@ export function useRecordFinancePaymentSheet({
     setReference,
     note,
     setNote,
+    pendingFiles,
+    setPendingFiles,
+    savedPaymentId,
     spreadRows,
     setSpreadRows,
     spreadLoaded,

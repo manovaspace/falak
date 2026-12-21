@@ -72,6 +72,7 @@ export function entryPaymentToUi(payment: ApiEntryPayment): ExpensePayment {
     voidedAt: payment.voided_at ?? undefined,
     voidReason: payment.void_reason ?? undefined,
     allowedActions: payment.allowed_actions,
+    attachments: payment.attachments,
   };
 }
 

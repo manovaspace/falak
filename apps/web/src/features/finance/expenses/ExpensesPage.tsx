@@ -200,7 +200,7 @@ export default function ExpensesPage({
           open={paymentOpen}
           onOpenChange={setPaymentOpen}
           onSubmit={async (input) => {
-            await recordPayment(selectedExpense.id, input);
+            return await recordPayment(selectedExpense.id, input);
           }}
         />
       )}

@@ -1327,8 +1327,21 @@ func loadEntryPayments(ctx context.Context, db sqlcgen.DBTX, orgID, entryID uuid
 		return nil, err
 	}
 	var items []EntryPayment
+	paymentIDs := make([]uuid.UUID, 0, len(rows))
 	for _, row := range rows {
 		items = append(items, entryPaymentFromRow(row))
+		paymentIDs = append(paymentIDs, row.ID)
+	}
+	if len(paymentIDs) > 0 {
+		attsMap, err := loadAttachmentsMapByOwnerType(ctx, db, orgID, AttachmentOwnerPayment, paymentIDs)
+		if err != nil {
+			return nil, err
+		}
+		for i := range items {
+			if atts := attsMap[items[i].ID]; len(atts) > 0 {
+				items[i].Attachments = atts
+			}
+		}
 	}
 	return items, nil
 }

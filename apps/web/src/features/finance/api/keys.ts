@@ -117,6 +117,13 @@ export const financePaymentKeys = {
     [...queryRoots.financePayments, "list", query] as const,
   detail: (id: string) =>
     [...queryRoots.financePayments, "detail", id] as const,
+  attachmentFile: (paymentId: string, attachmentId: string) =>
+    [
+      ...queryRoots.financePayments,
+      "attachment-file",
+      paymentId,
+      attachmentId,
+    ] as const,
   partyDetails: (partyId: string) =>
     [...queryRoots.financePayments, "party-details", partyId] as const,
 };

@@ -268,6 +268,21 @@ func lockAttachmentOwnerTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, own
 		}
 		return err
 	}
+	if ownerType == AttachmentOwnerPayment {
+		row, err := queries.LockPaymentForAttachment(ctx, sqlcgen.LockPaymentForAttachmentParams{
+			OrgID: orgID, ID: ownerID,
+		})
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrPaymentNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if row.VoidedAt.Valid {
+			return ErrPaymentAlreadyVoided
+		}
+		return nil
+	}
 	recordStatus, err := queries.LockExpenseRecordStatusForUpdate(ctx, sqlcgen.LockExpenseRecordStatusForUpdateParams{
 		OrgID: orgID, ID: ownerID,
 	})

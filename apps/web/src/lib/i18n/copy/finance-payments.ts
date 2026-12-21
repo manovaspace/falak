@@ -111,6 +111,16 @@ export const financePayments = {
     creditAllocatedToBill: "تخصیص به فاکتور",
     creditAllocatedFromEntry: "تخصیص از اعتبار",
     creditAllocationsLoadFailed: "بارگذاری تخصیص‌های اعتبار انجام نشد.",
+    paymentAttachmentsTitle: "پیوست‌های پرداخت",
+    paymentAttachReceipt: "پیوست رسید پرداخت",
+    paymentAttachHint: "تصویر یا PDF رسید پرداخت (اختیاری)",
+    paymentNoAttachments: "پیوستی برای این پرداخت ثبت نشده.",
+    paymentSavedAttachFailed:
+      "پرداخت ثبت شد، اما بارگذاری پیوست انجام نشد. دوباره تلاش کنید یا ببندید.",
+    paymentAttachRetry: "تلاش مجدد پیوست‌ها",
+    paymentAttachRemoveSelected: "حذف فایل",
+    paymentAttachSelectedCount: "{n} فایل انتخاب‌شده",
+    paymentOpenDetail: "جزئیات و پیوست‌ها",
   },
   en: {
     paidProgress: "% paid",
@@ -225,5 +235,15 @@ export const financePayments = {
     creditAllocatedToBill: "Allocated to bill",
     creditAllocatedFromEntry: "Allocated from credit",
     creditAllocationsLoadFailed: "Failed to load credit allocations.",
+    paymentAttachmentsTitle: "Payment attachments",
+    paymentAttachReceipt: "Attach payment receipt",
+    paymentAttachHint: "Image or PDF proof of payment (optional)",
+    paymentNoAttachments: "No attachments on this payment yet.",
+    paymentSavedAttachFailed:
+      "Payment saved, but attachment upload failed. Retry or close.",
+    paymentAttachRetry: "Retry uploads",
+    paymentAttachRemoveSelected: "Remove file",
+    paymentAttachSelectedCount: "{n} file(s) selected",
+    paymentOpenDetail: "Details & attachments",
   },
 } as const;

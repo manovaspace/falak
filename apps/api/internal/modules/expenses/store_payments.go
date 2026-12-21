@@ -763,6 +763,10 @@ func (s *PostgresStore) hydrateFinancePayments(ctx context.Context, items []Fina
 	if err != nil {
 		return err
 	}
+	attsMap, err := loadAttachmentsMapByOwnerType(ctx, s.db, orgID, AttachmentOwnerPayment, paymentIDs)
+	if err != nil {
+		return err
+	}
 
 	for i := range items {
 		items[i].RecordedByName = names[items[i].RecordedBySubject]
@@ -794,6 +798,9 @@ func (s *PostgresStore) hydrateFinancePayments(ctx context.Context, items []Fina
 			vals = []Valuation{}
 		}
 		items[i].Valuations = vals
+		if atts := attsMap[items[i].ID]; len(atts) > 0 {
+			items[i].Attachments = atts
+		}
 	}
 	return nil
 }

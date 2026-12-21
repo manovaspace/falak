@@ -2006,6 +2006,125 @@ paths:
         "403": { $ref: "#/components/responses/ApiError", description: Forbidden or period closed }
         "404": { $ref: "#/components/responses/ApiError", description: Payment not found }
         "409": { $ref: "#/components/responses/ApiError", description: Payment already voided, or a payroll payment (payroll_entry_managed) }
+  /api/v1/payments/{id}/attachments:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: addPaymentAttachment
+      summary: Attach a proof-of-payment file (receipt image or PDF) to a payment
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/AttachmentMultipartInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Attachment created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentAttachment" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid file or sha256 mismatch }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing permission, site scope, period closed, or storage limit reached }
+        "404": { $ref: "#/components/responses/ApiError", description: Payment not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Payment voided or attachment limit reached }
+        "413": { $ref: "#/components/responses/ApiError", description: File too large }
+        "415": { $ref: "#/components/responses/ApiError", description: Unsupported file type }
+  /api/v1/payments/{id}/attachments/upload-url:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: presignPaymentAttachmentUpload
+      summary: Reserve capacity and issue a short-lived pre-signed PUT URL for a payment attachment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PresignAttachmentUploadInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Pre-signed upload ticket issued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PresignAttachmentUploadResponse" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid input }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing permission, site scope, period closed, or storage limit reached }
+        "404": { $ref: "#/components/responses/ApiError", description: Payment not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Payment voided or attachment limit reached }
+        "413": { $ref: "#/components/responses/ApiError", description: File too large }
+        "415": { $ref: "#/components/responses/ApiError", description: Unsupported file type }
+        "501": { $ref: "#/components/responses/ApiError", description: Direct presigned uploads are unavailable }
+  /api/v1/payments/{id}/attachments/complete:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: completePaymentAttachmentUpload
+      summary: Verify a direct-to-storage upload and attach it to a payment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CompleteAttachmentUploadInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "201":
+          description: Attachment created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentAttachment" }
+        "400": { $ref: "#/components/responses/ApiError", description: Uploaded object failed verification }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing permission, site scope, period closed, or storage limit reached }
+        "404": { $ref: "#/components/responses/ApiError", description: Payment or upload ticket not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Payment voided, token mismatch, or attachment limit reached }
+  /api/v1/payments/{id}/attachments/{attachmentId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: attachmentId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updatePaymentAttachment
+      summary: Update caption, kind, or position of a payment attachment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AttachmentUpdateInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated attachment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentAttachment" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid ID or body }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing permission, site scope, or period closed }
+        "404": { $ref: "#/components/responses/ApiError", description: Payment or attachment not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Payment voided }
+    delete:
+      operationId: deletePaymentAttachment
+      summary: Soft-remove an attachment from a payment
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "204": { description: Attachment soft-removed }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing permission, site scope, or period closed }
+        "404": { $ref: "#/components/responses/ApiError", description: Payment or attachment not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Payment voided }
+  /api/v1/payments/{id}/attachments/{attachmentId}/file:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: attachmentId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: downloadPaymentAttachment
+      summary: Download one attachment file from a payment
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Attachment bytes
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing read permission, site scope, or payroll scope }
+        "404": { $ref: "#/components/responses/ApiError", description: Payment or attachment not found }
   /api/v1/cheques:
     get:
       operationId: listCheques
@@ -8689,6 +8808,7 @@ components:
         voided_at: { type: [string, "null"], format: date-time }
         voided_by_subject: { type: [string, "null"] }
         void_reason: { type: [string, "null"], maxLength: 200 }
+        attachments: { type: array, items: { $ref: "#/components/schemas/PaymentAttachment" } }
         valuations: { type: array, items: { $ref: "#/components/schemas/Valuation" }, description: "Current reference-unit valuation snapshots at paid_at" }
         allowed_actions: { type: array, items: { type: string } }
     PaymentAllocationInput:
@@ -8741,6 +8861,7 @@ components:
         voided_by_subject: { type: [string, "null"] }
         void_reason: { type: [string, "null"], maxLength: 200 }
         allocations: { type: array, items: { $ref: "#/components/schemas/PaymentAllocationDetail" } }
+        attachments: { type: array, items: { $ref: "#/components/schemas/PaymentAttachment" } }
         valuations: { type: array, items: { $ref: "#/components/schemas/Valuation" }, description: "Current reference-unit valuation snapshots at paid_at" }
         allowed_actions: { type: array, items: { type: string } }
     FinancePaymentPage:
@@ -9130,6 +9251,24 @@ components:
         kind: { type: string }
         caption: { type: [string, "null"], maxLength: 500 }
         position: { type: integer, default: 0 }
+    PaymentAttachment:
+      description: Stored payment attachment metadata. New JPEG and PNG uploads follow the same server normalization policy as entry attachments.
+      type: object
+      required: [id, owner_type, owner_id, kind, caption, original_filename, media_type, size_bytes, sha256, position, created_at, created_by_subject]
+      properties:
+        id: { type: string, format: uuid }
+        owner_type: { type: string, enum: [payment] }
+        owner_id: { type: string, format: uuid }
+        kind: { type: string, enum: [receipt, other] }
+        caption: { type: [string, "null"], maxLength: 500 }
+        draft_revision: { type: integer, format: int64, minimum: 1 }
+        original_filename: { type: string }
+        media_type: { type: string }
+        size_bytes: { type: integer, format: int64, minimum: 1 }
+        sha256: { type: [string, "null"], pattern: "^[0-9a-f]{64}$", description: Checksum of stored bytes after server image normalization. Legacy files can omit this checksum. }
+        position: { type: integer }
+        created_at: { type: string, format: date-time }
+        created_by_subject: { type: string }
     ChequeAttachment:
       description: Stored cheque attachment metadata. New JPEG and PNG uploads follow the same server normalization policy as entry attachments.
       type: object

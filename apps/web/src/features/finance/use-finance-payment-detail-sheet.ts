@@ -52,6 +52,12 @@ export function useFinancePaymentDetailSheet({
 
   const canAllocate = canAllocatePrepayment(can, payment);
   const canVoid = canVoidPayment(can, payment);
+  const canAttach =
+    Boolean(payment) &&
+    !isVoided &&
+    (payment?.allowed_actions !== undefined
+      ? payment.allowed_actions.includes("attach")
+      : can("finance.payments.record"));
 
   useEffect(() => {
     void paymentId;
@@ -149,6 +155,7 @@ export function useFinancePaymentDetailSheet({
     unallocatedToman,
     canAllocate,
     canVoid,
+    canAttach,
     openAllocationPlanner,
     savePrepaymentAllocation,
     title,

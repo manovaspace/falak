@@ -96,7 +96,10 @@ export type {
   Valuation,
 } from "@falak/core/api/generated";
 
-import type { ClosedPaymentMethod } from "@falak/core/api/generated";
+import type {
+  ClosedPaymentMethod,
+  PaymentAttachment,
+} from "@falak/core/api/generated";
 
 export type ExpenseStatus = "unpaid" | "partial" | "paid";
 
@@ -117,8 +120,10 @@ export type ExpensePayment = {
   /** Set once the payment is voided; the row stays in the ledger. */
   voidedAt?: string;
   voidReason?: string;
-  /** Server-computed actions for this row (`void`); absent when the response omits them. */
+  /** Server-computed actions for this row (`void`, `attach`); absent when the response omits them. */
   allowedActions?: readonly string[];
+  /** Proof-of-payment attachments owned by this payment. */
+  attachments?: readonly PaymentAttachment[];
 };
 
 export type Expense = {

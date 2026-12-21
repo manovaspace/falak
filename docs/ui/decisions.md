@@ -695,6 +695,20 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `apps/api/internal/modules/sales/`, `apps/api/internal/modules/expenses/day_close.go`, `apps/api/internal/httpapi/routes.go`, `packages/core/src/api/client.ts`, `apps/web/src/features/sales/`, `apps/web/src/app/(ops)/sales/settings/`, `apps/web/src/modules/sales/manifest.ts`, `apps/web/src/lib/i18n/copy/sales.ts`, `apps/api/docs/modules/sales.md`, `docs/product/sales-tips.md`, `docs/product/README.md`.
 - **Source:** recommended defaults, 2026-12-21; manovaspace/falak#1437.
 
+### 2026-12-21 · Payment attachments in `PaymentSheet`, standalone payments, and transaction detail (#1440)
+
+- **Decision:** Applied all recommended defaults for `#1440`:
+  1. **Ownership (`owner_type = 'payment'`):** Widen `expenses.attachments.owner_type` to `('entry', 'cheque', 'payment')` with a stored generated `payment_id` column and org-scoped FK to `expenses.payments (org_id, id)` (`00123_payment_attachments.sql`). Payment attachments stay separate from entry invoices and do **not** satisfy `has_receipt` or category `field_toggles.attachment = 'required'`.
+  2. **Multi-file limit:** Reuse `MaxAttachmentsPerOwner` (20) per payment, defaulting `kind = 'receipt'` with no extra kind/caption inputs during creation.
+  3. **Cheque payments:** Keep payment attachments allowed when `method === 'cheque'` (e.g., signed cheque handover receipt).
+  4. **Upload reliability (Option B):** Create the payment first, then upload queued files sequentially to `POST /api/v1/payments/:id/attachments`. On partial failure, lock the sheet into a retry-only state (`paymentSavedAttachFailed`) so `POST /api/v1/payments` is never re-submitted.
+  5. **Post-record management (Option 1):** Render view-only preview/download chips inline in `ExpensePaymentsTimeline`, with a «جزئیات و پیوست‌ها» action opening `FinancePaymentDetailSheet` stacked on top for adding, captioning, and soft-removing attachments.
+  6. **Transaction wizard & list counter:** Keep Step 1 as the only upload step during transaction creation (`paidAmount > 0`), keep `attachment_count` on list rows as `entry` attachments only, and keep payment attachments always optional.
+  7. **Permissions & locking:** Gate writes with `finance.payments.record` on active, non-payroll payments in open fiscal months (`allowed_actions` emits `"attach"`); voided payments, voided entries, payroll payments, and closed fiscal periods make payment attachments read-only. Reads require `finance.entries.read` and respect payroll masking.
+- **Why:** Keeps proof of payment (e.g. card-to-card screenshots, transfer slips) attached 1-to-1 to the payment record instead of mixing into entry invoices, while keeping mobile payment entry fast and resilient.
+- **Where applied:** `apps/api/internal/platform/migrations/00123_payment_attachments.sql`, `apps/api/internal/modules/expenses/{attachments,attachments_presign,store_attachments,store_payments,store_entries,store,handler,allowed_actions}.go`, `apps/api/internal/modules/expenses/queries/attachments_locks.sql`, `apps/api/openapi/openapi.yaml`, `packages/core/src/api/client.ts`, `apps/web/src/features/finance/api/payment-attachments.ts`, `apps/web/src/features/finance/payments/*`, `apps/web/src/features/finance/expenses/{PaymentSheet,ExpensePaymentsTimeline,ExpenseDetailView,ExpenseDetailRelatedSheets,ExpensesPage}.tsx`, `apps/web/src/features/finance/{RecordFinancePaymentSheet,use-record-finance-payment-sheet,FinancePaymentDetailSheet,use-finance-payment-detail-sheet}.tsx`, `apps/web/src/lib/i18n/copy/finance-payments.ts`.
+- **Source:** recommended defaults, 2026-12-21; manovaspace/falak#1440.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.

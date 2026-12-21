@@ -94,6 +94,22 @@ func (h Handler) completeChequeAttachment(c fiber.Ctx) error {
 	return h.handleCompleteAttachmentUpload(c, target)
 }
 
+func (h Handler) presignPaymentAttachment(c fiber.Ctx) error {
+	target, err := h.authorizePaymentAttachment(c, true)
+	if err != nil {
+		return err
+	}
+	return h.handlePresignAttachmentUpload(c, target)
+}
+
+func (h Handler) completePaymentAttachment(c fiber.Ctx) error {
+	target, err := h.authorizePaymentAttachment(c, true)
+	if err != nil {
+		return err
+	}
+	return h.handleCompleteAttachmentUpload(c, target)
+}
+
 func isValidSHA256Hex(v string) bool {
 	if len(v) != 64 {
 		return false
