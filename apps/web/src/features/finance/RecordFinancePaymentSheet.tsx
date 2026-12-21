@@ -14,21 +14,27 @@ import {
   RecordPaymentReferenceNoteFields,
 } from "./RecordFinancePaymentFields";
 import { RecordPaymentSpread } from "./RecordFinancePaymentSpread";
-import { useRecordFinancePaymentSheet } from "./use-record-finance-payment-sheet";
+import {
+  type RecordFinancePaymentInitial,
+  useRecordFinancePaymentSheet,
+} from "./use-record-finance-payment-sheet";
 
 export function RecordFinancePaymentSheet({
   open,
   onOpenChange,
   onRecorded,
+  initial,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onRecorded?: (paymentId: string) => void;
+  initial?: RecordFinancePaymentInitial;
 }) {
   const sheet = useRecordFinancePaymentSheet({
     open,
     onOpenChange,
     onRecorded,
+    initial,
   });
   const {
     t,

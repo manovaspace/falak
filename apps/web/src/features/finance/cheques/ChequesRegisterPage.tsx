@@ -41,6 +41,7 @@ export default function ChequesRegisterPage() {
   const [filters, setFilters] = useState<RegisterFilters>(() => ({
     ...DEFAULT_FILTERS,
     bookId: params.get("book"),
+    search: params.get("q") ?? "",
   }));
   const [openId, setOpenId] = useState<string | null>(() => params.get("open"));
   const [createOpen, setCreateOpen] = useState(false);

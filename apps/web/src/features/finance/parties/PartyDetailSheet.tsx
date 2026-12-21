@@ -6,6 +6,7 @@ import Icon from "../../../components/Icon";
 import { InlineLoadError } from "../../../components/InlineLoadError";
 import ResponsiveSheet from "../../../components/Sheet";
 import { IconButton } from "../../../components/ui";
+import { CounterpartyChequeLinks } from "../CounterpartyChequeLinks";
 import { PartyFormFooter } from "../expenses/ExpensePartyForms";
 import { PartyFactsSkeleton } from "../PartyFactsSkeleton";
 import { PartyStatusToggle } from "../PartyStatusToggle";
@@ -144,6 +145,12 @@ export function PartyDetailSheet({
                     </Button>
                   </div>
                 )}
+
+                <CounterpartyChequeLinks
+                  partyId={party.id}
+                  partyName={party.display_name}
+                  onNavigate={handleClose}
+                />
 
                 <PartyMemberLinkSection sheet={sheet} party={party} />
 

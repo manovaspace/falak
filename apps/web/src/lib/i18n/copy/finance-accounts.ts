@@ -78,6 +78,7 @@ export const financeAccounts = {
     currentAccountMovementsEmpty: "در این بازه گردشی ثبت نشده است.",
     currentAccountRunningBalance: "مانده",
     currentAccountOpenParty: "پرونده شخص",
+    currentAccountSettle: "تسویه حساب",
   },
   en: {
     expenseAccountHint: "The account for this transaction",
@@ -156,5 +157,6 @@ export const financeAccounts = {
     currentAccountMovementsEmpty: "No movements in this period.",
     currentAccountRunningBalance: "Balance",
     currentAccountOpenParty: "Party profile",
+    currentAccountSettle: "Settle account",
   },
 } as const;
