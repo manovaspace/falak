@@ -6,6 +6,7 @@ import type {
 } from "@falak/core/api/generated";
 import { Badge, Button, EmptyState, Row, RowList } from "@manovaspace/ui";
 import { useDelayedLoading } from "@manovaspace/ui/loading";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import Icon from "../../components/Icon";
 import { InlineLoadError } from "../../components/InlineLoadError";
@@ -37,6 +38,7 @@ import { FinancePaymentDetailSheet } from "./FinancePaymentDetailSheet";
 import { PartyRowsSkeleton } from "./PartyRows";
 import { RecordFinancePaymentSheet } from "./RecordFinancePaymentSheet";
 import { usePartyListState } from "./use-party-list-state";
+import type { RecordFinancePaymentInitial } from "./use-record-finance-payment-sheet";
 
 type DirectionFilter = "all" | "out" | "in";
 type MethodFilter = "all" | ClosedPaymentMethod;
@@ -48,13 +50,33 @@ export default function FinancePaymentsPage() {
   const can = useCan();
   const canRecord = canRecordPayments(can);
   const prefetchQuery = usePrefetch();
+  const params = useSearchParams();
   const state = usePartyListState();
 
   const [direction, setDirection] = useState<DirectionFilter>("all");
   const [method, setMethod] = useState<MethodFilter>("all");
   const [allocation, setAllocation] = useState<AllocationFilter>("all");
   const [voided, setVoided] = useState<VoidedFilter>("active");
-  const [recordOpen, setRecordOpen] = useState(false);
+  const initialRecord = useMemo<RecordFinancePaymentInitial | undefined>(() => {
+    if (params.get("record") !== "1") return undefined;
+    const party = params.get("party")?.trim() || undefined;
+    const dir = params.get("direction");
+    const validDir = dir === "in" || dir === "out" ? dir : undefined;
+    const rawAmount = params.get("amount")?.trim() ?? "";
+    const parsed = Number(rawAmount);
+    const validAmount =
+      rawAmount && Number.isFinite(parsed) && parsed > 0
+        ? String(parsed)
+        : undefined;
+    return {
+      ...(party ? { counterpartyId: party } : {}),
+      ...(validDir ? { direction: validDir } : {}),
+      ...(validAmount ? { amount: validAmount } : {}),
+    };
+  }, [params]);
+  const [recordOpen, setRecordOpen] = useState(
+    () => canRecord && params.get("record") === "1",
+  );
 
   const listQuery = useFinancePayments({
     ...(direction !== "all" ? { direction } : {}),
@@ -317,6 +339,7 @@ export default function FinancePaymentsPage() {
 
       <RecordFinancePaymentSheet
         open={recordOpen}
+        initial={initialRecord}
         onOpenChange={setRecordOpen}
         onRecorded={(id) => state.setOpenId(id)}
       />
