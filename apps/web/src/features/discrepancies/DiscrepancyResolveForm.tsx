@@ -6,6 +6,7 @@ import { Textarea } from "@manovaspace/ui/experimental";
 import { type FormEvent, useId, useState } from "react";
 import { useI18n } from "../../lib/i18n";
 import { formatDateTime } from "../../shared/format-date";
+import { useDiscrepancyMembers } from "./api/discrepancies";
 import type { DiscrepancyRecord } from "./api/types";
 import {
   discrepancyErrorKey,
@@ -138,6 +139,12 @@ export function DiscrepancyResolutionSummary({
   record: DiscrepancyRecord;
 }) {
   const { t, locale } = useI18n();
+  const members = useDiscrepancyMembers(Boolean(record.resolved_by_subject));
+  const resolvedByLabel = record.resolved_by_subject
+    ? members.data?.items.find(
+        (member) => member.subject === record.resolved_by_subject,
+      )?.display_name || record.resolved_by_subject
+    : null;
   const kind = record.resolution_kind;
   const kindLabel = isResolutionChoice(kind)
     ? t(resolutionChoiceLabelKeys[kind])
@@ -165,12 +172,12 @@ export function DiscrepancyResolutionSummary({
           <dd className="whitespace-pre-wrap">{record.resolution_note}</dd>
         </div>
       ) : null}
-      {record.resolved_by_subject ? (
+      {resolvedByLabel ? (
         <div>
           <dt className="text-muted-foreground">
             {t("discrepancyResolvedBy")}
           </dt>
-          <dd>{record.resolved_by_subject}</dd>
+          <dd>{resolvedByLabel}</dd>
         </div>
       ) : null}
       {record.resolved_at ? (

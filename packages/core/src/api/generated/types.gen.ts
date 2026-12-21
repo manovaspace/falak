@@ -3522,6 +3522,15 @@ export type DiscrepancySummary = {
     by_site: Array<SiteSummaryCount>;
 };
 
+export type DiscrepancyMemberItem = {
+    subject: string;
+    display_name: string;
+};
+
+export type DiscrepancyMemberList = {
+    items: Array<DiscrepancyMemberItem>;
+};
+
 export type DiscrepancyResolveInput = {
     resolution_kind: 'corrected' | 'explained' | 'written_off' | 'dismissed';
     resolution_note?: string | null;
@@ -17813,6 +17822,35 @@ export type GetDiscrepanciesSummaryResponses = {
 };
 
 export type GetDiscrepanciesSummaryResponse = GetDiscrepanciesSummaryResponses[keyof GetDiscrepanciesSummaryResponses];
+
+export type ListDiscrepancyMembersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/discrepancies/members';
+};
+
+export type ListDiscrepancyMembersErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListDiscrepancyMembersError = ListDiscrepancyMembersErrors[keyof ListDiscrepancyMembersErrors];
+
+export type ListDiscrepancyMembersResponses = {
+    /**
+     * Active organization members with subject and display name.
+     */
+    200: DiscrepancyMemberList;
+};
+
+export type ListDiscrepancyMembersResponse = ListDiscrepancyMembersResponses[keyof ListDiscrepancyMembersResponses];
 
 export type GetDiscrepancyData = {
     body?: never;

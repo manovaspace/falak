@@ -2,10 +2,14 @@
 
 import type { DiscrepancyHistoryEventKind } from "@falak/core/api/generated";
 import { Row, RowList, Skeleton } from "@manovaspace/ui";
+import { useMemo } from "react";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import { type MessageKey, useI18n } from "../../lib/i18n";
 import { formatDateTime } from "../../shared/format-date";
-import { useDiscrepancyHistory } from "./api/discrepancies";
+import {
+  useDiscrepancyHistory,
+  useDiscrepancyMembers,
+} from "./api/discrepancies";
 
 const historyEventLabelKeys = {
   opened: "discrepancyHistoryOpened",
@@ -20,6 +24,16 @@ const historyEventLabelKeys = {
 export function DiscrepancyHistory({ id }: { id: string }) {
   const { t, locale } = useI18n();
   const history = useDiscrepancyHistory(id);
+  const members = useDiscrepancyMembers();
+  const memberNames = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const member of members.data?.items ?? []) {
+      if (member.display_name) map.set(member.subject, member.display_name);
+    }
+    return map;
+  }, [members.data?.items]);
+  const resolveName = (subject: string | null | undefined) =>
+    subject ? (memberNames.get(subject) ?? subject) : "—";
 
   if (history.isPending) {
     return (
@@ -61,7 +75,7 @@ export function DiscrepancyHistory({ id }: { id: string }) {
           }
           if (entry.previous_assignee_subject || entry.new_assignee_subject) {
             details.push(
-              `${entry.previous_assignee_subject ?? "—"} → ${entry.new_assignee_subject ?? "—"}`,
+              `${resolveName(entry.previous_assignee_subject)} → ${resolveName(entry.new_assignee_subject)}`,
             );
           }
           if (entry.previous_due_on || entry.new_due_on) {
@@ -81,7 +95,9 @@ export function DiscrepancyHistory({ id }: { id: string }) {
                   </span>
                   <span className="text-xs text-muted-foreground">
                     {formatDateTime(entry.created_at, locale)}
-                    {entry.actor_subject ? ` · ${entry.actor_subject}` : ""}
+                    {entry.actor_subject
+                      ? ` · ${resolveName(entry.actor_subject)}`
+                      : ""}
                   </span>
                 </div>
                 {(details.length > 0 || entry.note) && (
