@@ -1,5 +1,6 @@
 import type { Branding } from "@falak/core/api/generated";
 import type { AccessBlock } from "../access-block";
+import type { CapabilityManifest } from "../capabilities";
 import type { ModuleName } from "../modules";
 import type { Org } from "../orgs";
 import type { SessionPlan } from "../plan";
@@ -38,6 +39,11 @@ export type Session = {
   orgsLoaded: boolean;
   /** Active organization branding; null or missing means the platform defaults. */
   branding?: Branding | null;
+  /**
+   * Optional capability manifest embedded in `/auth/session` (decision #1441: 6A)
+   * so the shell can hydrate capabilities without a separate cold-boot fetch.
+   */
+  capabilities?: CapabilityManifest;
   /**
    * Set when the page is on a tenant host and the account is not a member of
    * that tenant's organization. The shell shows "not a member" and loads no

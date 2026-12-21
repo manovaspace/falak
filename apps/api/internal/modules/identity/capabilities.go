@@ -543,13 +543,14 @@ func (a Authenticator) setCapabilitiesHeader(c fiber.Ctx, auth authenticatedRequ
 	return nil
 }
 
-// capabilities handles GET /api/v1/me/capabilities.
-func (h AuthHandler) capabilities(c fiber.Ctx) error {
+// resolveCapabilitiesForCtx returns the cached or freshly resolved capability
+// manifest for the authenticated request and sets the version header.
+func (h AuthHandler) resolveCapabilitiesForCtx(c fiber.Ctx) (CapabilityManifest, error) {
 	principal := PrincipalFromCtx(c)
 	orgStr := principal.OrgID.String()
 	if cached, ok := cachedCapabilityManifestFor(c.Context(), orgStr, principal.Subject); ok {
 		c.Set(CapabilitiesVersionHeader, cached.Version)
-		return c.JSON(cached)
+		return cached, nil
 	}
 	auth := authenticatedRequest{
 		subject: principal.Subject,
@@ -559,9 +560,18 @@ func (h AuthHandler) capabilities(c fiber.Ctx) error {
 	authenticator := h.withCapabilityDefaults()
 	manifest, err := authenticator.resolveCapabilities(c.Context(), auth)
 	if err != nil {
-		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve Falak capabilities")
+		return CapabilityManifest{}, err
 	}
 	c.Set(CapabilitiesVersionHeader, manifest.Version)
+	return manifest, nil
+}
+
+// capabilities handles GET /api/v1/me/capabilities.
+func (h AuthHandler) capabilities(c fiber.Ctx) error {
+	manifest, err := h.resolveCapabilitiesForCtx(c)
+	if err != nil {
+		return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to resolve Falak capabilities")
+	}
 	return c.JSON(manifest)
 }
 

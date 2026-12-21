@@ -326,7 +326,11 @@ func (h AuthHandler) session(c fiber.Ctx) error {
 			return apierr.New(500, apierr.InternalError, "unable to load branding")
 		}
 	}
-	return c.JSON(fiber.Map{"subject": principal.Subject, "display_name": displayName, "org_id": principal.OrgID.String(), "roles": roleStrings, "permissions": permissionStrings, "scoped_permissions": scopedPermissions, "modules": modules, "plan": plan, "branding": branding})
+	payload := fiber.Map{"subject": principal.Subject, "display_name": displayName, "org_id": principal.OrgID.String(), "roles": roleStrings, "permissions": permissionStrings, "scoped_permissions": scopedPermissions, "modules": modules, "plan": plan, "branding": branding}
+	if manifest, capErr := h.resolveCapabilitiesForCtx(c); capErr == nil {
+		payload["capabilities"] = manifest
+	}
+	return c.JSON(payload)
 }
 
 // normalizeDisplayName trims the name and collapses runs of whitespace.
