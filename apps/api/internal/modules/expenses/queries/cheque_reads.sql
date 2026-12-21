@@ -56,6 +56,15 @@ FROM expenses.cheques
 WHERE org_id = sqlc.arg(org_id) AND id = sqlc.arg(id)
 FOR UPDATE;
 
+-- name: LockChequeForDraftEdit :one
+SELECT ch.purpose, ch.direction, ch.status, ch.sayad_id, ch.branch,
+  ch.money_account_id, COALESCE(ch.site_id, ma.site_id) AS site_id,
+  ch.payee_party_id, ch.amount_minor_units, ch.issue_date, ch.due_date, ch.note, ch.version
+FROM expenses.cheques ch
+LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id
+WHERE ch.org_id = sqlc.arg(org_id) AND ch.id = sqlc.arg(id)
+FOR UPDATE OF ch;
+
 -- name: LockActivePaymentsForCheque :many
 SELECT id, amount_minor_units::text AS amount_minor_units, money_account_id, paid_at
 FROM expenses.payments

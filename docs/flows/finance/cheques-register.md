@@ -65,13 +65,12 @@ See every payment cheque I issued or received, find the one I need by its due da
 - **Copy.** Persian is default. Persian digits on `fa` through `DataValue`; Sayad ID and serial are shown left to right.
 
 ## API gaps
-- **No sort parameter** on `GET /api/v1/cheques`. The list order (due date ascending is proposed) is not defined by the API.
-- **No free-text search.** Serial, Sayad ID and counterparty cannot be searched; the list is filtered only by the parameters listed in Steps.
-- **No multi-status filter.** "Open cheques" (every non-final status) needs one request per status. The API has no `open` preset.
-- **Attachment kinds do not match ADR-086.** The API kinds are `receipt`, `other` and `non_payment_certificate`. The core attachments (front and back photo, Sayad confirmation screenshot) have no kind; the UI proposes `receipt` with captions, which is a weak signal.
-- **No `allowed_actions` on `Cheque`.** Unlike `FinancePayment`, the cheque object does not say which transitions are allowed. The footer must mirror the state machine table in the payments spec, which can drift from the server.
+- **Closed by `#1240` and `#1446` Phase 2:** `sort` (`due_asc`, `due_desc`, `amount_desc`, `amount_asc`, `newest`, `oldest`), `q` search, and multi-status `status` are live and wired in `ChequesRegisterPage` / `ChequeFilters`.
+- **Closed by `#1231` and `#1446` Phase 2:** Attachment kinds (`front_photo`, `back_photo`, `sayad_screenshot`, `non_payment_certificate`, `other`) are implemented, with upload and delete in `ChequeDetailSections`.
+- **Closed by `#1446` Phase 2:** `PATCH /api/v1/cheques/{id}` edits `drafted` (cheque-book leaf) and `received` cheques not yet linked to a payment via `ChequeEditDialog`; `PaymentChequePicker` links blank (`amount_minor_units === 0`) leaves directly to edit.
+- **Closed by M4:** `allowed_actions` is returned on `Cheque` and drives `ChequeActionFooter`.
 - **Cheque has no link to its payment.** The picker for "unpaid" leaves cannot tell whether a cheque already has an active payment (`cheque_already_linked_to_payment` is only known after a failed submit).
-- **Amount unit.** `amount_minor_units` is an integer; the sheet has to convert the toman entry the same way the payment sheet does. Confirm the conversion during implementation.
+- **Amount unit.** `amount_minor_units` is an integer; the sheet converts the toman entry the same way the payment sheet does (`toman * 10`).
 
 ## Acceptance
 - Given the owner, when I open `/finance/cheques`, then the issued tab is selected and each row shows counterparty, Persian-digit amount, Jalali due date and status.

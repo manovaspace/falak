@@ -20,6 +20,7 @@ import { useMoneyAccounts } from "../api/money-accounts";
 import { useChequeRegister } from "./api/cheques";
 import { ChequeCreateSheet } from "./ChequeCreateSheet";
 import { ChequeDetailSheet } from "./ChequeDetailSheet";
+import { ChequeEditDialog } from "./ChequeEditDialog";
 import { buildChequeFilters } from "./ChequeFilters";
 import { ChequeRows } from "./ChequeRows";
 import { ChequeSectionNav } from "./ChequeSectionNav";
@@ -34,7 +35,7 @@ import {
 
 /** The cheque register at `/finance/cheques`: a payable or receivable switch, filters and the sheet. */
 export default function ChequesRegisterPage() {
-  const { t, locale, localizeDigits } = useI18n();
+  const { t, locale } = useI18n();
   const can = useCan();
   const params = useSearchParams();
   const [filters, setFilters] = useState<RegisterFilters>(() => ({
@@ -44,6 +45,7 @@ export default function ChequesRegisterPage() {
   const [openId, setOpenId] = useState<string | null>(() => params.get("open"));
   const [createOpen, setCreateOpen] = useState(false);
   const [replaceTarget, setReplaceTarget] = useState<Cheque | null>(null);
+  const [editTarget, setEditTarget] = useState<Cheque | null>(null);
   const [transitionTarget, setTransitionTarget] = useState<{
     kind: string;
     cheque: Cheque;
@@ -94,15 +96,12 @@ export default function ChequesRegisterPage() {
     <>
       <AppListPage
         aria-label={t("chequesTitle")}
-        searchHidden
         search={{
           id: "cheques-search",
-          placeholder: t("chequesCount").replace(
-            "{count}",
-            localizeDigits(String(register.total)),
-          ),
-          value: "",
-          onValueChange: () => undefined,
+          placeholder: t("chequesSearchPlaceholder"),
+          value: filters.search,
+          onValueChange: (search) =>
+            setFilters((prev) => ({ ...prev, search })),
         }}
         lead={
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -173,10 +172,16 @@ export default function ChequesRegisterPage() {
         onAction={(kind, cheque) => {
           if (kind === "replace") {
             setReplaceTarget(cheque);
+          } else if (kind === "edit") {
+            setEditTarget(cheque);
           } else {
             setTransitionTarget({ kind, cheque });
           }
         }}
+      />
+      <ChequeEditDialog
+        cheque={editTarget}
+        onClose={() => setEditTarget(null)}
       />
       <ChequeTransitionDialog
         cheque={transitionTarget?.cheque ?? null}

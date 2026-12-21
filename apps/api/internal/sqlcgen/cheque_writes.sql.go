@@ -243,6 +243,47 @@ func (q *Queries) SetChequeFollowUp(ctx context.Context, arg SetChequeFollowUpPa
 	return err
 }
 
+const updateChequeDraft = `-- name: UpdateChequeDraft :exec
+UPDATE expenses.cheques
+SET amount_minor_units = $1,
+    issue_date = $2::text::date,
+    due_date = $3::text::date,
+    payee_party_id = $4,
+    sayad_id = $5,
+    branch = $6,
+    note = $7,
+    version = version + 1,
+    updated_at = now()
+WHERE org_id = $8 AND id = $9
+`
+
+type UpdateChequeDraftParams struct {
+	AmountMinorUnits int64
+	IssueDate        string
+	DueDate          string
+	PayeePartyID     uuid.NullUUID
+	SayadID          sql.NullString
+	Branch           sql.NullString
+	Note             sql.NullString
+	OrgID            uuid.UUID
+	ID               uuid.UUID
+}
+
+func (q *Queries) UpdateChequeDraft(ctx context.Context, arg UpdateChequeDraftParams) error {
+	_, err := q.db.ExecContext(ctx, updateChequeDraft,
+		arg.AmountMinorUnits,
+		arg.IssueDate,
+		arg.DueDate,
+		arg.PayeePartyID,
+		arg.SayadID,
+		arg.Branch,
+		arg.Note,
+		arg.OrgID,
+		arg.ID,
+	)
+	return err
+}
+
 const updateChequeStatus = `-- name: UpdateChequeStatus :exec
 UPDATE expenses.cheques
 SET status = $1, status_at = $2, version = version + 1, updated_at = now()
