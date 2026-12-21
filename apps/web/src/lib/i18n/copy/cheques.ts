@@ -136,6 +136,14 @@ export const cheques = {
     chequePayBlankLeafHint:
       "این برگ چک هنوز مبلغ ندارد. ابتدا مبلغ و سررسید آن را ویرایش کنید.",
     chequePayEditLeafLink: "ویرایش برگ چک",
+    chequesTransferRecordPayment: "ثبت پرداخت به تامین‌کننده هم‌زمان با انتقال",
+    chequesTransferPaymentHint:
+      "پرداخت چکی به مبلغ این چک هم‌زمان ثبت و به آن متصل می‌شود.",
+    chequesTransferPaymentDate: "تاریخ پرداخت",
+    chequesTransferPaymentReference: "شماره پیگیری (اختیاری)",
+    chequesTransferPaymentReferencePlaceholder: "مثلاً شماره رسید یا سند",
+    chequesTransferPaymentNote: "یادداشت پرداخت (اختیاری)",
+    chequesTransferPaymentNotePlaceholder: "یادداشت کوتاه برای این پرداخت...",
   },
   en: {
     financeCheques: "Cheques",
@@ -272,5 +280,14 @@ export const cheques = {
     chequePayBlankLeafHint:
       "This cheque leaf has no amount yet. Fill in its amount and due date first.",
     chequePayEditLeafLink: "Edit cheque leaf",
+    chequesTransferRecordPayment: "Also record outgoing supplier payment",
+    chequesTransferPaymentHint:
+      "Creates and links an outgoing cheque payment for the cheque amount.",
+    chequesTransferPaymentDate: "Payment date",
+    chequesTransferPaymentReference: "Reference (optional)",
+    chequesTransferPaymentReferencePlaceholder:
+      "e.g. receipt or document number",
+    chequesTransferPaymentNote: "Payment note (optional)",
+    chequesTransferPaymentNotePlaceholder: "Short note for this payment...",
   },
 } as const;

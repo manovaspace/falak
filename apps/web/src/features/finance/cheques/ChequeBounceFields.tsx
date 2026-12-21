@@ -20,6 +20,8 @@ import { useCan } from "../../../shared/capabilities";
 import { useExpenseCategories } from "../api/categories";
 import { useMoneyAccounts } from "../api/money-accounts";
 import { useUploadChequeAttachment } from "./api/cheques";
+import { todayTehranIsoDate } from "./ChequeTransferPaymentFields";
+import { normalizeDigits } from "./model/transitions";
 
 export type BounceFormState = {
   bounceDate: string;
@@ -30,6 +32,37 @@ export type BounceFormState = {
   followUpNote: string;
   followUpOn: string;
 };
+
+export function createInitialBounceState(
+  cheque: Cheque | null,
+): BounceFormState {
+  return {
+    bounceDate: todayTehranIsoDate(),
+    certificateId: cheque?.non_payment_certificate_attachment_id ?? "",
+    feeToman: "",
+    feeCategoryId: "",
+    feeAccountId: "",
+    followUpNote: cheque?.follow_up_note ?? "",
+    followUpOn: cheque?.follow_up_on ?? "",
+  };
+}
+
+export function buildBouncePayload(bounce: BounceFormState) {
+  const feeNum = Number(normalizeDigits(bounce.feeToman || "0"));
+  return {
+    bounce_date: bounce.bounceDate || null,
+    non_payment_certificate_attachment_id: bounce.certificateId || null,
+    follow_up_note: bounce.followUpNote.trim() || null,
+    follow_up_on: bounce.followUpOn || null,
+    ...(feeNum > 0 ? { bank_fee_minor_units: Math.round(feeNum * 10) } : {}),
+    ...(bounce.feeCategoryId
+      ? { bank_fee_category_id: bounce.feeCategoryId }
+      : {}),
+    ...(bounce.feeAccountId
+      ? { bank_fee_money_account_id: bounce.feeAccountId }
+      : {}),
+  };
+}
 
 export type ChequeBounceFieldsProps = {
   cheque: Cheque;
