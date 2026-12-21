@@ -45,15 +45,16 @@ type DayCloseCashAdjustment struct {
 // DayClosePostInput carries the day-close breakdown posted into Finance when a
 // business day is closed.
 type DayClosePostInput struct {
-	DayCloseID     uuid.UUID
-	SiteID         uuid.UUID
-	BusinessDate   string
-	Version        int
-	OccurredAt     time.Time
-	ActorSubject   string
-	AccountTotals  []DayCloseAccountTotal
-	TipPostings    []DayCloseTipPosting
-	CashAdjustment *DayCloseCashAdjustment
+	DayCloseID       uuid.UUID
+	SiteID           uuid.UUID
+	BusinessDate     string
+	Version          int
+	OccurredAt       time.Time
+	ActorSubject     string
+	AccountTotals    []DayCloseAccountTotal
+	TipPostings      []DayCloseTipPosting
+	CashAdjustment   *DayCloseCashAdjustment
+	TipBoxAdjustment *DayCloseCashAdjustment
 }
 
 // DayCloseReverseInput carries the metadata needed to reverse the Finance
@@ -332,11 +333,12 @@ func (s *PostgresStore) PostDayCloseEntriesTx(ctx context.Context, tx *sql.Tx, i
 		}
 	}
 	hasAdjustment := input.CashAdjustment != nil && input.CashAdjustment.DeltaMinor != 0
-	if len(activeTotals) == 0 && len(activeTips) == 0 && !hasAdjustment {
+	hasTipAdjustment := input.TipBoxAdjustment != nil && input.TipBoxAdjustment.DeltaMinor != 0
+	if len(activeTotals) == 0 && len(activeTips) == 0 && !hasAdjustment && !hasTipAdjustment {
 		return nil, nil
 	}
 
-	createdIDs := make([]uuid.UUID, 0, len(activeTotals)+len(activeTips)+1)
+	createdIDs := make([]uuid.UUID, 0, len(activeTotals)+len(activeTips)+2)
 
 	if len(activeTotals) > 0 {
 		salesCategoryID, err := ensureSalesCategoryTx(ctx, tx, orgID)
@@ -398,73 +400,98 @@ func (s *PostgresStore) PostDayCloseEntriesTx(ctx context.Context, tx *sql.Tx, i
 	}
 
 	if hasAdjustment {
-		if err := ensureActiveAccountTx(ctx, tx, orgID, input.CashAdjustment.MoneyAccountID); err != nil {
-			return nil, err
-		}
-		adjDir := EntryTypeIn
-		absMinor := input.CashAdjustment.DeltaMinor
-		if absMinor < 0 {
-			adjDir = EntryTypeOut
-			absMinor = -absMinor
-		}
-		amountMinorStr := strconv.FormatInt(absMinor, 10)
-		enteredAmount, err := fromMinorUnits(amountMinorStr)
+		adjEntryID, err := s.postDayCloseAdjustmentTx(ctx, tx, queries, orgID, input, *input.CashAdjustment, occurredAt, actor, "تعدیل شمارش صندوق ")
 		if err != nil {
 			return nil, err
 		}
-		adjEntryID := uuid.New()
-		adjTitle := "تعدیل شمارش صندوق " + strings.TrimSpace(input.BusinessDate)
-		if err := queries.InsertExpenseDayCloseAdjustment(ctx, sqlcgen.InsertExpenseDayCloseAdjustmentParams{
-			ID:                  adjEntryID,
-			OrgID:               orgID,
-			AdjustmentDirection: validText(adjDir),
-			Title:               validText(adjTitle),
-			EnteredAmount:       validText(enteredAmount),
-			AmountMinorUnits:    validText(amountMinorStr),
-			PurchaseAt:          validTime(occurredAt),
-			AccountID:           validUUID(input.CashAdjustment.MoneyAccountID),
-			SiteID:              validUUID(input.SiteID),
-			SourceID:            validUUID(input.DayCloseID),
-			SourceVersion:       validInt32(input.Version),
-			UploaderSubject:     actor,
-		}); err != nil {
-			return nil, err
-		}
-		if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "entry", adjEntryID, amountMinorStr, occurredAt, 1); err != nil {
-			return nil, err
-		}
-		created, err := expenseSnapshotTx(ctx, tx, orgID, adjEntryID)
+		createdIDs = append(createdIDs, adjEntryID)
+	}
+	if hasTipAdjustment {
+		adjEntryID, err := s.postDayCloseAdjustmentTx(ctx, tx, queries, orgID, input, *input.TipBoxAdjustment, occurredAt, actor, "تعدیل شمارش صندوق انعام ")
 		if err != nil {
-			return nil, err
-		}
-		if _, err := expenseRecorder.Record(ctx, tx, revisions.RecordInput{
-			OrgID:           orgID,
-			EntityID:        adjEntryID,
-			Action:          revisions.ActionCreated,
-			Actor:           actor,
-			After:           created,
-			RecordUnchanged: true,
-		}); err != nil {
-			return nil, err
-		}
-		if err := s.repostTx(ctx, tx, LedgerRepostEvent{
-			OrgID:     orgID,
-			ExpenseID: adjEntryID,
-			Action:    revisions.ActionCreated,
-			Revision:  1,
-			Actor:     actor,
-			After:     created,
-		}); err != nil {
-			return nil, err
-		}
-		// The cash adjustment is an A1/A2 posting (the money side is the entry's own account).
-		if err := postLedgerEntryTx(ctx, tx, orgID, adjEntryID); err != nil {
 			return nil, err
 		}
 		createdIDs = append(createdIDs, adjEntryID)
 	}
 
 	return createdIDs, nil
+}
+
+func (s *PostgresStore) postDayCloseAdjustmentTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	queries *sqlcgen.Queries,
+	orgID uuid.UUID,
+	input DayClosePostInput,
+	adjustment DayCloseCashAdjustment,
+	occurredAt time.Time,
+	actor string,
+	titlePrefix string,
+) (uuid.UUID, error) {
+	if err := ensureActiveAccountTx(ctx, tx, orgID, adjustment.MoneyAccountID); err != nil {
+		return uuid.Nil, err
+	}
+	adjDir := EntryTypeIn
+	absMinor := adjustment.DeltaMinor
+	if absMinor < 0 {
+		adjDir = EntryTypeOut
+		absMinor = -absMinor
+	}
+	amountMinorStr := strconv.FormatInt(absMinor, 10)
+	enteredAmount, err := fromMinorUnits(amountMinorStr)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	adjEntryID := uuid.New()
+	adjTitle := titlePrefix + strings.TrimSpace(input.BusinessDate)
+	if err := queries.InsertExpenseDayCloseAdjustment(ctx, sqlcgen.InsertExpenseDayCloseAdjustmentParams{
+		ID:                  adjEntryID,
+		OrgID:               orgID,
+		AdjustmentDirection: validText(adjDir),
+		Title:               validText(adjTitle),
+		EnteredAmount:       validText(enteredAmount),
+		AmountMinorUnits:    validText(amountMinorStr),
+		PurchaseAt:          validTime(occurredAt),
+		AccountID:           validUUID(adjustment.MoneyAccountID),
+		SiteID:              validUUID(input.SiteID),
+		SourceID:            validUUID(input.DayCloseID),
+		SourceVersion:       validInt32(input.Version),
+		UploaderSubject:     actor,
+	}); err != nil {
+		return uuid.Nil, err
+	}
+	if _, err := s.snapshotRecordValuationsTx(ctx, tx, orgID, "entry", adjEntryID, amountMinorStr, occurredAt, 1); err != nil {
+		return uuid.Nil, err
+	}
+	created, err := expenseSnapshotTx(ctx, tx, orgID, adjEntryID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if _, err := expenseRecorder.Record(ctx, tx, revisions.RecordInput{
+		OrgID:           orgID,
+		EntityID:        adjEntryID,
+		Action:          revisions.ActionCreated,
+		Actor:           actor,
+		After:           created,
+		RecordUnchanged: true,
+	}); err != nil {
+		return uuid.Nil, err
+	}
+	if err := s.repostTx(ctx, tx, LedgerRepostEvent{
+		OrgID:     orgID,
+		ExpenseID: adjEntryID,
+		Action:    revisions.ActionCreated,
+		Revision:  1,
+		Actor:     actor,
+		After:     created,
+	}); err != nil {
+		return uuid.Nil, err
+	}
+	// The cash/tip adjustment is an A1/A2 posting (the money side is the entry's own account).
+	if err := postLedgerEntryTx(ctx, tx, orgID, adjEntryID); err != nil {
+		return uuid.Nil, err
+	}
+	return adjEntryID, nil
 }
 
 type dayCloseInEntryParams struct {

@@ -22,6 +22,8 @@ var (
 	ErrVersionConflict = errors.New("day close version conflict")
 	// ErrMoneyAccountNotFound indicates a referenced money account does not exist in the organization.
 	ErrMoneyAccountNotFound = errors.New("money account not found")
+	// ErrPeriodClosed indicates the day close's business date falls inside a closed fiscal period.
+	ErrPeriodClosed = errors.New("fiscal period is closed")
 )
 
 type codedError struct {

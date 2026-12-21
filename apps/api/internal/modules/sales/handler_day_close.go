@@ -363,6 +363,12 @@ func (h Handler) createDayClose(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	if h.Sites != nil {
+		currentDate, cErr := h.Sites.BusinessDateForSite(c.Context(), siteID, time.Now().UTC())
+		if cErr == nil && !currentDate.IsZero() && bDate.String() > currentDate.String() {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "business_date cannot be in the future")
+		}
+	}
 	notes, err := normalizeNotes(req.Notes)
 	if err != nil {
 		return salesError(err)

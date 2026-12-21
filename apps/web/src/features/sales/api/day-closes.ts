@@ -131,6 +131,8 @@ export function useSaveDayClose() {
 /**
  * Saves the open day close, then closes it with the version that save
  * returned. The close body carries no lines, so this order keeps them posted.
+ * If the create succeeds and the close is refused, `onSaved` receives the
+ * saved record so the sheet does not stay stuck in "new" mode.
  */
 export function useFinalizeDayClose() {
   const client = useQueryClient();
@@ -140,6 +142,7 @@ export function useFinalizeDayClose() {
       version: number;
       draft: DayCloseDraft;
       differenceNote: string;
+      onSaved?: (saved: DayClose) => void;
     }): Promise<DayClose> => {
       const saved =
         input.id === null
@@ -148,6 +151,9 @@ export function useFinalizeDayClose() {
               input.id,
               toUpdateInput(input.draft, input.version),
             );
+      client.setQueryData(salesKeys.dayClose(saved.id), saved);
+      void client.invalidateQueries({ queryKey: salesKeys.dayCloseLists() });
+      input.onSaved?.(saved);
       return opsApi.closeDayClose(
         saved.id,
         toCloseInput(input.draft, saved.version, input.differenceNote),

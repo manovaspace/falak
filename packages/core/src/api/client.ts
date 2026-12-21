@@ -269,6 +269,8 @@ import type {
   ReviewIamPermissionData,
   RevokeMemberInviteResponses,
   SalesChannel,
+  SalesChannelCreateInput,
+  SalesChannelUpdateInput,
   SalesPaymentMethod,
   SetMemberTierResponses,
   SetPeoplePayslipAdvanceSettlementData,
@@ -338,6 +340,7 @@ import {
   createMyAccessRequest,
   createParty,
   createProvider,
+  createSalesChannel,
   createTipPayout,
   createTransfer,
   deactivatePartyPaymentDetail,
@@ -542,6 +545,7 @@ import {
   updateParty,
   updatePeoplePayslipNote,
   updateProvider,
+  updateSalesChannel,
   uploadBrandingIcon,
   uploadBrandingLogo,
   voidEntry,
@@ -2649,6 +2653,30 @@ export class OpsApiClient {
       listSalesChannels({
         client: this.sdkClient,
         query: { include_inactive: includeInactive },
+      }),
+    );
+  }
+
+  /** Creates a sales channel (sales.channels.manage). */
+  createSalesChannel(body: SalesChannelCreateInput): Promise<SalesChannel> {
+    return this.read(
+      createSalesChannel({
+        client: this.sdkClient,
+        body,
+      }),
+    );
+  }
+
+  /** Updates a sales channel (sales.channels.manage). */
+  updateSalesChannel(
+    id: string,
+    body: SalesChannelUpdateInput,
+  ): Promise<SalesChannel> {
+    return this.read(
+      updateSalesChannel({
+        client: this.sdkClient,
+        path: { id },
+        body,
       }),
     );
   }

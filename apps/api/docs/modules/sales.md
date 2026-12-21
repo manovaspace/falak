@@ -121,8 +121,8 @@ money-account mappings, and per-site/business-date day closes (Money doc §17,
 
 | Method | Path | Permission | Purpose |
 | --- | --- | --- | --- |
-| `GET` | `/api/v1/sales/payment-methods` | `sales.channels.read` | Return the 9 closed payment methods (`key`, `name_fa`, `name_en`) |
-| `GET` | `/api/v1/sales/channels` | `sales.channels.read` | List organization sales channels (`?include_inactive=true` includes inactive rows) |
+| `GET` | `/api/v1/sales/payment-methods` | `sales.day_close.read` or `sales.channels.read` | Return the 9 closed payment methods (`key`, `name_fa`, `name_en`) |
+| `GET` | `/api/v1/sales/channels` | `sales.day_close.read` or `sales.channels.read` | List organization sales channels (`?include_inactive=true` includes inactive rows) |
 | `GET` | `/api/v1/sales/channels/{id}` | `sales.channels.read` | Read one sales channel |
 | `POST` | `/api/v1/sales/channels` | `sales.channels.manage` | Create a sales channel |
 | `PATCH` | `/api/v1/sales/channels/{id}` | `sales.channels.manage` | Update or activate/deactivate a sales channel |

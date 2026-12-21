@@ -1,11 +1,13 @@
 "use client";
 
-import { Alert, AlertDescription, Button } from "@manovaspace/ui";
+import type { DayClose } from "@falak/core/api/generated";
+import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { useEffect, useMemo, useState } from "react";
-import Icon from "../../components/Icon";
+import { SKELETON_DELAY_MS } from "../../components/loading/min-skeleton";
 import ResponsiveSheet from "../../components/Sheet";
 import { IconButton } from "../../components/ui";
 import { type MessageKey, useI18n } from "../../lib/i18n";
+import { opsApi } from "../../shared/api";
 import { useCan } from "../../shared/capabilities";
 import {
   useDayClose,
@@ -19,16 +21,10 @@ import {
   useSiteMappings,
 } from "./api/day-closes";
 import { usePersonOptions } from "./api/people";
-import DayCloseCashBox from "./DayCloseCashBox";
-import DayCloseClosedArtifacts, {
-  DayCloseReopenedBanner,
-} from "./DayCloseClosedArtifacts";
-import DayCloseContextFields from "./DayCloseContextFields";
 import { FinalizeDialog, ReopenDialog } from "./DayCloseDialogs";
 import DayCloseHistory from "./DayCloseHistory";
-import DayCloseSalesSection from "./DayCloseSalesSection";
+import DayCloseSheetBody, { DayCloseSheetSkeleton } from "./DayCloseSheetBody";
 import DayCloseSheetFooter from "./DayCloseSheetFooter";
-import DayCloseTips from "./DayCloseTips";
 import { tehranDate } from "./model/business-date";
 import {
   type DayCloseDraft,
@@ -42,7 +38,11 @@ import {
   finalizeWarning,
   tipRowsProblem,
 } from "./model/day-close-math";
-import { isVersionConflict, salesErrorKey } from "./model/errors";
+import {
+  extractUnmappedTarget,
+  isVersionConflict,
+  salesErrorKey,
+} from "./model/errors";
 
 type Dialog = "none" | "finalize" | "reopen";
 
@@ -69,9 +69,14 @@ export default function DayCloseSheet({
   const canRead = can("sales.day_close.read");
   const canWrite = can("sales.day_close.write");
   const canFinalizePermission = can("sales.day_close.finalize");
+  const canFixMapping =
+    can("sales.channels.manage") || can("sales.day_close.finalize");
 
-  const detail = useDayClose(dayCloseId);
-  const record = dayCloseId === null ? null : (detail.data ?? null);
+  const [savedRecord, setSavedRecord] = useState<DayClose | null>(null);
+  const effectiveId = dayCloseId ?? savedRecord?.id ?? null;
+  const detail = useDayClose(effectiveId);
+  const record =
+    effectiveId === null ? null : (detail.data ?? savedRecord ?? null);
   const allowed = record?.allowed_actions ?? [];
   const editable = record
     ? record.status === "open" && allowed.includes("edit")
@@ -85,10 +90,12 @@ export default function DayCloseSheet({
 
   const sitesQuery = useSalesSites(canRead);
   const sites = sitesQuery.data ?? [];
-  const channels = useSalesChannels(can("sales.channels.read"));
+  const channels = useSalesChannels(canRead || can("sales.channels.read"));
   const paymentMethods = useSalesPaymentMethods(canRead);
   const summary = useDayCloseSummary(canRead && record === null);
-  const people = usePersonOptions(can("parties.read"));
+  const people = usePersonOptions(
+    can("parties.read") || can("parties.names.read"),
+  );
   const personOptions = useMemo(
     () => (people.data ?? []).filter((p) => p.isActive),
     [people.data],
@@ -107,6 +114,7 @@ export default function DayCloseSheet({
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
+  const [unmappedTarget, setUnmappedTarget] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [savedNotice, setSavedNotice] = useState<MessageKey | null>(null);
 
@@ -114,7 +122,6 @@ export default function DayCloseSheet({
   const finalize = useFinalizeDayClose();
   const reopen = useReopenDayClose();
 
-  // The form starts from the saved record, or a blank day for a new one once the defaults are known.
   useEffect(() => {
     if (draft !== null) return;
     if (record) {
@@ -123,10 +130,12 @@ export default function DayCloseSheet({
     }
     if (dayCloseId === null) {
       const onlySite = sites.length === 1 ? sites[0]?.id : "";
-      const date = summary.data?.by_site.find(
-        (s) => s.site_id === onlySite,
-      )?.current_business_date;
-      setDraft(emptyDraft(onlySite ?? "", date ?? tehranDate()));
+      const bySite = summary.data?.by_site ?? [];
+      const date =
+        (onlySite
+          ? bySite.find((s) => s.site_id === onlySite)?.current_business_date
+          : bySite[0]?.current_business_date) ?? tehranDate();
+      setDraft(emptyDraft(onlySite ?? "", date));
     }
   }, [draft, record, dayCloseId, sites, summary.data]);
 
@@ -143,14 +152,47 @@ export default function DayCloseSheet({
   };
 
   const busy = save.isPending || finalize.isPending || reopen.isPending;
-  const failWith = (cause: unknown) => {
-    setConflict(isVersionConflict(cause));
-    setError(salesErrorKey(cause));
+  const clearError = () => {
+    setError(null);
+    setUnmappedTarget(null);
   };
+  const failWith = (cause: unknown) => {
+    const key = salesErrorKey(cause);
+    setConflict(isVersionConflict(cause));
+    setError(key);
+    setUnmappedTarget(
+      key === "dayCloseMissingMapping" ? extractUnmappedTarget(cause) : null,
+    );
+  };
+
+  async function reloadConflict() {
+    const result = await detail.refetch();
+    if (!result.data) return;
+    setDraft(draftFromDayClose(result.data));
+    setConflict(false);
+    clearError();
+  }
+
+  async function openExistingDayClose() {
+    if (!draft?.siteId || !draft.businessDate) return;
+    try {
+      const page = await opsApi.listDayCloses({
+        siteId: draft.siteId,
+        from: draft.businessDate,
+        to: draft.businessDate,
+        page: 1,
+        pageSize: 1,
+      });
+      const existing = page.items[0];
+      if (existing) onCreated(existing.id);
+    } catch (cause) {
+      failWith(cause);
+    }
+  }
 
   async function saveDraft() {
     if (!draft) return;
-    setError(null);
+    clearError();
     setConflict(false);
     setSavedNotice(null);
     if (record === null && (draft.siteId === "" || draft.businessDate === "")) {
@@ -167,17 +209,25 @@ export default function DayCloseSheet({
         version: record?.version ?? 0,
         draft,
       });
+      setSavedRecord(saved);
       setSavedNotice("dayCloseSaved");
-      if (!record) onCreated(saved.id);
+      if (!dayCloseId) onCreated(saved.id);
     } catch (cause) {
       failWith(cause);
     }
   }
 
-  // Closing with a difference opens the warning; a difference the sheet cannot see yet
-  // (a day not saved before) comes back from the server as a refusal, and opens it then.
   function requestClose() {
     if (!draft) return;
+    clearError();
+    if (record === null && (draft.siteId === "" || draft.businessDate === "")) {
+      setError("dayCloseSelectSite");
+      return;
+    }
+    if (draft.countedCash.trim() === "") {
+      setError("dayCloseCountedCashRequired");
+      return;
+    }
     const next = finalizeWarning(liveDifferences(record, draft));
     if (next.required) {
       setWarning(next);
@@ -190,7 +240,7 @@ export default function DayCloseSheet({
 
   async function runFinalize(differenceNote: string) {
     if (!draft) return;
-    setError(null);
+    clearError();
     setConflict(false);
     try {
       const closed = await finalize.mutateAsync({
@@ -198,12 +248,14 @@ export default function DayCloseSheet({
         version: record?.version ?? 0,
         draft,
         differenceNote,
+        onSaved: (saved) => setSavedRecord(saved),
       });
       setDialog("none");
       setNote("");
+      setSavedRecord(closed);
       setDraft(draftFromDayClose(closed));
       setSavedNotice("dayCloseClosedSuccess");
-      if (!record) onCreated(closed.id);
+      if (!dayCloseId) onCreated(closed.id);
     } catch (cause) {
       if (salesErrorKey(cause) === "dayCloseDifferenceNoteRequired") {
         setWarning(
@@ -231,13 +283,14 @@ export default function DayCloseSheet({
       setReasonError(true);
       return;
     }
-    setError(null);
+    clearError();
     try {
       const reopened = await reopen.mutateAsync({
         id: record.id,
         version: record.version,
         reason: reason.trim(),
       });
+      setSavedRecord(reopened);
       setDraft(draftFromDayClose(reopened));
       setReason("");
       setReasonError(false);
@@ -252,7 +305,8 @@ export default function DayCloseSheet({
     record === null ? t("dayCloseNewTitle") : t("dayCloseSheetTitle");
   const historyAvailable = canRead && record !== null;
   const showDetail = view === "detail";
-  const loading = (dayCloseId !== null && detail.isPending) || draft === null;
+  const loading = (effectiveId !== null && detail.isPending) || draft === null;
+  const showSkeleton = useDelayedLoading(loading, SKELETON_DELAY_MS);
 
   const footer = (
     <DayCloseSheetFooter
@@ -280,7 +334,7 @@ export default function DayCloseSheet({
             type="button"
             icon="history"
             label={t("dayCloseHistoryAction")}
-            className="size-11 shrink-0 shadow-none border-0 bg-transparent hover:bg-muted"
+            className="size-11 shrink-0 border-0 bg-transparent shadow-none hover:bg-muted"
             onClick={() => setView("history")}
           />
         ) : undefined
@@ -288,77 +342,30 @@ export default function DayCloseSheet({
       footer={showDetail ? footer : undefined}
       focusKey={view}
     >
-      {showDetail && loading && (
-        <p className="text-sm text-muted-foreground">{t("loading")}</p>
-      )}
+      {showDetail && loading && showSkeleton && <DayCloseSheetSkeleton />}
       {!showDetail && record && <DayCloseHistory dayCloseId={record.id} />}
       {showDetail && draft && (
-        <div className="flex flex-col gap-4">
-          {record?.reopen_reason && record.status === "open" && (
-            <DayCloseReopenedBanner reason={record.reopen_reason} />
-          )}
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>
-                {t(error)}
-                {conflict && (
-                  <Button
-                    type="button"
-                    variant="link"
-                    size="touch"
-                    className="ms-2"
-                    onClick={() => void detail.refetch()}
-                  >
-                    {t("dayCloseReload")}
-                  </Button>
-                )}
-              </AlertDescription>
-            </Alert>
-          )}
-          {savedNotice && (
-            <Alert>
-              <AlertDescription>
-                <Icon name="check" className="inline size-4 me-1" />
-                {t(savedNotice)}
-              </AlertDescription>
-            </Alert>
-          )}
-          <DayCloseContextFields
-            draft={draft}
-            record={record}
-            sites={sites}
-            cutoff={site?.business_day_cutoff ?? null}
-            onChooseSite={chooseSite}
-            onDateChange={(next) => setDraft({ ...draft, businessDate: next })}
-          />
-          <DayCloseSalesSection
-            draft={draft}
-            onChange={setDraft}
-            editable={editable}
-            channels={channels.data ?? []}
-            paymentMethods={paymentMethods.data ?? []}
-            mappings={mappings.data ?? []}
-          />
-          <div className="grid gap-4 md:grid-cols-2">
-            <DayCloseCashBox
-              draft={draft}
-              onChange={setDraft}
-              editable={editable}
-              record={record}
-            />
-            <DayCloseTips
-              draft={draft}
-              onChange={setDraft}
-              editable={editable}
-              record={record}
-              paymentMethods={paymentMethods.data ?? []}
-              people={personOptions}
-            />
-          </div>
-          {record?.status === "closed" && (
-            <DayCloseClosedArtifacts record={record} />
-          )}
-        </div>
+        <DayCloseSheetBody
+          draft={draft}
+          onChange={setDraft}
+          record={record}
+          sites={sites}
+          cutoff={site?.business_day_cutoff ?? null}
+          siteId={siteId}
+          editable={editable}
+          canFixMapping={canFixMapping}
+          channels={channels.data ?? []}
+          paymentMethods={paymentMethods.data ?? []}
+          mappings={mappings.data ?? []}
+          people={personOptions}
+          error={error}
+          unmappedTarget={unmappedTarget}
+          conflict={conflict}
+          savedNotice={savedNotice}
+          onChooseSite={chooseSite}
+          onReloadConflict={() => void reloadConflict()}
+          onOpenExisting={() => void openExistingDayClose()}
+        />
       )}
       {draft && warning && (
         <FinalizeDialog

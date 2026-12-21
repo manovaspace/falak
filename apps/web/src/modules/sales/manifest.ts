@@ -25,6 +25,13 @@ const sales: ModuleManifest = {
       icon: "list",
       pinned: 1,
     },
+    {
+      key: "settings",
+      path: "/sales/settings",
+      labelKey: "salesSettings",
+      permission: "sales.channels.read",
+      icon: "settings",
+    },
   ],
 };
 

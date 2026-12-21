@@ -86,15 +86,16 @@ type DayCloseCashAdjustment struct {
 
 // PostDayCloseInput is sent to Finance when closing a day close inside tx.
 type PostDayCloseInput struct {
-	DayCloseID     uuid.UUID
-	SiteID         uuid.UUID
-	BusinessDate   businessday.Date
-	Version        int
-	OccurredAt     time.Time
-	ActorSubject   string
-	AccountTotals  []AccountSaleTotal
-	TipPostings    []DayCloseTipPosting
-	CashAdjustment *DayCloseCashAdjustment
+	DayCloseID       uuid.UUID
+	SiteID           uuid.UUID
+	BusinessDate     businessday.Date
+	Version          int
+	OccurredAt       time.Time
+	ActorSubject     string
+	AccountTotals    []AccountSaleTotal
+	TipPostings      []DayCloseTipPosting
+	CashAdjustment   *DayCloseCashAdjustment
+	TipBoxAdjustment *DayCloseCashAdjustment
 }
 
 // ReverseDayCloseInput is sent to Finance when reopening a closed day close inside tx.

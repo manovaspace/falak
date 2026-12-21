@@ -42,7 +42,7 @@ This folder describes what Falak does today, for whom, and why. It is product do
 
 - **Current** means: matches the code on `main` at `20f2f067`, and the issue states read on 2026-12-05.
 - A feature counts as **built** when the route or function exists in code and is wired into the router or a write path. A feature with only a database column, a flag with no writer, or a test is marked **partly built**.
-- A feature with an API but no web route is marked **API only**. The web app currently has pages for finance (expenses, payments, accounts, categories, current accounts, providers), inventory (including inventory reports), people (payroll, staff, KPI), org (members, roles, parties, audit, plan, brand), `/me` and the sign-in pages (`apps/web/src/app/`). It has no pages for sales day close, tips, cheques, assets, imports, discrepancies, finance reports or payslips.
+- A feature with an API but no web route is marked **API only**. The web app has pages for finance (expenses, payments, accounts, categories, current accounts, providers, cheques, tips), inventory (including inventory reports), sales (day closes, settings), assets, discrepancies, people (payroll, staff, KPI, work logs), org (members, roles, parties, audit, plan, brand), `/me` and the sign-in pages (`apps/web/src/app/`).
 
 ## Conventions
 
@@ -71,4 +71,4 @@ The six entitlement keys are in `apps/api/internal/modules/entitlements/entitlem
 | `parties` | none | `RegisterParties`, line 599 | Yes, `/org/parties` |
 | `identity` (sign-in, members, roles, permissions) | none | `RegisterIdentity`, line 228 | Yes, `/org/members`, `/org/roles` |
 
-Route prefixes are the `*RoutePrefixes` variables, for example `expensesRoutePrefixes` (line 1397). The `sales`, `assets` and `imports` modules have no web pages yet.
+Route prefixes are the `*RoutePrefixes` variables, for example `expensesRoutePrefixes` (line 1397). The `imports` module has no web pages yet.
