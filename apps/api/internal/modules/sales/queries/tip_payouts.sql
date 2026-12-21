@@ -32,6 +32,14 @@ RETURNING id, org_id, site_id, pool, person_party_id, kind, split_mode, period, 
 INSERT INTO sales.tip_payout_lines (id, org_id, payout_id, recipient_party_id, minutes, amount_minor, position)
 VALUES ($1, $2, $3, $4, $5, $6, $7);
 
+-- name: ListTipPayouts :many
+SELECT id, org_id, site_id, pool, person_party_id, kind, split_mode, period, total_minor, idempotency_key, actor_subject, created_at
+FROM sales.tip_payouts
+WHERE org_id = sqlc.arg(org_id)
+  AND (sqlc.narg(site_id)::uuid IS NULL OR site_id = sqlc.narg(site_id)::uuid)
+ORDER BY created_at DESC, id DESC
+LIMIT sqlc.arg(row_limit)::int;
+
 -- name: ListTipPayoutLines :many
 SELECT id, org_id, payout_id, recipient_party_id, minutes, amount_minor, position, created_at
 FROM sales.tip_payout_lines

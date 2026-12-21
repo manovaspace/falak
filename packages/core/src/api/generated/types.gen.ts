@@ -20247,6 +20247,42 @@ export type PreviewTipSplitResponses = {
 
 export type PreviewTipSplitResponse = PreviewTipSplitResponses[keyof PreviewTipSplitResponses];
 
+export type ListTipPayoutsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        site_id?: string;
+        limit?: number;
+    };
+    url: '/api/v1/sales/tips/payouts';
+};
+
+export type ListTipPayoutsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListTipPayoutsError = ListTipPayoutsErrors[keyof ListTipPayoutsErrors];
+
+export type ListTipPayoutsResponses = {
+    /**
+     * Recorded tip payouts ordered newest first.
+     */
+    200: Array<TipPayout>;
+};
+
+export type ListTipPayoutsResponse = ListTipPayoutsResponses[keyof ListTipPayoutsResponses];
+
 export type CreateTipPayoutData = {
     body: TipPayoutInput;
     path?: never;
