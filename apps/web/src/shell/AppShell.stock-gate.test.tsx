@@ -62,18 +62,21 @@ describe("AppShell stock alerts gate", () => {
     opsApi.listItems = originalListItems;
   });
 
-  it("loads stock alerts when inventory is enabled and the member may read balances", () => {
+  it("loads stock alerts when inventory is enabled and the member may read balances", async () => {
     countItemReads();
     seedTestSession(["inventory.balance.read"]);
     openBell(new Set(["inventory"]));
+    assert.ok(
+      await screen.findByText(messages.fa.notificationStockAlertsSection),
+    );
     assert.ok(itemReads > 0);
-    assert.ok(screen.getByText(messages.fa.notificationStockAlertsSection));
   });
 
-  it("never reads stock alerts without inventory.balance.read", () => {
+  it("never reads stock alerts without inventory.balance.read", async () => {
     countItemReads();
     seedTestSession(["movements.read.own"]);
     openBell(new Set(["inventory"]));
+    await screen.findByRole("dialog");
     assert.equal(itemReads, 0);
     assert.equal(
       screen.queryByText(messages.fa.notificationStockAlertsSection),
@@ -81,10 +84,11 @@ describe("AppShell stock alerts gate", () => {
     );
   });
 
-  it("never reads stock alerts when the inventory module is off", () => {
+  it("never reads stock alerts when the inventory module is off", async () => {
     countItemReads();
     seedTestSession(["inventory.balance.read"]);
     openBell(new Set(["finance"]));
+    await screen.findByRole("dialog");
     assert.equal(itemReads, 0);
     assert.equal(
       screen.queryByText(messages.fa.notificationStockAlertsSection),

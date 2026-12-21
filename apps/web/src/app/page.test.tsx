@@ -62,7 +62,7 @@ describe("OpsFrame integration: logout, wizards, and InventoryHomeScreen actions
     assert.equal(queryClient.getQueryData(["ops-frame-test"]), undefined);
   });
 
-  it("mounts AdjustWizard and MovementWizard centrally when op search param is set", () => {
+  it("mounts AdjustWizard and MovementWizard centrally when op search param is set", async () => {
     seedTestSession([
       "inventory.balance.read",
       "inventory.adjust",
@@ -75,7 +75,7 @@ describe("OpsFrame integration: logout, wizards, and InventoryHomeScreen actions
       </OpsFrame>,
       { pathname: "/inventory", searchParams: "action=adjust" },
     );
-    assert.ok(screen.getByRole("dialog"));
+    assert.ok(await screen.findByRole("dialog"));
     cleanup();
 
     renderWithNavigation(
@@ -84,7 +84,7 @@ describe("OpsFrame integration: logout, wizards, and InventoryHomeScreen actions
       </OpsFrame>,
       { pathname: "/inventory", searchParams: "action=receive" },
     );
-    assert.ok(screen.getByRole("dialog"));
+    assert.ok(await screen.findByRole("dialog"));
   });
 
   it("routes InventoryHomeScreen action card clicks through OperationsContext to router.push", () => {

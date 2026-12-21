@@ -12,9 +12,9 @@ import {
   ShellHeader,
 } from "@manovaspace/ui";
 import { MobileTopBar } from "@manovaspace/ui/experimental";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
-import type { ReactNode } from "react";
-import { useCallback, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import Icon from "../components/Icon";
 import TenantLogo from "../components/TenantLogo";
 import { useNotificationBadge } from "../features/notifications";
@@ -49,15 +49,18 @@ import AppDrawer from "./AppDrawer";
 import ModuleLauncher from "./ModuleLauncher";
 import ModuleNavbar from "./ModuleNavbar";
 import NotificationBell from "./NotificationBell";
-import NotificationsSheet from "./NotificationsSheet";
 import OrgWorkspaceSwitcher from "./org-workspace-switcher";
 import { SubscriptionNotice } from "./SubscriptionNotice";
+
+const NotificationsSheet = dynamic(() => import("./NotificationsSheet"), {
+  ssr: false,
+});
 
 export type AppShellProps = {
   /** Overrides the route-derived page title, e.g. when access is denied. */
   title?: string;
   user: User;
-  store: Store;
+  store?: Store;
   /** Enabled product modules; omitted means every module. */
   modules?: ReadonlySet<string>;
   /** Active organization and the list the header may switch between. */

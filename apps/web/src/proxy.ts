@@ -1,9 +1,12 @@
 import { type NextRequest, NextResponse } from "next/server";
 import {
+  createTenantLookupCache,
   decideTenant,
+  isRscRequest,
   lookupFromResponse,
   PRODUCT_HOME_PATH,
   TENANT_HEADERS,
+  TENANT_LOOKUP_TTL_MS,
   TENANT_ORG_HEADER,
   TENANT_SLUG_HEADER,
   type TenantLookup,
@@ -12,7 +15,7 @@ import {
 const LOOKUP_TIMEOUT_MS = 2_500;
 
 /** Ask the API about a tenant slug. Any failure is an error, never a default. */
-async function lookupTenant(slug: string): Promise<TenantLookup> {
+async function fetchTenant(slug: string): Promise<TenantLookup> {
   const apiOrigin = (
     process.env.API_INTERNAL_URL || "http://localhost:10101"
   ).replace(/\/$/, "");
@@ -32,6 +35,10 @@ async function lookupTenant(slug: string): Promise<TenantLookup> {
   }
 }
 
+const lookupTenant = createTenantLookupCache(fetchTenant, {
+  ttlMs: TENANT_LOOKUP_TTL_MS,
+});
+
 /**
  * The tenant edge: <slug>.falak.<env>. It maps the Host header to a tenant
  * before any page renders. The host only selects and brands; it never
@@ -48,12 +55,18 @@ async function lookupTenant(slug: string): Promise<TenantLookup> {
  * - a retired slug redirects to the organization's current host
  * - the x-falak-tenant-* request headers are removed from every request first,
  *   so a client cannot pretend to be a tenant
+ * - client-side RSC navigations/prefetches skip the API lookup (owner decision
+ *   #1441: 5A); document loads use a bounded 60 s TTL cache
  */
 export async function proxy(request: NextRequest) {
   const headers = new Headers(request.headers);
   for (const name of TENANT_HEADERS) headers.delete(name);
 
   const { pathname, search, protocol } = request.nextUrl;
+  if (isRscRequest(search, request.headers.get("rsc"))) {
+    return NextResponse.next({ request: { headers } });
+  }
+
   const decision = await decideTenant(
     request.headers.get("host"),
     `${pathname}${search}`,

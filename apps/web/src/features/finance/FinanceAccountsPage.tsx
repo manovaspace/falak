@@ -30,6 +30,7 @@ import {
   useAccountReconcileListParams,
   withStaleDaysFilter,
 } from "./account-list-filters";
+import { moneyAccountReconciliationsQueryOptions } from "./api/account-reconciliations";
 import {
   moneyAccountDetailQueryOptions,
   useCreateMoneyAccount,
@@ -129,6 +130,7 @@ export default function FinanceAccountsPage() {
   const prefetch = useCallback(
     (id: string) => {
       prefetchQuery(moneyAccountDetailQueryOptions(id));
+      prefetchQuery(moneyAccountReconciliationsQueryOptions(id));
     },
     [prefetchQuery],
   );
