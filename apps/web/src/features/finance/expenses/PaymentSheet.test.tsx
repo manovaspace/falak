@@ -3,7 +3,7 @@ import { afterEach, describe, it } from "node:test";
 import { OpsApiError } from "@falak/core";
 import { waitFor } from "@testing-library/react";
 import { messages } from "../../../lib/i18n";
-import { CLOSED_PAYMENT_METHODS } from "../../../lib/payment-rules";
+import { GENERAL_PAYMENT_METHODS } from "../../../lib/payment-rules";
 import type { Expense } from "../../../lib/store";
 import { opsApi } from "../../../shared/api";
 import {
@@ -116,7 +116,7 @@ describe("PaymentSheet refusal copy and controls", () => {
       name: messages.fa.paymentMethod,
     });
     const methodButtons = within(methodGroup).getAllByRole("button");
-    assert.equal(methodButtons.length, CLOSED_PAYMENT_METHODS.length);
+    assert.equal(methodButtons.length, GENERAL_PAYMENT_METHODS.length);
     for (const btn of methodButtons) {
       assert.ok(
         btn.classList.contains("h-11") || btn.classList.contains("min-h-11"),

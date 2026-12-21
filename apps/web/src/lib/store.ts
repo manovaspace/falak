@@ -96,6 +96,8 @@ export type {
   Valuation,
 } from "@falak/core/api/generated";
 
+import type { ClosedPaymentMethod } from "@falak/core/api/generated";
+
 export type ExpenseStatus = "unpaid" | "partial" | "paid";
 
 export type PaymentMethod = "cash" | "card" | "transfer" | "cheque" | "other";
@@ -107,7 +109,7 @@ export type ExpensePayment = {
   amount: number;
   paidAt: string;
   recordedAt: string;
-  method: PaymentMethod;
+  method: PaymentMethod | ClosedPaymentMethod;
   reference?: string;
   note?: string;
   /** Current name of the recorder; empty when unset. */

@@ -20,9 +20,9 @@ import { PriceValue } from "../../../components/PriceValue";
 import ResponsiveSheet from "../../../components/Sheet";
 import { useI18n } from "../../../lib/i18n";
 import {
-  CLOSED_PAYMENT_METHODS,
   closedPaymentMethodLabelKeys,
   minorUnitsToToman,
+  NON_CHEQUE_PAYMENT_METHODS,
 } from "../../../lib/payment-rules";
 import { currentJalaliMonthRange } from "../../../lib/people/jalali-period";
 import { useCan } from "../../../shared/capabilities";
@@ -186,7 +186,7 @@ function AdvanceRecordBody({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {CLOSED_PAYMENT_METHODS.map((m) => (
+              {NON_CHEQUE_PAYMENT_METHODS.map((m) => (
                 <SelectItem key={m} value={m}>
                   {t(closedPaymentMethodLabelKeys[m])}
                 </SelectItem>

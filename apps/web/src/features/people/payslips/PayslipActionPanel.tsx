@@ -18,9 +18,9 @@ import { useDialog } from "../../../components/Dialog";
 import { PriceValue } from "../../../components/PriceValue";
 import { useI18n } from "../../../lib/i18n";
 import {
-  CLOSED_PAYMENT_METHODS,
   closedPaymentMethodLabelKeys,
   minorUnitsToToman,
+  NON_CHEQUE_PAYMENT_METHODS,
 } from "../../../lib/payment-rules";
 import { useCan } from "../../../shared/capabilities";
 import { apiErrorMessageKey } from "../../../shared/errors";
@@ -241,7 +241,7 @@ export function PayslipActionPanel({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {CLOSED_PAYMENT_METHODS.map((m) => (
+                {NON_CHEQUE_PAYMENT_METHODS.map((m) => (
                   <SelectItem key={m} value={m}>
                     {t(closedPaymentMethodLabelKeys[m])}
                   </SelectItem>

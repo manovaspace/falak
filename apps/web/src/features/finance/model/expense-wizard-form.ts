@@ -1,7 +1,4 @@
-import type {
-  ClosedPaymentMethod,
-  MoneyAccountKind,
-} from "@falak/core/api/generated";
+import type { MoneyAccountKind } from "@falak/core/api/generated";
 import { z } from "zod";
 import {
   type CreateEntryKind,
@@ -9,16 +6,12 @@ import {
   validateTransferInput,
 } from "../../../lib/entry-rules";
 import type { MessageKey } from "../../../lib/i18n";
+import { NON_CHEQUE_PAYMENT_METHODS } from "../../../lib/payment-rules";
 import type { ErrorCopy } from "../../../shared/errors";
 import type { ExpenseCategory } from "./categories";
 import { digitsToNumber } from "./expense-wizard";
 
-export const WIZARD_PAYMENT_METHODS = [
-  "cash",
-  "bank_transfer",
-  "card_on_pos",
-  "other",
-] as const satisfies readonly ClosedPaymentMethod[];
+export const WIZARD_PAYMENT_METHODS = NON_CHEQUE_PAYMENT_METHODS;
 
 export type WizardPaymentMethod = (typeof WIZARD_PAYMENT_METHODS)[number];
 
@@ -33,7 +26,7 @@ export function defaultPaymentMethodForAccountKind(
     return "bank_transfer";
   }
   if (kind === "bank_card" || kind === "pos_terminal" || kind === "card") {
-    return "card_on_pos";
+    return "card_to_card";
   }
   return "other";
 }

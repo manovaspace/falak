@@ -210,11 +210,11 @@ describe("expenseWizardFormSchema", () => {
     );
     assert.equal(
       defaultPaymentMethodForAccountKind("bank_card"),
-      "card_on_pos",
+      "card_to_card",
     );
     assert.equal(
       defaultPaymentMethodForAccountKind("pos_terminal"),
-      "card_on_pos",
+      "card_to_card",
     );
     assert.equal(defaultPaymentMethodForAccountKind("marketplace"), "other");
     assert.equal(defaultPaymentMethodForAccountKind("personal"), "other");
