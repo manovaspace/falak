@@ -16,6 +16,14 @@ import (
 
 const countExpenseList = `-- name: CountExpenseList :one
 
+WITH RECURSIVE cat_tree(id) AS (
+  SELECT cat.id FROM expenses.expense_categories cat
+  WHERE cat.org_id = $1::uuid AND cat.id = $4::uuid
+  UNION ALL
+  SELECT cat.id FROM expenses.expense_categories cat
+  JOIN cat_tree ct ON cat.parent_id = ct.id
+  WHERE cat.org_id = $1::uuid
+)
 SELECT count(*)
 FROM expenses.expenses r
 JOIN expenses.expense_categories c ON c.org_id = r.org_id AND c.id = r.category_id
@@ -61,7 +69,7 @@ WHERE r.org_id = $1::uuid
     WHEN $3::text = 'overdue' THEN (r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date AND pay.paid < (r.amount_minor_units - r.payable_reduction_minor_units))
     ELSE (CASE WHEN pay.paid = 0 AND (r.amount_minor_units - r.payable_reduction_minor_units) > 0 THEN 'unpaid' WHEN pay.paid >= (r.amount_minor_units - r.payable_reduction_minor_units) THEN 'paid' ELSE 'partial' END) = $3::text
   END)
-  AND ($4::uuid IS NULL OR r.category_id = $4::uuid)
+  AND ($4::uuid IS NULL OR r.category_id IN (SELECT id FROM cat_tree))
   AND ($5::uuid IS NULL OR r.account_id = $5::uuid)
   AND ($6::uuid IS NULL OR COALESCE(r.counterparty_party_id, r.provider_id) = $6::uuid)
   AND ($7::uuid IS NULL OR r.site_id = $7::uuid)
@@ -128,6 +136,14 @@ func (q *Queries) CountExpenseList(ctx context.Context, arg CountExpenseListPara
 }
 
 const listExpenseList = `-- name: ListExpenseList :many
+WITH RECURSIVE cat_tree(id) AS (
+  SELECT cat.id FROM expenses.expense_categories cat
+  WHERE cat.org_id = $1::uuid AND cat.id = $4::uuid
+  UNION ALL
+  SELECT cat.id FROM expenses.expense_categories cat
+  JOIN cat_tree ct ON cat.parent_id = ct.id
+  WHERE cat.org_id = $1::uuid
+)
 SELECT r.id, r.title, r.category_id, c.name_fa, c.name_en, r.currency_code, r.denomination_code,
   COALESCE(r.entered_amount::text, '')::text AS entered_amount,
   COALESCE(r.amount_minor_units::text, '')::text AS amount_minor_units,
@@ -201,7 +217,7 @@ WHERE r.org_id = $1::uuid
     WHEN $3::text = 'overdue' THEN (r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date AND pay.paid < (r.amount_minor_units - r.payable_reduction_minor_units))
     ELSE (CASE WHEN pay.paid = 0 AND (r.amount_minor_units - r.payable_reduction_minor_units) > 0 THEN 'unpaid' WHEN pay.paid >= (r.amount_minor_units - r.payable_reduction_minor_units) THEN 'paid' ELSE 'partial' END) = $3::text
   END)
-  AND ($4::uuid IS NULL OR r.category_id = $4::uuid)
+  AND ($4::uuid IS NULL OR r.category_id IN (SELECT id FROM cat_tree))
   AND ($5::uuid IS NULL OR r.account_id = $5::uuid)
   AND ($6::uuid IS NULL OR COALESCE(r.counterparty_party_id, r.provider_id) = $6::uuid)
   AND ($7::uuid IS NULL OR r.site_id = $7::uuid)
