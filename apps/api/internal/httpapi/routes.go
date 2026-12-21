@@ -1125,7 +1125,7 @@ func (p salesTipFinancePort) PostTipPayout(ctx context.Context, input sales.TipP
 	for _, line := range input.Lines {
 		lines = append(lines, expenses.TipPayoutPostLine{PersonPartyID: line.PartyID, AmountMinor: line.AmountMinor})
 	}
-	return p.poster.PostTipPayout(ctx, expenses.TipPayoutPost{
+	ids, err := p.poster.PostTipPayout(ctx, expenses.TipPayoutPost{
 		PayoutID:       input.PayoutID,
 		SiteID:         input.SiteID,
 		Kind:           input.Kind,
@@ -1135,6 +1135,17 @@ func (p salesTipFinancePort) PostTipPayout(ctx context.Context, input sales.TipP
 		OccurredAt:     input.OccurredAt,
 		ActorSubject:   input.ActorSubject,
 	})
+	if err != nil {
+		switch {
+		case errors.Is(err, expenses.ErrPeriodClosed):
+			return nil, sales.ErrPeriodClosed
+		case errors.Is(err, expenses.ErrTipBoxNotFound):
+			return nil, sales.ErrTipBoxNotFound
+		default:
+			return nil, err
+		}
+	}
+	return ids, nil
 }
 
 // salesTipHoursPort reads the minutes a party worked at a site in one period from the

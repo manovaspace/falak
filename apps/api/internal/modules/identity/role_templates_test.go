@@ -287,6 +287,7 @@ func TestRoleTemplateCloningAndAssignmentRules(t *testing.T) {
 				PermSalesDayCloseWrite,
 				PermSalesDayCloseFinalize,
 				PermSalesDayCloseReopen,
+				PermSalesTipsPayout,
 				PermDiscrepanciesRead,
 				PermDiscrepanciesResolve,
 				PermAssetsRead,

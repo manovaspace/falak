@@ -27,6 +27,7 @@ import {
   dayCloseSearchFromState,
   dayCloseStateFromSearch,
 } from "./day-close-url";
+import { TipsSheet } from "./tips/TipsSheet";
 
 /** Day closes of the sites the caller may read: list, filters and the full sheet. */
 export default function DayClosesPage() {
@@ -39,6 +40,7 @@ export default function DayClosesPage() {
   const attention = useAttention("sales");
   const canRead = can("sales.day_close.read");
   const canWrite = can("sales.day_close.write");
+  const canPayTips = can("sales.tips.payout");
   const canListSites = can("structure.sites.read");
 
   const setState = useCallback(
@@ -103,6 +105,7 @@ export default function DayClosesPage() {
   });
 
   const [creating, setCreating] = useState(false);
+  const [tipsOpen, setTipsOpen] = useState(false);
   const openId = urlState.open;
   const openRecord = useCallback(
     (id: string) => setState({ ...urlState, open: id }),
@@ -141,11 +144,26 @@ export default function DayClosesPage() {
       <AppListPage
         aria-label={t("salesDayClosesTitle")}
         lead={
-          <AttentionStrip
-            entries={attention.entries}
-            loadFailed={attention.loadFailed}
-            onRetry={attention.retry}
-          />
+          <div className="flex flex-col gap-2">
+            <AttentionStrip
+              entries={attention.entries}
+              loadFailed={attention.loadFailed}
+              onRetry={attention.retry}
+            />
+            {canPayTips && (
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  size="touch"
+                  variant="outline"
+                  onClick={() => setTipsOpen(true)}
+                >
+                  <Icon name="wallet" className="size-4 shrink-0" />
+                  {t("tipsOpenButton")}
+                </Button>
+              </div>
+            )}
+          </div>
         }
         addAction={
           canWrite
@@ -223,6 +241,15 @@ export default function DayClosesPage() {
           dayCloseId={creating ? null : openId}
           onCreated={openCreated}
           onClose={closeRecord}
+        />
+      )}
+
+      {canPayTips && (
+        <TipsSheet
+          open={tipsOpen}
+          onClose={() => setTipsOpen(false)}
+          sites={sites}
+          defaultSiteId={urlState.siteId}
         />
       )}
     </>

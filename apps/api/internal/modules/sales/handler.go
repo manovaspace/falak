@@ -449,6 +449,8 @@ func salesError(err error) error {
 		return apierr.New(fiber.StatusConflict, apierr.SalesDayCloseVersionConflict, "day close version conflict")
 	case errors.Is(err, ErrMoneyAccountNotFound):
 		return apierr.New(fiber.StatusNotFound, apierr.SalesMoneyAccountNotFound, "money account not found")
+	case errors.Is(err, ErrTipBoxNotFound):
+		return apierr.New(fiber.StatusBadRequest, apierr.SalesTipBoxNotFound, "no active tip box configured for site")
 	case errors.Is(err, ErrPeriodClosed):
 		return apierr.New(fiber.StatusForbidden, apierr.PeriodClosed, "fiscal period is closed")
 	default:

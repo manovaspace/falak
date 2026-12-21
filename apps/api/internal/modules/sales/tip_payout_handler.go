@@ -53,7 +53,10 @@ func (h Handler) getTipBalances(c fiber.Ctx) error {
 		return salesError(err)
 	}
 	ids := make([]uuid.UUID, 0, len(view.Persons))
-	for id := range view.Persons {
+	for id, amount := range view.Persons {
+		if amount == 0 {
+			continue
+		}
 		ids = append(ids, id)
 	}
 	sort.Slice(ids, func(i, j int) bool { return ids[i].String() < ids[j].String() })

@@ -4,6 +4,7 @@ import { Alert, AlertDescription } from "@manovaspace/ui";
 import Link from "next/link";
 import Icon from "../../components/Icon";
 import { useI18n } from "../../lib/i18n";
+import { useCan } from "../../shared/capabilities";
 import { AccountReconciliationHistory } from "./AccountReconciliationHistory";
 import type { AccountReconciliation } from "./model/money-account-reconcile";
 import type { ReconcileSaved } from "./use-account-reconcile";
@@ -44,9 +45,20 @@ export function ReconcileSavedNotice({
 /** Read-only Day Close note shown in place of the reconcile action on tip-box accounts. */
 export function TipBoxReconcileNotice() {
   const { t } = useI18n();
+  const can = useCan();
   return (
     <Alert>
-      <AlertDescription>{t("reconcileTipBoxNotice")}</AlertDescription>
+      <AlertDescription className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span>{t("reconcileTipBoxNotice")}</span>
+        {can("sales.day_close.read") && (
+          <Link
+            href="/sales/day-closes"
+            className="font-medium text-primary underline-offset-4 hover:underline"
+          >
+            {t("reconcileTipBoxOpenDayCloses")}
+          </Link>
+        )}
+      </AlertDescription>
     </Alert>
   );
 }

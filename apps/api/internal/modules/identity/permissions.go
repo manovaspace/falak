@@ -615,6 +615,7 @@ var systemRoleDefs = []authorization.RoleDef{
 			PermSalesDayCloseWrite,
 			PermSalesDayCloseFinalize,
 			PermSalesDayCloseReopen,
+			PermSalesTipsPayout,
 			PermDiscrepanciesRead,
 			PermDiscrepanciesResolve,
 			PermAssetsRead,
