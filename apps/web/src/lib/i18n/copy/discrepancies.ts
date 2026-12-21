@@ -92,6 +92,7 @@ export const discrepancies = {
     discrepancyHistoryAutoClosed: "خودکار بسته شد",
     discrepancyResolutionRefused:
       "این روش برای این مغایرت مجاز نیست؛ اصلاح را در ماژول مبدا انجام دهید.",
+    discrepancyAddUnitConversion: "افزودن تبدیل واحد",
   },
   en: {
     discrepancyNavTitle: "Discrepancies",
@@ -189,5 +190,6 @@ export const discrepancies = {
     discrepancyHistoryAutoClosed: "Closed automatically",
     discrepancyResolutionRefused:
       "This resolution is not allowed for this discrepancy. Make the correction in the source module instead.",
+    discrepancyAddUnitConversion: "Add unit conversion",
   },
 } as const;

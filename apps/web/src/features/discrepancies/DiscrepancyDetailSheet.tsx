@@ -1,6 +1,14 @@
 "use client";
 
-import { Alert, AlertDescription, Button, Skeleton } from "@manovaspace/ui";
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  Row,
+  RowList,
+  Skeleton,
+} from "@manovaspace/ui";
+import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import ResponsiveSheet from "../../components/Sheet";
@@ -13,6 +21,7 @@ import {
   useDiscrepancyHistory,
   useResolveDiscrepancy,
 } from "./api/discrepancies";
+import type { DiscrepancyRecord } from "./api/types";
 import { DiscrepancyComparison } from "./DiscrepancyComparison";
 import { DiscrepancyHistory } from "./DiscrepancyHistory";
 import { DiscrepancyMetaCard } from "./DiscrepancyMetaCard";
@@ -25,6 +34,13 @@ import { nextOpenId } from "./model/queue";
 import type { ResolutionChoice } from "./model/resolve-form";
 
 const FORM_ID = "discrepancy-resolve-form";
+
+function isMissingConversion(record: DiscrepancyRecord): boolean {
+  return (
+    record.source_refs.some((ref) => ref.type === "document_line_conversion") ||
+    record.resolution_note === "missing_conversion"
+  );
+}
 
 /**
  * The item the sheet shows, with the queue snapshot taken when it was opened
@@ -177,6 +193,15 @@ export function DiscrepancyDetailSheet({
           refs={record.source_refs}
           summaries={record.ref_summaries}
         />
+        {record.status === "open" && isMissingConversion(record) ? (
+          <RowList variant="inset">
+            <Row asChild chevron>
+              <Link href="/inventory/catalog/items">
+                {t("discrepancyAddUnitConversion")}
+              </Link>
+            </Row>
+          </RowList>
+        ) : null}
         {record.status !== "open" ? (
           <DiscrepancyRefs
             title={t("discrepancyResultingRefsTitle")}

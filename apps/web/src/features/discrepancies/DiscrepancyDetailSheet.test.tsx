@@ -251,4 +251,40 @@ describe("discrepancy detail sheet", () => {
     assert.ok(await screen.findByText("Reza Karimi"));
     assert.ok(screen.getByText("Sara Ahmadi"));
   });
+
+  it("shows an Add unit conversion link for open missing_conversion discrepancies", () => {
+    seedTestSession(["discrepancies.read"]);
+    stubApi();
+    const missingConv: DiscrepancyRecord = {
+      ...OPEN,
+      kind: "price_variance",
+      source_refs: [
+        {
+          module: "finance",
+          type: "document_line_conversion",
+          id: "line-1",
+          version: 0,
+        },
+      ],
+    };
+    renderSheet(missingConv);
+
+    const link = screen.getByRole("link", {
+      name: messages.fa.discrepancyAddUnitConversion,
+    });
+    assert.equal(link.getAttribute("href"), "/inventory/catalog/items");
+  });
+
+  it("hides the Add unit conversion link on unrelated discrepancies", () => {
+    seedTestSession(["discrepancies.read"]);
+    stubApi();
+    renderSheet(OPEN);
+
+    assert.equal(
+      screen.queryByRole("link", {
+        name: messages.fa.discrepancyAddUnitConversion,
+      }),
+      null,
+    );
+  });
 });
