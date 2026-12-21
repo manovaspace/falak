@@ -1,20 +1,15 @@
 "use client";
 
-import { EntityPagination, RowList } from "@manovaspace/ui";
+import { InfiniteScrollTrigger, RowList } from "@manovaspace/ui";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
 import { InlineLoadError } from "../../../components/InlineLoadError";
 import { useI18n } from "../../../lib/i18n";
-import { useCategoryExpensesPage } from "../api/expenses";
+import { useCategoryExpensesInfinite } from "../api/expenses";
 import {
   CORE_FIELD_TOGGLE_KEYS,
   type ExpenseCategory,
   normalDirectionForNature,
 } from "../model/categories";
-import {
-  CATEGORY_EXPENSE_PAGE_SIZE,
-  expensesPageToResult,
-} from "../model/expense-list";
 import { PartyFact } from "../PartyFact";
 import { PartyStatusToggle } from "../PartyStatusToggle";
 import {
@@ -122,8 +117,8 @@ export function CategoryArchiveSection({
 }
 
 /**
- * One server page of expenses in the category. Fetched only when the viewer
- * can read expenses (`finance.entries.read`); the caller decides that.
+ * Infinite-scroll list of expenses in the category. Fetched only when the
+ * viewer can read expenses (`finance.entries.read`); the caller decides that.
  */
 export function CategoryExpenses({
   categoryId,
@@ -132,15 +127,13 @@ export function CategoryExpenses({
   categoryId: string;
   bleed?: boolean;
 }) {
-  const { locale, t, localizeDigits } = useI18n();
+  const { t, localizeDigits } = useI18n();
   const router = useRouter();
-  const [page, setPage] = useState(1);
-  const result = useCategoryExpensesPage(categoryId, page);
-  const { items: expenses, total } = result.data
-    ? expensesPageToResult(result.data)
-    : { items: [], total: 0 };
-  const totalPages = Math.max(1, Math.ceil(total / CATEGORY_EXPENSE_PAGE_SIZE));
-  const count = result.data ? ` (${localizeDigits(String(total))})` : "";
+  const list = useCategoryExpensesInfinite(categoryId);
+  const count =
+    !list.isPending && !list.isError
+      ? ` (${localizeDigits(String(list.total))})`
+      : "";
 
   return (
     <section className="space-y-3 pt-2">
@@ -148,23 +141,23 @@ export function CategoryExpenses({
         {t("expensesInCategory")}
         {count}
       </h3>
-      {result.isError && (
+      {list.isError && list.items.length === 0 && (
         <InlineLoadError
           message={t("catalogLoadFailed")}
-          onRetry={() => void result.refetch()}
+          onRetry={list.refetch}
         />
       )}
-      {!result.data && !result.isError && (
+      {list.isPending && (
         <p role="status" className="m-0 text-xs text-muted-foreground">
           {t("loading")}
         </p>
       )}
-      {result.data && total === 0 && (
+      {!list.isPending && !list.isError && list.total === 0 && (
         <p className="m-0 text-xs text-muted-foreground">{t("empty")}</p>
       )}
-      {expenses.length > 0 && (
+      {list.items.length > 0 && (
         <RowList variant="flush" bleed={bleed}>
-          {expenses.map((expense) => (
+          {list.items.map((expense) => (
             <ExpenseRow
               key={expense.id}
               expense={expense}
@@ -175,20 +168,20 @@ export function CategoryExpenses({
           ))}
         </RowList>
       )}
-      {totalPages > 1 && (
-        <EntityPagination
-          page={page}
-          totalPages={totalPages}
-          prevLabel={t("paginationPrevious")}
-          nextLabel={t("paginationNext")}
-          pageOf={({ page: p, total: tot }) =>
-            t("expensesPageOf")
-              .replace("{page}", String(p))
-              .replace("{of}", String(tot))
-          }
-          onPageChange={setPage}
-          locale={locale === "fa" ? "fa-IR" : "en-US"}
-        />
+      {(list.hasMore ||
+        list.isFetchingNextPage ||
+        (list.isError && list.items.length > 0)) && (
+        <div className="flex w-full justify-center">
+          <InfiniteScrollTrigger
+            hasMore={list.hasMore}
+            loading={list.isFetchingNextPage}
+            failed={list.isError && list.items.length > 0}
+            onLoadMore={list.loadMore}
+            loadMoreLabel={t("paginationLoadMore")}
+            retryLabel={t("retry")}
+            loadingLabel={t("loading")}
+          />
+        </div>
       )}
     </section>
   );

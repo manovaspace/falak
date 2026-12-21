@@ -11,6 +11,9 @@ import { buildCatalogEntry, reasonTypes } from "./catalog-entry";
 /** Stored values for the catalog entry create/edit form across all four kinds. */
 export type CatalogEntryFormFields = {
   nameFa: string;
+  nameEn: string;
+  parentId: string | null;
+  iconSlug: string;
   imageSlug: string | null;
   locationCondition: "ambient" | "fridge" | "freezer";
   categoryPick: string | null;
@@ -33,6 +36,9 @@ export function catalogEntryFormSchema(
   return z
     .object({
       nameFa: z.string(),
+      nameEn: z.string(),
+      parentId: z.string().nullable(),
+      iconSlug: z.string(),
       imageSlug: z.string().nullable(),
       locationCondition: z.enum(["ambient", "fridge", "freezer"]),
       categoryPick: z.string().nullable(),
@@ -74,6 +80,15 @@ export function catalogEntryFormDefaults(
 
   return {
     nameFa: targetEntity?.name.fa ?? "",
+    nameEn:
+      kind === "categories" &&
+      targetNamedEntity &&
+      targetNamedEntity.name.en !== targetNamedEntity.name.fa
+        ? targetNamedEntity.name.en
+        : "",
+    parentId:
+      kind === "categories" ? (targetNamedEntity?.parentId ?? null) : null,
+    iconSlug: kind === "categories" ? (targetNamedEntity?.iconSlug ?? "") : "",
     imageSlug: targetItem?.imageSlug ?? null,
     locationCondition:
       (targetNamedEntity?.type as "ambient" | "fridge" | "freezer") ??
@@ -105,6 +120,13 @@ export function toCatalogEntry(options: {
     id,
     active,
     trimmedFa: fields.nameFa.trim(),
+    ...(kind === "categories"
+      ? {
+          nameEn: fields.nameEn,
+          parentId: fields.parentId,
+          iconSlug: fields.iconSlug,
+        }
+      : {}),
     targetItem,
     categoryId: fields.categoryPick ?? fallbackCategoryId,
     imageSlug: fields.imageSlug,

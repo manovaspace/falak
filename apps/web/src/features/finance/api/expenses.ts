@@ -32,6 +32,7 @@ import {
   expenseCategoryOf,
   expenseFilterParams,
   expenseListStatus,
+  expensesPageToResult,
   nextExpensePage,
   toExpenseSortKey,
 } from "../model/expense-list";
@@ -147,6 +148,47 @@ export function useCategoryExpensesPage(categoryId: string, page: number) {
       }),
     placeholderData: (previous) => previous,
   });
+}
+
+/**
+ * Infinite-scroll list of a category's expenses in the default sort.
+ */
+export function useCategoryExpensesInfinite(categoryId: string) {
+  const result = useInfiniteQuery({
+    queryKey: expenseKeys.byCategoryInfinite(categoryId),
+    queryFn: ({ pageParam }) =>
+      opsApi.listExpenses({
+        category_id: categoryId,
+        page: pageParam,
+        page_size: CATEGORY_EXPENSE_PAGE_SIZE,
+        sort: toExpenseSortKey(null),
+      }),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) =>
+      lastPage.page * lastPage.page_size < lastPage.total
+        ? lastPage.page + 1
+        : undefined,
+  });
+  const pages = result.data?.pages;
+  const items = useMemo(
+    () => (pages ?? []).flatMap((p) => expensesPageToResult(p).items),
+    [pages],
+  );
+  const total = pages?.at(-1)?.total ?? 0;
+  return {
+    items,
+    total,
+    isError: result.isError,
+    isPending: result.isPending,
+    isFetchingNextPage: result.isFetchingNextPage,
+    hasMore: Boolean(result.hasNextPage),
+    loadMore: () => {
+      if (result.hasNextPage && !result.isFetchingNextPage) {
+        void result.fetchNextPage();
+      }
+    },
+    refetch: () => void result.refetch(),
+  };
 }
 
 /** Unpaid expense count query; `data.total` is the count, and the query reports failures. */
