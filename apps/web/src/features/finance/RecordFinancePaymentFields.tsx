@@ -13,7 +13,7 @@ import {
 } from "@manovaspace/ui/experimental";
 import Icon from "../../components/Icon";
 import { paymentMethodLabelKeys } from "../../lib/expense-payments";
-import { CLOSED_PAYMENT_METHODS } from "../../lib/payment-rules";
+import { NON_CHEQUE_PAYMENT_METHODS } from "../../lib/payment-rules";
 import { paymentDetailLabel } from "./model/payment-picker-options";
 import type { RecordFinancePaymentState } from "./use-record-finance-payment-sheet";
 
@@ -204,7 +204,7 @@ export function RecordPaymentDetailMethodFields({
           {t("paymentMethod")}
         </legend>
         <div className="flex flex-wrap items-center gap-1.5">
-          {CLOSED_PAYMENT_METHODS.map((option) => (
+          {NON_CHEQUE_PAYMENT_METHODS.map((option) => (
             <Button
               key={option}
               type="button"

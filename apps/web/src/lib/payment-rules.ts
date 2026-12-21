@@ -18,6 +18,23 @@ export const CLOSED_PAYMENT_METHODS = [
   "other",
 ] as const satisfies readonly ClosedPaymentMethod[];
 
+/** Scoped 5-method list for general expense/payment forms that support cheque linking (#1448). */
+export const GENERAL_PAYMENT_METHODS = [
+  "cash",
+  "card_to_card",
+  "bank_transfer",
+  "cheque",
+  "other",
+] as const satisfies readonly ClosedPaymentMethod[];
+
+/** Scoped 4-method list for flows without a cheque picker (wizard, payroll, advances, standalone without picker) (#1448). */
+export const NON_CHEQUE_PAYMENT_METHODS = [
+  "cash",
+  "card_to_card",
+  "bank_transfer",
+  "other",
+] as const satisfies readonly ClosedPaymentMethod[];
+
 export const closedPaymentMethodLabelKeys: Record<
   ClosedPaymentMethod,
   MessageKey

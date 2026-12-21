@@ -20,7 +20,7 @@ export const financePayments = {
     paymentMethodCardToCard: "کارت‌به‌کارت",
     paymentMethodBankTransfer: "حواله بانکی",
     paymentMethodOnlineGateway: "درگاه آنلاین",
-    paymentMethodMarketplace: "بازار آنلاین",
+    paymentMethodMarketplace: "پلتفرم فروش",
     paymentMethodWallet: "کیف پول",
     paymentReference: "شماره پیگیری",
     paymentReferencePlaceholder: "مثلاً شماره تراکنش یا چک",

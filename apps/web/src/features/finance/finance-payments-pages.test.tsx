@@ -3,7 +3,7 @@ import { afterEach, describe, it } from "node:test";
 import type { FinancePayment } from "@falak/core/api/generated";
 import { SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { messages } from "../../lib/i18n";
-import { CLOSED_PAYMENT_METHODS } from "../../lib/payment-rules";
+import { NON_CHEQUE_PAYMENT_METHODS } from "../../lib/payment-rules";
 import { opsApi } from "../../shared/api";
 import {
   cleanup,
@@ -289,7 +289,7 @@ describe("finance payments page and sheets", () => {
     });
     assert.equal(
       within(methodGroup).getAllByRole("button").length,
-      CLOSED_PAYMENT_METHODS.length,
+      NON_CHEQUE_PAYMENT_METHODS.length,
     );
 
     const submitBtn = within(dialog).getByRole("button", {

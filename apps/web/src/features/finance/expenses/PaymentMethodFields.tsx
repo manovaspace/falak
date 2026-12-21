@@ -6,7 +6,7 @@ import { Textarea } from "@manovaspace/ui/experimental";
 import type { Dispatch, SetStateAction } from "react";
 import { paymentMethodLabelKeys } from "../../../lib/expense-payments";
 import { useI18n } from "../../../lib/i18n";
-import { CLOSED_PAYMENT_METHODS } from "../../../lib/payment-rules";
+import { GENERAL_PAYMENT_METHODS } from "../../../lib/payment-rules";
 
 export type PaymentMethodFieldsProps = {
   method: ClosedPaymentMethod;
@@ -34,7 +34,7 @@ export function PaymentMethodFields({
           {t("paymentMethod")}
         </legend>
         <div className="flex flex-wrap items-center gap-1.5">
-          {CLOSED_PAYMENT_METHODS.map((option) => (
+          {GENERAL_PAYMENT_METHODS.map((option) => (
             <Button
               key={option}
               type="button"

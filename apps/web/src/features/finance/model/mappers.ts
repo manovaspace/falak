@@ -37,14 +37,17 @@ export function paymentToUi(payment: ApiExpensePayment): ExpensePayment {
 function mapClosedPaymentMethod(method: string): ExpensePayment["method"] {
   switch (method) {
     case "cash":
-    case "cheque":
-    case "other":
-      return method;
+    case "card":
+    case "transfer":
     case "card_on_pos":
     case "card_to_card":
-      return "card";
     case "bank_transfer":
-      return "transfer";
+    case "cheque":
+    case "online_gateway":
+    case "marketplace":
+    case "wallet":
+    case "other":
+      return method;
     default:
       return "other";
   }

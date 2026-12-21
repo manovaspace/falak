@@ -49,7 +49,10 @@ export function legacyWizardDraftState(
       siteId: mapped.siteId,
       paidAmount: mapped.paidAmount,
       paidAll: mapped.paidAll,
-      paymentMethod: mapped.paymentMethod ?? "cash",
+      paymentMethod:
+        mapped.paymentMethod === "card_on_pos"
+          ? "card_to_card"
+          : (mapped.paymentMethod ?? "cash"),
       paidAt: mapped.paidAt ?? mapped.purchaseAt,
       dueOn: mapped.dueOn,
       referenceNo: mapped.referenceNo ?? "",

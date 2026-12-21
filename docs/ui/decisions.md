@@ -598,6 +598,22 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Why:** Deactivating a provider is an infrequent lifecycle action; moving it off the bottom primary-CTA zone keeps `ProviderDetailSheet` focused while giving status changes clear consequence copy and conflict handling.
 - **Source:** recommended defaults, 2026-12-20; manovaspace/falak#1438.
 
+### 2026-12-21 · Scoped payment methods per flow and preserve saved method (#1448)
+
+- **Decision:** Owner locked in all nine recommended defaults for `#1448`:
+  1. **General payment methods (`1A`):** 5 methods — `cash`, `card_to_card`, `bank_transfer`, `cheque` (only where a cheque picker is present), and `other`.
+  2. **Wizard / PaymentSheet parity:** Align `WIZARD_PAYMENT_METHODS` with the same 4 non-cheque methods (`cash`, `card_to_card`, `bank_transfer`, `other`).
+  3. **`marketplace` and `wallet`:** Remove both from all Finance/People forms; keep `marketplace` in Sales Day Close only until `#1437` wires channel-account mapping; drop `wallet` everywhere once Day Close settings settle.
+  4. **`online_gateway`:** Hide on outgoing payments (`PaymentSheet`, `PayslipActionPanel`, `AdvanceRecordSheet`); keep only for Sales Day Close (and optionally incoming receipts).
+  5. **`cheque_id` pairing:** Hide `cheque` on flows without a cheque picker (`RecordFinancePaymentSheet` until `PaymentChequePicker` is wired, `PayslipActionPanel`, `AdvanceRecordSheet`), and enforce `cheque_id != nil` when `method == "cheque"` in a follow-up backend check after legacy rows are verified.
+  6. **Account-to-method coupling:** Auto-default `method` from `MoneyAccount.Kind` across payment forms (`bank_card`/`pos_terminal` → `card_to_card`).
+  7. **Reports role:** Keep `payment_method` as lightweight operational metadata (no ledger branching).
+  8. **Canonical Persian labels:** Align Go API and Web i18n to one label per key (`دستگاه کارت‌خوان`, `پلتفرم فروش`).
+  9. **DB schema:** Keep the 9-value DB enum backward-compatible in Phase 1 (zero downtime); revisit DB deprecation after `#1437`.
+- **Why:** Removes irrelevant sales-tender pills from outgoing expense/payroll forms and fixes silent loss of saved methods when rendering expense payment timelines.
+- **Where applied:** `apps/web/src/lib/payment-rules.ts`, `apps/web/src/lib/store.ts`, `apps/web/src/features/finance/model/mappers.ts`, `apps/web/src/features/finance/model/expense-wizard-form.ts`, `apps/web/src/features/finance/expenses/PaymentMethodFields.tsx`, `apps/web/src/features/finance/RecordFinancePaymentFields.tsx`, `apps/web/src/features/people/payslips/PayslipActionPanel.tsx`, `apps/web/src/features/people/advances/AdvanceRecordSheet.tsx`, `apps/web/src/lib/i18n/copy/finance-payments.ts`.
+- **Source:** owner decision, 2026-12-21; manovaspace/falak#1448.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.
