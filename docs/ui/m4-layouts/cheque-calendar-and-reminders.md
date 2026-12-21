@@ -94,7 +94,7 @@ B. /finance
 
 ## Empty, loading and error states
 
-- **Calendar loading:** day-group skeletons held for `MIN_SKELETON_MS`.
+- **Calendar loading:** day-group skeletons delayed by `SKELETON_DELAY_MS` (`useDelayedLoading`, 150 ms delay so fast responses avoid skeleton flash).
 - **Calendar empty:** `EmptyState` `chequeCalendar.empty` with the range shown; no create action.
 - **Calendar error:** `InlineLoadError` with `common.retry`.
 - **Out-of-scope filter:** filter resets and shows `chequeCalendar.scopeReset`.

@@ -77,7 +77,7 @@ Container (max-w-5xl)
 
 ## Empty, loading and error states
 
-- **Loading:** `Skeleton` card bodies, held for `MIN_SKELETON_MS`.
+- **Loading:** `Skeleton` card bodies, delayed by `SKELETON_DELAY_MS` (`useDelayedLoading`, 150 ms delay so fast responses avoid skeleton flash).
 - **Empty (no party link):** `Alert` «این کارمند هنوز به طرف حساب وصل نیست. با ذخیرهٔ دوبارهٔ کارمند، اتصال ساخته می‌شود.» Advance, rate and hours actions disabled.
 - **Empty (no engagement):** «نوع همکاری ثبت نشده است.» Hours tab hidden.
 - **Error:** `Alert` (destructive) «اطلاعات کارمند بارگذاری نشد.» with `Button` «تلاش دوباره». Each block loads on its own.

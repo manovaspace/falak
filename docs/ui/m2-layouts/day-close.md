@@ -69,7 +69,7 @@ Module gate: requires `sales` entitlement enabled (`modules.has("sales")`). Ever
 
 ## Empty, loading and error states
 
-- **Loading:** List shows `Skeleton` rows held for `MIN_SKELETON_MS` (`useMinimumVisible`) with no layout flash. Opening `ResponsiveSheet` renders form `Skeleton` blocks until detail, `sales.channels`, payment methods, and site cash/tip box defaults resolve.
+- **Loading:** List shows `Skeleton` rows delayed by `SKELETON_DELAY_MS` (`useDelayedLoading`, 150 ms delay so fast responses avoid skeleton flash). Opening `ResponsiveSheet` renders form `Skeleton` blocks until detail, `sales.channels`, payment methods, and site cash/tip box defaults resolve.
 - **Empty:** Zero day closes in scope renders `EmptyState` (`dayClose.emptyTitle`, `dayClose.emptyHint`) with `dayClose.new` CTA when `can("sales.day_close.write")`. Active filters/search matching zero rows renders `EmptyState` (`dayClose.noMatch`) with `common.clearFilters`.
 - **Error:**
   - List or detail fetch failure: `InlineLoadError` with `common.retry`.

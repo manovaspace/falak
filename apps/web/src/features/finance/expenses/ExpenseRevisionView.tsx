@@ -8,10 +8,10 @@ import {
   ConfirmDialog,
   Skeleton,
 } from "@manovaspace/ui";
-import { useMinimumVisible } from "@manovaspace/ui/loading";
+import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { useState } from "react";
 import { useLoadingLabel } from "../../../components/loading/LoadingSpinner";
-import { MIN_SKELETON_MS } from "../../../components/loading/min-skeleton";
+import { SKELETON_DELAY_MS } from "../../../components/loading/min-skeleton";
 import { PriceValue } from "../../../components/PriceValue";
 import { SheetFooterSlot } from "../../../components/Sheet";
 import { useI18n } from "../../../lib/i18n";
@@ -52,8 +52,8 @@ export function ExpenseRevisionView({
   const { locale, t, localizeDigits } = useI18n();
   const ctx = useExpenseHistoryContext(expense);
   const detail = useExpenseRevision(asExpenseId(expense.id), revision);
-  // Held skeleton: the revision content and errors wait until it goes.
-  const showSkeleton = useMinimumVisible(detail.isPending, MIN_SKELETON_MS);
+  // Delayed skeleton: avoids flash on fast responses while content/error wait for settlement.
+  const showSkeleton = useDelayedLoading(detail.isPending, SKELETON_DELAY_MS);
   const restore = useRestoreExpenseRevision();
   const [confirming, setConfirming] = useState(false);
   const [conflict, setConflict] = useState(false);

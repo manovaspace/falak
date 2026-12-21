@@ -1,9 +1,9 @@
 "use client";
 
 import { RowList } from "@manovaspace/ui";
-import { useMinimumVisible } from "@manovaspace/ui/loading";
+import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { InlineLoadError } from "../../../components/InlineLoadError";
-import { MIN_SKELETON_MS } from "../../../components/loading/min-skeleton";
+import { SKELETON_DELAY_MS } from "../../../components/loading/min-skeleton";
 import { useI18n } from "../../../lib/i18n";
 import {
   type ListEmptyState,
@@ -52,11 +52,12 @@ export function ExpenseDirectory({
     isEmpty: list.total === 0 && expenses.length === 0,
   });
   const initialLoading = listView === "loading" && expenses.length === 0;
-  // The skeleton is the only content while it is held: rows and the empty
-  // state wait until it goes, so they never render beside it.
-  const showSkeleton = useMinimumVisible(initialLoading, MIN_SKELETON_MS);
+  // Delayed skeleton avoids flash on fast responses; during the quiet window
+  // return null so rows and the empty state never flash before data arrives.
+  const showSkeleton = useDelayedLoading(initialLoading, SKELETON_DELAY_MS);
 
   if (showSkeleton) return <ExpenseRowsSkeleton />;
+  if (initialLoading) return null;
 
   return (
     <ListResults

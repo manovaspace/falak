@@ -31,7 +31,7 @@ See one employee as a party: who they are in the directory, how they work (engag
 7. Read the hours of the period from `GET /api/v1/people/work-logs?period=YYYY-MM`, filtered by `engagement_id`. The list shows hours and shifts only. Set or change the rate in the rate sheet described in [work-logs](work-logs.md).
 
 ## States
-- **Loading:** `Skeleton` cards for the party, pay and account blocks, held for `MIN_SKELETON_MS`.
+- **Loading:** `Skeleton` cards for the party, pay and account blocks, delayed by `SKELETON_DELAY_MS` (`useDelayedLoading`, 150 ms delay so fast responses avoid skeleton flash).
 - **Empty (no party link yet):** the party block shows «این کارمند هنوز به طرف حساب وصل نیست. با ذخیرهٔ دوبارهٔ کارمند، اتصال ساخته می‌شود.» Advance, rate and hours actions are disabled with the same line as hint.
 - **Empty (no engagement):** «نوع همکاری ثبت نشده است.» The hours section is hidden and the rate action is not offered.
 - **Error:** an inline `Alert` with «اطلاعات کارمند بارگذاری نشد.» and the retry button (`common.retry`). Pay and account blocks load separately, so one failure does not hide the other.

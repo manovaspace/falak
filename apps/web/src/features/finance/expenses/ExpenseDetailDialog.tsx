@@ -1,9 +1,9 @@
 "use client";
 
-import { useMinimumVisible } from "@manovaspace/ui/loading";
+import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { useEffect, useState } from "react";
 import { InlineLoadError } from "../../../components/InlineLoadError";
-import { MIN_SKELETON_MS } from "../../../components/loading/min-skeleton";
+import { SKELETON_DELAY_MS } from "../../../components/loading/min-skeleton";
 import ResponsiveSheet from "../../../components/Sheet";
 import { IconButton } from "../../../components/ui";
 import { useI18n } from "../../../lib/i18n";
@@ -166,12 +166,13 @@ export function ExpenseDialogBody({
   const saved = useSavedNotice();
   const { t } = useI18n();
   const editState = expenseEditBodyState(detailStatus);
-  // The edit form needs the fresh detail (its version). Its skeleton is held
-  // with the minimum time; the form mounts only after that, from the fresh detail.
-  // No version key: a 409 refetch must reach the mounted form so it can say so.
-  const showEditSkeleton = useMinimumVisible(
+  // The edit form needs the fresh detail (its version). The skeleton waits
+  // for SKELETON_DELAY_MS so fast responses skip the flash; the form mounts
+  // only from the fresh detail. No version key: a 409 refetch must reach the
+  // mounted form so it can say so.
+  const showEditSkeleton = useDelayedLoading(
     view.kind === "edit" && editState === "skeleton",
-    MIN_SKELETON_MS,
+    SKELETON_DELAY_MS,
   );
 
   return (

@@ -1,10 +1,10 @@
 "use client";
 
 import { Button, EmptyState } from "@manovaspace/ui";
-import { useMinimumVisible } from "@manovaspace/ui/loading";
+import { useDelayedLoading } from "@manovaspace/ui/loading";
 import Icon from "../../components/Icon";
 import { InlineLoadError } from "../../components/InlineLoadError";
-import { MIN_SKELETON_MS } from "../../components/loading/min-skeleton";
+import { SKELETON_DELAY_MS } from "../../components/loading/min-skeleton";
 import NotAllowed from "../../components/NotAllowed";
 import { AppListPage } from "../../components/page/AppListPage";
 import { useI18n } from "../../lib/i18n";
@@ -64,7 +64,7 @@ export default function DiscrepanciesPage() {
   const anyError = pages.some((page) => page.isError);
 
   const loading = Boolean(firstPage?.isPending) && rows.length === 0;
-  const showSkeleton = useMinimumVisible(loading, MIN_SKELETON_MS) || loading;
+  const showSkeleton = useDelayedLoading(loading, SKELETON_DELAY_MS);
   // Every hook runs above this line; the permission gate comes after them.
   if (!can("discrepancies.read")) return <NotAllowed />;
 

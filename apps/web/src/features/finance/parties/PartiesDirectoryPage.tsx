@@ -2,7 +2,7 @@
 
 import type { PartyRole } from "@falak/core/api/generated";
 import { Badge, Button, EmptyState, Row, RowList } from "@manovaspace/ui";
-import { useMinimumVisible } from "@manovaspace/ui/loading";
+import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { useSearchParams } from "next/navigation";
 import {
   type ReactNode,
@@ -13,7 +13,7 @@ import {
 } from "react";
 import Icon from "../../../components/Icon";
 import { InlineLoadError } from "../../../components/InlineLoadError";
-import { MIN_SKELETON_MS } from "../../../components/loading/min-skeleton";
+import { SKELETON_DELAY_MS } from "../../../components/loading/min-skeleton";
 import NotAllowed from "../../../components/NotAllowed";
 import {
   AppListPage,
@@ -100,7 +100,7 @@ export default function PartiesDirectoryPage() {
     [all, state.status],
   );
   const loading = list.isPending;
-  const showSkeleton = useMinimumVisible(loading, MIN_SKELETON_MS) || loading;
+  const showSkeleton = useDelayedLoading(loading, SKELETON_DELAY_MS);
   const openRow = all.find((item) => item.id === state.openId);
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -186,6 +186,8 @@ export default function PartiesDirectoryPage() {
         onRetry={() => void list.refetch()}
       />
     );
+  } else if (loading) {
+    body = null;
   } else if (rows.length === 0) {
     body = !hasFilters ? (
       <EmptyState

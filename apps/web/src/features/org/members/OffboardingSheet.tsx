@@ -20,10 +20,10 @@ import {
   Skeleton,
 } from "@manovaspace/ui";
 import { Textarea } from "@manovaspace/ui/experimental";
-import { useMinimumVisible } from "@manovaspace/ui/loading";
+import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { useMemo, useState } from "react";
 import { InlineLoadError } from "../../../components/InlineLoadError";
-import { MIN_SKELETON_MS } from "../../../components/loading/min-skeleton";
+import { SKELETON_DELAY_MS } from "../../../components/loading/min-skeleton";
 import { RefusalAlert } from "../../../components/RefusalAlert";
 import ResponsiveSheet from "../../../components/Sheet";
 import { type MessageKey, useI18n } from "../../../lib/i18n";
@@ -99,9 +99,10 @@ export function OffboardingSheet({
   const [reason, setReason] = useState("");
   const [handoverError, setHandoverError] = useState<unknown>(null);
   const [handoverNotice, setHandoverNotice] = useState<string | null>(null);
-  const showChecklistSkeleton =
-    useMinimumVisible(checklistQuery.isLoading, MIN_SKELETON_MS) ||
-    checklistQuery.isLoading;
+  const showChecklistSkeleton = useDelayedLoading(
+    checklistQuery.isLoading,
+    SKELETON_DELAY_MS,
+  );
 
   const checklist = checklistQuery.data;
   const displayName = memberDisplayName(member, locale);
@@ -216,7 +217,8 @@ export function OffboardingSheet({
             </div>
           ))}
         </div>
-      ) : checklistQuery.isError || !checklist ? (
+      ) : checklistQuery.isLoading ? null : checklistQuery.isError ||
+        !checklist ? (
         <InlineLoadError
           message={t(checklistErrorKey(checklistQuery.error))}
           onRetry={() => void checklistQuery.refetch()}

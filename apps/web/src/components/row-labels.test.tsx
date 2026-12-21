@@ -138,7 +138,7 @@ describe("list rows name themselves from their visible text", () => {
 describe("expense list markup", () => {
   afterEach(() => cleanup());
 
-  it("loads ExpenseDirectory with ExpenseRow placeholders instead of a table", () => {
+  it("loads ExpenseDirectory with ExpenseRow placeholders after the skeleton delay", async () => {
     const { container } = renderWithProviders(
       <ExpenseDirectory
         query={{ page: 1, size: 20, q: "", filters: {}, sort: "newest" }}
@@ -157,7 +157,8 @@ describe("expense list markup", () => {
     );
 
     assert.equal(screen.queryByRole("table"), null);
-    assert.ok(screen.getByText(messages.fa.loading));
+    assert.equal(screen.queryByText(messages.fa.loading), null);
+    assert.ok(await screen.findByText(messages.fa.loading));
 
     const skeletonList = container.querySelector(
       '[data-slot="row-list"][data-variant="flush"]',

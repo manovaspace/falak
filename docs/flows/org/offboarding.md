@@ -37,7 +37,7 @@ Inspect a member's open responsibilities (petty cash accounts, open expense draf
    - Even if some items remain open (`total_open > 0`), the owner/admin can proceed with «ادامه به تعلیق» / «ادامه به حذف» (IAM design §9: removal is allowed with open items; each item gets a new owner or is listed in the audit), gated by `ConfirmDialog` (cancel first, destructive action last).
 
 ## States
-- **Loading:** `Skeleton` checklist cards held for `MIN_SKELETON_MS`. The target member roster has its own loading and retryable error state.
+- **Loading:** `Skeleton` checklist cards delayed by `SKELETON_DELAY_MS` (`useDelayedLoading`, 150 ms delay so fast responses avoid skeleton flash). The target member roster has its own loading and retryable error state.
 - **Handing over:** submit button disabled, selections preserved.
 - **Error:** `InlineLoadError` with `common.retry` on load failure; inline `Alert` on handover failure (e.g. `404` item no longer open, `403` insufficient scope with `fixable_by`).
 

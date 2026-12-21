@@ -65,7 +65,7 @@ Module gate: requires `finance` entitlement enabled (`modules.has("finance")`). 
 
 ## Empty, loading and error states
 
-- **Loading:** Account list shows `PartyRowsSkeleton` (`MIN_SKELETON_MS`). Opening `ResponsiveSheet` renders `PartyFactsSkeleton` and list `Skeleton`s for reconciliation history while `GET /api/v1/money-accounts/:id` and history resolve.
+- **Loading:** Account list shows `PartyRowsSkeleton` (`SKELETON_DELAY_MS`, `useDelayedLoading`, 150 ms delay so fast responses avoid skeleton flash). Opening `ResponsiveSheet` renders `PartyFactsSkeleton` and list `Skeleton`s for reconciliation history while `GET /api/v1/money-accounts/:id` and history resolve.
 - **Empty:**
   - Zero accounts in scope: `EmptyState` (`accounts.emptyTitle`, `accounts.emptyHint`). Filtered no-match: `EmptyState` + `common.clearFilters`.
   - Never-reconciled account: `last_reconciled_at` shows `reconcile.neverReconciled`; history section shows `EmptyState` / message (`reconcile.historyEmpty`).

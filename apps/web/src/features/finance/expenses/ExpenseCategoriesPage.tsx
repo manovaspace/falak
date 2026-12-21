@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge, Button, EmptyState, Row, RowList } from "@manovaspace/ui";
-import { useMinimumVisible } from "@manovaspace/ui/loading";
+import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { useSearchParams } from "next/navigation";
 import {
   type ReactNode,
@@ -13,7 +13,7 @@ import {
 import Icon from "../../../components/Icon";
 import { InlineLoadError } from "../../../components/InlineLoadError";
 import type { SortOption } from "../../../components/ListToolbar";
-import { MIN_SKELETON_MS } from "../../../components/loading/min-skeleton";
+import { SKELETON_DELAY_MS } from "../../../components/loading/min-skeleton";
 import {
   AppListPage,
   type AppListPageFilters,
@@ -54,7 +54,7 @@ export default function ExpenseCategoriesPage() {
   const listQuery = canManage ? adminQuery : activeQuery;
 
   const loading = listQuery.isPending;
-  const showSkeleton = useMinimumVisible(loading, MIN_SKELETON_MS) || loading;
+  const showSkeleton = useDelayedLoading(loading, SKELETON_DELAY_MS);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -148,6 +148,8 @@ export default function ExpenseCategoriesPage() {
         onRetry={() => void listQuery.refetch()}
       />
     );
+  } else if (loading) {
+    body = null;
   } else if (categories.length === 0) {
     body = (
       <EmptyState

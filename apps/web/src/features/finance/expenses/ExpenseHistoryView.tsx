@@ -1,9 +1,9 @@
 "use client";
 
 import { Button, Row, RowList, Skeleton } from "@manovaspace/ui";
-import { useMinimumVisible } from "@manovaspace/ui/loading";
+import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { useLoadingLabel } from "../../../components/loading/LoadingSpinner";
-import { MIN_SKELETON_MS } from "../../../components/loading/min-skeleton";
+import { SKELETON_DELAY_MS } from "../../../components/loading/min-skeleton";
 import { PriceValue } from "../../../components/PriceValue";
 import { useI18n } from "../../../lib/i18n";
 import { asExpenseId } from "../../../lib/list/types";
@@ -149,8 +149,8 @@ export function ExpenseHistoryView({
   const ctx = useExpenseHistoryContext(expense);
 
   const entries = history.data?.pages.flatMap((page) => page.items) ?? [];
-  // Held skeleton: the list, error and empty state wait until it goes.
-  const showSkeleton = useMinimumVisible(history.isPending, MIN_SKELETON_MS);
+  // Delayed skeleton: avoids flash on fast responses while error/empty wait for settlement.
+  const showSkeleton = useDelayedLoading(history.isPending, SKELETON_DELAY_MS);
 
   return (
     <div className="space-y-3">

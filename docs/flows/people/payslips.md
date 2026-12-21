@@ -31,7 +31,7 @@ Each Jalali month I generate one payslip per active, linked employee, check it, 
 8. Void payslips are read only.
 
 ## States
-- **Loading:** `Skeleton` rows held for `MIN_SKELETON_MS`; the sheet shows `Skeleton` lines.
+- **Loading:** `Skeleton` rows delayed by `SKELETON_DELAY_MS` (`useDelayedLoading`, 150 ms delay so fast responses avoid skeleton flash); the sheet shows `Skeleton` lines.
 - **Empty:** no payslip for the period: «هنوز فیشی برای این ماه نیست. با «ساخت فیش‌های دوره» شروع کنید.» Generate is the only action shown.
 - **Empty (no people):** no active linked employee: «کارمندی برای ساخت فیش نیست.» The generation summary names unlinked and inactive counts.
 - **Error (load):** inline `Alert` with `common.retry`. Errors on a sheet action keep the sheet open with the refusal copy (see Refusals).

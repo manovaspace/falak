@@ -5,12 +5,12 @@ import type {
   FinancePayment,
 } from "@falak/core/api/generated";
 import { Badge, Button, EmptyState, Row, RowList } from "@manovaspace/ui";
-import { useMinimumVisible } from "@manovaspace/ui/loading";
+import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { useCallback, useMemo, useState } from "react";
 import Icon from "../../components/Icon";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import type { SortOption } from "../../components/ListToolbar";
-import { MIN_SKELETON_MS } from "../../components/loading/min-skeleton";
+import { SKELETON_DELAY_MS } from "../../components/loading/min-skeleton";
 import { PriceValue } from "../../components/PriceValue";
 import {
   AppListPage,
@@ -78,7 +78,7 @@ export default function FinancePaymentsPage() {
   }, [allItems, normalizedQ]);
 
   const loading = listQuery.isPending;
-  const showSkeleton = useMinimumVisible(loading, MIN_SKELETON_MS) || loading;
+  const showSkeleton = useDelayedLoading(loading, SKELETON_DELAY_MS);
   const openRow = allItems.find((item) => item.id === state.openId);
 
   const prefetch = useCallback(
@@ -219,7 +219,7 @@ export default function FinancePaymentsPage() {
             message={t("paymentsLoadFailed")}
             onRetry={() => void listQuery.refetch()}
           />
-        ) : rows.length === 0 ? (
+        ) : loading ? null : rows.length === 0 ? (
           <EmptyState
             icon={<Icon name="wallet" className="size-7" />}
             title={

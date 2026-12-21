@@ -143,7 +143,7 @@ describe("ExpenseCategoriesPage, i18n and manifest", () => {
     );
   });
 
-  it("filters by status and all 10 natures with count placeholder and shows skeleton while loading", () => {
+  it("filters by status and all 10 natures with count placeholder and shows skeleton after delay", async () => {
     Element.prototype.animate =
       undefined as unknown as typeof Element.prototype.animate;
     seedTestSession(["finance.categories.manage"]);
@@ -156,7 +156,8 @@ describe("ExpenseCategoriesPage, i18n and manifest", () => {
       </SearchParamsContext.Provider>,
       { queryClient: pendingClient, pathname: "/finance/categories" },
     );
-    assert.ok(screen.getByRole("status"));
+    assert.equal(screen.queryByRole("status"), null);
+    assert.ok(await screen.findByRole("status"));
 
     cleanup();
     resetTestSession();

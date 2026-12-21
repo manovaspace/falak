@@ -285,7 +285,8 @@ describe("finance accounts and providers pages, sheets and routes", () => {
       name: messages.fa.edit,
     }) as HTMLButtonElement;
     assert.equal(editBtn.disabled, true);
-    assert.ok(within(dialog).getByRole("status"));
+    assert.equal(within(dialog).queryByRole("status"), null);
+    assert.ok(await within(dialog).findByRole("status"));
 
     cleanup();
 

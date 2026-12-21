@@ -1,10 +1,10 @@
 "use client";
 
-import { useMinimumVisible } from "@manovaspace/ui/loading";
+import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { useEffect, useState } from "react";
 import Icon from "../../../components/Icon";
 import { InlineLoadError } from "../../../components/InlineLoadError";
-import { MIN_SKELETON_MS } from "../../../components/loading/min-skeleton";
+import { SKELETON_DELAY_MS } from "../../../components/loading/min-skeleton";
 import ResponsiveSheet from "../../../components/Sheet";
 import { IconButton } from "../../../components/ui";
 import { useI18n } from "../../../lib/i18n";
@@ -66,7 +66,7 @@ export function ExpenseCategoryDetailSheet({
 
   const factsPending =
     category === undefined && categoryId !== null && listPending;
-  const showFactsSkeleton = useMinimumVisible(factsPending, MIN_SKELETON_MS);
+  const showFactsSkeleton = useDelayedLoading(factsPending, SKELETON_DELAY_MS);
 
   useEffect(() => {
     if (
