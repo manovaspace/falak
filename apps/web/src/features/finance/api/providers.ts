@@ -81,7 +81,7 @@ export function useCreateProvider() {
   });
 }
 
-/** Edits a provider or toggles `isActive`; refreshes its lists, its detail and the expenses that name it. */
+/** Edits a provider or toggles `isActive`; refreshes its lists, detail, expenses, and party lookups. */
 export function useUpdateProvider() {
   const client = useQueryClient();
   return useMutation({
@@ -104,6 +104,7 @@ export function useUpdateProvider() {
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: providerKeys.all });
       void client.invalidateQueries({ queryKey: queryRoots.expenses });
+      void client.invalidateQueries({ queryKey: queryRoots.parties });
     },
   });
 }

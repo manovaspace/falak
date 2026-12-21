@@ -4,7 +4,7 @@ module: finance
 personas: [owner, admin, developer]
 devices: [phone, tablet, desktop]
 routes: [/finance/accounts, /finance/providers]
-permissions: [finance.accounts.read, finance.accounts.manage, parties.read, parties.write, parties.sensitive.read]
+permissions: [finance.accounts.read, finance.accounts.manage, finance.entries.read, finance.entries.write, parties.read, parties.write, parties.sensitive.read]
 entitlement: finance
 status: current
 ---
@@ -28,7 +28,8 @@ Keep the bank accounts and the providers that expenses name, so I can pick them 
 6. Edit (pen «ویرایش», `finance.accounts.manage` / `parties.write`): the same form. Holder and bank are required for bank accounts; the number is optional. «ذخیره» (Save) shows «تغییرات ذخیره شد.».
 7. Deactivate or activate (`finance.accounts.manage` / `parties.write`): «غیرفعال کردن حساب» (Deactivate account) asks first with «غیرفعال بشه؟». «فعال کردن حساب» (Activate account) does not ask.
 8. Add: «افزودن حساب» or «حساب جدید» (New account) opens the same form. On success the new account's detail opens.
-9. Providers (`/finance/providers`) work the same way. Fields: «نام تامین‌کننده» (name, required), «توضیح (اختیاری)» (description), «شماره تماس (اختیاری)» (phone). The detail shows the phone as a `tel:` link.
+9. Providers (`/finance/providers`) list and edit with the same sheet pattern. Fields: «نام تامین‌کننده» (name, required), «توضیح (اختیاری)» (description), «شماره تماس (اختیاری)» (phone). The detail shows the phone as a `tel:` link and «دیدن تراکنش‌های این تامین‌کننده» when transactions exist.
+10. Provider status (`finance.entries.write`): the bottom `PartyStatusToggle` is removed from `ProviderDetailSheet`. When writable, the «وضعیت» fact renders as an interactive card button (`ToneBadge` + trailing directional chevron) that opens `ProviderStatusSheet` with «فعال» / «غیرفعال» radio option cards, contextual consequence/reactivation alert, open-balance reassurance when unpaid transactions exist, and a footer commit button disabled until selection changes (destructive on deactivate, primary on activate). Reactivation conflicts (`409 provider_name_taken`) stay inside the sheet with localized copy. When read-only, «وضعیت» renders as a static fact with no button or chevron. Accounts keep `PartyStatusToggle`.
 
 ## States
 - **Loading:** a row skeleton.
@@ -57,8 +58,8 @@ Keep the bank accounts and the providers that expenses name, so I can pick them 
 - Given 3 accounts with 1 inactive at 390, when the owner selects «غیرفعال» in the filter sheet, then only the inactive row shows, a chip «غیرفعال» appears, and the URL has `status=inactive`.
 - Given the owner types «ملت» at 768, when 250 ms pass, then `q=ملت` appears in the URL with no new history entry and the list refreshes from the server.
 - Given an account with 3 expenses at 1440, when the owner opens its detail, then the total card's note reads «۳ خرید» and «دیدن خریدهای این حساب» opens `/finance/expenses?account=<id>` with the account chip showing «نام صاحب حساب · بانک».
-- Given the owner deactivates a provider at 390, then «غیرفعال بشه؟» asks first. After confirming, the badge «غیرفعال» shows. Activating again asks nothing.
-- Given an account without `finance.accounts.manage` (or `parties.write` for providers) at 390, then no add button, no floating button, no pen and no activate or deactivate button show.
+- Given the owner deactivates a provider at 390, when the owner taps «وضعیت» and switches to «غیرفعال» in `ProviderStatusSheet`, then the consequence warning shows (with open-balance reassurance when unpaid transactions exist) and the footer button turns destructive. Confirming updates `is_active: false`, closes `ProviderStatusSheet`, keeps `ProviderDetailSheet` open with the updated status and saved notice, and invalidates provider, expense, and party lookup caches.
+- Given an account without `finance.accounts.manage` (or without `finance.entries.write` for providers) at 390, then no add button, no floating button, no pen and no activate or deactivate action show (provider «وضعیت» renders as a static fact).
 - Given the holder name is empty at 390 in the create sheet, then «ذخیره» is disabled.
 - Given a provider with a phone number at 768, then the phone in the detail is a `tel:` link.
 

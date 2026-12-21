@@ -592,6 +592,12 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** Phase 1 in `apps/web/src/proxy.ts`, `apps/web/src/lib/tenant/proxy-logic.ts`, `apps/web/src/shell/OpsFrame.tsx`, `apps/web/src/shell/AppShell.tsx`, `apps/web/src/features/finance/api/account-reconciliations.ts`, `apps/web/src/features/finance/FinanceAccountsPage.tsx`, `apps/web/src/features/inventory/use-inventory-store.ts`, `apps/web/src/components/loading/min-skeleton.ts`. Follow-up PRs cover the `/finance/accounts/[id]` pilot (`1A`–`3A`) and `apps/api` combined bootstrap (`6A`).
 - **Source:** owner decision, 2026-12-20; manovaspace/falak#1441.
 
+### 2026-12-20 — Provider status moves from bottom toggle to status field and `ProviderStatusSheet` (#1438)
+
+- **Decision:** In `ProviderDetailSheet`, remove the bottom `PartyStatusToggle` button and turn the «وضعیت» field into an interactive `MetaCardButton` (`ToneBadge` + trailing directional chevron, `min-h-11` touch target) when `canWrite` (`finance.entries.write`); keep a static `PartyFact` when read-only. Clicking «وضعیت» opens a dedicated bottom `ProviderStatusSheet` (`ResponsiveSheet` with `presentation="bottom"`, `preventClose` while pending, `returnFocus` to the trigger) containing two `SelectableOptionCard` radios («فعال» / «غیرفعال»), a contextual warning `Alert` with open-balance reassurance when unpaid count or remaining balance is positive, a reactivation `Alert`, inline error mapping including `409 provider_name_taken` (sheet stays open), and a footer commit button disabled until selection changes (destructive on deactivate, primary on activate, no nested `ConfirmDialog`). `useUpdateProvider()` also invalidates `queryRoots.parties`. Sibling sheets (`FinanceAccountDetailSheet`, `PartyDetailSheet`, `TransactionCategoryDetailSheet`) keep `PartyStatusToggle` for now. Copy matches the existing conversational Persian register in `finance-parties.ts`.
+- **Why:** Deactivating a provider is an infrequent lifecycle action; moving it off the bottom primary-CTA zone keeps `ProviderDetailSheet` focused while giving status changes clear consequence copy and conflict handling.
+- **Source:** recommended defaults, 2026-12-20; manovaspace/falak#1438.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.

@@ -267,7 +267,8 @@ export type ApiErrorMessageKey =
   | "assetErrorCountNotOpen"
   | "assetErrorCountAlreadyOpen"
   | "assetErrorCountLineInvalid"
-  | "assetErrorCustodianNotFound";
+  | "assetErrorCustodianNotFound"
+  | "providerNameTakenError";
 
 /** Machine codes of catalog, inventory and ledger writes, mapped to their copy. */
 const API_ERROR_COPY: ErrorCopy<ApiErrorMessageKey> = {
@@ -332,6 +333,7 @@ const API_ERROR_COPY: ErrorCopy<ApiErrorMessageKey> = {
     ["asset_count_already_open", "assetErrorCountAlreadyOpen"],
     ["asset_count_line_invalid", "assetErrorCountLineInvalid"],
     ["asset_custodian_not_found", "assetErrorCustodianNotFound"],
+    ["provider_name_taken", "providerNameTakenError"],
   ]),
   status: {
     409: "actionConflict",

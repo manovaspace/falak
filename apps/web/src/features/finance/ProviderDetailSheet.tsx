@@ -1,15 +1,15 @@
 "use client";
 
-import { buttonVariants, cn } from "@manovaspace/ui";
+import { Button, buttonVariants, cn } from "@manovaspace/ui";
 import { useMinimumVisible } from "@manovaspace/ui/loading";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Icon from "../../components/Icon";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import { MIN_SKELETON_MS } from "../../components/loading/min-skeleton";
 import { PriceValue } from "../../components/PriceValue";
 import ResponsiveSheet from "../../components/Sheet";
-import { IconButton } from "../../components/ui";
+import { IconButton, ToneBadge } from "../../components/ui";
 import { useI18n } from "../../lib/i18n";
 import { minorUnitsToToman } from "../../lib/payment-rules";
 import { isNotFound } from "../../shared/errors";
@@ -20,7 +20,7 @@ import { PartyFormFooter, ProviderForm } from "./expenses/ExpensePartyForms";
 import type { Provider, ProviderInput } from "./model/providers";
 import { PartyFact } from "./PartyFact";
 import { PartyFactsSkeleton } from "./PartyFactsSkeleton";
-import { PartyStatusToggle } from "./PartyStatusToggle";
+import { ProviderStatusSheet } from "./ProviderStatusSheet";
 import { type PartyDetailView, showsPartyEditPen } from "./party-detail-view";
 import { providerPatch } from "./party-patch";
 import { partySummaryView } from "./party-summary";
@@ -54,12 +54,22 @@ export function ProviderDetailSheet({
   const update = useUpdateProvider();
   const saved = useSavedNotice();
   const [view, setView] = useState<PartyDetailView>({ kind: "detail" });
-  const [toggleFailed, setToggleFailed] = useState(false);
+  const [statusSheetOpen, setStatusSheetOpen] = useState(false);
   const [editCanSave, setEditCanSave] = useState(false);
+  const statusTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const provider: Provider | undefined = detail.data ?? row;
   const summary = detail.data?.summary;
+  const summaryView = summary ? partySummaryView(summary) : undefined;
   const partyBalance = findPartyBalance(partyBalances.data?.items, providerId);
+  const openUnpaidCount = summaryView?.unpaidCount ?? 0;
+  const payableToman = partyBalance
+    ? minorUnitsToToman(partyBalance.payable_minor_units)
+    : 0;
+  const openRemainingToman =
+    summaryView && summaryView.remaining > 0
+      ? summaryView.remaining
+      : Math.max(payableToman, 0);
   // Deep link before the list loaded: no row yet, so the facts wait for the detail.
   const factsPending =
     provider === undefined && providerId !== null && detail.isPending;
@@ -73,7 +83,7 @@ export function ProviderDetailSheet({
 
   const handleClose = () => {
     setView({ kind: "detail" });
-    setToggleFailed(false);
+    setStatusSheetOpen(false);
     onClose();
   };
 
@@ -89,12 +99,17 @@ export function ProviderDetailSheet({
     saved.show(t("expenseSavedNotice"));
   };
 
-  const toggle = (isActive: boolean) => {
+  const saveStatus = async (isActive: boolean) => {
     if (!provider) return;
-    setToggleFailed(false);
-    update
-      .mutateAsync({ id: provider.id, patch: { isActive } })
-      .catch(() => setToggleFailed(true));
+    await update.mutateAsync({ id: provider.id, patch: { isActive } });
+    setStatusSheetOpen(false);
+    saved.show(
+      t(
+        isActive
+          ? "providerStatusActivatedNotice"
+          : "providerStatusDeactivatedNotice",
+      ),
+    );
   };
 
   return (
@@ -283,9 +298,39 @@ export function ProviderDetailSheet({
               >
                 {provider.description || "—"}
               </PartyFact>
-              <PartyFact label={t("status")} className="col-span-2">
-                {provider.isActive ? t("active") : t("inactive")}
-              </PartyFact>
+              {canWrite ? (
+                <div className="col-span-2 rounded-lg bg-muted/40 [&>button]:h-auto [&>button]:min-h-11 [&>button]:whitespace-normal [&>button]:p-2.5">
+                  <Button
+                    ref={statusTriggerRef}
+                    type="button"
+                    variant="ghost"
+                    size="touch"
+                    onClick={() => setStatusSheetOpen(true)}
+                    className="w-full justify-between gap-2"
+                  >
+                    <span className="min-w-0 text-start">
+                      <span className="text-muted-foreground block text-xs font-normal">
+                        {t("status")}
+                      </span>
+                      <span className="mt-1 inline-flex">
+                        <ToneBadge
+                          tone={provider.isActive ? "success" : "neutral"}
+                        >
+                          {provider.isActive ? t("active") : t("inactive")}
+                        </ToneBadge>
+                      </span>
+                    </span>
+                    <Icon
+                      name="chevron"
+                      className="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100"
+                    />
+                  </Button>
+                </div>
+              ) : (
+                <PartyFact label={t("status")} className="col-span-2">
+                  {provider.isActive ? t("active") : t("inactive")}
+                </PartyFact>
+              )}
             </div>
           ) : (
             detail.isError && (
@@ -312,21 +357,16 @@ export function ProviderDetailSheet({
             ))}
 
           {canWrite && provider && (
-            <>
-              <PartyStatusToggle
-                isActive={provider.isActive}
-                pending={update.isPending}
-                deactivateLabel={t("deactivateProvider")}
-                activateLabel={t("activateProvider")}
-                deactivateBody={t("deactivateProviderBody")}
-                onChange={toggle}
-              />
-              {toggleFailed && (
-                <p role="alert" className="m-0 text-xs text-destructive">
-                  {t("partySaveFailed")}
-                </p>
-              )}
-            </>
+            <ProviderStatusSheet
+              open={statusSheetOpen}
+              provider={provider}
+              pending={update.isPending}
+              unpaidCount={openUnpaidCount}
+              remainingToman={openRemainingToman}
+              returnFocus={statusTriggerRef}
+              onClose={() => setStatusSheetOpen(false)}
+              onSubmit={saveStatus}
+            />
           )}
         </div>
       )}
