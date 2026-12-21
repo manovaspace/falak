@@ -2,16 +2,17 @@
 
 import { InfiniteScrollTrigger, RowList } from "@manovaspace/ui";
 import { useRouter } from "next/navigation";
+import type { ReactNode, RefObject } from "react";
 import { InlineLoadError } from "../../../components/InlineLoadError";
 import { useI18n } from "../../../lib/i18n";
 import { useCategoryExpensesInfinite } from "../api/expenses";
+import { EntityStatusSheet } from "../EntityStatusSheet";
 import {
   CORE_FIELD_TOGGLE_KEYS,
   type ExpenseCategory,
   normalDirectionForNature,
 } from "../model/categories";
 import { PartyFact } from "../PartyFact";
-import { PartyStatusToggle } from "../PartyStatusToggle";
 import {
   CATEGORY_NATURE_LABEL_KEYS,
   CORE_FIELD_MODE_LABEL_KEYS,
@@ -23,9 +24,11 @@ import { ExpenseRow } from "./ExpenseRow";
 export function CategoryFacts({
   category,
   categories,
+  statusField,
 }: {
   category: ExpenseCategory;
   categories: readonly ExpenseCategory[];
+  statusField?: ReactNode;
 }) {
   const { t, locale, localizeDigits } = useI18n();
   const parent = category.parent_id
@@ -56,9 +59,11 @@ export function CategoryFacts({
       <PartyFact label={t("categoryNature")}>
         {`${t(CATEGORY_NATURE_LABEL_KEYS[category.nature])} · ${directionLabel}`}
       </PartyFact>
-      <PartyFact label={t("status")}>
-        {category.is_active ? t("active") : t("inactive")}
-      </PartyFact>
+      {statusField ?? (
+        <PartyFact label={t("status")}>
+          {category.is_active ? t("active") : t("inactive")}
+        </PartyFact>
+      )}
       <PartyFact label={t("categoryParent")}>{parentLabel}</PartyFact>
       <PartyFact label={t("categoryLevel")}>
         {t("categoryLevelValue").replace(
@@ -85,34 +90,42 @@ export function CategoryFacts({
   );
 }
 
-export function CategoryArchiveSection({
+export function CategoryStatusSheet({
+  open,
   category,
   pending,
-  failed,
-  onToggle,
+  returnFocus,
+  onClose,
+  onSubmit,
 }: {
+  open: boolean;
   category: ExpenseCategory;
   pending: boolean;
-  failed: boolean;
-  onToggle: (isActive: boolean) => void;
+  returnFocus?: RefObject<HTMLElement | null>;
+  onClose: () => void;
+  onSubmit: (isActive: boolean) => Promise<void>;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const entityName = locale === "fa" ? category.name_fa : category.name_en;
+
   return (
-    <>
-      <PartyStatusToggle
-        isActive={category.is_active}
-        pending={pending}
-        deactivateLabel={t("deactivateCategory")}
-        activateLabel={t("activateCategory")}
-        deactivateBody={t("deactivateCategoryBody")}
-        onChange={onToggle}
-      />
-      {failed && (
-        <p role="alert" className="m-0 text-xs text-destructive">
-          {t("errorGeneric")}
-        </p>
-      )}
-    </>
+    <EntityStatusSheet
+      open={open}
+      radioName="category-status"
+      title={t("categoryStatusTitle")}
+      entityName={entityName}
+      isActive={category.is_active}
+      pending={pending}
+      activeDescription={t("categoryStatusActiveDesc")}
+      inactiveDescription={t("categoryStatusInactiveDesc")}
+      deactivateBody={t("deactivateCategoryBody")}
+      reactivateHint={t("categoryStatusReactivateHint")}
+      activateLabel={t("activateCategory")}
+      deactivateLabel={t("deactivateCategory")}
+      returnFocus={returnFocus}
+      onClose={onClose}
+      onSubmit={onSubmit}
+    />
   );
 }
 

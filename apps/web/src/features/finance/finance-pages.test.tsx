@@ -246,13 +246,25 @@ describe("finance accounts and providers pages, sheets and routes", () => {
     assert.equal(editBtn.disabled, false);
     assert.equal(dialog.textContent?.includes("1234567890"), false);
 
-    // Deactivation asks confirmation first.
+    // Status opens the status sheet with radio options and deactivation warning.
     fireEvent.click(
       within(dialog).getByRole("button", {
-        name: messages.fa.deactivateAccount,
+        name: new RegExp(messages.fa.status),
       }),
     );
-    assert.ok(screen.getByText(messages.fa.deactivateQuestion));
+    const statusSheet = screen.getByRole("dialog", {
+      name: messages.fa.accountStatusTitle,
+    });
+    const commitBtn = within(statusSheet).getByRole("button", {
+      name: messages.fa.activateAccount,
+    }) as HTMLButtonElement;
+    assert.equal(commitBtn.disabled, true);
+    fireEvent.click(
+      within(statusSheet).getByRole("radio", {
+        name: new RegExp(messages.fa.inactive),
+      }),
+    );
+    assert.ok(within(statusSheet).getByText(messages.fa.deactivateAccountBody));
   });
 
   it("enables provider edit pen from permission/view, opens status sheet from status field, and shows skeleton when deep-linked row is missing", async () => {
