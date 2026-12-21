@@ -4,22 +4,12 @@ import { apiErrorCode } from "@falak/core";
 import {
   Alert,
   AlertDescription,
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
   Button,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
-  Field,
 } from "@manovaspace/ui";
-import { Textarea } from "@manovaspace/ui/experimental";
 import { useState } from "react";
 import { InlineLoadError } from "../../../../components/InlineLoadError";
 import { PriceValue } from "../../../../components/PriceValue";
@@ -29,6 +19,7 @@ import { useI18n } from "../../../../lib/i18n";
 import { isNotFound } from "../../../../shared/errors";
 import { formatChequeDate } from "../model/format";
 import { useGuaranteeDetail, useTransitionGuarantee } from "./api/guarantees";
+import { GuaranteeTransitionDialog } from "./GuaranteeTransitionDialog";
 import {
   guaranteeReasonLabelKey,
   guaranteeStatusLabelKey,
@@ -52,6 +43,8 @@ export function GuaranteeDetailSheet({
     null,
   );
   const [reason, setReason] = useState("");
+  const [moneyAccountId, setMoneyAccountId] = useState("");
+  const [accountError, setAccountError] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   if (guaranteeId === null) return null;
@@ -64,14 +57,23 @@ export function GuaranteeDetailSheet({
   async function runTransition() {
     if (!g || !confirmKind || transition.isPending) return;
     setErrorMsg(null);
+    setAccountError(null);
+    if (confirmKind === "enforce" && !moneyAccountId) {
+      setAccountError(t("guaranteesEnforceAccountRequired"));
+      return;
+    }
     try {
       await transition.mutateAsync({
         kind: confirmKind,
         expected_version: g.version,
         ...(reason.trim() ? { reason: reason.trim() } : {}),
+        ...(confirmKind === "enforce" && moneyAccountId
+          ? { money_account_id: moneyAccountId }
+          : {}),
       });
       setConfirmKind(null);
       setReason("");
+      setMoneyAccountId("");
       void detail.refetch();
     } catch (err) {
       const code = apiErrorCode(err);
@@ -79,6 +81,8 @@ export function GuaranteeDetailSheet({
         setErrorMsg(t("guaranteesStateChanged"));
         setConfirmKind(null);
         void detail.refetch();
+      } else if (code === "payment_account_required") {
+        setAccountError(t("guaranteesEnforceAccountRequired"));
       } else {
         setErrorMsg(t("guaranteesTransitionFailed"));
       }
@@ -129,6 +133,8 @@ export function GuaranteeDetailSheet({
                 size="touch"
                 onClick={() => {
                   setReason("");
+                  setMoneyAccountId(g?.money_account_id ?? "");
+                  setAccountError(null);
                   setErrorMsg(null);
                   setConfirmKind("enforce");
                 }}
@@ -277,66 +283,26 @@ export function GuaranteeDetailSheet({
         )}
       </ResponsiveSheet>
 
-      <AlertDialog
-        open={Boolean(confirmKind)}
-        onOpenChange={(open) => {
-          if (!open && !transition.isPending) setConfirmKind(null);
+      <GuaranteeTransitionDialog
+        guarantee={g ?? null}
+        confirmKind={confirmKind}
+        partyLabel={partyLabel}
+        toman={toman}
+        reason={reason}
+        moneyAccountId={moneyAccountId}
+        accountError={accountError}
+        pending={transition.isPending}
+        onReasonChange={setReason}
+        onMoneyAccountChange={(value) => {
+          setMoneyAccountId(value);
+          setAccountError(null);
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t(
-                confirmKind === "enforce"
-                  ? "guaranteesEnforce"
-                  : "guaranteesReturn",
-              )}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t(
-                confirmKind === "enforce"
-                  ? "guaranteesEnforceConfirm"
-                  : "guaranteesReturnConfirm",
-              )
-                .replace("{party}", partyLabel)
-                .replace(
-                  "{amount}",
-                  `${localizeDigits(String(toman))} ${t("toman")}`,
-                )}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <Field label={t("guaranteesTransitionReason")} htmlFor="g-reason">
-            <Textarea
-              id="g-reason"
-              rows={2}
-              maxLength={1000}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
-          </Field>
-          <AlertDialogFooter>
-            <AlertDialogCancel
-              disabled={transition.isPending}
-              onClick={() => setConfirmKind(null)}
-            >
-              {t("cancel")}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              disabled={transition.isPending}
-              onClick={(e) => {
-                e.preventDefault();
-                void runTransition();
-              }}
-            >
-              {t(
-                confirmKind === "enforce"
-                  ? "guaranteesEnforce"
-                  : "guaranteesReturn",
-              )}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onClose={() => {
+          setConfirmKind(null);
+          setAccountError(null);
+        }}
+        onConfirm={() => void runTransition()}
+      />
     </>
   );
 }

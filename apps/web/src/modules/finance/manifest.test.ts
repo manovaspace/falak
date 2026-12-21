@@ -44,4 +44,28 @@ describe("finance manifest", () => {
       },
     );
   });
+
+  it("exposes cheques and guarantees with distinct icons and hides books/calendar sub-routes", () => {
+    const cheques = finance.sections.find((s) => s.key === "cheques");
+    const books = finance.sections.find((s) => s.key === "chequeBooks");
+    const calendar = finance.sections.find((s) => s.key === "chequeCalendar");
+    const guarantees = finance.sections.find((s) => s.key === "guarantees");
+
+    assert.equal(cheques?.hidden, undefined);
+    assert.equal(cheques?.icon, "receipt");
+    assert.equal(cheques?.permission, "finance.cheques.read");
+
+    assert.equal(guarantees?.hidden, undefined);
+    assert.equal(guarantees?.icon, "lock");
+    assert.equal(guarantees?.permission, "finance.guarantees.manage");
+    assert.notEqual(cheques?.icon, guarantees?.icon);
+
+    assert.equal(books?.hidden, true);
+    assert.equal(books?.path, "/finance/cheques/books");
+    assert.equal(books?.permission, "finance.cheques.read");
+
+    assert.equal(calendar?.hidden, true);
+    assert.equal(calendar?.path, "/finance/cheques/calendar");
+    assert.equal(calendar?.permission, "finance.cheques.read");
+  });
 });

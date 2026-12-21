@@ -30,6 +30,7 @@ import {
 } from "../api/books";
 import { counterpartyName } from "../ChequeRows";
 import { formatChequeDate } from "../model/format";
+import { STATUS_LABEL_KEYS, statusTone } from "../model/labels";
 import {
   bookStatusLabelKey,
   bookStatusTone,
@@ -250,7 +251,9 @@ export function ChequeBookDetailSheet({
                           dir="ltr"
                           value={localizeDigits(leaf.serial)}
                         />
-                        <ToneBadge tone="neutral">{leaf.status}</ToneBadge>
+                        <ToneBadge tone={statusTone(leaf.status)}>
+                          {t(STATUS_LABEL_KEYS[leaf.status])}
+                        </ToneBadge>
                       </div>
                       <p className="text-xs text-muted-foreground">
                         {[

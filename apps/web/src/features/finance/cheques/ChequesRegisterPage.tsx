@@ -8,7 +8,6 @@ import {
   SegmentedControl,
 } from "@manovaspace/ui";
 import { useDelayedLoading } from "@manovaspace/ui/loading";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import Icon from "../../../components/Icon";
@@ -23,6 +22,7 @@ import { ChequeCreateSheet } from "./ChequeCreateSheet";
 import { ChequeDetailSheet } from "./ChequeDetailSheet";
 import { buildChequeFilters } from "./ChequeFilters";
 import { ChequeRows } from "./ChequeRows";
+import { ChequeSectionNav } from "./ChequeSectionNav";
 import { ChequeTransitionDialog } from "./ChequeTransitionDialog";
 import {
   activeFilterCount,
@@ -120,9 +120,7 @@ export default function ChequesRegisterPage() {
                 { value: "received", label: t("chequesTabReceived") },
               ]}
             />
-            <Button asChild variant="outline" size="touch">
-              <Link href="/finance/cheques/books">{t("chequeBooksLink")}</Link>
-            </Button>
+            <ChequeSectionNav active="register" />
           </div>
         }
         addAction={

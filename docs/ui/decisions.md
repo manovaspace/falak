@@ -667,6 +667,19 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `apps/api/internal/modules/discrepancies/`, `expenses/`, `inventory/`, `parties/`, `sales/`, `assets/`, `apps/api/internal/app/`, `apps/web/src/features/discrepancies/`, `apps/web/src/shell/`, `apps/web/src/lib/attention.ts`, `docs/ui/rules.md`, `docs/flows/discrepancies/`.
 - **Source:** owner (`all defaults`), 2026-12-20; manovaspace/falak#1443, manovaspace/falak#1445.
 
+### 2026-12-21 · Cheques navigation consolidation and post-M4 gap fixes (#1446)
+
+- **Decision:** Adopt the recommended defaults from #1446 (phased; Phase 1 ships now):
+  1. **Navigation consolidation (Option 1):** Keep 2 visible Finance nav entries — «چک‌ها» (`/finance/cheques`, `icon: "receipt"`, `finance.cheques.read`) and «چک‌های ضمانت» (`/finance/cheques/guarantees`, `icon: "lock"`, `finance.guarantees.manage`). Hide `chequeBooks` (`/finance/cheques/books`) and `chequeCalendar` (`/finance/cheques/calendar`) from the flat Finance menu (`hidden: true`) while preserving their routes, permissions, and deep links. Add a shared `ChequeSectionNav` strip across all three cheque views.
+  2. **Contextual account links (Option 4):** On `FinanceAccountDetailSheet` for `bank_account` and `bank_card`, show links to `/finance/cheques/calendar?account=<id>` and `/finance/cheques/books` when `finance.cheques.read` is held.
+  3. **Guarantee `enforce` alignment (Option 3, #1239):** Keep the backend ledger posting implemented in `store_guarantees.go` (`in` / `out` entry + immediate payment + ledger repost) and align `GuaranteeDetailSheet` / `GuaranteeTransitionDialog` + copy + flow spec to require/pre-fill `money_account_id` and state the real money effect clearly.
+  4. **Leaf status localization:** Render `STATUS_LABEL_KEYS[leaf.status]` with `statusTone(leaf.status)` in `ChequeBookDetailSheet` instead of raw enum text.
+  5. **Sayad reminder (Option 5):** Keep `delivered_unregistered_sayad` as legacy/import safety only.
+  6. **Phase 2 follow-ups (deferred from this slice):** Drafted cheque-book leaf editing (`PATCH /api/v1/cheques/:id` + payment-time binding in `PaymentSheet`, Option A), OpenAPI sync + UI wiring for cheque search/sort/multi-status (#1240) and atomic `supplier_payment` (#1241), general cheque attachment upload/edit/remove (#1231), party/provider cross-links (Option 6), and `handbook` finance doc sync.
+- **Why:** Reduces Finance top-level nav clutter from 4 identical-icon cheque items to 2 distinct entries, fixes the misleading guarantee `enforce` dialog/copy that contradicted `#1239`, and eliminates raw status enums in cheque books.
+- **Where applied:** Phase 1 in `apps/web/src/modules/finance/manifest.ts`, `apps/web/src/modules/finance/manifest.test.ts`, `apps/web/src/features/finance/cheques/ChequeSectionNav.tsx`, `apps/web/src/features/finance/cheques/ChequesRegisterPage.tsx`, `apps/web/src/features/finance/cheques/books/ChequeBooksPage.tsx`, `apps/web/src/features/finance/cheques/books/ChequeBookDetailSheet.tsx`, `apps/web/src/features/finance/cheques/calendar/ChequeCalendarPage.tsx`, `apps/web/src/features/finance/cheques/guarantees/api/guarantees.ts`, `apps/web/src/features/finance/cheques/guarantees/GuaranteeTransitionDialog.tsx`, `apps/web/src/features/finance/cheques/guarantees/GuaranteeDetailSheet.tsx`, `apps/web/src/features/finance/FinanceAccountDetailSheet.tsx`, `apps/web/src/lib/i18n/copy/guarantees.ts`, `docs/flows/finance/guarantees.md`.
+- **Source:** recommended defaults, 2026-12-21; manovaspace/falak#1446.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.

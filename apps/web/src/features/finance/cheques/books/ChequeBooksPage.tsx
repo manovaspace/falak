@@ -30,6 +30,7 @@ import { useI18n } from "../../../../lib/i18n";
 import { useCan } from "../../../../shared/capabilities";
 import { useMoneyAccounts } from "../../api/money-accounts";
 import { useChequeBooks } from "../api/books";
+import { ChequeSectionNav } from "../ChequeSectionNav";
 import { ChequeBookCreateSheet } from "./ChequeBookCreateSheet";
 import { ChequeBookDetailSheet } from "./ChequeBookDetailSheet";
 import { bookStatusLabelKey, bookStatusTone } from "./model/book-helpers";
@@ -158,6 +159,7 @@ function ChequeBooksContent() {
       <AppListPage
         aria-label={t("chequeBooksTitle")}
         searchHidden
+        lead={<ChequeSectionNav active="books" />}
         search={{
           id: "cheque-books-search",
           placeholder: t("chequeBooksTitle"),

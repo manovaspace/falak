@@ -3,7 +3,8 @@ export const guarantees = {
   fa: {
     guaranteesTitle: "چک‌های ضمانت",
     guaranteesNew: "ثبت چک ضمانت",
-    guaranteesNotPayment: "این چک پرداخت نیست و هیچ مبلغی در حساب ثبت نمی‌شود.",
+    guaranteesNotPayment:
+      "چک ضمانت تا زمان اجرا پرداخت محسوب نمی‌شود و مبلغی در حساب ثبت نمی‌شود.",
     guaranteesOverdue: "گذشته از موعد",
     guaranteesEmpty: "هنوز چک ضمانتی ثبت نشده.",
     guaranteesNoMatch: "چک ضمانتی با این فیلترها نیست.",
@@ -54,7 +55,15 @@ export const guarantees = {
     guaranteesReturnConfirm:
       "چک ضمانت {party} به مبلغ {amount} به «عودت شده» تغییر کند؟ هیچ پرداختی ثبت نمی‌شود.",
     guaranteesEnforceConfirm:
-      "ضمانت {party} به مبلغ {amount} اجرا شود؟ این فقط وضعیت را تغییر می‌دهد و هیچ پرداختی ثبت نمی‌شود.",
+      "ضمانت {party} به مبلغ {amount} اجرا شود؟ با اجرا، یک سند مالی و پرداخت فوری روی حساب انتخاب‌شده ثبت می‌شود.",
+    guaranteesEnforceConfirmIn:
+      "ضمانت {party} به مبلغ {amount} اجرا شود؟ با اجرا، یک سند دریافتی و پرداخت فوری روی حساب انتخاب‌شده ثبت می‌شود.",
+    guaranteesEnforceConfirmOut:
+      "ضمانت {party} به مبلغ {amount} اجرا شود؟ با اجرا، یک سند پرداختی و پرداخت فوری روی حساب انتخاب‌شده ثبت می‌شود.",
+    guaranteesEnforceAccount: "حساب پولی برای ثبت سند",
+    guaranteesEnforceAccountPlaceholder: "انتخاب حساب پولی",
+    guaranteesEnforceAccountRequired:
+      "برای اجرای ضمانت، انتخاب حساب پولی الزامی است.",
     guaranteesTransitionReason: "دلیل (اختیاری)",
     guaranteesTransitionFailed: "تغییر وضعیت انجام نشد. دوباره امتحان کنید.",
   },
@@ -62,7 +71,7 @@ export const guarantees = {
     guaranteesTitle: "Guarantee cheques",
     guaranteesNew: "Record guarantee cheque",
     guaranteesNotPayment:
-      "This is not a payment. No amount is recorded in any account.",
+      "A guarantee cheque is not a payment until enforced. No amount is recorded in any account while held.",
     guaranteesOverdue: "Past return date",
     guaranteesEmpty: "No guarantee cheques yet.",
     guaranteesNoMatch: "No guarantee cheques match these filters.",
@@ -114,7 +123,15 @@ export const guarantees = {
     guaranteesReturnConfirm:
       "Mark {party}'s guarantee ({amount}) as returned? No payment is recorded.",
     guaranteesEnforceConfirm:
-      "Enforce {party}'s guarantee ({amount})? This only changes its status. No payment is recorded.",
+      "Enforce {party}'s guarantee ({amount})? Enforcing records a financial entry and immediate payment on the selected account.",
+    guaranteesEnforceConfirmIn:
+      "Enforce {party}'s guarantee ({amount})? Enforcing records an incoming entry and immediate payment on the selected account.",
+    guaranteesEnforceConfirmOut:
+      "Enforce {party}'s guarantee ({amount})? Enforcing records an outgoing entry and immediate payment on the selected account.",
+    guaranteesEnforceAccount: "Money account for the entry",
+    guaranteesEnforceAccountPlaceholder: "Select money account",
+    guaranteesEnforceAccountRequired:
+      "Select a money account to enforce this guarantee.",
     guaranteesTransitionReason: "Reason (optional)",
     guaranteesTransitionFailed: "Could not update status. Try again.",
   },

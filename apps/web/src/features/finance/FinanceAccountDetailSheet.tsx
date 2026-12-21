@@ -3,6 +3,7 @@
 import type { ReconcileMoneyAccountInput } from "@falak/core/api/generated";
 import { Alert, AlertDescription, Button } from "@manovaspace/ui";
 import { useDelayedLoading } from "@manovaspace/ui/loading";
+import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
 import Icon from "../../components/Icon";
 import { InlineLoadError } from "../../components/InlineLoadError";
@@ -89,6 +90,9 @@ export function FinanceAccountDetailSheet({
     historyEnabled: view.kind === "detail",
   });
   const canReadDiscrepancies = can("discrepancies.read");
+  const canReadCheques = can("finance.cheques.read");
+  const isBankAccount =
+    account?.kind === "bank_account" || account?.kind === "bank_card";
   const balancePending =
     account === undefined && accountId !== null && detail.isPending;
   const showBalanceSkeleton = useDelayedLoading(
@@ -325,6 +329,21 @@ export function FinanceAccountDetailSheet({
                 onRetry={() => void detail.refetch()}
               />
             )
+          )}
+
+          {account && isBankAccount && canReadCheques && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button asChild variant="outline" size="touch">
+                <Link href={`/finance/cheques/calendar?account=${account.id}`}>
+                  {t("chequeCalendarTitle")}
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="touch">
+                <Link href="/finance/cheques/books">
+                  {t("chequeBooksLink")}
+                </Link>
+              </Button>
+            </div>
           )}
 
           {account && (
