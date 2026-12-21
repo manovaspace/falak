@@ -3,21 +3,21 @@ id: finance/tips-payout
 module: finance
 personas: [owner, admin, site_manager, accountant]
 devices: [phone, tablet, desktop]
-routes: [/finance/tips]
+routes: [/sales/day-closes]
 permissions: [sales.tips.payout, sales.day_close.read, structure.sites.read]
 entitlement: sales
-status: "approved 2026-12-08"
+status: "approved 2026-12-08 (re-homed 2026-12-21, #1447)"
 ---
 
 # Tips payout (پرداخت انعام)
 
-> M6 flow spec and layout draft (#548, milestone #458). Nothing here is owner-approved. This spec is new: no tips spec existed before. It describes the minimal page built on 2026-12-05 (decision log, "Minimal finance pages") and extends it to the shared pool. Copy keys use the `tips.*` prefix (the existing `finance.ts` keys are kept). Layout: [m6-layouts/tips-payout](../../ui/m6-layouts/tips-payout.md). Design and API source: [money model section 8](../../design/2026-11-26-money-domain-model.md#8-tips-separate-from-salary), [sales API doc](../../../apps/api/docs/modules/sales.md), `apps/api/internal/modules/sales/tip_payout_handler.go`, `tip_payout_store.go`, `tip_payout.go`. The menu-value rule for food is decision 2026-12-01, item 5 (paid "in kind", recorded as a sale paid from the tip balance).
+> M6 flow spec (#548, milestone #458), approved 2026-12-08 and updated 2026-12-21 per #1447. Re-homed from `/finance/tips` into a single multi-view `ResponsiveSheet` on `/sales/day-closes` (gated on `sales.tips.payout`). Copy keys use the `tips*` prefix. Layout: [m6-layouts/tips-payout](../../ui/m6-layouts/tips-payout.md). Design and API source: [money model section 8](../../design/2026-11-26-money-domain-model.md#8-tips-separate-from-salary), [sales API doc](../../../apps/api/docs/modules/sales.md), `apps/api/internal/modules/sales/tip_payout_handler.go`, `tip_payout_store.go`, `tip_payout.go`. The menu-value rule for food is decision 2026-12-01, item 5 (paid "in kind", recorded as a sale paid from the tip balance).
 
 ## Job
 Each site holds tips that customers left. I see what each person and the shared pool hold, and I pay it out: the whole balance of one person in cash, or the shared pool split among the people who worked.
 
 ## Entry points
-- Finance manifest section «انعام» → `/finance/tips` (shown to `sales.tips.payout`, with `sales.day_close.read`).
+- «صندوق انعام» button on `/sales/day-closes` (gated on `sales.tips.payout`). Legacy `/finance/tips` redirects temporarily to `/sales/day-closes` in `next.config.ts`.
 - Day close results that hold a tip box difference (discrepancy link, decision 2026-12-02 item 7).
 
 ## Steps
@@ -41,7 +41,7 @@ Each site holds tips that customers left. I see what each person and the shared 
 - The API gates the balances route with `sales.day_close.read` at the site, and the payout route with `sales.tips.payout` at the site (`requireSiteAnyPermission`). The entitlement is `sales` (the route group guard), not `finance`.
 - Cash to a person pays the whole balance. A partial cash payout is not supported by the API (see Open questions).
 - Shared split: each recipient gets a share in proportion to their weight (equal weight, or minutes worked). The remainder goes one unit each to the largest fractions, so the shares always add up to the pool. Recipients listed twice are refused.
-- Whole Toman: the API has no whole-Toman check for tips (G15). The form enters Toman and sends Toman × 10. A split share below a whole Toman is possible under the current API; the owner decides (Open questions).
+- Whole Toman: implemented in the API (`SplitSharedTip` and `createTipPayout` enforce `minorUnitsPerToman = 10` and return `fractional_toman`). The form enters Toman and sends Toman × 10.
 - The tip box is its own cash box. A cash payout posts out-entries of nature `held_for_others` from it; food posts a sale at menu value. Tips never enter salary (money model section 8).
 - The idempotency key is one UUID per attempt, kept until the payout succeeds, so a retry after a timeout cannot pay twice.
 - Names only: the list shows party names. An empty name shows «نام ثبت نشده» (not the id).
@@ -65,7 +65,7 @@ Each site holds tips that customers left. I see what each person and the shared 
 
 ## API gaps
 - **G14. No dry run.** The hours split and the shares are known only after the payout. The owner can not see the amounts before confirming. Proposed: a preview route, or return the planned lines from the balances route for a chosen split.
-- **G15. No whole-Toman rule on tips.** The #1105 rule covers People amounts and engagement rates. Tip payouts accept any integer `menu_value_minor` and any split share in Rial minor units, so a share can fall off a multiple of 10. Proposed: apply #1105 to tips (refuse `fractional_toman`, and split in whole Toman units).
+- **G15. Whole-Toman rule on tips (Resolved).** `SplitSharedTip` and `createTipPayout` enforce multiples of `10` Rial minor units and return `fractional_toman`.
 - **G16. No payout history.** There is no `GET` for past payouts, so the «پرداخت‌شده» column (open in decision 2026-12-05) cannot be shown.
 - **G17. Existing page uses a plain table.** The balances are a list; the rule is one list pattern (decision 2026-11-24, Q1). This draft uses the kit list shape.
 

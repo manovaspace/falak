@@ -1,7 +1,8 @@
-// Copy for tips payout page (/finance/tips), confirm dialog, and shared pool sheet. fa and en stay in step.
+// Copy for tips payout sheet (opened from /sales/day-closes). fa and en stay in step.
 export const tipsPayout = {
   fa: {
     tipsTitle: "انعام",
+    tipsOpenButton: "صندوق انعام",
     tipsSite: "مرکز",
     tipsShared: "مانده صندوق مشترک",
     tipsBalance: "مانده انعام",
@@ -13,6 +14,8 @@ export const tipsPayout = {
     tipsSplitHours: "بر اساس ساعت",
     tipsPeriod: "دوره",
     tipsRecipients: "گیرندگان",
+    tipsRecipientsLoading: "در حال بارگذاری افراد…",
+    tipsRecipientsEmpty: "فرد فعالی برای تقسیم پیدا نشد.",
     tipsHoursHint:
       "تقسیم بر اساس ساعت کار این ماه انجام می‌شود. مبلغ هر نفر بعد از پرداخت نمایش داده می‌شود.",
     tipsResultTitle: "پرداخت ثبت شد",
@@ -43,6 +46,7 @@ export const tipsPayout = {
   },
   en: {
     tipsTitle: "Tips",
+    tipsOpenButton: "Tip box",
     tipsSite: "Site",
     tipsShared: "Shared pool balance",
     tipsBalance: "Tip balance",
@@ -54,6 +58,8 @@ export const tipsPayout = {
     tipsSplitHours: "By hours",
     tipsPeriod: "Period",
     tipsRecipients: "Recipients",
+    tipsRecipientsLoading: "Loading people…",
+    tipsRecipientsEmpty: "No active people found for this split.",
     tipsHoursHint:
       "Split is based on hours worked this month. Each person's amount shows after payment.",
     tipsResultTitle: "Payout recorded",

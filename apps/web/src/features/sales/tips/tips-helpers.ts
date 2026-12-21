@@ -1,6 +1,6 @@
 import { apiErrorCode, OpsApiError } from "@falak/core";
-import type { MessageKey } from "../../../../lib/i18n";
-import { apiErrorMessageKey } from "../../../../shared/errors";
+import type { MessageKey } from "../../../lib/i18n";
+import { apiErrorMessageKey } from "../../../shared/errors";
 
 const TIPS_MONTH_KEYS: readonly MessageKey[] = [
   "tipsMonth1",

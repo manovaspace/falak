@@ -119,6 +119,12 @@ const nextConfig: NextConfig = {
         permanent: false,
       },
       {
+        // Tips moved into a sheet on /sales/day-closes (manovaspace/falak#1447).
+        source: "/finance/tips",
+        destination: "/sales/day-closes",
+        permanent: false,
+      },
+      {
         source: "/reports",
         destination: "/inventory/reports",
         permanent: false,

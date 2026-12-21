@@ -15,7 +15,7 @@ Five flow specs and eight layouts for the employee-party page, payslips, hourly 
 2. **Payslips** ([`people/payslips`](../flows/people/payslips.md), layouts [`m6-layouts/payslips-list`](m6-layouts/payslips-list.md) and [`m6-layouts/payslip-detail`](m6-layouts/payslip-detail.md)): Approve `/people/payroll` as the server payslip list (generate, approve, pay, reverse payment) and the one full sheet for one payslip, across 390/768/1440 px. Blocked by G4 and G5.
 3. **Hourly and daily work logs** ([`people/work-logs`](../flows/people/work-logs.md), layouts [`m6-layouts/work-logs-list`](m6-layouts/work-logs-list.md), [`m6-layouts/work-log-record`](m6-layouts/work-log-record.md) and [`m6-layouts/engagement-rate-set`](m6-layouts/engagement-rate-set.md)): Approve `/people/work-logs` (hours and shifts only, site scoped) and the record and rate sheets, across 390/768/1440 px. Blocked by G6 to G10.
 4. **Advances** ([`people/advances`](../flows/people/advances.md), layout [`m6-layouts/advance-record`](m6-layouts/advance-record.md); settlement in the payslip sheet): Approve the advance sheet on the employee page and the settlement step, across 390/768/1440 px. Blocked by G11 to G13.
-5. **Tips payout** ([`finance/tips-payout`](../flows/finance/tips-payout.md), layout [`m6-layouts/tips-payout`](m6-layouts/tips-payout.md)): Approve `/finance/tips` with the list shape, cash payout to one person, shared pool (equal or hours), and the result sheet, across 390/768/1440 px. Blocked by G14 to G17.
+5. **Tips payout** ([`finance/tips-payout`](../flows/finance/tips-payout.md), layout [`m6-layouts/tips-payout`](m6-layouts/tips-payout.md)): Re-homed on 2026-12-21 (#1447) into a single multi-view sheet on `/sales/day-closes` gated on `sales.tips.payout`. `G15` is resolved in API; `G14` and `G16` remain follow-ups.
 
 ## Open questions, each with the recommended default
 
@@ -60,9 +60,9 @@ Five flow specs and eight layouts for the employee-party page, payslips, hourly 
 | G12 | `invalid_amount` for advances, `conflict` for the settlement cap | Advance sheet, settlement |
 | G13 | No advance list | Not needed for M6 |
 | G14 | No dry run for tips splits | Tips shared sheet |
-| G15 | No whole-Toman rule on tips | Tips shared and food |
+| G15 | Whole-Toman rule on tips (resolved in API; #1447) | Resolved |
 | G16 | No payout history route | Tips paid column |
-| G17 | `/finance/tips` uses a plain table | Tips page (fixed in this draft) |
+| G17 | `/finance/tips` uses a plain table (superseded by `/sales/day-closes` Tips sheet; #1447) | Superseded |
 
 Also: `fractional_toman` has no copy key in `apps/web/src/lib/shared/errors.ts` (API_ERROR_COPY). A 422 falls to the generic fallback today. Add the key with the build slice.
 

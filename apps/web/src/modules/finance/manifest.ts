@@ -107,14 +107,6 @@ const finance: ModuleManifest = {
       icon: "chart",
     },
     {
-      key: "tips",
-      path: "/finance/tips",
-      labelKey: "financeTips",
-      permission: "sales.tips.payout",
-      extraPermissions: ["sales.day_close.read"],
-      icon: "wallet",
-    },
-    {
       key: "reports",
       path: "/finance/reports",
       labelKey: "financeReports",

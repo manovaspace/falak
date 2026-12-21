@@ -136,11 +136,6 @@ export const currentAccountKeys = {
     [...queryRoots.currentAccounts, "detail", partyId, query ?? {}] as const,
 };
 
-export const tipKeys = {
-  balances: (siteId: string) =>
-    [...queryRoots.sales, "tips", "balances", siteId] as const,
-};
-
 export const importKeys = {
   all: queryRoots.imports,
   list: (query: NonNullable<ListImportBatchesData["query"]>) =>

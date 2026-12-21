@@ -29,6 +29,7 @@ export const financeReconcile = {
     reconcileDiscrepancyResolvedBadge: "خودکار بسته شد",
     reconcileTipBoxNotice:
       "صندوق انعام فقط از طریق پایان روز فروش مغایرت‌گیری می‌شود و از این صفحه قابل ثبت نیست.",
+    reconcileTipBoxOpenDayCloses: "رفتن به پایان روز فروش",
     reconcileSaveFailed: "مغایرت‌گیری ثبت نشد. دوباره تلاش کن.",
     reconcileTipBoxForbidden:
       "این حساب فقط از طریق پایان روز فروش مغایرت‌گیری می‌شود.",
@@ -69,6 +70,7 @@ export const financeReconcile = {
     reconcileDiscrepancyResolvedBadge: "Closed automatically",
     reconcileTipBoxNotice:
       "Tip box accounts are reconciled only through Day Close, not from this page.",
+    reconcileTipBoxOpenDayCloses: "Open day closes",
     reconcileSaveFailed: "Reconciliation could not be saved. Try again.",
     reconcileTipBoxForbidden:
       "This account is reconciled only through Day Close.",
