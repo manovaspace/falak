@@ -75,6 +75,8 @@ describe("list query and filter count", () => {
         dueFrom: "2026-12-01",
         dueTo: "2026-12-31",
         bookId: "book-1",
+        search: " 1234 ",
+        sort: "amount_desc",
       },
       2,
       50,
@@ -88,16 +90,20 @@ describe("list query and filter count", () => {
       cheque_book_id: "book-1",
       due_from: "2026-12-01",
       due_to: "2026-12-31",
+      q: "1234",
+      sort: "amount_desc",
     });
   });
 
-  it("counts status, account, dates and book, but not the direction", () => {
+  it("counts status, account, dates, book, search and sort, but not the direction", () => {
     const filters = {
       ...DEFAULT_FILTERS,
       direction: "received" as const,
       dueFrom: "2026-12-01",
       bookId: "book-1",
+      search: "ali",
+      sort: "newest" as const,
     };
-    assert.equal(activeFilterCount(filters), 2);
+    assert.equal(activeFilterCount(filters), 4);
   });
 });

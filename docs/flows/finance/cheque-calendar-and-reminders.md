@@ -62,7 +62,7 @@ See the cash-flow of cheque due dates for an account or a site, day by day, with
 ## API gaps
 - **Calendar range limit is undocumented.** The OpenAPI spec says `to` defaults to `from + 30 days` but states no maximum. The UI clamp of 90 days is a guess; confirm the server limit.
 - **Calendar has no direction filter.** Issued-only or received-only views need client filtering of the same response.
-- **`delivered_unregistered_sayad` is effectively always empty.** The state machine sets `sayad_registered_at` when a cheque is registered, and `deliver` requires `registered`, so a delivered cheque normally has a registration time. The query also matches a null `sayad_id`. The row is kept in the spec because the design asks for it, but it will rarely show. Owner question below.
+- **`delivered_unregistered_sayad` is kept as legacy/import safety.** The state machine sets `sayad_registered_at` when a cheque is registered, and `deliver` requires `registered`, so a cheque moved through the normal flow never matches. Owner decision (`#1446` Phase 2, Option 5A) keeps the check unchanged for legacy/imported rows rather than changing it to `sayad_confirmed_at == nil`.
 - **No site name in the calendar response.** The response carries `site_id` only; the page label needs a site lookup (`structure.sites.read`).
 - **Reminder counts are not separate.** The strip needs counts per kind; the endpoint returns full lists, so the strip downloads every cheque in each list. A count-only response would be lighter.
 

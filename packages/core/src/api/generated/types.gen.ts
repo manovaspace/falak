@@ -4787,6 +4787,17 @@ export type ChequeFollowUpInput = {
     expected_version?: number | null;
 };
 
+export type ChequeDraftUpdateInput = {
+    amount_minor_units?: number | null;
+    issue_date?: string | null;
+    due_date?: string | null;
+    payee_party_id?: string | null;
+    sayad_id?: string | null;
+    branch?: string | null;
+    note?: string | null;
+    expected_version?: number | null;
+};
+
 export type ChequeEvent = {
     id: string;
     cheque_id: string;
@@ -4985,6 +4996,8 @@ export type GuaranteeTransitionInput = {
     kind: 'return' | 'enforce';
     occurred_at?: string | null;
     reason?: string | null;
+    money_account_id?: string | null;
+    category_id?: string | null;
     expected_version?: number | null;
 };
 
@@ -9937,6 +9950,11 @@ export type ListChequesData = {
         money_account_id?: string;
         due_from?: string;
         due_to?: string;
+        /**
+         * Case-insensitive search across serial, Sayad ID, branch, note, and counterparty display name
+         */
+        q?: string;
+        sort?: 'due_asc' | 'due_desc' | 'amount_desc' | 'amount_asc' | 'newest' | 'oldest';
     };
     url: '/api/v1/cheques';
 };
@@ -10133,6 +10151,53 @@ export type GetChequeResponses = {
 };
 
 export type GetChequeResponse = GetChequeResponses[keyof GetChequeResponses];
+
+export type UpdateChequeDraftData = {
+    body: ChequeDraftUpdateInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/cheques/{id}';
+};
+
+export type UpdateChequeDraftErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateChequeDraftError = UpdateChequeDraftErrors[keyof UpdateChequeDraftErrors];
+
+export type UpdateChequeDraftResponses = {
+    /**
+     * Updated cheque
+     */
+    200: Cheque;
+};
+
+export type UpdateChequeDraftResponse = UpdateChequeDraftResponses[keyof UpdateChequeDraftResponses];
 
 export type TransitionChequeData = {
     body: ChequeTransitionInput;

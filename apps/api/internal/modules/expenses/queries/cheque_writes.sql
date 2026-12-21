@@ -62,6 +62,19 @@ SET follow_up_note = sqlc.narg(follow_up_note),
     updated_at = now()
 WHERE org_id = sqlc.arg(org_id) AND id = sqlc.arg(id);
 
+-- name: UpdateChequeDraft :exec
+UPDATE expenses.cheques
+SET amount_minor_units = sqlc.arg(amount_minor_units),
+    issue_date = sqlc.arg(issue_date)::text::date,
+    due_date = sqlc.arg(due_date)::text::date,
+    payee_party_id = sqlc.narg(payee_party_id),
+    sayad_id = sqlc.narg(sayad_id),
+    branch = sqlc.narg(branch),
+    note = sqlc.narg(note),
+    version = version + 1,
+    updated_at = now()
+WHERE org_id = sqlc.arg(org_id) AND id = sqlc.arg(id);
+
 -- name: VoidChequeLinkedPayment :exec
 UPDATE expenses.payments
 SET voided_at = now(), voided_by_subject = sqlc.arg(voided_by_subject), void_reason = sqlc.arg(void_reason)

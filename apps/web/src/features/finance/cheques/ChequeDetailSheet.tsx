@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { InlineLoadError } from "../../../components/InlineLoadError";
 import ResponsiveSheet from "../../../components/Sheet";
 import { useI18n } from "../../../lib/i18n";
+import { useCan } from "../../../shared/capabilities";
 import { isNotFound } from "../../../shared/errors";
 import { useCheque, useChequeEvents } from "./api/cheques";
 import { ChequeActionButtons } from "./ChequeActionFooter";
@@ -63,11 +64,17 @@ function ChequeDetailBody({
     chequeId: string;
   }) {
   const { t } = useI18n();
+  const can = useCan();
   const detail = useCheque(chequeId);
   const events = useChequeEvents(chequeId);
   const cheque = detail.data;
   const notFound = isNotFound(detail.error);
   const counterparty = cheque ? counterpartyName(cheque) : null;
+  const canEditDraft =
+    Boolean(cheque) &&
+    (cheque?.status === "drafted" || cheque?.status === "received") &&
+    can("finance.cheques.write") &&
+    Boolean(onAction);
 
   let body: ReactNode;
   if (cheque) {
@@ -116,6 +123,16 @@ function ChequeDetailBody({
             >
               {t("close")}
             </Button>
+            {canEditDraft && cheque && (
+              <Button
+                type="button"
+                variant="outline"
+                size="touch"
+                onClick={() => onAction?.("edit", cheque)}
+              >
+                {t("chequesEditAction")}
+              </Button>
+            )}
             <ChequeActionButtons cheque={cheque} onAction={onAction} />
           </>
         ) : undefined

@@ -79,6 +79,7 @@ import type {
   ChequeBookPage,
   ChequeCalendar,
   ChequeCreate,
+  ChequeDraftUpdateInput,
   ChequeEventList,
   ChequeFollowUpInput,
   ChequePage,
@@ -349,6 +350,7 @@ import {
   deactivatePartyPaymentDetail,
   deleteBrandingIcon,
   deleteBrandingLogo,
+  deleteChequeAttachment,
   deleteEntryAttachment,
   deleteExpenseDraft,
   deleteExpenseDraftAttachment,
@@ -533,6 +535,7 @@ import {
   updateAssetClass,
   updateBranding,
   updateCategory,
+  updateChequeDraft,
   updateChequeFollowUp,
   updateDayClose,
   updateDiscrepancy,
@@ -2299,10 +2302,27 @@ export class OpsApiClient {
     );
   }
 
+  /** Update mutable fields on a drafted or received payment cheque. */
+  updateChequeDraft(id: string, body: ChequeDraftUpdateInput): Promise<Cheque> {
+    return this.read(
+      updateChequeDraft({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
   /** Update bounce follow-up note, date, or non-payment certificate attachment. */
   updateChequeFollowUp(id: string, body: ChequeFollowUpInput): Promise<Cheque> {
     return this.read(
       updateChequeFollowUp({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Delete an attachment from a cheque. */
+  deleteChequeAttachment(id: string, attachmentId: string): Promise<void> {
+    return this.read(
+      deleteChequeAttachment({
+        client: this.sdkClient,
+        path: { id, attachmentId },
+      }),
     );
   }
 

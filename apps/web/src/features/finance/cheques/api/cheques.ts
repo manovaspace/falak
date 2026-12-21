@@ -6,6 +6,7 @@ import type {
   ChequeAttachment,
   ChequeCreate,
   ChequeDirection,
+  ChequeDraftUpdateInput,
   ChequeFollowUpInput,
   ChequeReverseBounceInput,
   ChequeStatus,
@@ -126,6 +127,18 @@ export function useReverseBounceCheque(id: string) {
   });
 }
 
+/** Updates mutable fields on a drafted or received payment cheque. */
+export function useUpdateChequeDraft(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ChequeDraftUpdateInput) =>
+      opsApi.updateChequeDraft(id, body),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queryRoots.cheques });
+    },
+  });
+}
+
 /** Updates bounce follow-up note, date, or non-payment certificate without a status change. */
 export function useUpdateChequeFollowUp(id: string) {
   const client = useQueryClient();
@@ -144,6 +157,19 @@ export function useUploadChequeAttachment(id: string) {
   return useMutation({
     mutationFn: (body: AddChequeAttachmentData["body"]) =>
       opsApi.addChequeAttachment(id, body),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: chequeKeys.detail(id) });
+      void client.invalidateQueries({ queryKey: queryRoots.planStatus });
+    },
+  });
+}
+
+/** Deletes an attachment from a cheque. */
+export function useDeleteChequeAttachment(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (attachmentId: string) =>
+      opsApi.deleteChequeAttachment(id, attachmentId),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: chequeKeys.detail(id) });
       void client.invalidateQueries({ queryKey: queryRoots.planStatus });
