@@ -6578,6 +6578,47 @@ paths:
         "404": { $ref: "#/components/responses/ApiError", description: "Code: discrepancy_not_found when the conversion does not exist in the organization" }
         "500": { $ref: "#/components/responses/ApiError", description: Unable to delete the conversion }
         "503": { $ref: "#/components/responses/ApiError", description: Discrepancies service unavailable }
+  /api/v1/discrepancies/tolerances:
+    get:
+      operationId: getTolerance
+      summary: Get a discrepancy tolerance rule
+      description: Requires discrepancies.read or inventory.catalog.read. Returns tolerance null when no rule exists for the target.
+      parameters:
+        - { name: target_type, in: query, required: true, schema: { type: string, enum: [item, category] } }
+        - { name: target_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Tolerance rule for the target, or null when unset.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ToleranceResponse" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Code: invalid_request for invalid target_type or invalid_id for invalid target_id" }
+        "401": { $ref: "#/components/responses/ApiError", description: Authentication required }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "500": { $ref: "#/components/responses/ApiError", description: Unable to load tolerance }
+        "503": { $ref: "#/components/responses/ApiError", description: Discrepancies service unavailable }
+    put:
+      operationId: upsertTolerance
+      summary: Create or update a discrepancy tolerance rule
+      description: Requires inventory.catalog.manage. Creates or updates the tolerance rule for an item or category.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ToleranceInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Created or updated tolerance rule.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tolerance" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Code: invalid_request for invalid JSON, target, or threshold" }
+        "401": { $ref: "#/components/responses/ApiError", description: Authentication required }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "500": { $ref: "#/components/responses/ApiError", description: Unable to save tolerance }
+        "503": { $ref: "#/components/responses/ApiError", description: Discrepancies service unavailable }
   /api/v1/staff/tenants/{id}/ledger/report-source:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -11164,6 +11205,34 @@ components:
         factor: { type: string, description: Stored conversion factor with six decimal places. }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    ToleranceInput:
+      type: object
+      required: [target_type, target_id]
+      properties:
+        target_type: { type: string, enum: [item, category] }
+        target_id: { type: string, format: uuid }
+        percent: { type: string, nullable: true, description: Non-negative percentage tolerance accepted by the server numeric parser. }
+        absolute_amount: { type: string, nullable: true, description: Non-negative absolute tolerance accepted by the server numeric parser. }
+        unit: { type: string, nullable: true, maxLength: 32, description: Unit for absolute_amount (required when absolute_amount is set). }
+    Tolerance:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        target_type: { type: string, enum: [item, category] }
+        target_id: { type: string, format: uuid }
+        percent: { type: string, nullable: true }
+        absolute_amount: { type: string, nullable: true }
+        unit: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ToleranceResponse:
+      type: object
+      required: [tolerance]
+      properties:
+        tolerance:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/Tolerance"
     StaffUpdateReportSourceRequest:
       type: object
       required: [report_source]
