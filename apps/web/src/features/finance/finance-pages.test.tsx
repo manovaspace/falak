@@ -255,7 +255,7 @@ describe("finance accounts and providers pages, sheets and routes", () => {
     assert.ok(screen.getByText(messages.fa.deactivateQuestion));
   });
 
-  it("enables provider edit pen from permission/view, toggles activation directly, and shows skeleton when deep-linked row is missing", async () => {
+  it("enables provider edit pen from permission/view, opens status sheet from status field, and shows skeleton when deep-linked row is missing", async () => {
     seedTestSession(["finance.entries.write"]);
     const queryClient = makeTestQueryClient();
     opsApi.getProvider = () => new Promise(() => {});
@@ -308,11 +308,36 @@ describe("finance accounts and providers pages, sheets and routes", () => {
       ).disabled,
       false,
     );
-    fireEvent.click(
-      within(activeDialog).getByRole("button", {
+    // No bottom activate button on detail sheet.
+    assert.equal(
+      within(activeDialog).queryByRole("button", {
         name: messages.fa.activateProvider,
       }),
+      null,
     );
+    // Status field is an interactive button that opens ProviderStatusSheet.
+    fireEvent.click(
+      within(activeDialog).getByRole("button", {
+        name: new RegExp(messages.fa.status),
+      }),
+    );
+    const statusSheet = screen.getByRole("dialog", {
+      name: messages.fa.providerStatusTitle,
+    });
+    const commitBtn = within(statusSheet).getByRole("button", {
+      name: messages.fa.deactivateProvider,
+    }) as HTMLButtonElement;
+    assert.equal(commitBtn.disabled, true);
+    fireEvent.click(
+      within(statusSheet).getByRole("radio", {
+        name: new RegExp(`^${messages.fa.active}`),
+      }),
+    );
+    const activateBtn = within(statusSheet).getByRole("button", {
+      name: messages.fa.activateProvider,
+    }) as HTMLButtonElement;
+    assert.equal(activateBtn.disabled, false);
+    fireEvent.click(activateBtn);
     assert.equal(screen.queryByText(messages.fa.deactivateQuestion), null);
     await new Promise((resolve) => setTimeout(resolve, 10));
     assert.equal(activated, true);

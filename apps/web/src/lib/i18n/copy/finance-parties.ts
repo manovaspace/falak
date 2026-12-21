@@ -16,6 +16,21 @@ export const financeParties = {
       "تامین‌کننده‌های غیرفعال توی انتخاب تراکنش جدید نمیان. تراکنش‌های قبلی دست نمی‌خورن.",
     deactivateQuestion: "غیرفعال بشه؟",
     deactivateConfirm: "غیرفعال کن",
+    providerStatusTitle: "وضعیت تامین‌کننده",
+    providerStatusActiveDesc:
+      "توی انتخاب تراکنش جدید میاد و می‌شه براش خرید و پرداخت ثبت کرد.",
+    providerStatusInactiveDesc:
+      "توی انتخاب تراکنش جدید نمیاد؛ تراکنش‌ها و پرداخت‌های قبلی دست نمی‌خورن.",
+    providerStatusReactivateHint:
+      "بعد از فعال شدن، دوباره توی انتخاب تراکنش‌ها و پرداخت‌های جدید میاد.",
+    providerStatusOpenBalanceHint:
+      "این تامین‌کننده الان {n} تراکنش باز با مانده {amount} تومان داره؛ با غیرفعال شدن هم می‌شه پیگیری و تسویه‌شون کرد.",
+    providerStatusOpenBalanceAmountHint:
+      "این تامین‌کننده الان {amount} تومان مانده پرداخت‌نشده داره؛ با غیرفعال شدن هم می‌شه پیگیری و تسویه‌ش کرد.",
+    providerStatusDeactivatedNotice: "تامین‌کننده غیرفعال شد.",
+    providerStatusActivatedNotice: "تامین‌کننده فعال شد.",
+    providerNameTakenError:
+      "یه تامین‌کننده فعال دیگه با همین نام هست؛ اول از دکمه ویرایش اسمش رو عوض کنین.",
     partyName: "نام",
     providerPhoneLabel: "شماره تماس",
     providerDescriptionLabel: "توضیح",
@@ -132,6 +147,21 @@ export const financeParties = {
       "Inactive providers do not appear when you pick a provider for a new transaction. Earlier transactions are not changed.",
     deactivateQuestion: "Deactivate?",
     deactivateConfirm: "Deactivate",
+    providerStatusTitle: "Provider status",
+    providerStatusActiveDesc:
+      "Shown in pickers for new transactions and payments.",
+    providerStatusInactiveDesc:
+      "Hidden from new transaction pickers; earlier transactions and payments stay intact.",
+    providerStatusReactivateHint:
+      "Once active again, this provider reappears in pickers for new transactions and payments.",
+    providerStatusOpenBalanceHint:
+      "This provider has {n} open transactions with {amount} Toman remaining. You can still track and settle them after deactivation.",
+    providerStatusOpenBalanceAmountHint:
+      "This provider has {amount} Toman unpaid. You can still track and settle it after deactivation.",
+    providerStatusDeactivatedNotice: "Provider deactivated.",
+    providerStatusActivatedNotice: "Provider activated.",
+    providerNameTakenError:
+      "Another active provider already uses this name. Rename this provider from Edit first.",
     partyName: "Name",
     providerPhoneLabel: "Phone",
     providerDescriptionLabel: "Description",
