@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { canReadEntries } from "../../../lib/entry-rules";
 import { replaceListSearch } from "../../../lib/list";
 import { useCan } from "../../../shared/capabilities";
-import { useExpenseCategories } from "../api/categories";
+import { useExpenseCategoriesAdmin } from "../api/categories";
 import { useExpensesInfiniteList } from "../api/expenses";
 import { useMoneyAccounts } from "../api/money-accounts";
 import { useProviders } from "../api/providers";
@@ -124,8 +124,9 @@ export function useExpensesQuery() {
   }, []);
 
   // A category slug that matches no loaded category is dropped, so the URL
-  // and the chip never keep a filter the list cannot apply.
-  const { data: categories } = useExpenseCategories();
+  // and the chip never keep a filter the list cannot apply. Include inactive
+  // categories so a URL targeting a deactivated category still resolves.
+  const { data: categories } = useExpenseCategoriesAdmin();
   useEffect(() => {
     const slug = expenseCategoryOf(query);
     if (!slug || !categories) return;

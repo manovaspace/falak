@@ -104,8 +104,17 @@ export function entryEditErrors(
   if (vis.site !== "hidden" && coreErrors.site) {
     errors.siteId = coreErrors.site;
   }
+  if (vis.attachment !== "hidden" && coreErrors.attachment) {
+    errors.attachment = coreErrors.attachment;
+  }
   if (vis.period !== "hidden" && coreErrors.period) {
     errors.periodFrom = coreErrors.period;
+  }
+  if (
+    category?.field_toggles?.item_lines === "required" &&
+    (original.lines?.length ?? 0) === 0
+  ) {
+    errors.itemLines = "entryCoreFieldRequired";
   }
   return errors;
 }

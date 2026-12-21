@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/models"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	"github.com/manovaspace/falak/apps/api/internal/platform/database"
 	"github.com/manovaspace/falak/apps/api/internal/sqlcgen"
 )
@@ -16,6 +17,7 @@ import (
 func (s *PostgresStore) SaveCategory(ctx context.Context, id uuid.UUID, input models.CategoryInput) (models.Category, error) {
 	input.Slug = strings.TrimSpace(strings.ToLower(input.Slug))
 	input.NameFA = strings.TrimSpace(input.NameFA)
+	input.NameEN = strings.TrimSpace(input.NameEN)
 	input.Icon = strings.TrimSpace(input.Icon)
 	if input.Slug == "" || len(input.Slug) > 50 || input.NameFA == "" || input.SortOrder < 0 {
 		return models.Category{}, fmt.Errorf("%w: category fields are required", ErrInvalid)
@@ -74,13 +76,18 @@ func (s *PostgresStore) SaveCategory(ctx context.Context, id uuid.UUID, input mo
 	}
 	if existed {
 		_, err = tx.ExecContext(ctx, `
-			UPDATE inventory.categories SET parent_id=$2, slug=$3, name_fa=$4, name_en=$5,
+			UPDATE inventory.categories SET parent_id=$2, slug=$3, name_fa=$4,
+			name_en=CASE WHEN $5='' THEN name_en ELSE $5 END,
 			icon=$6, sort_order=$7, path=text2ltree($8), depth=$9
-			WHERE id=$1 AND org_id=$10`, id, input.ParentID, input.Slug, input.NameFA, input.NameFA, input.Icon, input.SortOrder, path, depth, org)
+			WHERE id=$1 AND org_id=$10`, id, input.ParentID, input.Slug, input.NameFA, input.NameEN, input.Icon, input.SortOrder, path, depth, org)
 	} else {
+		nameEN := input.NameEN
+		if nameEN == "" {
+			nameEN = input.NameFA
+		}
 		_, err = tx.ExecContext(ctx, `
 			INSERT INTO inventory.categories (id,parent_id,slug,name_fa,name_en,icon,sort_order,path,depth,is_active,org_id)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,text2ltree($8),$9,TRUE,$10)`, id, input.ParentID, input.Slug, input.NameFA, input.NameFA, input.Icon, input.SortOrder, path, depth, org)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,text2ltree($8),$9,TRUE,$10)`, id, input.ParentID, input.Slug, input.NameFA, nameEN, input.Icon, input.SortOrder, path, depth, org)
 	}
 	if err != nil {
 		return models.Category{}, classifyDBError(err)
@@ -146,6 +153,20 @@ func (s *PostgresStore) DeactivateCategory(ctx context.Context, id uuid.UUID) er
 		}
 		if !exists {
 			return ErrNotFound
+		}
+		var hasActiveChildren bool
+		if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM inventory.categories WHERE org_id=$2 AND parent_id=$1 AND is_active)`, id, org).Scan(&hasActiveChildren); err != nil {
+			return err
+		}
+		if hasActiveChildren {
+			return conflictError(apierr.CategoryHasActiveChildren, "category has active child categories")
+		}
+		var hasActiveItems bool
+		if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM inventory.items WHERE org_id=$2 AND category_id=$1 AND is_active)`, id, org).Scan(&hasActiveItems); err != nil {
+			return err
+		}
+		if hasActiveItems {
+			return conflictError(apierr.CategoryHasActiveItems, "category has active items")
 		}
 		return ErrConflict
 	}

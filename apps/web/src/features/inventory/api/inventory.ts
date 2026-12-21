@@ -157,10 +157,14 @@ export function useInventoryActions() {
           );
         }
         case "categories": {
-          const input = categoryInputFromUi(entry.value);
-          return creating
-            ? opsApi.createCategory(input)
-            : opsApi.updateCategory(entry.value.id, input);
+          if (creating) {
+            return opsApi.createCategory(categoryInputFromUi(entry.value));
+          }
+          const stored = await opsApi.getCategory(entry.value.id);
+          return opsApi.updateCategory(
+            entry.value.id,
+            categoryInputFromUi(entry.value, stored),
+          );
         }
         case "locations": {
           let siteId = entry.value.siteId;

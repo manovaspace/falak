@@ -16,14 +16,14 @@ Keep the expense categories that the expense wizard and the expense filters offe
 
 ## Entry points
 - «دسته‌بندی‌های مالی» tile on `/finance` (needs `finance.categories.manage`), or the finance navigation item.
-- A row on `/finance/categories` opens `/finance/categories/<id>`.
+- A row on `/finance/categories` opens `ExpenseCategoryDetailSheet` via `?open=<id>` (`/finance/categories/<id>` also exists as a full page pending `#1441` URL routing RFC).
 - The back button on a category page returns to `/finance/categories`.
 
 ## Steps
 1. `/finance/categories` lists all categories, active and inactive. Each row shows the name in the current language, the other name below it, and an «فعال» or «غیرفعال» badge.
 2. Search («جستجو در {n} دسته‌بندی»). It matches Persian or English names, client-side. The URL does not change.
-3. Filter (sheet «فیلترها»): «وضعیت» (status) with «همه وضعیت‌ها», «فعال» or «غیرفعال». One chip shows the choice. The filter is client-side and not in the URL.
-4. Tap «افزودن دسته‌بندی» (Add category) in the header, or the floating button below `lg`. A sheet opens with «نام فارسی» and «نام انگلیسی», both required. Tap «ذخیره» (Save).
+3. Filter (sheet «فیلترها»): «وضعیت» (status) with «همه وضعیت‌ها», «فعال» or «غیرفعال», and «ماهیت» (nature). Chips show the choices. The filter is client-side and not in the URL.
+4. Tap «افزودن دسته‌بندی» (Add category) in the header, or the floating button below `lg`. A sheet opens with «نام فارسی», «نام انگلیسی», optional parent category, `nature`, optional `standard_category_code`, and the 6 `field_toggles`. Tap «ذخیره» (Save).
 5. Tap a row. `/finance/categories/<id>` shows the name, the badge and the other name in the header. The first section «ویرایش دسته‌بندی» (Edit category) has both name fields and «تنظیم فیلدهای ثبت» (Field toggles) for the 6 core fields («طرف حساب», «شخص», «مرکز», «ردیف اقلام», «پیوست و تصویر», «بازه زمانی»), each set to «اجباری» (`required`), «اختیاری» (`optional`), or «مخفی» (`hidden`).
 6. Edit a name or any field toggle, then tap «ذخیره» (Save). «ذخیره شد» (Saved) shows under the form.
 7. Tap «غیرفعال‌سازی» (Deactivate) or «فعال‌سازی» (Activate). Deactivating asks first. Activating does not.
@@ -66,8 +66,8 @@ Keep the expense categories that the expense wizard and the expense filters offe
 - `/finance/categories/<id>` at 390, 768, 1440 (active; inactive; no `finance.entries.read`)
 - Storybook: `pages-finance--categories`
 
-## Open questions
-- The deactivate confirm on the category page uses generic copy: «غیرفعال‌سازی مورد» (Deactivate entry) and «...از ثبت عملیات‌های جدید مخفی خواهد شد.». Write category-specific copy?
-- The category page lists expenses 20 per page with numbered pages. The expenses list scrolls. One pattern or two?
-- Renaming a category: does its `slug` change? The slug is in expense URLs. The server was not read.
-- Category order in the list is the server's order (inferred). Sort by name?
+## Resolved notes (D: 2026-12-20, #1449)
+- Deactivate confirm copy is category-specific (`deactivateCategoryBody` in `apps/web/src/lib/i18n/copy/finance-categories.ts` and `CategoryArchiveSection` in `CategoryDetailContent.tsx`).
+- Renaming a category preserves its `slug` (`UpdateExpenseCategory` in `apps/api/internal/modules/expenses/queries/expenses.sql`), so filter URLs remain stable.
+- Category order stays `ORDER BY sort_order, slug`; category detail route alignment awaits `#1441` (URL routing RFC).
+- Category transactions standardize on infinite scroll to match the expenses list.
