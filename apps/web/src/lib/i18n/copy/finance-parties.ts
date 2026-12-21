@@ -132,6 +132,8 @@ export const financeParties = {
     currentAccountMovePersonalAdjustment: "تعدیل حساب شخصی",
     currentAccountMoveOwnerOut: "برداشت / پرداخت جاری مالک",
     currentAccountMoveOwnerIn: "واریز / تأمین مالی مالک",
+    currentAccountAdvanceBalance: "مانده مساعده تسویه‌نشده",
+    currentAccountOpenStaff: "مشاهده پرونده پرسنل",
   },
   en: {
     searchProvidersCount: "Search {n} providers",
@@ -266,5 +268,7 @@ export const financeParties = {
     currentAccountMovePersonalAdjustment: "Personal account adjustment",
     currentAccountMoveOwnerOut: "Owner withdrawal / financing out",
     currentAccountMoveOwnerIn: "Owner deposit / financing in",
+    currentAccountAdvanceBalance: "Unsettled advance balance",
+    currentAccountOpenStaff: "View staff profile",
   },
 } as const;
