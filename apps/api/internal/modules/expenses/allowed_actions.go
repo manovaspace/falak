@@ -605,6 +605,24 @@ func financePaymentCanVoid(e *actionEvaluator, item FinancePayment) bool {
 	return true
 }
 
+func financePaymentCanAttach(e *actionEvaluator, item FinancePayment) bool {
+	if item.PayrollSourced || item.VoidedAt != nil || e.isPeriodClosed(item.PaidAt) {
+		return false
+	}
+	if len(item.Attachments) >= MaxAttachmentsPerOwner {
+		return false
+	}
+	if !e.hasSitePerm(identity.PermFinancePaymentsRecord, item.SiteID) {
+		return false
+	}
+	for _, alloc := range item.Allocations {
+		if !e.hasSitePerm(identity.PermFinancePaymentsRecord, alloc.entrySiteID) {
+			return false
+		}
+	}
+	return true
+}
+
 func computeFinancePaymentAllowedActionsWithEval(e *actionEvaluator, item FinancePayment) []string {
 	if e.noPermissionChecker() {
 		return []string{}
@@ -619,6 +637,9 @@ func computeFinancePaymentAllowedActionsWithEval(e *actionEvaluator, item Financ
 	}
 	if isPositiveMinor(item.UnallocatedMinorUnits) && e.paymentRecordAllowed(item.SiteID) {
 		actions = append(actions, ActionAllocate)
+	}
+	if financePaymentCanAttach(e, item) {
+		actions = append(actions, ActionAttach)
 	}
 	if financePaymentCanVoid(e, item) {
 		actions = append(actions, ActionVoid)
@@ -716,6 +737,11 @@ func computeEntryPaymentAllowedActionsWithEval(e *actionEvaluator, entrySiteID *
 	actions := []string{}
 	if item.VoidedAt != nil || entryStatus == "void" || e.isPeriodClosed(item.PaidAt) {
 		return actions
+	}
+	if len(item.Attachments) < MaxAttachmentsPerOwner &&
+		e.hasSitePerm(identity.PermFinancePaymentsRecord, entrySiteID) &&
+		(sameOptionalUUID(item.siteID, entrySiteID) || e.hasSitePerm(identity.PermFinancePaymentsRecord, item.siteID)) {
+		actions = append(actions, ActionAttach)
 	}
 	if !e.hasSitePerm(identity.PermFinancePaymentsVoid, entrySiteID) {
 		return actions

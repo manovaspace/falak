@@ -34,8 +34,9 @@ func TestLatestVersionIncludesCurrentModuleMigrations(t *testing.T) {
 	// 00120 redesigns seeded restaurant-template expense categories.
 	// 00121 renames sales_correction default label to "Correction" / "اصلاح".
 	// 00122 backfills deprecated expenses.provider_id from counterparty_party_id (#1442).
-	if version != 122 {
-		t.Fatalf("latestVersion() = %d, want 122", version)
+	// 00123 extends expenses.attachments to allow owner_type = 'payment' (#1440).
+	if version != 123 {
+		t.Fatalf("latestVersion() = %d, want 123", version)
 	}
 }
 

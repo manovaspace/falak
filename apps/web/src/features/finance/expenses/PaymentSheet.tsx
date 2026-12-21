@@ -2,7 +2,7 @@
 
 import { apiErrorCode } from "@falak/core";
 import type { Cheque, ClosedPaymentMethod } from "@falak/core/api/generated";
-import { Button, Field } from "@manovaspace/ui";
+import { Alert, AlertDescription, Button, Field } from "@manovaspace/ui";
 import {
   PickerTrigger,
   WheelDateTimePicker,
@@ -19,7 +19,6 @@ import Icon from "../../../components/Icon";
 import { LoadingSpinner } from "../../../components/loading/LoadingSpinner";
 import { PriceValue } from "../../../components/PriceValue";
 import ResponsiveSheet from "../../../components/Sheet";
-import { EntityPickerSheet } from "../../../components/wizards/EntityPicker";
 import { useI18n } from "../../../lib/i18n";
 import type { Expense } from "../../../lib/store";
 import {
@@ -31,7 +30,10 @@ import {
 } from "../../../lib/submit-phase";
 import { apiErrorKind } from "../../../shared/errors";
 import { useMoneyAccounts } from "../api/money-accounts";
+import { uploadPendingPaymentAttachments } from "../api/payment-attachments";
 import type { PaymentInput } from "../model/entry-input";
+import { PaymentPendingAttachmentsPicker } from "../payments/PaymentPendingAttachmentsPicker";
+import { PaymentAccountPickerSheet } from "./PaymentAccountPickerSheet";
 import { PaymentAmountField } from "./PaymentAmountField";
 import { PaymentChequePicker } from "./PaymentChequePicker";
 import { PaymentMethodFields } from "./PaymentMethodFields";
@@ -48,8 +50,11 @@ export type PaymentSheetProps = {
   expense: Expense;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Records the payment; a rejected promise keeps the sheet open with its message. */
-  onSubmit: (input: PaymentInput) => Promise<void>;
+  /** Records the payment; a rejected promise keeps the sheet open with its message.
+   * When it returns `{ id }`, any queued receipt files are uploaded right after. */
+  onSubmit: (
+    input: PaymentInput,
+  ) => Promise<{ id?: string } | undefined> | Promise<void>;
 };
 
 /** Bottom sheet that records one payment against an expense. */
@@ -77,6 +82,8 @@ export function PaymentSheet({
   const [selectedCheque, setSelectedCheque] = useState<Cheque | null>(null);
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [savedPaymentId, setSavedPaymentId] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
   const [phase, dispatch] = useReducer(reduceSubmit, IDLE_PHASE);
   // Read synchronously: state is a render late, so a second click in the same
@@ -112,6 +119,8 @@ export function PaymentSheet({
     setSelectedCheque(null);
     setReference("");
     setNote("");
+    setPendingFiles([]);
+    setSavedPaymentId(null);
     setTouched(false);
     idempotencyKey.current = crypto.randomUUID();
   }, [open, expense.remaining, expense.accountId, send]);
@@ -141,12 +150,14 @@ export function PaymentSheet({
   const chequeLocked = method === "cheque" && Boolean(selectedCheque);
   const canSubmit =
     canSubmitPhase(phase) &&
-    !empty &&
-    !exceeds &&
-    Boolean(paidAt) &&
-    (!requiresMoneyAccount || Boolean(moneyAccountId)) &&
-    (method !== "cheque" || Boolean(selectedCheque)) &&
-    expense.remaining > 0;
+    (savedPaymentId !== null
+      ? pendingFiles.length > 0
+      : !empty &&
+        !exceeds &&
+        Boolean(paidAt) &&
+        (!requiresMoneyAccount || Boolean(moneyAccountId)) &&
+        (method !== "cheque" || Boolean(selectedCheque)) &&
+        expense.remaining > 0);
 
   function applyAmount(next: number) {
     const bounded = Math.min(expense.remaining, Math.max(0, Math.round(next)));
@@ -161,13 +172,32 @@ export function PaymentSheet({
     if (canClose(phaseRef.current)) onOpenChange(false);
   }
 
+  async function uploadQueuedFiles(paymentId: string) {
+    const failed = await uploadPendingPaymentAttachments(
+      paymentId,
+      pendingFiles,
+    );
+    if (failed.length > 0) {
+      setPendingFiles(failed);
+      send({ type: "failed", error: t("paymentSavedAttachFailed") });
+      return;
+    }
+    setPendingFiles([]);
+    send({ type: "succeeded" });
+    onOpenChange(false);
+  }
+
   async function handleSubmit() {
     if (!canSubmit || !canSubmitPhase(phaseRef.current)) return;
     send({ type: "submit" });
+    if (savedPaymentId) {
+      await uploadQueuedFiles(savedPaymentId);
+      return;
+    }
     try {
       const trimmedReference = reference.trim();
       const trimmedNote = note.trim();
-      await onSubmit({
+      const created = await onSubmit({
         amount: value,
         paidAt,
         method,
@@ -182,6 +212,11 @@ export function PaymentSheet({
         ...(trimmedNote ? { note: trimmedNote } : {}),
         idempotencyKey: idempotencyKey.current,
       });
+      if (created?.id && pendingFiles.length > 0) {
+        setSavedPaymentId(created.id);
+        await uploadQueuedFiles(created.id);
+        return;
+      }
       send({ type: "succeeded" });
       onOpenChange(false);
     } catch (failure) {
@@ -227,7 +262,9 @@ export function PaymentSheet({
               <LoadingSpinner size="sm" tone="inverse" />
             )}
             <span>
-              {value > 0 ? (
+              {savedPaymentId ? (
+                t("paymentAttachRetry")
+              ) : value > 0 ? (
                 <>
                   {t("submitPayment")}{" "}
                   <PriceValue amount={value} locale={locale} /> {t("toman")}
@@ -325,33 +362,27 @@ export function PaymentSheet({
             }}
           />
         )}
+
+        <PaymentPendingAttachmentsPicker
+          files={pendingFiles}
+          onChange={setPendingFiles}
+          disabled={phase.kind === "submitting" || savedPaymentId !== null}
+        />
+
+        {savedPaymentId && error && (
+          <Alert variant="destructive" role="alert">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
       </div>
-      <EntityPickerSheet
+      <PaymentAccountPickerSheet
         open={accountPickerOpen}
         onClose={() => setAccountPickerOpen(false)}
-        title={t("expenseAccount")}
-        searchPlaceholder={t("searchFinanceAccounts")}
         query={accountQuery}
         onQueryChange={setAccountQuery}
-        options={activeAccounts
-          .filter((acc) => {
-            const q = accountQuery.trim().toLowerCase();
-            if (!q) return true;
-            return `${acc.label} ${acc.bankName ?? ""}`
-              .toLowerCase()
-              .includes(q);
-          })
-          .map((acc) => ({
-            id: acc.id,
-            label: acc.label,
-            description: acc.bankName,
-            icon: "wallet",
-          }))}
-        selectedId={moneyAccountId || null}
-        onSelect={(id) => {
-          setMoneyAccountId(id ?? "");
-          setAccountPickerOpen(false);
-        }}
+        accounts={activeAccounts}
+        selectedId={moneyAccountId}
+        onSelect={setMoneyAccountId}
         isLoading={moneyAccountsQuery.isPending}
         isError={moneyAccountsQuery.isError}
         onRetry={() => void moneyAccountsQuery.refetch()}

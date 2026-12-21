@@ -1,18 +1,22 @@
 "use client";
 
 import { Badge, Button, cn, Row, RowList } from "@manovaspace/ui";
+import Icon from "../../../components/Icon";
 import { PriceValue } from "../../../components/PriceValue";
 import { displayName } from "../../../lib/display-name";
 import { paymentMethodLabelKeys } from "../../../lib/expense-payments";
 import { useI18n } from "../../../lib/i18n";
 import type { Expense, ExpensePayment } from "../../../lib/store";
 import { formatDateTime } from "../../../shared/format-date";
+import { PaymentAttachmentChips } from "../payments/PaymentAttachmentChips";
 
 export type ExpensePaymentsTimelineProps = {
   expense: Expense;
   /** True when the role may record and void payments. */
   canVoid: boolean;
   onVoid: (payment: ExpensePayment) => void;
+  /** Opens the stacked payment detail & attachment management sheet. */
+  onOpenPayment?: (payment: ExpensePayment) => void;
   /** The ledger is still loading; list rows arrive without payments. */
   loading?: boolean;
   /** The detail query failed, so an empty ledger is unknown, not empty. */
@@ -31,6 +35,7 @@ export function ExpensePaymentsTimeline({
   expense,
   canVoid,
   onVoid,
+  onOpenPayment,
   loading = false,
   error = false,
   onRetry,
@@ -144,19 +149,43 @@ export function ExpensePaymentsTimeline({
                     )}
                   </div>
 
-                  {rowCanVoid(payment, canVoid) && !voided && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="touch"
-                      onClick={() => onVoid(payment)}
-                      className="min-h-11"
-                    >
-                      <span className="text-xs font-semibold text-destructive">
-                        {t("voidPayment")}
-                      </span>
-                    </Button>
-                  )}
+                  <PaymentAttachmentChips
+                    paymentId={payment.id}
+                    attachments={payment.attachments}
+                    voided={voided}
+                  />
+
+                  <div className="flex flex-wrap items-center gap-1">
+                    {onOpenPayment && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="touch"
+                        onClick={() => onOpenPayment(payment)}
+                      >
+                        <Icon
+                          name="paperclip"
+                          className="size-3.5 text-muted-foreground"
+                        />
+                        <span className="text-xs font-medium text-muted-foreground">
+                          {t("paymentOpenDetail")}
+                        </span>
+                      </Button>
+                    )}
+                    {rowCanVoid(payment, canVoid) && !voided && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="touch"
+                        onClick={() => onVoid(payment)}
+                        className="min-h-11"
+                      >
+                        <span className="text-xs font-semibold text-destructive">
+                          {t("voidPayment")}
+                        </span>
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </Row>
             );

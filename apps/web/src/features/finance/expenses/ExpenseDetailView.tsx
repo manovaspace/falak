@@ -101,6 +101,7 @@ export function ExpenseDetailView({
   const [creditAllocOpen, setCreditAllocOpen] = useState(false);
   const [openAccountId, setOpenAccountId] = useState<string | null>(null);
   const [openProviderId, setOpenProviderId] = useState<string | null>(null);
+  const [openPaymentId, setOpenPaymentId] = useState<string | null>(null);
   const { data: categories = [] } = useExpenseCategories();
   const { data: accounts } = useFinanceAccounts({ includeInactive: true });
   const { data: moneyAccounts } = useMoneyAccounts({ includeInactive: true });
@@ -250,6 +251,7 @@ export function ExpenseDetailView({
             expense={expense}
             canVoid={canVoidPayments}
             onVoid={onVoid}
+            onOpenPayment={(payment) => setOpenPaymentId(payment.id)}
             loading={detailStatus === "loading"}
             error={detailStatus === "error"}
             onRetry={onRetryDetail}
@@ -373,9 +375,11 @@ export function ExpenseDetailView({
       <ExpenseDetailRelatedSheets
         openAccountId={openAccountId}
         openProviderId={openProviderId}
+        openPaymentId={openPaymentId}
         moneyAccounts={moneyAccounts}
         onCloseAccount={() => setOpenAccountId(null)}
         onCloseProvider={() => setOpenProviderId(null)}
+        onClosePayment={() => setOpenPaymentId(null)}
       />
     </>
   );

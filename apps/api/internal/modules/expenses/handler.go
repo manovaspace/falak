@@ -194,6 +194,12 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Get("/payments/:id", paymentsRead, h.getFinancePayment)
 	api.Post("/payments/:id/allocations", pay, h.allocateFinancePayment)
 	api.Post("/payments/:id/void", voidPay, h.voidFinancePayment)
+	api.Post("/payments/:id/attachments", pay, h.addPaymentAttachment)
+	api.Post("/payments/:id/attachments/upload-url", pay, h.presignPaymentAttachment)
+	api.Post("/payments/:id/attachments/complete", pay, h.completePaymentAttachment)
+	api.Patch("/payments/:id/attachments/:attachmentId", pay, h.updatePaymentAttachment)
+	api.Delete("/payments/:id/attachments/:attachmentId", pay, h.deletePaymentAttachment)
+	api.Get("/payments/:id/attachments/:attachmentId/file", paymentsRead, h.downloadPaymentAttachment)
 
 	categoriesRead := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermFinanceCategoriesRead, identity.PermFinanceCategoriesManage)
 	api.Get("/expense-categories", categoriesRead, h.categories)

@@ -831,26 +831,27 @@ type ProviderPatch struct {
 
 // EntryPayment represents one payment allocated to an entry on GET /api/v1/entries/:id.
 type EntryPayment struct {
-	ID                     string      `json:"id"`
-	MoneyAccountID         *string     `json:"money_account_id"`
-	MoneyAccountLabel      *string     `json:"money_account_label,omitempty"`
-	ChequeID               *string     `json:"cheque_id"`
-	Direction              string      `json:"direction"`
-	AllocatedMinorUnits    string      `json:"allocated_minor_units"`
-	PaymentTotalMinorUnits string      `json:"payment_total_minor_units"`
-	EnteredAmount          string      `json:"entered_amount"`
-	PaidAt                 time.Time   `json:"paid_at"`
-	RecordedAt             time.Time   `json:"recorded_at"`
-	Method                 string      `json:"method"`
-	Reference              *string     `json:"reference,omitempty"`
-	Note                   *string     `json:"note,omitempty"`
-	RecordedBySubject      string      `json:"recorded_by_subject"`
-	RecordedByName         string      `json:"recorded_by_name"`
-	VoidedAt               *time.Time  `json:"voided_at,omitempty"`
-	VoidedBySubject        *string     `json:"voided_by_subject,omitempty"`
-	VoidReason             *string     `json:"void_reason,omitempty"`
-	Valuations             []Valuation `json:"valuations"`
-	AllowedActions         []string    `json:"allowed_actions"`
+	ID                     string       `json:"id"`
+	MoneyAccountID         *string      `json:"money_account_id"`
+	MoneyAccountLabel      *string      `json:"money_account_label,omitempty"`
+	ChequeID               *string      `json:"cheque_id"`
+	Direction              string       `json:"direction"`
+	AllocatedMinorUnits    string       `json:"allocated_minor_units"`
+	PaymentTotalMinorUnits string       `json:"payment_total_minor_units"`
+	EnteredAmount          string       `json:"entered_amount"`
+	PaidAt                 time.Time    `json:"paid_at"`
+	RecordedAt             time.Time    `json:"recorded_at"`
+	Method                 string       `json:"method"`
+	Reference              *string      `json:"reference,omitempty"`
+	Note                   *string      `json:"note,omitempty"`
+	RecordedBySubject      string       `json:"recorded_by_subject"`
+	RecordedByName         string       `json:"recorded_by_name"`
+	VoidedAt               *time.Time   `json:"voided_at,omitempty"`
+	VoidedBySubject        *string      `json:"voided_by_subject,omitempty"`
+	VoidReason             *string      `json:"void_reason,omitempty"`
+	Attachments            []Attachment `json:"attachments,omitzero"`
+	Valuations             []Valuation  `json:"valuations"`
+	AllowedActions         []string     `json:"allowed_actions"`
 
 	siteID *string
 }
@@ -921,6 +922,7 @@ type FinancePayment struct {
 	VoidedBySubject       *string                   `json:"voided_by_subject,omitempty"`
 	VoidReason            *string                   `json:"void_reason,omitempty"`
 	Allocations           []PaymentAllocationDetail `json:"allocations"`
+	Attachments           []Attachment              `json:"attachments,omitzero"`
 	Valuations            []Valuation               `json:"valuations"`
 	AllowedActions        []string                  `json:"allowed_actions"`
 	RequestHash           string                    `json:"-"`

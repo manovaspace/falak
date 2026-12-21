@@ -25,6 +25,7 @@ import (
 const (
 	AttachmentOwnerEntry                = "entry"
 	AttachmentOwnerCheque               = "cheque"
+	AttachmentOwnerPayment              = "payment"
 	AttachmentKindReceipt               = "receipt"
 	AttachmentKindOther                 = "other"
 	AttachmentKindNonPaymentCertificate = "non_payment_certificate"
@@ -401,6 +402,81 @@ func (h Handler) deleteChequeAttachment(c fiber.Ctx) error {
 		return err
 	}
 	return h.handleDeleteAttachment(c, target)
+}
+
+func (h Handler) authorizePaymentAttachment(c fiber.Ctx, write bool) (attachmentTarget, error) {
+	id, err := uuid.Parse(strings.TrimSpace(c.Params("id")))
+	if err != nil || id == uuid.Nil {
+		return attachmentTarget{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidID, errInvalidPaymentID.Error())
+	}
+	p, err := h.Store.GetFinancePayment(c.Context(), id)
+	if err != nil {
+		return attachmentTarget{}, paymentError(err, "unable to load payment")
+	}
+	if write {
+		if p.PayrollSourced {
+			return attachmentTarget{}, apierr.New(fiber.StatusForbidden, apierr.Forbidden, "payroll payments are managed from payroll")
+		}
+		if p.VoidedAt != nil {
+			return attachmentTarget{}, apierr.New(fiber.StatusConflict, apierr.PaymentAlreadyVoided, ErrPaymentAlreadyVoided.Error())
+		}
+		if err := requireSitePermission(c.Context(), p.SiteID, identity.PermFinancePaymentsRecord); err != nil {
+			return attachmentTarget{}, err
+		}
+		if reader, ok := h.Store.(periodClosedReader); ok {
+			if closed, closedErr := reader.IsPeriodClosed(c.Context(), p.PaidAt); closedErr == nil && closed {
+				return attachmentTarget{}, apierr.New(fiber.StatusForbidden, apierr.PeriodClosed, ErrPeriodClosed.Error())
+			}
+		}
+		for _, alloc := range p.Allocations {
+			if err := requireSitePermission(c.Context(), alloc.entrySiteID, identity.PermFinancePaymentsRecord); err != nil {
+				return attachmentTarget{}, err
+			}
+		}
+	} else {
+		if p.PayrollSourced && payrollRowsHidden(c.Context()) {
+			return attachmentTarget{}, apierr.New(fiber.StatusForbidden, apierr.Forbidden, "payroll permission required")
+		}
+		if err := requireSitePermission(c.Context(), p.SiteID, identity.PermFinanceEntriesRead); err != nil {
+			return attachmentTarget{}, err
+		}
+	}
+	return attachmentTarget{
+		ownerType: AttachmentOwnerPayment,
+		ownerID:   id,
+	}, nil
+}
+
+func (h Handler) addPaymentAttachment(c fiber.Ctx) error {
+	target, err := h.authorizePaymentAttachment(c, true)
+	if err != nil {
+		return err
+	}
+	return h.handleAddAttachment(c, target)
+}
+
+func (h Handler) updatePaymentAttachment(c fiber.Ctx) error {
+	target, err := h.authorizePaymentAttachment(c, true)
+	if err != nil {
+		return err
+	}
+	return h.handleUpdateAttachment(c, target)
+}
+
+func (h Handler) deletePaymentAttachment(c fiber.Ctx) error {
+	target, err := h.authorizePaymentAttachment(c, true)
+	if err != nil {
+		return err
+	}
+	return h.handleDeleteAttachment(c, target)
+}
+
+func (h Handler) downloadPaymentAttachment(c fiber.Ctx) error {
+	target, err := h.authorizePaymentAttachment(c, false)
+	if err != nil {
+		return err
+	}
+	return h.handleDownloadAttachment(c, target)
 }
 
 func (h Handler) downloadChequeAttachment(c fiber.Ctx) error {

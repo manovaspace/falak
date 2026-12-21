@@ -6,6 +6,7 @@ import ResponsiveSheet from "../../components/Sheet";
 import { EntityPickerSheet } from "../../components/wizards/EntityPicker";
 import { canClose } from "../../lib/submit-phase";
 import { matchesPickerQuery } from "./model/payment-picker-options";
+import { PaymentPendingAttachmentsPicker } from "./payments/PaymentPendingAttachmentsPicker";
 import {
   RecordPaymentCounterpartyDateFields,
   RecordPaymentDetailMethodFields,
@@ -64,6 +65,9 @@ export function RecordFinancePaymentSheet({
     activeDetails,
     detailsQuery,
     paymentDetailId,
+    pendingFiles,
+    setPendingFiles,
+    savedPaymentId,
   } = sheet;
 
   return (
@@ -91,7 +95,11 @@ export function RecordFinancePaymentSheet({
             {phase.kind === "submitting" && (
               <LoadingSpinner size="sm" tone="inverse" />
             )}
-            <span>{t("recordStandalonePayment")}</span>
+            <span>
+              {savedPaymentId
+                ? t("paymentAttachRetry")
+                : t("recordStandalonePayment")}
+            </span>
           </Button>
         </>
       }
@@ -106,6 +114,12 @@ export function RecordFinancePaymentSheet({
         {counterpartyId && <RecordPaymentSpread sheet={sheet} />}
 
         <RecordPaymentReferenceNoteFields sheet={sheet} />
+
+        <PaymentPendingAttachmentsPicker
+          files={pendingFiles}
+          onChange={setPendingFiles}
+          disabled={phase.kind === "submitting" || savedPaymentId !== null}
+        />
 
         {error && (
           <Alert variant="destructive" role="alert">

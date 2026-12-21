@@ -6,6 +6,7 @@ import { useCan } from "../../../shared/capabilities";
 import { useSiteOptions } from "../../org";
 import { usePartyOptions } from "../api/parties";
 import { FinanceAccountDetailSheet } from "../FinanceAccountDetailSheet";
+import { FinancePaymentDetailSheet } from "../FinancePaymentDetailSheet";
 import type { FinanceAccount } from "../model/finance-accounts";
 import {
   accountRefEnding,
@@ -57,15 +58,19 @@ export function resolveExpenseAccountLabels({
 export function ExpenseDetailRelatedSheets({
   openAccountId,
   openProviderId,
+  openPaymentId = null,
   moneyAccounts,
   onCloseAccount,
   onCloseProvider,
+  onClosePayment,
 }: {
   openAccountId: string | null;
   openProviderId: string | null;
+  openPaymentId?: string | null;
   moneyAccounts: readonly MoneyAccount[] | undefined;
   onCloseAccount: () => void;
   onCloseProvider: () => void;
+  onClosePayment?: () => void;
 }) {
   const can = useCan();
   const canReadSites = can("structure.sites.read");
@@ -101,6 +106,15 @@ export function ExpenseDetailRelatedSheets({
         onClose={onCloseProvider}
         onMissing={onCloseProvider}
       />
+
+      {onClosePayment && openPaymentId !== null && (
+        <FinancePaymentDetailSheet
+          paymentId={openPaymentId}
+          row={undefined}
+          onClose={onClosePayment}
+          onMissing={onClosePayment}
+        />
+      )}
     </>
   );
 }

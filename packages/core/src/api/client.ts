@@ -42,6 +42,7 @@ import type {
   AccountDetail,
   AccountPatch,
   AddChequeAttachmentData,
+  AddPaymentAttachmentData,
   DashboardSummary as ApiDashboardSummary,
   Asset,
   AssetClass,
@@ -232,6 +233,7 @@ import type {
   PartyRoleInput,
   PartyRoleRecord,
   PaymentAllocateInput,
+  PaymentAttachment,
   PaymentMethodAccount,
   PayPeoplePayslipData,
   Payslip,
@@ -301,6 +303,7 @@ import {
   addExpenseDraftAttachment,
   addPartyPaymentDetail,
   addPartyRole,
+  addPaymentAttachment,
   allocateFinancePayment,
   approvePeoplePayslip,
   cancelChequeBook,
@@ -351,6 +354,7 @@ import {
   deleteExpenseDraftAttachment,
   deleteIamAssignment,
   deleteIamRole,
+  deletePaymentAttachment,
   disableModule,
   dismissAssetDraft,
   dismissDiscrepancy,
@@ -359,6 +363,7 @@ import {
   downloadExpenseDraftAttachment,
   downloadExpenseDraftFile,
   downloadExpenseFile,
+  downloadPaymentAttachment,
   enableModule,
   exportCashReportCsv,
   exportProfitAndLossReportCsv,
@@ -543,6 +548,7 @@ import {
   updateMemberDisplayName,
   updateMoneyAccount,
   updateParty,
+  updatePaymentAttachment,
   updatePeoplePayslipNote,
   updateProvider,
   updateSalesChannel,
@@ -2334,6 +2340,55 @@ export class OpsApiClient {
         client: this.sdkClient,
         path: { id },
         body,
+      }),
+    );
+  }
+
+  /** Attach a proof-of-payment file (receipt image or PDF) to a payment. */
+  addPaymentAttachment(
+    id: string,
+    body: AddPaymentAttachmentData["body"],
+  ): Promise<PaymentAttachment> {
+    return this.read(
+      addPaymentAttachment({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Update caption, kind, or position of a payment attachment. */
+  updatePaymentAttachment(
+    id: string,
+    attachmentId: string,
+    body: AttachmentUpdateInput,
+  ): Promise<PaymentAttachment> {
+    return this.read(
+      updatePaymentAttachment({
+        client: this.sdkClient,
+        path: { id, attachmentId },
+        body,
+      }),
+    );
+  }
+
+  /** Soft-remove an attachment from a payment. */
+  deletePaymentAttachment(id: string, attachmentId: string): Promise<void> {
+    return this.read(
+      deletePaymentAttachment({
+        client: this.sdkClient,
+        path: { id, attachmentId },
+      }),
+    );
+  }
+
+  /** Download one payment attachment file. */
+  async downloadPaymentAttachmentFile(
+    id: string,
+    attachmentId: string,
+  ): Promise<Blob> {
+    return this.read(
+      downloadPaymentAttachment({
+        client: this.sdkClient,
+        path: { id, attachmentId },
+        parseAs: "blob",
       }),
     );
   }

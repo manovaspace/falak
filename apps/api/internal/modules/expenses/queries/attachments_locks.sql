@@ -6,6 +6,12 @@ FROM expenses.cheques
 WHERE org_id = $1 AND id = $2
 FOR UPDATE;
 
+-- name: LockPaymentForAttachment :one
+SELECT paid_at, voided_at, site_id
+FROM expenses.payments
+WHERE org_id = $1 AND id = $2
+FOR UPDATE;
+
 -- name: LockExpenseRecordStatusForUpdate :one
 SELECT record_status
 FROM expenses.expenses

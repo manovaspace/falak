@@ -17,6 +17,7 @@ import {
   PaymentSummary,
 } from "./FinancePaymentDetailSections";
 import { PartyFactsSkeleton } from "./PartyFactsSkeleton";
+import { PaymentAttachmentsSection } from "./payments/PaymentAttachmentsSection";
 import { useFinancePaymentDetailSheet } from "./use-finance-payment-detail-sheet";
 
 export { financePaymentDetailQueryOptions };
@@ -47,6 +48,7 @@ export function FinancePaymentDetailSheet({
     setNotice,
     canAllocate,
     canVoid,
+    canAttach,
     allocating,
     openAllocationPlanner,
     voidOpen,
@@ -136,6 +138,12 @@ export function FinancePaymentDetailSheet({
             {allocating && <PaymentAllocationPlanner sheet={sheet} />}
 
             <PaymentAllocationsList sheet={sheet} payment={payment} />
+
+            <PaymentAttachmentsSection
+              paymentId={payment.id}
+              attachments={payment.attachments ?? []}
+              canAttach={canAttach}
+            />
           </div>
         )}
       </ResponsiveSheet>

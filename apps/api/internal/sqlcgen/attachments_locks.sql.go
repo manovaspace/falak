@@ -7,6 +7,8 @@ package sqlcgen
 
 import (
 	"context"
+	"database/sql"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -83,4 +85,29 @@ func (q *Queries) LockExpenseRecordStatusForUpdate(ctx context.Context, arg Lock
 	var record_status string
 	err := row.Scan(&record_status)
 	return record_status, err
+}
+
+const lockPaymentForAttachment = `-- name: LockPaymentForAttachment :one
+SELECT paid_at, voided_at, site_id
+FROM expenses.payments
+WHERE org_id = $1 AND id = $2
+FOR UPDATE
+`
+
+type LockPaymentForAttachmentParams struct {
+	OrgID uuid.UUID
+	ID    uuid.UUID
+}
+
+type LockPaymentForAttachmentRow struct {
+	PaidAt   time.Time
+	VoidedAt sql.NullTime
+	SiteID   uuid.NullUUID
+}
+
+func (q *Queries) LockPaymentForAttachment(ctx context.Context, arg LockPaymentForAttachmentParams) (LockPaymentForAttachmentRow, error) {
+	row := q.db.QueryRowContext(ctx, lockPaymentForAttachment, arg.OrgID, arg.ID)
+	var i LockPaymentForAttachmentRow
+	err := row.Scan(&i.PaidAt, &i.VoidedAt, &i.SiteID)
+	return i, err
 }
