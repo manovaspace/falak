@@ -54,7 +54,8 @@ func parsePaymentInstantStrict(raw string) (time.Time, error) {
 }
 
 // parsePaymentChequeID reads the optional cheque_id of a payment body. A cheque
-// can settle only a payment whose method is cheque.
+// can settle only a payment whose method is cheque, and a cheque payment must
+// reference a cheque record.
 func parsePaymentChequeID(raw *string, method, field string) (*uuid.UUID, error) {
 	chequeID, err := parseOptionalBodyUUID(raw, field)
 	if err != nil {
@@ -62,6 +63,9 @@ func parsePaymentChequeID(raw *string, method, field string) (*uuid.UUID, error)
 	}
 	if chequeID != nil && method != PaymentMethodCheque {
 		return nil, apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidMethod, ErrChequePaymentRequiresChequeMethod.Error())
+	}
+	if chequeID == nil && method == PaymentMethodCheque {
+		return nil, apierr.New(fiber.StatusBadRequest, apierr.PaymentInvalidMethod, ErrChequeMethodRequiresChequeID.Error())
 	}
 	return chequeID, nil
 }

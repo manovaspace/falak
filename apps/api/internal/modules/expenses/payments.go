@@ -48,6 +48,7 @@ var (
 
 	// Cheque payment linkage errors (Money §18.3–18.4, manovaspace/falak#604).
 	ErrChequePaymentRequiresChequeMethod = errors.New("cheque_id requires payment method cheque")
+	ErrChequeMethodRequiresChequeID      = errors.New("payment method cheque requires cheque_id")
 	ErrChequePaymentDirectionMismatch    = errors.New("payment direction does not match cheque direction")
 	ErrChequePaymentAmountMismatch       = errors.New("payment amount must match cheque amount_minor_units")
 	ErrChequePaymentAccountMismatch      = errors.New("payment money_account_id must match cheque money_account_id")
