@@ -1,5 +1,5 @@
 import { apiErrorCode } from "@falak/core";
-import type { ClosedPaymentMethod } from "@falak/core/api/generated";
+import type { Cheque, ClosedPaymentMethod } from "@falak/core/api/generated";
 import {
   useCallback,
   useEffect,
@@ -12,6 +12,7 @@ import type { EntityPickerOption } from "../../components/wizards/EntityPicker";
 import { useI18n } from "../../lib/i18n";
 import {
   applySpreadProposal,
+  minorUnitsToToman,
   type SpreadDraftRow,
   sumAllocatedToman,
   unallocatedToman,
@@ -34,6 +35,7 @@ import {
   useSpreadFinancePayment,
 } from "./api/payments";
 import { useProviders } from "./api/providers";
+import { defaultPaymentMethodForAccountKind } from "./model/expense-wizard-form";
 
 const IDLE_PHASE: SubmitPhase = { kind: "idle" };
 
@@ -69,7 +71,9 @@ export function useRecordFinancePaymentSheet({
   const [paymentDetailId, setPaymentDetailId] = useState("");
   const [amount, setAmount] = useState("");
   const [paidAt, setPaidAt] = useState(() => new Date().toISOString());
-  const [method, setMethod] = useState<ClosedPaymentMethod>("bank_transfer");
+  const [method, setMethodState] =
+    useState<ClosedPaymentMethod>("bank_transfer");
+  const [selectedCheque, setSelectedCheque] = useState<Cheque | null>(null);
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
   const [spreadRows, setSpreadRows] = useState<SpreadDraftRow[]>([]);
@@ -120,7 +124,8 @@ export function useRecordFinancePaymentSheet({
     setPaymentDetailId("");
     setAmount("");
     setPaidAt(new Date().toISOString());
-    setMethod("bank_transfer");
+    setMethodState("bank_transfer");
+    setSelectedCheque(null);
     setReference("");
     setNote("");
     setSpreadRows([]);
@@ -182,8 +187,38 @@ export function useRecordFinancePaymentSheet({
       remainingToman: row.remainingToman,
     })),
   });
+  const setMethod = useCallback((next: ClosedPaymentMethod) => {
+    setMethodState(next);
+    if (next !== "cheque") {
+      setSelectedCheque(null);
+    }
+  }, []);
+
+  const selectCheque = useCallback((cheque: Cheque) => {
+    setSelectedCheque(cheque);
+    setAmount(String(minorUnitsToToman(cheque.amount_minor_units)));
+    if (cheque.money_account_id) {
+      setMoneyAccountId(cheque.money_account_id);
+    }
+    setSpreadRows([]);
+    setSpreadLoaded(false);
+  }, []);
+
+  const selectMoneyAccount = useCallback(
+    (id: string) => {
+      setMoneyAccountId(id);
+      const account = activeAccounts.find((item) => item.id === id);
+      if (account && method !== "cheque") {
+        setMethodState(defaultPaymentMethodForAccountKind(account.kind));
+      }
+    },
+    [activeAccounts, method],
+  );
+
   const canSubmit =
-    canSubmitPhase(phase) && Object.keys(validation).length === 0;
+    canSubmitPhase(phase) &&
+    Object.keys(validation).length === 0 &&
+    (method !== "cheque" || selectedCheque !== null);
 
   async function runSpreadPreview() {
     if (!counterpartyId || parsedAmount <= 0) return;
@@ -230,6 +265,9 @@ export function useRecordFinancePaymentSheet({
         amount: String(parsedAmount),
         paid_at: paidAt,
         method,
+        ...(method === "cheque" && selectedCheque
+          ? { cheque_id: selectedCheque.id }
+          : {}),
         ...(counterpartyId ? { counterparty_party_id: counterpartyId } : {}),
         ...(paymentDetailId ? { payment_detail_id: paymentDetailId } : {}),
         ...(reference.trim() ? { reference: reference.trim() } : {}),
@@ -271,7 +309,7 @@ export function useRecordFinancePaymentSheet({
     direction,
     setDirection,
     moneyAccountId,
-    setMoneyAccountId,
+    setMoneyAccountId: selectMoneyAccount,
     counterpartyId,
     setCounterpartyId,
     paymentDetailId,
@@ -282,6 +320,8 @@ export function useRecordFinancePaymentSheet({
     setPaidAt,
     method,
     setMethod,
+    selectedCheque,
+    selectCheque,
     reference,
     setReference,
     note,
