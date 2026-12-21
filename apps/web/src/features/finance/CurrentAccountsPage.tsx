@@ -1,7 +1,7 @@
 "use client";
 
 import type { CurrentAccountDirection } from "@falak/core/api/generated";
-import { Badge, Button, EmptyState, Row, RowList } from "@manovaspace/ui";
+import { Button, EmptyState, Row, RowList } from "@manovaspace/ui";
 import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { useSearchParams } from "next/navigation";
 import {
@@ -14,11 +14,11 @@ import {
 import { InlineLoadError } from "../../components/InlineLoadError";
 import { SKELETON_DELAY_MS } from "../../components/loading/min-skeleton";
 import NotAllowed from "../../components/NotAllowed";
-import { PriceValue } from "../../components/PriceValue";
 import {
   AppListPage,
   type AppListPageFilters,
 } from "../../components/page/AppListPage";
+import { ToneBadge } from "../../components/ui";
 import { useI18n } from "../../lib/i18n";
 import { replaceListSearch } from "../../lib/list";
 import { singleField } from "../../lib/list/filter-fields";
@@ -35,6 +35,7 @@ import {
   currentAccountDetailQueryOptions,
   useCurrentAccounts,
 } from "./api/current-accounts";
+import { SignedTomanValue } from "./CurrentAccountAmount";
 import { CurrentAccountDetailSheet } from "./CurrentAccountDetailSheet";
 import { PartyRowsSkeleton } from "./PartyRows";
 import { usePartyListState } from "./use-party-list-state";
@@ -49,12 +50,12 @@ function directionFromParam(
     : "all";
 }
 
-function directionBadgeVariant(
+function directionBadgeTone(
   direction: CurrentAccountDirection,
-): "default" | "secondary" | "destructive" {
-  if (direction === "business_owes") return "destructive";
-  if (direction === "party_owes") return "default";
-  return "secondary";
+): "danger" | "success" | "neutral" {
+  if (direction === "business_owes") return "danger";
+  if (direction === "party_owes") return "success";
+  return "neutral";
 }
 
 /**
@@ -190,9 +191,9 @@ export default function CurrentAccountsPage() {
                 </span>
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                <Badge variant={directionBadgeVariant(row.direction)}>
+                <ToneBadge tone={directionBadgeTone(row.direction)}>
                   <span className="tabular-nums">
-                    <PriceValue
+                    <SignedTomanValue
                       amount={currentAccountBalanceToman(
                         row.balance_minor_units,
                       )}
@@ -200,7 +201,7 @@ export default function CurrentAccountsPage() {
                     />{" "}
                     {t("toman")}
                   </span>
-                </Badge>
+                </ToneBadge>
               </div>
             </div>
           </Row>

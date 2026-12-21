@@ -169,3 +169,25 @@ func TestCurrentAccountTermARowsRestrictUnreadableEntryTitle(t *testing.T) {
 		t.Fatalf("statement row = %+v, want restricted row with amount -200 and no title", restrictedOut)
 	}
 }
+
+func TestMatchesCurrentAccountQuery(t *testing.T) {
+	cases := []struct {
+		name        string
+		displayName string
+		query       string
+		want        bool
+	}{
+		{name: "empty query matches all", displayName: "سارا محمدی", query: "", want: true},
+		{name: "persian substring", displayName: "سارا محمدی", query: "محمدی", want: true},
+		{name: "persian mismatch", displayName: "سارا محمدی", query: "کریمی", want: false},
+		{name: "case insensitive latin", displayName: "Ali Rezaei", query: "reza", want: true},
+		{name: "empty name with query", displayName: "", query: "سارا", want: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := matchesCurrentAccountQuery(tc.displayName, tc.query); got != tc.want {
+				t.Fatalf("matchesCurrentAccountQuery(%q, %q) = %v, want %v", tc.displayName, tc.query, got, tc.want)
+			}
+		})
+	}
+}

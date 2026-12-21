@@ -1025,6 +1025,10 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/PageSize"
+        - name: q
+          in: query
+          description: Case-insensitive substring filter on party display name.
+          schema: { type: string }
         - name: direction
           in: query
           description: Filter by balance direction.

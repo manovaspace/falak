@@ -458,6 +458,7 @@ func TestComputeCashSiteScopeAndAt(t *testing.T) {
 		{AccountID: uuid.New(), Kind: "cash_box", Label: "Tip A", SiteID: &siteA, Currency: "IRR", IsTipBox: true, IsActive: true, BalanceMinorUnits: 2_500_000},
 		{AccountID: uuid.New(), Kind: "cash_box", Label: "Cash B", SiteID: &siteB, Currency: "IRR", IsActive: true, BalanceMinorUnits: 9_000_000},
 		{AccountID: uuid.New(), Kind: "bank_account", Label: "Central Bank", SiteID: nil, Currency: "IRR", IsActive: true, BalanceMinorUnits: 100_000_000},
+		{AccountID: uuid.New(), Kind: "personal", Label: "Owner Personal Card", SiteID: nil, Currency: "IRR", IsActive: true, BalanceMinorUnits: -17_000_000},
 		{AccountID: uuid.New(), Kind: "cash_box", Label: "Closed Empty", SiteID: &siteA, Currency: "IRR", IsActive: false, BalanceMinorUnits: 0},
 	}
 	sites := []SiteInfo{
@@ -466,8 +467,8 @@ func TestComputeCashSiteScopeAndAt(t *testing.T) {
 	}
 
 	orgCash := ComputeCash(accounts, sites, ReportFilter{At: &at})
-	if orgCash.TotalBalanceMinor != "126500000" || len(orgCash.Accounts) != 4 {
-		t.Fatalf("org cash = %+v, want total=126500000 and 4 active accounts", orgCash)
+	if orgCash.TotalBalanceMinor != "126500000" || len(orgCash.Accounts) != 5 {
+		t.Fatalf("org cash = %+v, want total=126500000 (excluding personal) and 5 active accounts", orgCash)
 	}
 
 	scopedCash := ComputeCash(accounts, sites, ReportFilter{

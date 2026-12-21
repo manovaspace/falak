@@ -74,7 +74,7 @@ func TestFullSeedCoversAllModulesAndIsIdempotent(t *testing.T) {
 		{"reconciliations", `SELECT count(*) FROM expenses.reconciliations WHERE org_id=$1`, 5},
 		{"cheque_books", `SELECT count(*) FROM expenses.cheque_books WHERE org_id=$1`, 2},
 		{"cheques", `SELECT count(*) FROM expenses.cheques WHERE org_id=$1`, 22},
-		{"parties", `SELECT count(*) FROM parties.parties WHERE org_id=$1`, 19},
+		{"parties", `SELECT count(*) FROM parties.parties WHERE org_id=$1`, 18}, // emp-neda reuses staff-neda
 		{"sales_channels", `SELECT count(*) FROM sales.channels WHERE org_id=$1`, 4},
 		{"sales_day_closes", `SELECT count(*) FROM sales.day_closes WHERE org_id=$1`, 11},
 		{"sales_tip_payouts", `SELECT count(*) FROM sales.tip_payouts WHERE org_id=$1`, 3},

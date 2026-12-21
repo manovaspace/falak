@@ -201,7 +201,7 @@ export const common = {
     googleCancelled: "ورود با گوگل لغو شد.",
     googleFailed: "ورود با گوگل انجام نشد. دوباره امتحان کنید.",
     googleLastMethod: "این تنها راه ورود شماست. اول رمز عبور تنظیم کنید.",
-    sectionCurrentAccounts: "حساب جاری اشخاص",
+    sectionCurrentAccounts: "حساب جاری شرکا و پرسنل",
     fieldReadOnlyHint: "این فیلد برای نقش شما فقط خواندنی است.",
   },
   en: {
@@ -408,7 +408,7 @@ export const common = {
     googleCancelled: "Google sign-in was cancelled.",
     googleFailed: "Google sign-in did not work. Try again.",
     googleLastMethod: "This is your only way to sign in; set a password first.",
-    sectionCurrentAccounts: "Current accounts",
+    sectionCurrentAccounts: "Partners & staff current accounts",
     fieldReadOnlyHint: "This field is read-only for your role.",
   },
 } as const;

@@ -629,9 +629,10 @@ func TestReportsFrytoFixtureProfitAndLossAndCash(t *testing.T) {
 	}
 
 	// 4. Cash per money account for org-wide, Qaren, and Salman equals hand-computed IRR balances.
+	// TotalBalanceMinor excludes kind='personal' accounts (-17,000,000 and -9,500,000).
 	orgCash := decodeReport[reports.CashReport](t, h.req(t, http.MethodGet, "/api/v1/reports/cash", "admin-1", nil))
-	if orgCash.TotalBalanceMinor != "-927000000" {
-		t.Fatalf("org cash total = %s, want -927000000", orgCash.TotalBalanceMinor)
+	if orgCash.TotalBalanceMinor != "-900500000" {
+		t.Fatalf("org cash total = %s, want -900500000", orgCash.TotalBalanceMinor)
 	}
 	balByLabel := make(map[string]string, len(orgCash.Accounts))
 	for _, a := range orgCash.Accounts {
