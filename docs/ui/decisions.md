@@ -614,6 +614,23 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Where applied:** `apps/web/src/lib/payment-rules.ts`, `apps/web/src/lib/store.ts`, `apps/web/src/features/finance/model/mappers.ts`, `apps/web/src/features/finance/model/expense-wizard-form.ts`, `apps/web/src/features/finance/expenses/PaymentMethodFields.tsx`, `apps/web/src/features/finance/RecordFinancePaymentFields.tsx`, `apps/web/src/features/people/payslips/PayslipActionPanel.tsx`, `apps/web/src/features/people/advances/AdvanceRecordSheet.tsx`, `apps/web/src/lib/i18n/copy/finance-payments.ts`.
 - **Source:** owner decision, 2026-12-21; manovaspace/falak#1448.
 
+### 2026-12-21 · Current accounts scope, naming, cash total exclusion, and defect fixes (#1444)
+
+- **Decision:** Owner approved the following direction for `/finance/current-accounts` (`1B`, `2`, `3`, `6`, with `4` and `5` deferred to Phase 2):
+  1. **Route & tile (`1B`):** Keep `/finance/current-accounts` as a standalone Finance module route and launcher tile.
+  2. **Naming (`2`):** Rename «حساب جاری اشخاص» to «حساب جاری شرکا و پرسنل» (English: `Partners & staff current accounts`) so users do not expect suppliers, landlords, or unpaid bills to appear there.
+  3. **Cash report exclusion (`3`):** Exclude `kind = 'personal'` accounts from `CashReport.TotalBalanceMinor` so owner/staff personal card IOUs do not distort company cash on hand.
+  4. **In-context settlement action (`4`, Phase 2 follow-up):** Add a quick «تسویه حساب» shortcut in `CurrentAccountDetailSheet` (and/or `PartyDetailSheet`) in a follow-up PR.
+  5. **People-scoped advance balance endpoint (`5`, Phase 2 follow-up):** Expose staff advance owed balance via a People-gated endpoint (`people.payroll.read`) and deep-link `?open=${partyId}` in a follow-up PR.
+  6. **Bug fixes (`6`, Phase 1):** Ship all four concrete defects unconditionally:
+     - Support `q` query search in `GET /api/v1/current-accounts` (case-insensitive substring match on party display name).
+     - Link `emp-neda` in `apps/api/cmd/seed/preview_people.go` to the existing `staff-neda` party instead of creating a duplicate «ندا حسینی» party.
+     - Use signed RTL formatting (`−` / `+` matching `MoneyAmount`) and non-colliding `ToneBadge` semantics for `business_owes` (`danger`) vs `party_owes` (`success`) vs `settled` (`neutral`).
+     - Fix `nature: "operating"` in `apps/storybook/src/mocks/fixtures.ts` to `"financing"`.
+- **Why:** Removes the mental-model collision with `PartyBalancesTab` («مانده طرف‌حساب‌ها»), keeps `CashReport.TotalBalanceMinor` focused on business cash, and fixes the search, duplicate seed, badge/sign formatting, and mock fixture defects.
+- **Where applied:** Phase 1 in `apps/api/internal/modules/expenses/current_accounts.go`, `apps/api/internal/modules/reports/engine.go`, `apps/api/cmd/seed/preview_people.go`, `apps/api/openapi/openapi.yaml`, `apps/web/src/lib/i18n/copy/common.ts`, `apps/web/src/lib/i18n/copy/finance-accounts.ts`, `apps/web/src/features/finance/CurrentAccountsPage.tsx`, `apps/web/src/features/finance/CurrentAccountDetailSheet.tsx`, `apps/storybook/src/mocks/fixtures.ts`.
+- **Source:** owner decision, 2026-12-21; manovaspace/falak#1444.
+
 ## Open questions for the owner
 
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.

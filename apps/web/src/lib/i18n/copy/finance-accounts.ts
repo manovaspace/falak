@@ -59,7 +59,7 @@ export const financeAccounts = {
       "برای این نوع حساب انتخاب صاحب حساب ضروری است.",
     moneyAccountReadOnlySummaryNote:
       "مانده حساب از گردش‌ها، پرداخت‌ها و انتقال‌های ثبت‌شده محاسبه می‌شود.",
-    currentAccountsTitle: "حساب جاری اشخاص",
+    currentAccountsTitle: "حساب جاری شرکا و پرسنل",
     currentAccountsSubtitle:
       "مانده استخراج‌شده از تراکنش‌ها و تسویه‌ها با حساب شخصی هر فرد",
     currentAccountsEmpty: "هنوز تراکنش حساب جاری برای اشخاص ثبت نشده است.",
@@ -137,7 +137,7 @@ export const financeAccounts = {
       "A holder is required for this account type.",
     moneyAccountReadOnlySummaryNote:
       "Balance is derived from posted entries, payments, and transfers.",
-    currentAccountsTitle: "Current accounts",
+    currentAccountsTitle: "Partners & staff current accounts",
     currentAccountsSubtitle:
       "Balances derived from entries and personal-account settlements",
     currentAccountsEmpty: "No personal current-account activity recorded yet.",

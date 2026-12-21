@@ -412,6 +412,13 @@ func (h Handler) getCurrentAccount(c fiber.Ctx) error {
 	return c.JSON(BuildCurrentAccountStatement(partyID, nature, scopeName, byParty[partyID], fromPtr, toPtr, limit, offset))
 }
 
+func matchesCurrentAccountQuery(displayName, query string) bool {
+	if query == "" {
+		return true
+	}
+	return strings.Contains(strings.ToLower(displayName), strings.ToLower(query))
+}
+
 func (h Handler) listCurrentAccounts(c fiber.Ctx) error {
 	page, err := pagination.Parse(c.Query("page"), c.Query("page_size"))
 	if err != nil {
@@ -424,6 +431,7 @@ func (h Handler) listCurrentAccounts(c fiber.Ctx) error {
 		directionFilter != CurrentAccountDirectionSettled {
 		return apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "direction must be business_owes, party_owes, or settled")
 	}
+	query := strings.TrimSpace(c.Query("q"))
 
 	scope, err := siteScopeFor(c.Context(), identity.PermFinanceEntriesRead)
 	if err != nil {
@@ -472,6 +480,27 @@ func (h Handler) listCurrentAccounts(c fiber.Ctx) error {
 		})
 	}
 
+	names := make(map[uuid.UUID]string)
+	if query != "" && len(nonZero) > 0 {
+		if h.Parties != nil {
+			allIDs := make([]uuid.UUID, len(nonZero))
+			for i, item := range nonZero {
+				allIDs[i] = item.partyID
+			}
+			names, err = h.Parties.PartyNames(c.Context(), allIDs)
+			if err != nil {
+				return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load party names")
+			}
+		}
+		filtered := nonZero[:0]
+		for _, item := range nonZero {
+			if matchesCurrentAccountQuery(names[item.partyID], query) {
+				filtered = append(filtered, item)
+			}
+		}
+		nonZero = filtered
+	}
+
 	sort.Slice(nonZero, func(i, j int) bool {
 		if nonZero[i].abs != nonZero[j].abs {
 			return nonZero[i].abs > nonZero[j].abs
@@ -494,12 +523,13 @@ func (h Handler) listCurrentAccounts(c fiber.Ctx) error {
 	for i, item := range paged {
 		pagedIDs[i] = item.partyID
 	}
-	names := make(map[uuid.UUID]string)
 	roles := make(map[uuid.UUID][]PartyRole)
 	if h.Parties != nil && len(pagedIDs) > 0 {
-		names, err = h.Parties.PartyNames(c.Context(), pagedIDs)
-		if err != nil {
-			return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load party names")
+		if query == "" {
+			names, err = h.Parties.PartyNames(c.Context(), pagedIDs)
+			if err != nil {
+				return apierr.New(fiber.StatusInternalServerError, apierr.InternalError, "unable to load party names")
+			}
 		}
 		roles, err = h.Parties.PartyRoles(c.Context(), pagedIDs)
 		if err != nil {

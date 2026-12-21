@@ -16,7 +16,6 @@ import { useEffect, useState } from "react";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import { SKELETON_DELAY_MS } from "../../components/loading/min-skeleton";
 import { OptionalWheelDatePicker } from "../../components/OptionalWheelDatePicker";
-import { PriceValue } from "../../components/PriceValue";
 import ResponsiveSheet from "../../components/Sheet";
 import { useI18n } from "../../lib/i18n";
 import {
@@ -30,6 +29,7 @@ import { isNotFound } from "../../shared/errors";
 import { formatDateTime } from "../../shared/format-date";
 import { useCurrentAccountDetail } from "./api/current-accounts";
 import { usePartyDetail } from "./api/parties";
+import { SignedTomanValue } from "./CurrentAccountAmount";
 import { PartyFactsSkeleton } from "./PartyFactsSkeleton";
 import { PartyRowsSkeleton } from "./PartyRows";
 
@@ -108,7 +108,7 @@ export function CurrentAccountDetailSheet({
               label={t("currentAccountCurrentBalance")}
               value={
                 <span className="inline-flex items-baseline gap-1">
-                  <PriceValue
+                  <SignedTomanValue
                     amount={currentAccountBalanceToman(balanceMinor)}
                     locale={locale}
                   />
@@ -122,7 +122,7 @@ export function CurrentAccountDetailSheet({
                 label={t("currentAccountOpeningBalance")}
                 value={
                   <span className="inline-flex items-baseline gap-1">
-                    <PriceValue
+                    <SignedTomanValue
                       amount={currentAccountBalanceToman(
                         data.opening_balance_minor_units,
                       )}
@@ -233,7 +233,7 @@ export function CurrentAccountDetailSheet({
                             t(currentAccountMovementKindLabelKey(move.kind))}
                         </span>
                         <span className="shrink-0 text-sm font-semibold text-foreground tabular-nums">
-                          <PriceValue
+                          <SignedTomanValue
                             amount={currentAccountBalanceToman(
                               move.amount_minor_units,
                             )}
@@ -252,7 +252,7 @@ export function CurrentAccountDetailSheet({
                         </span>
                         <span className="tabular-nums">
                           {t("currentAccountRunningBalance")}:{" "}
-                          <PriceValue
+                          <SignedTomanValue
                             amount={currentAccountBalanceToman(
                               move.running_balance_minor_units,
                             )}

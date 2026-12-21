@@ -814,7 +814,7 @@ export const MOCK_CURRENT_ACCOUNTS: CurrentAccountDetail[] = [
   },
   {
     party_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa02",
-    nature: "operating",
+    nature: "financing",
     balance_minor_units: "-42000000",
     direction: "party_owes",
     scope: "org",

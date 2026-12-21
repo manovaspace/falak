@@ -834,7 +834,9 @@ func ComputeCash(accounts []MoneyAccountBalance, sites []SiteInfo, filter Report
 				siteName = &n
 			}
 		}
-		totalBalance += acc.BalanceMinorUnits
+		if acc.Kind != "personal" {
+			totalBalance += acc.BalanceMinorUnits
+		}
 		rows = append(rows, CashAccountRow{
 			AccountID:               acc.AccountID.String(),
 			Kind:                    acc.Kind,

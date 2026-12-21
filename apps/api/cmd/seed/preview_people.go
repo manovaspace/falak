@@ -46,6 +46,17 @@ func seedPreviewPeople(
 		return fmt.Errorf("get people state: %w", err)
 	}
 	if !exists {
+		// Link emp-neda to the existing staff-neda party from demo seed so we do
+		// not create a duplicate «ندا حسینی» party in current accounts.
+		orgID := tenancy.MustOrg(ctx)
+		staffNedaID := previewExpensesSeedID("party", "staff-neda")
+		var engID uuid.UUID
+		if err := db.QueryRowContext(ctx, `SELECT id FROM parties.engagements WHERE org_id = $1 AND party_id = $2 AND type = 'full_time' ORDER BY is_active DESC, created_at ASC LIMIT 1`, orgID, staffNedaID).Scan(&engID); err == nil {
+			if _, err := db.ExecContext(ctx, `INSERT INTO people.employee_parties (org_id, employee_id, party_id, engagement_id) VALUES ($1, 'emp-neda', $2, $3) ON CONFLICT DO NOTHING`, orgID, staffNedaID, engID); err != nil {
+				return fmt.Errorf("link emp-neda to staff-neda: %w", err)
+			}
+		}
+
 		doc := map[string]any{
 			"schemaVersion": 1,
 			"employees": []map[string]any{
