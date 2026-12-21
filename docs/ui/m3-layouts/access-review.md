@@ -79,7 +79,7 @@ AppShell
 ## Empty, loading and error states
 
 - **Initial:** `EmptyState` prompting to choose a permission or member.
-- **Loading:** `Skeleton` rows held for `MIN_SKELETON_MS`.
+- **Loading:** `Skeleton` rows delayed by `SKELETON_DELAY_MS` (`useDelayedLoading`, 150 ms delay so fast responses avoid skeleton flash).
 - **Empty:** `EmptyState` (`accessReview.empty`).
 - **Error:** `InlineLoadError` with `common.retry`.
 

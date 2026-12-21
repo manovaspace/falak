@@ -30,7 +30,7 @@ See the balance of every permitted money account (cash box, bank, POS, petty cas
 5. **Export CSV.** Action «خروجی CSV» downloads `GET /api/v1/reports/cash.csv` with active `at` and `site` parameters.
 
 ## States
-- **Loading:** `Skeleton` summary card and rows held for `MIN_SKELETON_MS`.
+- **Loading:** `Skeleton` summary card and rows delayed by `SKELETON_DELAY_MS` (`useDelayedLoading`, 150 ms delay so fast responses avoid skeleton flash).
 - **Empty:** no permitted accounts renders `EmptyState` (`reports.emptyCash`).
 - **Error:** renders `InlineLoadError` with `common.retry`. A `403` renders `NotAllowed`.
 

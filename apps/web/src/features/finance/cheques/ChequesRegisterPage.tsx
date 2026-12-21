@@ -7,12 +7,12 @@ import {
   InfiniteScrollTrigger,
   SegmentedControl,
 } from "@manovaspace/ui";
-import { useMinimumVisible } from "@manovaspace/ui/loading";
+import { useDelayedLoading } from "@manovaspace/ui/loading";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import Icon from "../../../components/Icon";
-import { MIN_SKELETON_MS } from "../../../components/loading/min-skeleton";
+import { SKELETON_DELAY_MS } from "../../../components/loading/min-skeleton";
 import NotAllowed from "../../../components/NotAllowed";
 import { AppListPage } from "../../../components/page/AppListPage";
 import { useI18n } from "../../../lib/i18n";
@@ -55,7 +55,7 @@ export default function ChequesRegisterPage() {
 
   const items = register.items;
   const loading = register.query.isPending;
-  const showSkeleton = useMinimumVisible(loading, MIN_SKELETON_MS) || loading;
+  const showSkeleton = useDelayedLoading(loading, SKELETON_DELAY_MS);
   const failed = register.query.isError && items.length === 0;
   const filtered = activeFilterCount(filters) > 0;
   // Every hook runs above this line; the page gate comes after them.
@@ -160,7 +160,7 @@ export default function ChequesRegisterPage() {
           state={{
             isLoading: showSkeleton,
             isError: failed,
-            isEmpty: !showSkeleton && !failed && items.length === 0,
+            isEmpty: !loading && !showSkeleton && !failed && items.length === 0,
             loadErrorMessage: t("chequesLoadError"),
             emptyMessage: t("chequesNoMatch"),
             emptyContent,

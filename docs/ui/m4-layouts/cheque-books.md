@@ -90,7 +90,7 @@ AppShell
 
 ## Empty, loading and error states
 
-- **Loading:** `Skeleton` rows held for `MIN_SKELETON_MS`; leaf skeletons in the sheet.
+- **Loading:** `Skeleton` rows delayed by `SKELETON_DELAY_MS` (`useDelayedLoading`, 150 ms delay so fast responses avoid skeleton flash); leaf skeletons in the sheet.
 - **Empty:** `EmptyState` `chequeBooks.empty` with create CTA when permitted.
 - **No match:** `chequeBooks.noMatch` with `common.clearFilters`.
 - **Error:** `InlineLoadError` with `common.retry`; closed book shows the read-only notice.

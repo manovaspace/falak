@@ -43,7 +43,7 @@ See the cash-flow of cheque due dates for an account or a site, day by day, with
 4. The strip is part of the finance home attention pattern; its row design follows the needs-attention strip (see [M2 needs-attention strip](../../ui/m2-layouts/needs-attention-strip.md)).
 
 ## States
-- **Loading:** calendar shows day-group skeletons held for `MIN_SKELETON_MS`; the strip shows no rows until loaded (no placeholder rows).
+- **Loading:** calendar shows day-group skeletons delayed by `SKELETON_DELAY_MS` (`useDelayedLoading`, 150 ms delay so fast responses avoid skeleton flash); the strip shows no rows until loaded (no placeholder rows).
 - **Empty calendar:** no cheques in range renders `EmptyState` (`chequeCalendar.empty`) with the range shown; no create action on this page.
 - **Empty strip:** renders nothing. No empty-state copy on `/finance`.
 - **Error:** calendar shows `InlineLoadError` with `common.retry`. The strip fails silently with a single retry link under the module heading; it never blocks the tiles.

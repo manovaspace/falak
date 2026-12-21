@@ -60,7 +60,7 @@ Workspace-level screen (`entitlement: none`). All controls use `can(permission)`
 
 ## Empty, loading and error states
 
-- **Loading:** List shows `Skeleton` rows held for `MIN_SKELETON_MS`. Opening `ResponsiveSheet` shows detail `Skeleton`s while `GET /api/v1/discrepancies/:id` and `DescribeMany` resolve.
+- **Loading:** List shows `Skeleton` rows delayed by `SKELETON_DELAY_MS` (`useDelayedLoading`, 150 ms delay so fast responses avoid skeleton flash). Opening `ResponsiveSheet` shows detail `Skeleton`s while `GET /api/v1/discrepancies/:id` and `DescribeMany` resolve.
 - **Empty:** Zero discrepancies in scope renders `EmptyState` (`discrepancies.emptyTitle`, `discrepancies.emptyHint`). Filtered no-match renders `EmptyState` (`discrepancies.noMatch`) with `common.clearFilters`.
 - **Error:**
   - List or detail fetch failure: `InlineLoadError` with `common.retry`.

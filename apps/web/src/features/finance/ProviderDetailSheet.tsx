@@ -1,12 +1,12 @@
 "use client";
 
 import { Button, buttonVariants, cn } from "@manovaspace/ui";
-import { useMinimumVisible } from "@manovaspace/ui/loading";
+import { useDelayedLoading } from "@manovaspace/ui/loading";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import Icon from "../../components/Icon";
 import { InlineLoadError } from "../../components/InlineLoadError";
-import { MIN_SKELETON_MS } from "../../components/loading/min-skeleton";
+import { SKELETON_DELAY_MS } from "../../components/loading/min-skeleton";
 import { PriceValue } from "../../components/PriceValue";
 import ResponsiveSheet from "../../components/Sheet";
 import { IconButton, ToneBadge } from "../../components/ui";
@@ -73,7 +73,7 @@ export function ProviderDetailSheet({
   // Deep link before the list loaded: no row yet, so the facts wait for the detail.
   const factsPending =
     provider === undefined && providerId !== null && detail.isPending;
-  const showFactsSkeleton = useMinimumVisible(factsPending, MIN_SKELETON_MS);
+  const showFactsSkeleton = useDelayedLoading(factsPending, SKELETON_DELAY_MS);
 
   useEffect(() => {
     if (isNotFound(detail.error)) {

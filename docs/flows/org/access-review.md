@@ -37,7 +37,7 @@ Answer "who can do X?" (by permission) and "what can Y do?" (by member), inspect
 
 ## States
 - **Initial (nothing selected):** `EmptyState` prompting to pick a permission or member.
-- **Loading:** `Skeleton` rows held for `MIN_SKELETON_MS`.
+- **Loading:** `Skeleton` rows delayed by `SKELETON_DELAY_MS` (`useDelayedLoading`, 150 ms delay so fast responses avoid skeleton flash).
 - **Empty:** no matching grants renders `EmptyState` (`accessReview.empty`).
 - **Error:** failure renders `InlineLoadError` with `common.retry`. A `403` renders `NotAllowed` (or structured refusal sentence).
 

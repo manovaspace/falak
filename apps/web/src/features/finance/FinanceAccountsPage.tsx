@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, EmptyState, RowList } from "@manovaspace/ui";
-import { useMinimumVisible } from "@manovaspace/ui/loading";
+import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   type ReactNode,
@@ -13,7 +13,7 @@ import {
 import AdaptiveEntityTable from "../../components/AdaptiveEntityTable";
 import Icon from "../../components/Icon";
 import { InlineLoadError } from "../../components/InlineLoadError";
-import { MIN_SKELETON_MS } from "../../components/loading/min-skeleton";
+import { SKELETON_DELAY_MS } from "../../components/loading/min-skeleton";
 import { AppListPage } from "../../components/page/AppListPage";
 import ResponsiveSheet from "../../components/Sheet";
 import { useI18n } from "../../lib/i18n";
@@ -127,7 +127,7 @@ export default function FinanceAccountsPage() {
     [all, state.status, kindFilter],
   );
   const loading = list.isPending;
-  const showSkeleton = useMinimumVisible(loading, MIN_SKELETON_MS) || loading;
+  const showSkeleton = useDelayedLoading(loading, SKELETON_DELAY_MS);
   const [createOpen, setCreateOpen] = useState(false);
   const create = useCreateMoneyAccount();
   const [createCanSave, setCreateCanSave] = useState(false);
@@ -212,6 +212,8 @@ export default function FinanceAccountsPage() {
         onRetry={() => void list.refetch()}
       />
     );
+  } else if (loading) {
+    body = null;
   } else if (rows.length === 0) {
     body =
       all.length === 0 && !state.hasFilters && kindFilter === "all" ? (

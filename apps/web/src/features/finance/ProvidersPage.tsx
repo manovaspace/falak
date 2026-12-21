@@ -1,11 +1,11 @@
 "use client";
 
 import { Badge, Button, EmptyState, Row, RowList } from "@manovaspace/ui";
-import { useMinimumVisible } from "@manovaspace/ui/loading";
+import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import Icon from "../../components/Icon";
 import { InlineLoadError } from "../../components/InlineLoadError";
-import { MIN_SKELETON_MS } from "../../components/loading/min-skeleton";
+import { SKELETON_DELAY_MS } from "../../components/loading/min-skeleton";
 import { AppListPage } from "../../components/page/AppListPage";
 import ResponsiveSheet from "../../components/Sheet";
 import { useI18n } from "../../lib/i18n";
@@ -42,8 +42,8 @@ export default function ProvidersPage() {
     [all, state.status],
   );
   const loading = list.isPending;
-  // The skeleton is the only content while it is held, so rows never sit beside it.
-  const showSkeleton = useMinimumVisible(loading, MIN_SKELETON_MS) || loading;
+  // Delayed skeleton avoids flash on fast responses; quiet window hides empty state.
+  const showSkeleton = useDelayedLoading(loading, SKELETON_DELAY_MS);
   const openRow = all.find((row) => row.id === state.openId);
   const [createOpen, setCreateOpen] = useState(false);
   const create = useCreateProvider();
@@ -93,6 +93,8 @@ export default function ProvidersPage() {
         onRetry={() => void list.refetch()}
       />
     );
+  } else if (loading) {
+    body = null;
   } else if (rows.length === 0) {
     body =
       all.length === 0 && !state.hasFilters ? (

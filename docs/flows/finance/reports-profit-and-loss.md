@@ -40,7 +40,7 @@ Read the business profit and loss for a period and site in Toman, USD, or 18k go
 8. **Export CSV.** Action «خروجی CSV» downloads `GET /api/v1/reports/profit-and-loss.csv` with the active `from`, `to`, `site`, and `unit` query parameters.
 
 ## States
-- **Loading:** `Skeleton` KPI cards and section rows held for `MIN_SKELETON_MS`.
+- **Loading:** `Skeleton` KPI cards and section rows delayed by `SKELETON_DELAY_MS` (`useDelayedLoading`, 150 ms delay so fast responses avoid skeleton flash).
 - **Empty:** `entry_count == 0` across all sections renders `EmptyState` (`reports.emptyPeriod`) with `common.clearFilters` when filtered.
 - **Error:** failure renders `InlineLoadError` with `common.retry`. A `403` renders `NotAllowed` (or structured refusal sentence when scoped).
 - **Masked payroll:** when `staff.payroll_masked` is `true`, `staff.by_person` is absent and masked category rows show `reports.payrollMasked`.

@@ -50,7 +50,7 @@ describe("McpWriteSettingsCard", () => {
     queryClient.clear();
   });
 
-  it("shows a held skeleton while settings load and hides Save", async () => {
+  it("shows a delayed skeleton while settings load and hides Save", async () => {
     seedTestSession(["iam.assignments.manage"]);
     let resolveGet!: (response: Response) => void;
     const pending = new Promise<Response>((resolve) => {
@@ -65,13 +65,16 @@ describe("McpWriteSettingsCard", () => {
       const { container } = renderWithProviders(
         <McpWriteSettingsCard canManage />,
       );
-      assert.ok(container.querySelector('[data-slot="skeleton"]'));
+      assert.equal(container.querySelector('[data-slot="skeleton"]'), null);
       assert.equal(
         screen.queryByRole("button", {
           name: messages.fa.orgMcpSettingsSave,
         }),
         null,
       );
+      await waitFor(() => {
+        assert.ok(container.querySelector('[data-slot="skeleton"]'));
+      });
 
       resolveGet(json(SETTINGS));
       assert.ok(

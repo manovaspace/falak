@@ -4,10 +4,10 @@ import type {
   PartyPaymentDetailKind,
   PartyRole,
 } from "@falak/core/api/generated";
-import { useMinimumVisible } from "@manovaspace/ui/loading";
+import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { MIN_SKELETON_MS } from "../../../components/loading/min-skeleton";
+import { SKELETON_DELAY_MS } from "../../../components/loading/min-skeleton";
 import { useAuthState } from "../../../lib/auth";
 import { type MessageKey, useI18n } from "../../../lib/i18n";
 import { invitableTiers } from "../../../lib/members";
@@ -135,7 +135,7 @@ export function usePartyDetailSheet({
     paymentDetailsQuery.data ?? party?.payment_details ?? [];
   const factsPending =
     party === undefined && partyId !== null && detail.isPending;
-  const showFactsSkeleton = useMinimumVisible(factsPending, MIN_SKELETON_MS);
+  const showFactsSkeleton = useDelayedLoading(factsPending, SKELETON_DELAY_MS);
 
   useEffect(() => {
     if (isNotFound(detail.error)) {

@@ -67,7 +67,7 @@ Container (max-w-6xl)
 
 ## Empty, loading and error states
 
-- **Loading:** `Skeleton` Row placeholders, held for `MIN_SKELETON_MS`.
+- **Loading:** `Skeleton` Row placeholders, delayed by `SKELETON_DELAY_MS` (`useDelayedLoading`, 150 ms delay so fast responses avoid skeleton flash).
 - **Empty (no logs):** `EmptyState` «هنوز ساعتی برای این ماه ثبت نشده. اولین ثبت را بزنید.» with the FAB.
 - **Empty (no hourly or daily staff at the site):** `EmptyState` «کارمند ساعتی یا روزمزدی در این مرکز نیست.» Record action disabled.
 - **Empty (filtered):** `EmptyState` «موردی با این فیلتر پیدا نشد.»

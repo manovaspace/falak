@@ -30,7 +30,7 @@ Each site holds tips that customers left. I see what each person and the shared 
 7. The balances reload. A payout with the same idempotency key is never paid twice. A new site or person clears the key.
 
 ## States
-- **Loading:** balances show `Skeleton` rows held for `MIN_SKELETON_MS`.
+- **Loading:** balances show `Skeleton` rows delayed by `SKELETON_DELAY_MS` (`useDelayedLoading`, 150 ms delay so fast responses avoid skeleton flash).
 - **Empty (no balance at the site):** «انعامی برای این مرکز ثبت نشده است.» The pay controls are hidden.
 - **Empty (shared pool zero):** the shared section shows «صندوق مشترک خالی است.»
 - **Error (balances):** inline `Alert` «موجودی انعام بارگذاری نشد.» with `common.retry`.

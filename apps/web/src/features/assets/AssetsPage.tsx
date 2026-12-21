@@ -6,12 +6,12 @@ import {
   InfiniteScrollTrigger,
   SegmentedControl,
 } from "@manovaspace/ui";
-import { useMinimumVisible } from "@manovaspace/ui/loading";
+import { useDelayedLoading } from "@manovaspace/ui/loading";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import Icon from "../../components/Icon";
-import { MIN_SKELETON_MS } from "../../components/loading/min-skeleton";
+import { SKELETON_DELAY_MS } from "../../components/loading/min-skeleton";
 import NotAllowed from "../../components/NotAllowed";
 import { AppListPage } from "../../components/page/AppListPage";
 import { useI18n } from "../../lib/i18n";
@@ -94,7 +94,7 @@ export default function AssetsPage() {
   }, [assets.items, search]);
 
   const loading = assets.query.isPending;
-  const showSkeleton = useMinimumVisible(loading, MIN_SKELETON_MS) || loading;
+  const showSkeleton = useDelayedLoading(loading, SKELETON_DELAY_MS);
 
   if (!allowed) return <NotAllowed />;
 
@@ -237,6 +237,7 @@ export default function AssetsPage() {
               isLoading: showSkeleton,
               isError: assets.query.isError && assets.items.length === 0,
               isEmpty:
+                !loading &&
                 !showSkeleton &&
                 !assets.query.isError &&
                 filteredItems.length === 0,

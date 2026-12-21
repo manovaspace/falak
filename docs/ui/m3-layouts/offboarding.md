@@ -74,7 +74,7 @@ ResponsiveSheet (full, wide bottom panel)
 
 ## Empty, loading and error states
 
-- **Loading:** `Skeleton` checklist cards held for `MIN_SKELETON_MS`.
+- **Loading:** `Skeleton` checklist cards delayed by `SKELETON_DELAY_MS` (`useDelayedLoading`, 150 ms delay so fast responses avoid skeleton flash).
 - **Empty (`total_open == 0`):** `Alert` «این عضو مورد بازی ندارد» and direct confirm button.
 - **Error:** `InlineLoadError` with `common.retry` on load; inline `Alert` on handover failure.
 

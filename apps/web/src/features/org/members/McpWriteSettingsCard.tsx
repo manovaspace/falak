@@ -12,10 +12,10 @@ import {
   Skeleton,
 } from "@manovaspace/ui";
 import { Switch } from "@manovaspace/ui/experimental";
-import { useMinimumVisible } from "@manovaspace/ui/loading";
+import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { useEffect, useState } from "react";
 import { InlineLoadError } from "../../../components/InlineLoadError";
-import { MIN_SKELETON_MS } from "../../../components/loading/min-skeleton";
+import { SKELETON_DELAY_MS } from "../../../components/loading/min-skeleton";
 import { ToneBadge } from "../../../components/ui";
 import { type MessageKey, useI18n } from "../../../lib/i18n";
 import { minorUnitsToToman } from "../../../lib/payment-rules";
@@ -35,9 +35,8 @@ export function McpWriteSettingsCard({ canManage }: { canManage: boolean }) {
     text: string;
   } | null>(null);
 
-  const showSkeleton =
-    useMinimumVisible(settingsQuery.isPending, MIN_SKELETON_MS) ||
-    settingsQuery.isPending;
+  const loading = settingsQuery.isPending;
+  const showSkeleton = useDelayedLoading(loading, SKELETON_DELAY_MS);
 
   useEffect(() => {
     if (!settingsQuery.data) return;
@@ -123,7 +122,7 @@ export function McpWriteSettingsCard({ canManage }: { canManage: boolean }) {
               <div className="h-12 w-full" aria-busy="true">
                 <Skeleton />
               </div>
-            ) : (
+            ) : loading ? null : (
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="flex items-center justify-between gap-3 rounded-lg border border-border/70 px-3 py-2.5">
                   <span className="text-sm font-medium text-foreground">

@@ -37,7 +37,7 @@ See every payment cheque I issued or received, find the one I need by its due da
 5. **Create a received cheque.** `addAction` «ثبت چک دریافتی» opens a `full` sheet with the form in the Rules section. It posts `POST /api/v1/cheques` with `direction: received`. On success the sheet switches to the new cheque's detail.
 
 ## States
-- **Loading:** rows as `Skeleton`, held for `MIN_SKELETON_MS`. The sheet shows form skeletons until detail and events resolve.
+- **Loading:** rows as `Skeleton`, delayed by `SKELETON_DELAY_MS` (`useDelayedLoading`, 150 ms delay so fast responses avoid skeleton flash). The sheet shows form skeletons until detail and events resolve.
 - **Empty:** no cheques in scope renders `EmptyState` (`cheques.emptyIssued` or `cheques.emptyReceived`) with the create action when `finance.cheques.write` is held. Filters with no match render `cheques.noMatch` with `common.clearFilters`.
 - **Error:** list or detail failure renders `InlineLoadError` with `common.retry`. A 403 renders the `NotAllowed` state. A 404 on a deep link renders `cheques.notFound` and a link back to the list.
 - **Saving:** submit disables the footer and keeps typed values.

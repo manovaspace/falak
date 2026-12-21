@@ -80,7 +80,7 @@ SheetFooter: [انصراف] [پرداخت]
 
 ## Empty, loading and error states
 
-- **Loading:** `Skeleton` Stat and rows, held for `MIN_SKELETON_MS`.
+- **Loading:** `Skeleton` Stat and rows, delayed by `SKELETON_DELAY_MS` (`useDelayedLoading`, 150 ms delay so fast responses avoid skeleton flash).
 - **Empty (no balance at the site):** `EmptyState` «انعامی برای این مرکز ثبت نشده است.» Controls hidden.
 - **Empty (shared pool zero):** Stat shows 0 with the text «صندوق مشترک خالی است.»
 - **Error (balances):** `Alert` (destructive) «موجودی انعام بارگذاری نشد.» with `Button` «تلاش دوباره».

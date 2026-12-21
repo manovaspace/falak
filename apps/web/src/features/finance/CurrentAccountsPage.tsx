@@ -2,7 +2,7 @@
 
 import type { CurrentAccountDirection } from "@falak/core/api/generated";
 import { Badge, Button, EmptyState, Row, RowList } from "@manovaspace/ui";
-import { useMinimumVisible } from "@manovaspace/ui/loading";
+import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { useSearchParams } from "next/navigation";
 import {
   type ReactNode,
@@ -12,7 +12,7 @@ import {
   useState,
 } from "react";
 import { InlineLoadError } from "../../components/InlineLoadError";
-import { MIN_SKELETON_MS } from "../../components/loading/min-skeleton";
+import { SKELETON_DELAY_MS } from "../../components/loading/min-skeleton";
 import NotAllowed from "../../components/NotAllowed";
 import { PriceValue } from "../../components/PriceValue";
 import {
@@ -88,7 +88,7 @@ export default function CurrentAccountsPage() {
 
   const rows = useMemo(() => list.data?.items ?? [], [list.data?.items]);
   const loading = list.isPending;
-  const showSkeleton = useMinimumVisible(loading, MIN_SKELETON_MS) || loading;
+  const showSkeleton = useDelayedLoading(loading, SKELETON_DELAY_MS);
   const openRow = rows.find((item) => item.party_id === state.openId);
 
   const prefetch = useCallback(
@@ -143,6 +143,8 @@ export default function CurrentAccountsPage() {
         onRetry={() => void list.refetch()}
       />
     );
+  } else if (loading) {
+    body = null;
   } else if (rows.length === 0) {
     body = !hasFilters ? (
       <EmptyState

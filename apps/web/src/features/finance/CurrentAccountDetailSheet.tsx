@@ -10,11 +10,11 @@ import {
   RowList,
   Stat,
 } from "@manovaspace/ui";
-import { useMinimumVisible } from "@manovaspace/ui/loading";
+import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { InlineLoadError } from "../../components/InlineLoadError";
-import { MIN_SKELETON_MS } from "../../components/loading/min-skeleton";
+import { SKELETON_DELAY_MS } from "../../components/loading/min-skeleton";
 import { OptionalWheelDatePicker } from "../../components/OptionalWheelDatePicker";
 import { PriceValue } from "../../components/PriceValue";
 import ResponsiveSheet from "../../components/Sheet";
@@ -89,7 +89,7 @@ export function CurrentAccountDetailSheet({
   const balanceMinor = data?.balance_minor_units ?? row?.balance_minor_units;
   const scope = data?.scope;
   const pending = detail.isPending && !data;
-  const showSkeleton = useMinimumVisible(pending, MIN_SKELETON_MS);
+  const showSkeleton = useDelayedLoading(pending, SKELETON_DELAY_MS);
 
   return (
     <ResponsiveSheet
@@ -205,7 +205,7 @@ export function CurrentAccountDetailSheet({
               message={t("partyLoadFailed")}
               onRetry={() => void detail.refetch()}
             />
-          ) : !data || data.movements.length === 0 ? (
+          ) : pending ? null : !data || data.movements.length === 0 ? (
             <EmptyState title={t("currentAccountMovementsEmpty")} />
           ) : (
             <RowList variant="flush">

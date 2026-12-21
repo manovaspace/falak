@@ -37,7 +37,7 @@ Compare total inflows, outflows, and net amounts grouped by site, category, reco
 8. **Export CSV.** Action «خروجی CSV» downloads `GET /api/v1/reports/totals.csv` with active `group_by`, `from`, `to`, `site`, and `unit`.
 
 ## States
-- **Loading:** `Skeleton` summary cards and table rows held for `MIN_SKELETON_MS`.
+- **Loading:** `Skeleton` summary cards and table rows delayed by `SKELETON_DELAY_MS` (`useDelayedLoading`, 150 ms delay so fast responses avoid skeleton flash).
 - **Empty:** `groups.length == 0` renders `EmptyState` (`reports.emptyTotals`).
 - **Error:** renders `InlineLoadError` with `common.retry`. A `403` renders `NotAllowed`.
 

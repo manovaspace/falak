@@ -14,12 +14,12 @@ import {
   SelectValue,
   Skeleton,
 } from "@manovaspace/ui";
-import { useMinimumVisible } from "@manovaspace/ui/loading";
+import { useDelayedLoading } from "@manovaspace/ui/loading";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import Icon from "../../../components/Icon";
 import { InlineLoadError } from "../../../components/InlineLoadError";
-import { MIN_SKELETON_MS } from "../../../components/loading/min-skeleton";
+import { SKELETON_DELAY_MS } from "../../../components/loading/min-skeleton";
 import NotAllowed from "../../../components/NotAllowed";
 import { AppListPage } from "../../../components/page/AppListPage";
 import ResponsiveSheet from "../../../components/Sheet";
@@ -68,7 +68,7 @@ export default function AssetCountsPage() {
   }, [countsQuery.data, search, siteNames]);
 
   const loading = countsQuery.isPending;
-  const showSkeleton = useMinimumVisible(loading, MIN_SKELETON_MS) || loading;
+  const showSkeleton = useDelayedLoading(loading, SKELETON_DELAY_MS);
 
   if (!allowed) return <NotAllowed />;
 
@@ -159,7 +159,7 @@ export default function AssetCountsPage() {
             message={t("assetsCountsLoadError")}
             onRetry={() => void countsQuery.refetch()}
           />
-        ) : items.length === 0 ? (
+        ) : loading ? null : items.length === 0 ? (
           <EmptyState
             icon={<Icon name="list" className="size-7" />}
             title={t("assetsCountsEmptyTitle")}

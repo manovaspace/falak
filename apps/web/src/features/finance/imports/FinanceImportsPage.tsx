@@ -8,12 +8,12 @@ import {
   RowList,
   Skeleton,
 } from "@manovaspace/ui";
-import { useMinimumVisible } from "@manovaspace/ui/loading";
+import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { useMemo, useState } from "react";
 import AdaptiveEntityTable from "../../../components/AdaptiveEntityTable";
 import Icon from "../../../components/Icon";
 import { InlineLoadError } from "../../../components/InlineLoadError";
-import { MIN_SKELETON_MS } from "../../../components/loading/min-skeleton";
+import { SKELETON_DELAY_MS } from "../../../components/loading/min-skeleton";
 import { AppListPage } from "../../../components/page/AppListPage";
 import { useI18n } from "../../../lib/i18n";
 import { useCan } from "../../../shared/capabilities";
@@ -81,10 +81,8 @@ export default function FinanceImportsPage() {
     });
   }, [allBatches, accountNames, search]);
 
-  const showSkeleton = useMinimumVisible(
-    batchesQuery.isLoading && allBatches.length === 0,
-    MIN_SKELETON_MS,
-  );
+  const loading = batchesQuery.isLoading && allBatches.length === 0;
+  const showSkeleton = useDelayedLoading(loading, SKELETON_DELAY_MS);
 
   const selectedBatch: ImportBatch | undefined = useMemo(
     () => allBatches.find((b) => b.id === selectedBatchId),
@@ -163,7 +161,7 @@ export default function FinanceImportsPage() {
           <Skeleton className="w-full" />
           <Skeleton className="w-full" />
         </div>
-      ) : filteredBatches.length === 0 ? (
+      ) : loading ? null : filteredBatches.length === 0 ? (
         <EmptyState
           title={t("financeImportsEmptyTitle")}
           description={t("financeImportsEmptyHint")}

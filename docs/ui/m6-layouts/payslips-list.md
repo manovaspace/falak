@@ -70,7 +70,7 @@ Container (max-w-6xl)
 
 ## Empty, loading and error states
 
-- **Loading:** `Skeleton` rows held for `MIN_SKELETON_MS`.
+- **Loading:** `Skeleton` rows delayed by `SKELETON_DELAY_MS` (`useDelayedLoading`, 150 ms delay so fast responses avoid skeleton flash).
 - **Empty:** `EmptyState` «هنوز فیشی برای این ماه نیست. با «ساخت فیش‌های دوره» شروع کنید.» Generate is the only action.
 - **Empty (no linked staff):** `EmptyState` «کارمندی برای ساخت فیش نیست.»
 - **Error:** `Alert` (destructive) with `Button` «تلاش دوباره». Generation errors stay in the toolbar area as inline `Alert`; no toast.

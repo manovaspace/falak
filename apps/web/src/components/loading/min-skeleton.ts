@@ -1,6 +1,6 @@
 /**
- * Shortest time a loading skeleton stays on screen once shown. A skeleton that
- * appears and vanishes in a frame reads as a flash; hold it for this long.
- * Use with `useMinimumVisible` from `@manovaspace/ui/loading`.
+ * Quiet window before a loading skeleton appears. Fast responses finish inside
+ * this delay and render data directly without a skeleton flash.
+ * Use with `useDelayedLoading` from `@manovaspace/ui/loading`.
  */
-export const MIN_SKELETON_MS = 400;
+export const SKELETON_DELAY_MS = 150;

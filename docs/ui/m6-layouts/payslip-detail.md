@@ -80,7 +80,7 @@ Sheet (full, max-w-3xl content)
 
 ## Empty, loading and error states
 
-- **Loading:** `Skeleton` lines and `Skeleton` Stat, held for `MIN_SKELETON_MS`.
+- **Loading:** `Skeleton` lines and `Skeleton` Stat, delayed by `SKELETON_DELAY_MS` (`useDelayedLoading`, 150 ms delay so fast responses avoid skeleton flash).
 - **Empty (no lines):** not expected; if the server sends none, `EmptyState` «ردیفی در این فیش نیست.»
 - **Error (load):** `Alert` (destructive) with `Button` «تلاش دوباره» inside the sheet.
 - **Error (action):** `Alert` inside the sheet with the refusal copy from the flow spec; the sheet stays open and the input is kept.

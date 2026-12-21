@@ -30,7 +30,7 @@ At each site, a site manager records the hours (hourly staff) or shifts (daily s
 6. Logs are append-only in the database. The list has no edit or delete action (see Rules and G9).
 
 ## States
-- **Loading:** `Skeleton` day groups held for `MIN_SKELETON_MS`.
+- **Loading:** `Skeleton` day groups delayed by `SKELETON_DELAY_MS` (`useDelayedLoading`, 150 ms delay so fast responses avoid skeleton flash).
 - **Empty:** no log in the month: «هنوز ساعتی برای این ماه ثبت نشده. اولین ثبت را بزنید.» The floating action is shown.
 - **Empty (no hourly or daily staff at the site):** «کارمند ساعتی یا روزمزدی در این مرکز نیست.» The record action is disabled with this line.
 - **Error:** inline `Alert` with `common.retry`.

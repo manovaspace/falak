@@ -108,7 +108,7 @@ AppShell
 
 ## Empty, loading and error states
 
-- **Loading:** `Skeleton` rows held for `MIN_SKELETON_MS`; sheet shows form skeletons.
+- **Loading:** `Skeleton` rows delayed by `SKELETON_DELAY_MS` (`useDelayedLoading`, 150 ms delay so fast responses avoid skeleton flash); sheet shows form skeletons.
 - **Empty (issued):** `EmptyState` with `cheques.emptyIssued` and the create CTA hidden (issued cheques come from books).
 - **Empty (received):** `EmptyState` with `cheques.emptyReceived` and the create CTA when `finance.cheques.write`.
 - **No match:** `EmptyState` with `cheques.noMatch` and `common.clearFilters`.

@@ -2,11 +2,11 @@
 
 import type { ReconcileMoneyAccountInput } from "@falak/core/api/generated";
 import { Alert, AlertDescription, Button } from "@manovaspace/ui";
-import { useMinimumVisible } from "@manovaspace/ui/loading";
+import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { type ReactNode, useEffect, useState } from "react";
 import Icon from "../../components/Icon";
 import { InlineLoadError } from "../../components/InlineLoadError";
-import { MIN_SKELETON_MS } from "../../components/loading/min-skeleton";
+import { SKELETON_DELAY_MS } from "../../components/loading/min-skeleton";
 import ResponsiveSheet from "../../components/Sheet";
 import { IconButton } from "../../components/ui";
 import { useI18n } from "../../lib/i18n";
@@ -91,13 +91,13 @@ export function FinanceAccountDetailSheet({
   const canReadDiscrepancies = can("discrepancies.read");
   const balancePending =
     account === undefined && accountId !== null && detail.isPending;
-  const showBalanceSkeleton = useMinimumVisible(
+  const showBalanceSkeleton = useDelayedLoading(
     balancePending,
-    MIN_SKELETON_MS,
+    SKELETON_DELAY_MS,
   );
   const factsPending =
     account === undefined && accountId !== null && detail.isPending;
-  const showFactsSkeleton = useMinimumVisible(factsPending, MIN_SKELETON_MS);
+  const showFactsSkeleton = useDelayedLoading(factsPending, SKELETON_DELAY_MS);
 
   useEffect(() => {
     if (isNotFound(detail.error)) {

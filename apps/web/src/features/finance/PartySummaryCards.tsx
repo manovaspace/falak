@@ -1,9 +1,9 @@
 "use client";
 
 import { Skeleton, Stat } from "@manovaspace/ui";
-import { useMinimumVisible } from "@manovaspace/ui/loading";
+import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { InlineLoadError } from "../../components/InlineLoadError";
-import { MIN_SKELETON_MS } from "../../components/loading/min-skeleton";
+import { SKELETON_DELAY_MS } from "../../components/loading/min-skeleton";
 import { PriceValue } from "../../components/PriceValue";
 import { useI18n } from "../../lib/i18n";
 import type { PartySummary } from "./model/mappers";
@@ -29,7 +29,7 @@ export function PartySummaryCards({
   onRetry: () => void;
 }) {
   const { t, locale, localizeDigits } = useI18n();
-  const showSkeleton = useMinimumVisible(pending, MIN_SKELETON_MS);
+  const showSkeleton = useDelayedLoading(pending, SKELETON_DELAY_MS);
 
   if (showSkeleton) {
     return (

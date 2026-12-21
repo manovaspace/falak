@@ -80,7 +80,7 @@ AppShell
 
 ## Empty, loading and error states
 
-- **Loading:** `Skeleton` Stat cards and rows held for `MIN_SKELETON_MS`.
+- **Loading:** `Skeleton` Stat cards and rows delayed by `SKELETON_DELAY_MS` (`useDelayedLoading`, 150 ms delay so fast responses avoid skeleton flash).
 - **Empty:** `EmptyState` (`reports.emptyTotals`) with `common.clearFilters`.
 - **Error:** `InlineLoadError` with `common.retry`.
 
