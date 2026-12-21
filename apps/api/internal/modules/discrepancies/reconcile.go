@@ -37,6 +37,10 @@ const (
 	SourceTypeReceiveBatch = "receive_batch"
 	// ItemTargetType is the tolerance target type for an inventory item.
 	ItemTargetType = "item"
+	// CategoryTargetType is the tolerance target type for an inventory category.
+	CategoryTargetType = "category"
+	// PriceVarianceUnit is the currency unit stored on price_variance discrepancies.
+	PriceVarianceUnit = "toman"
 )
 
 // ReconcileResult reports what one reconciliation changed. Opened is uuid.Nil when
@@ -56,6 +60,8 @@ type BillLineFacts struct {
 	SiteID           *uuid.UUID
 	SupplierPartyID  *uuid.UUID
 	ItemID           uuid.UUID
+	CategoryID       *uuid.UUID
+	Posted           bool
 	Unit             string
 	SupplierUnit     string
 	Billed           string
@@ -109,7 +115,7 @@ func (s *PostgresStore) ReconcileBillLine(ctx context.Context, facts BillLineFac
 	if facts.LineID == uuid.Nil || facts.ItemID == uuid.Nil {
 		return ReconcileResult{}, fmt.Errorf("%w: line and item are required", ErrInvalid)
 	}
-	tol, err := s.itemTolerance(ctx, facts.ItemID)
+	tol, err := s.itemTolerance(ctx, facts.ItemID, facts.CategoryID)
 	if err != nil {
 		return ReconcileResult{}, err
 	}
@@ -134,7 +140,7 @@ func (s *PostgresStore) ReconcileBillLine(ctx context.Context, facts BillLineFac
 				return ReconcileResult{}, convErr
 			}
 		}
-		if !foundConv {
+		if !foundConv && facts.Posted {
 			factor = DefaultConversionFactor
 			reason := MissingConversionReason
 			missingConvDesired = &OpenInput{
@@ -199,7 +205,7 @@ func (s *PostgresStore) ReconcileBillLine(ctx context.Context, facts BillLineFac
 				Expected:     cmp.Expected,
 				Actual:       cmp.Actual,
 				Difference:   cmp.Difference,
-				Unit:         facts.Unit,
+				Unit:         PriceVarianceUnit,
 				DetectedAt:   timePtr(facts.DetectedAt),
 				AssignedRole: DefaultOwnerRole(KindPriceVariance),
 			}
@@ -226,17 +232,26 @@ func (s *PostgresStore) ReconcileBillLine(ctx context.Context, facts BillLineFac
 	return total, nil
 }
 
-// itemTolerance returns the item's tolerance, or a zero tolerance (exact match) when
-// none is configured.
-func (s *PostgresStore) itemTolerance(ctx context.Context, itemID uuid.UUID) (Tolerance, error) {
+// itemTolerance returns the item's tolerance, falling back to its category tolerance,
+// or a zero tolerance (exact match) when neither is configured.
+func (s *PostgresStore) itemTolerance(ctx context.Context, itemID uuid.UUID, categoryID *uuid.UUID) (Tolerance, error) {
 	tol, err := s.GetTolerance(ctx, ItemTargetType, itemID)
-	if errors.Is(err, ErrNotFound) {
-		return Tolerance{}, nil
+	if err == nil {
+		return tol, nil
 	}
-	if err != nil {
+	if !errors.Is(err, ErrNotFound) {
 		return Tolerance{}, err
 	}
-	return tol, nil
+	if categoryID != nil && *categoryID != uuid.Nil {
+		catTol, catErr := s.GetTolerance(ctx, CategoryTargetType, *categoryID)
+		if catErr == nil {
+			return catTol, nil
+		}
+		if !errors.Is(catErr, ErrNotFound) {
+			return Tolerance{}, catErr
+		}
+	}
+	return Tolerance{}, nil
 }
 
 // reconcileSourceTx is ReconcileSource inside the caller's transaction. A

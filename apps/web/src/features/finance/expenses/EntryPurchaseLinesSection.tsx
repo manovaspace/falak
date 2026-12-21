@@ -138,8 +138,13 @@ export function EntryPurchaseLinesSection({ expense }: { expense: Expense }) {
                     </span>
                   </p>
                   <p className="m-0 text-muted-foreground">
-                    {localizeDigits(String(line.quantity))} ×{" "}
-                    <PriceValue amount={line.unit_price} locale={locale} />
+                    {localizeDigits(String(line.quantity))}
+                    {"supplier_unit" in line &&
+                    typeof line.supplier_unit === "string" &&
+                    line.supplier_unit
+                      ? ` ${line.supplier_unit}`
+                      : ""}{" "}
+                    × <PriceValue amount={line.unit_price} locale={locale} />
                   </p>
                 </div>
               </div>

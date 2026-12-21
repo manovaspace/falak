@@ -18,15 +18,30 @@ import (
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 )
 
+// MemberLookupItem is the minimal identity returned to discrepancy readers/resolvers
+// without requiring IAM permissions.
+type MemberLookupItem struct {
+	Subject     string `json:"subject"`
+	DisplayName string `json:"display_name"`
+}
+
+// MemberLookup returns active organization members for assignee picking and display.
+type MemberLookup interface {
+	ListActiveMemberNames(ctx context.Context) ([]MemberLookupItem, error)
+}
+
 // Handler serves the cross-module discrepancy inbox endpoints under /api/v1/discrepancies.
 type Handler struct {
-	Store     Store
-	Describer refs.Describer
-	Auth      identity.Authenticator
+	Store                     Store
+	Describer                 refs.Describer
+	Auth                      identity.Authenticator
+	Members                   MemberLookup
+	UnitConversionMiddlewares []fiber.Handler
+	OnUnitConversionChanged   func(ctx context.Context, supplierPartyID, itemID uuid.UUID, supplierUnit string)
 }
 
 // RegisterRoutes mounts /discrepancies routes on api (/api/v1).
-// /summary is registered before /:id so Fiber does not treat "summary" as an ID.
+// /summary and /members are registered before /:id so Fiber does not treat them as IDs.
 func (h Handler) RegisterRoutes(api fiber.Router) {
 	readList := h.Auth.MiddlewareAnyScopedAcrossSites(siteQueryScopes, identity.PermDiscrepanciesRead)
 	readOne := h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermDiscrepanciesRead)
@@ -35,12 +50,25 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	g := api.Group("/discrepancies")
 	g.Get("", readList, h.list)
 	g.Get("/summary", readList, h.summary)
+	g.Get("/members", readOne, h.listMembers)
 
-	readConversions := h.Auth.MiddlewareAny(identity.PermDiscrepanciesRead, identity.PermInventoryCatalogRead)
-	manageConversions := h.Auth.MiddlewareAny(identity.PermInventoryCatalogManage)
-	g.Get("/unit-conversions", readConversions, h.listUnitConversions)
-	g.Put("/unit-conversions", manageConversions, h.upsertUnitConversion)
-	g.Delete("/unit-conversions/:id", manageConversions, h.deleteUnitConversion)
+	readConv := make([]any, 0, len(h.UnitConversionMiddlewares)+1)
+	manageConv := make([]any, 0, len(h.UnitConversionMiddlewares)+1)
+	for _, mw := range h.UnitConversionMiddlewares {
+		readConv = append(readConv, mw)
+		manageConv = append(manageConv, mw)
+	}
+	readConv = append(readConv, h.Auth.MiddlewareAny(identity.PermDiscrepanciesRead, identity.PermInventoryCatalogRead), h.listUnitConversions)
+	manageConvUpsert := append(append([]any{}, manageConv...), h.Auth.MiddlewareAny(identity.PermInventoryCatalogManage), h.upsertUnitConversion)
+	manageConvDelete := append(append([]any{}, manageConv...), h.Auth.MiddlewareAny(identity.PermInventoryCatalogManage), h.deleteUnitConversion)
+	g.Get("/unit-conversions", readConv[0], readConv[1:]...)
+	g.Put("/unit-conversions", manageConvUpsert[0], manageConvUpsert[1:]...)
+	g.Delete("/unit-conversions/:id", manageConvDelete[0], manageConvDelete[1:]...)
+
+	readTol := append(append([]any{}, manageConv...), h.Auth.MiddlewareAny(identity.PermDiscrepanciesRead, identity.PermInventoryCatalogRead), h.getTolerance)
+	manageTol := append(append([]any{}, manageConv...), h.Auth.MiddlewareAny(identity.PermInventoryCatalogManage), h.upsertTolerance)
+	g.Get("/tolerances", readTol[0], readTol[1:]...)
+	g.Put("/tolerances", manageTol[0], manageTol[1:]...)
 
 	g.Get("/:id", readOne, h.get)
 	g.Patch("/:id", resolve, h.update)
@@ -48,6 +76,20 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	g.Post("/:id/resolve", resolve, h.resolve)
 	g.Post("/:id/dismiss", resolve, h.dismiss)
 	g.Post("/:id/reassign", resolve, h.reassign)
+}
+
+func (h Handler) listMembers(c fiber.Ctx) error {
+	if h.Members == nil {
+		return c.JSON(fiber.Map{"items": []MemberLookupItem{}})
+	}
+	items, err := h.Members.ListActiveMemberNames(c.Context())
+	if err != nil {
+		return discrepancyError(err)
+	}
+	if items == nil {
+		items = []MemberLookupItem{}
+	}
+	return c.JSON(fiber.Map{"items": items})
 }
 
 func siteQueryScopes(c fiber.Ctx) []authorization.Scope {
@@ -81,6 +123,7 @@ func (h Handler) list(c fiber.Ctx) error {
 		return discrepancyError(err)
 	}
 	h.attachSummaries(c.Context(), items)
+	maskSensitiveFields(c.Context(), items)
 	populateManyAllowedActions(c.Context(), items)
 	return c.JSON(pagination.Result[Discrepancy]{
 		Items:    items,
@@ -130,6 +173,7 @@ func (h Handler) get(c fiber.Ctx) error {
 	}
 	slice := []Discrepancy{item}
 	h.attachSummaries(c.Context(), slice)
+	maskSensitiveFields(c.Context(), slice)
 	populateAllowedActions(c.Context(), &slice[0])
 	return c.JSON(slice[0])
 }
@@ -236,6 +280,7 @@ func (h Handler) update(c fiber.Ctx) error {
 	}
 	slice := []Discrepancy{updated}
 	h.attachSummaries(c.Context(), slice)
+	maskSensitiveFields(c.Context(), slice)
 	populateAllowedActions(c.Context(), &slice[0])
 	return c.JSON(slice[0])
 }
@@ -266,6 +311,7 @@ func (h Handler) resolve(c fiber.Ctx) error {
 	}
 	slice := []Discrepancy{updated}
 	h.attachSummaries(c.Context(), slice)
+	maskSensitiveFields(c.Context(), slice)
 	populateAllowedActions(c.Context(), &slice[0])
 	return c.JSON(slice[0])
 }
@@ -296,6 +342,7 @@ func (h Handler) dismiss(c fiber.Ctx) error {
 	}
 	slice := []Discrepancy{updated}
 	h.attachSummaries(c.Context(), slice)
+	maskSensitiveFields(c.Context(), slice)
 	populateAllowedActions(c.Context(), &slice[0])
 	return c.JSON(slice[0])
 }
@@ -326,6 +373,7 @@ func (h Handler) reassign(c fiber.Ctx) error {
 	}
 	slice := []Discrepancy{updated}
 	h.attachSummaries(c.Context(), slice)
+	maskSensitiveFields(c.Context(), slice)
 	populateAllowedActions(c.Context(), &slice[0])
 	return c.JSON(slice[0])
 }

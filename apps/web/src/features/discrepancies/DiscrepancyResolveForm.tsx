@@ -141,7 +141,9 @@ export function DiscrepancyResolutionSummary({
   const kind = record.resolution_kind;
   const kindLabel = isResolutionChoice(kind)
     ? t(resolutionChoiceLabelKeys[kind])
-    : null;
+    : kind === "auto_closed"
+      ? t("discrepancyHistoryAutoClosed")
+      : null;
   const noteLabel =
     kind === "dismissed"
       ? t("discrepancyDismissReason")

@@ -15,6 +15,7 @@ import type { NavGroup } from "../lib/access";
 import type { MessageKey } from "../lib/i18n";
 import { useI18n } from "../lib/i18n";
 import type { ModuleManifest } from "../modules/types";
+import { useCan } from "../shared/capabilities";
 
 export type ModuleLauncherProps = {
   open: boolean;
@@ -108,6 +109,8 @@ export default function ModuleLauncher({
   organization,
 }: ModuleLauncherProps) {
   const { t, locale } = useI18n();
+  const can = useCan();
+  const canReadDiscrepancies = can("discrepancies.read");
   const [search, setSearch] = useState("");
   const isDesktop = useSyncExternalStore(
     subscribe,
@@ -124,16 +127,24 @@ export default function ModuleLauncher({
 
   const direction = locale === "fa" ? "rtl" : "ltr";
 
-  const allTiles = useMemo(
-    () =>
-      buildLauncherTiles({
-        currentModule,
-        modules,
-        organization,
-        t,
-      }),
-    [currentModule, modules, organization, t],
-  );
+  const allTiles = useMemo(() => {
+    const base = buildLauncherTiles({
+      currentModule,
+      modules,
+      organization,
+      t,
+    });
+    if (canReadDiscrepancies) {
+      base.push({
+        key: "discrepancies",
+        title: t("discrepancyNavTitle"),
+        href: "/discrepancies",
+        icon: "list",
+        active: false,
+      });
+    }
+    return base;
+  }, [canReadDiscrepancies, currentModule, modules, organization, t]);
 
   const visibleTiles = useMemo(
     () => filterLauncherTiles(allTiles, search),

@@ -155,11 +155,12 @@ describe("attention rows on module homes", () => {
     ]);
   });
 
-  it("shows invitations and discrepancies on /people", () => {
-    assert.deepEqual(rowKeys("people", OWNER, ALL_MODULES), [
-      "discrepancies",
-      "pendingInvites",
-    ]);
+  it("shows invitations without discrepancies on /people", () => {
+    assert.deepEqual(rowKeys("people", OWNER, ALL_MODULES), ["pendingInvites"]);
+  });
+
+  it("shows discrepancies on /assets", () => {
+    assert.deepEqual(rowKeys("assets", OWNER, ALL_MODULES), ["discrepancies"]);
   });
 
   it("shows the day closes and discrepancies on /sales", () => {

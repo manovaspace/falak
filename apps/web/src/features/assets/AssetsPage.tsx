@@ -10,12 +10,14 @@ import { useDelayedLoading } from "@manovaspace/ui/loading";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
+import AttentionStrip from "../../components/AttentionStrip";
 import Icon from "../../components/Icon";
 import { SKELETON_DELAY_MS } from "../../components/loading/min-skeleton";
 import NotAllowed from "../../components/NotAllowed";
 import { AppListPage } from "../../components/page/AppListPage";
 import { useI18n } from "../../lib/i18n";
 import { useCan } from "../../shared/capabilities";
+import { useAttention } from "../attention";
 import { usePartyOptions } from "../finance";
 import { useSiteOptions } from "../org";
 import { AssetClassesSection } from "./AssetClassesSection";
@@ -40,6 +42,7 @@ export default function AssetsPage() {
   const params = useSearchParams();
 
   const allowed = can("assets.read");
+  const attention = useAttention("assets");
   const canWriteAny = can("assets.write");
   const canReadSites = can("structure.sites.read");
   const canReadParties = can("parties.read");
@@ -110,40 +113,47 @@ export default function AssetsPage() {
   };
 
   const leadBar = (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <SegmentedControl
-        aria-label={t("assetsTabsLabel")}
-        value={tab}
-        onChange={(value) => setTab(value as AssetsTab)}
-        options={[
-          { value: "assets", label: t("assetsTabList") },
-          {
-            value: "drafts",
-            label:
-              openDraftCount > 0
-                ? `${t("assetsTabDrafts")} (${localizeDigits(String(openDraftCount))})`
-                : t("assetsTabDrafts"),
-          },
-          { value: "classes", label: t("assetsTabClasses") },
-          { value: "reminders", label: t("assetsTabReminders") },
-        ]}
+    <div className="space-y-3">
+      <AttentionStrip
+        entries={attention.entries}
+        loadFailed={attention.loadFailed}
+        onRetry={attention.retry}
       />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="touch"
-          onClick={() => setScanOpen(true)}
-        >
-          <Icon name="search" className="size-4" />
-          <span>{t("assetsScanAction")}</span>
-        </Button>
-        <Button asChild variant="outline" size="touch">
-          <Link href="/assets/counts">
-            <Icon name="list" className="size-4" />
-            <span>{t("assetsCountsLink")}</span>
-          </Link>
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SegmentedControl
+          aria-label={t("assetsTabsLabel")}
+          value={tab}
+          onChange={(value) => setTab(value as AssetsTab)}
+          options={[
+            { value: "assets", label: t("assetsTabList") },
+            {
+              value: "drafts",
+              label:
+                openDraftCount > 0
+                  ? `${t("assetsTabDrafts")} (${localizeDigits(String(openDraftCount))})`
+                  : t("assetsTabDrafts"),
+            },
+            { value: "classes", label: t("assetsTabClasses") },
+            { value: "reminders", label: t("assetsTabReminders") },
+          ]}
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="touch"
+            onClick={() => setScanOpen(true)}
+          >
+            <Icon name="search" className="size-4" />
+            <span>{t("assetsScanAction")}</span>
+          </Button>
+          <Button asChild variant="outline" size="touch">
+            <Link href="/assets/counts">
+              <Icon name="list" className="size-4" />
+              <span>{t("assetsCountsLink")}</span>
+            </Link>
+          </Button>
+        </div>
       </div>
     </div>
   );

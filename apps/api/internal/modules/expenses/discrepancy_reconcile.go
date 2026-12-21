@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/big"
 	"time"
 
 	"github.com/google/uuid"
@@ -40,26 +41,35 @@ type ReceiveDiscrepancies interface {
 // removedBillLineReason is the resolution note of a record whose bill line an edit removed.
 const removedBillLineReason = "bill line removed from the bill"
 
+// UnitConversionReader is optionally implemented by ReceiveDiscrepancies adapters
+// to resolve supplier-unit conversion factors for payableReduction (#1443 Q6A).
+type UnitConversionReader interface {
+	LookupUnitConversion(ctx context.Context, supplierPartyID, itemID uuid.UUID, supplierUnit string) (factor string, found bool, err error)
+}
+
 // BillLineDiscrepancyFacts is the state of one bill line and its receives. Quantities
 // are decimal strings. ReceivedKnown is false while a receive of the line is pending
 // or failed. ClosingBatchID names the receive that caused the check, when there is one.
 type BillLineDiscrepancyFacts struct {
-	ExpenseID       uuid.UUID
-	LineID          uuid.UUID
-	SiteID          *uuid.UUID
-	SupplierPartyID *uuid.UUID
-	ItemID          uuid.UUID
-	Unit            string
-	SupplierUnit    string
-	Billed          string
-	Received        string
-	ReceivedKnown   bool
-	HasReceipts     bool
-	BillPrice       string
-	PriceBaseline   string
-	ClosingBatchID  *uuid.UUID
-	Actor           string
-	DetectedAt      time.Time
+	ExpenseID        uuid.UUID
+	LineID           uuid.UUID
+	SiteID           *uuid.UUID
+	SupplierPartyID  *uuid.UUID
+	ItemID           uuid.UUID
+	CategoryID       *uuid.UUID
+	Posted           bool
+	Unit             string
+	SupplierUnit     string
+	ConversionFactor string
+	Billed           string
+	Received         string
+	ReceivedKnown    bool
+	HasReceipts      bool
+	BillPrice        string
+	PriceBaseline    string
+	ClosingBatchID   *uuid.UUID
+	Actor            string
+	DetectedAt       time.Time
 }
 
 // UnbilledReceiveDiscrepancyFacts is the state of one receive with respect to bills.
@@ -95,18 +105,19 @@ func (s *PostgresStore) WithItems(items ItemPort) *PostgresStore {
 // received total and the price baseline. priceBaseline is empty when the item has no
 // earlier posted purchase.
 type billLineSnapshot struct {
-	itemID          uuid.UUID
-	siteID          *uuid.UUID
-	supplierPartyID *uuid.UUID
-	supplierUnit    string
-	billed          string
-	billPrice       string
-	recordStatus    string
-	allocCount      int
-	allocOpen       int
-	linkCount       int
-	received        string
-	priceBaseline   string
+	itemID           uuid.UUID
+	siteID           *uuid.UUID
+	supplierPartyID  *uuid.UUID
+	supplierUnit     string
+	conversionFactor string
+	billed           string
+	billPrice        string
+	recordStatus     string
+	allocCount       int
+	allocOpen        int
+	linkCount        int
+	received         string
+	priceBaseline    string
 }
 
 // loadBillLineSnapshot reads one bill line. It returns false when the line has no
@@ -153,19 +164,88 @@ func (s *PostgresStore) loadBillLineSnapshot(ctx context.Context, orgID, expense
 	if row.SupplierUnit.Valid {
 		snap.supplierUnit = row.SupplierUnit.String
 	}
-	baseline, err := q.GetPriceBaselineForItem(ctx, sqlcgen.GetPriceBaselineForItemParams{
+	if snap.supplierUnit != "" && snap.supplierPartyID != nil && *snap.supplierPartyID != uuid.Nil {
+		if reader, ok := s.receiveDiscrepancies.(UnitConversionReader); ok {
+			if factor, found, convErr := reader.LookupUnitConversion(ctx, *snap.supplierPartyID, snap.itemID, snap.supplierUnit); convErr == nil && found {
+				snap.conversionFactor = factor
+			}
+		}
+	}
+	baselineRow, err := q.GetPriceBaselineForItem(ctx, sqlcgen.GetPriceBaselineForItemParams{
 		OrgID:     orgID,
 		ItemID:    uuid.NullUUID{UUID: snap.itemID, Valid: true},
 		ExpenseID: expenseID,
 	})
 	switch {
 	case err == nil:
-		snap.priceBaseline = baseline
+		snap.priceBaseline = baselineRow.UnitPrice
+		if baselineRow.SupplierUnit.Valid && baselineRow.SupplierUnit.String != "" && baselineRow.SupplierPartyID.Valid {
+			if reader, ok := s.receiveDiscrepancies.(UnitConversionReader); ok {
+				if factor, found, convErr := reader.LookupUnitConversion(ctx, baselineRow.SupplierPartyID.UUID, snap.itemID, baselineRow.SupplierUnit.String); convErr == nil && found {
+					if priceRat, pErr := parseDecimal(baselineRow.UnitPrice); pErr == nil {
+						if factorRat, fErr := parseDecimal(factor); fErr == nil && factorRat.Sign() > 0 {
+							norm := new(big.Rat).Quo(priceRat, factorRat)
+							snap.priceBaseline = norm.FloatString(6)
+						}
+					}
+				}
+			}
+		}
 	case errors.Is(err, sql.ErrNoRows):
 	default:
 		return billLineSnapshot{}, false, fmt.Errorf("expenses: read price baseline: %w", err)
 	}
 	return snap, true, nil
+}
+
+// ReconcileBillsForUnitConversion re-reconciles every posted bill line matching the
+// updated supplier unit conversion (#1443 Q7A). Best effort: failures are logged.
+func (s *PostgresStore) ReconcileBillsForUnitConversion(ctx context.Context, supplierPartyID, itemID uuid.UUID, supplierUnit string) {
+	orgID, ok := tenancy.OrgFrom(ctx)
+	if !ok {
+		return
+	}
+	tx, err := database.BeginTx(ctx, s.db, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		slog.Default().Warn("unit conversion reconcile: begin tx failed", "error", err.Error())
+		return
+	}
+	rows, err := tx.QueryContext(ctx, `
+		SELECT el.expense_id, el.id
+		FROM expenses.expense_lines el
+		JOIN expenses.expenses e ON e.org_id = el.org_id AND e.id = el.expense_id
+		WHERE el.org_id = $1
+		  AND e.record_status = 'posted'
+		  AND COALESCE(e.counterparty_party_id, e.provider_id) = $2
+		  AND el.item_id = $3
+		  AND lower(btrim(el.supplier_unit)) = lower(btrim($4))`,
+		orgID, supplierPartyID, itemID, supplierUnit)
+	if err != nil {
+		_ = tx.Rollback()
+		slog.Default().Warn("unit conversion reconcile: query lines failed", "error", err.Error())
+		return
+	}
+	type pair struct{ expenseID, lineID uuid.UUID }
+	byExpense := make(map[uuid.UUID][]uuid.UUID)
+	var order []uuid.UUID
+	for rows.Next() {
+		var p pair
+		if scanErr := rows.Scan(&p.expenseID, &p.lineID); scanErr != nil {
+			_ = rows.Close()
+			_ = tx.Rollback()
+			slog.Default().Warn("unit conversion reconcile: scan line failed", "error", scanErr.Error())
+			return
+		}
+		if _, seen := byExpense[p.expenseID]; !seen {
+			order = append(order, p.expenseID)
+		}
+		byExpense[p.expenseID] = append(byExpense[p.expenseID], p.lineID)
+	}
+	_ = rows.Close()
+	_ = tx.Rollback()
+	for _, expenseID := range order {
+		s.ReconcileBillLinesAfterCommit(ctx, orgID, expenseID, byExpense[expenseID], nil, "system")
+	}
 }
 
 // ReconcileBillLinesAfterCommit re-judges the given bill lines (all lines when
@@ -222,23 +302,33 @@ func (s *PostgresStore) reconcileBillLine(ctx context.Context, orgID, expenseID,
 		}
 	}
 	facts := BillLineDiscrepancyFacts{
-		ExpenseID:       expenseID,
-		LineID:          lineID,
-		SiteID:          snap.siteID,
-		SupplierPartyID: snap.supplierPartyID,
-		ItemID:          snap.itemID,
-		Unit:            stockUnit,
-		SupplierUnit:    snap.supplierUnit,
-		Billed:          snap.billed,
-		Received:        snap.received,
-		ReceivedKnown:   snap.allocOpen == 0,
-		HasReceipts:     snap.allocCount > 0 || snap.linkCount > 0,
-		ClosingBatchID:  closingBatch,
-		Actor:           actor,
-		DetectedAt:      time.Now().UTC(),
+		ExpenseID:        expenseID,
+		LineID:           lineID,
+		SiteID:           snap.siteID,
+		SupplierPartyID:  snap.supplierPartyID,
+		ItemID:           snap.itemID,
+		Posted:           posted,
+		Unit:             stockUnit,
+		SupplierUnit:     snap.supplierUnit,
+		ConversionFactor: snap.conversionFactor,
+		Billed:           snap.billed,
+		Received:         snap.received,
+		ReceivedKnown:    snap.allocOpen == 0,
+		HasReceipts:      snap.allocCount > 0 || snap.linkCount > 0,
+		ClosingBatchID:   closingBatch,
+		Actor:            actor,
+		DetectedAt:       time.Now().UTC(),
 	}
 	if posted {
-		facts.BillPrice = snap.billPrice
+		billPrice := snap.billPrice
+		if snap.conversionFactor != "" {
+			if priceRat, pErr := parseDecimal(snap.billPrice); pErr == nil {
+				if factorRat, fErr := parseDecimal(snap.conversionFactor); fErr == nil && factorRat.Sign() > 0 {
+					billPrice = new(big.Rat).Quo(priceRat, factorRat).FloatString(6)
+				}
+			}
+		}
+		facts.BillPrice = billPrice
 		facts.PriceBaseline = snap.priceBaseline
 	}
 	return s.receiveDiscrepancies.ReconcileBillLine(ctx, facts)
@@ -297,7 +387,7 @@ func (s *PostgresStore) judgeUnbilledReceipt(ctx context.Context, orgID, batchID
 	}
 	facts := UnbilledReceiveDiscrepancyFacts{
 		BatchID:       batchID,
-		Unit:          discrepancyUnit,
+		Unit:          "",
 		ClosingLineID: closingLine,
 		Actor:         actor,
 	}
@@ -373,7 +463,7 @@ func (s *PostgresStore) SweepUnbilledReceives(ctx context.Context, orgID uuid.UU
 			ReceivedAt: c.receivedAt,
 			Open:       true,
 			Quantity:   c.quantity,
-			Unit:       discrepancyUnit,
+			Unit:       "",
 			Actor:      "system",
 		})
 		if err != nil {

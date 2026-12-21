@@ -101,6 +101,7 @@ export type DiscrepancyErrorKey =
   | "discrepancyNoteRequired"
   | "discrepancyChoiceRequired"
   | "discrepancyAlreadyClosed"
+  | "discrepancyResolutionRefused"
   | "discrepancyActionFailed";
 
 const DISCREPANCY_ERROR_COPY: ErrorCopy<DiscrepancyErrorKey> = {
@@ -111,7 +112,7 @@ const DISCREPANCY_ERROR_COPY: ErrorCopy<DiscrepancyErrorKey> = {
     ["discrepancy_already_closed", "discrepancyAlreadyClosed"],
     ["discrepancy_invalid_kind", "discrepancyActionFailed"],
     ["discrepancy_invalid_resolution_kind", "discrepancyActionFailed"],
-    ["discrepancy_resolution_refused", "discrepancyActionFailed"],
+    ["discrepancy_resolution_refused", "discrepancyResolutionRefused"],
   ]),
   status: { 404: "discrepancyNotFound", 409: "discrepancyAlreadyClosed" },
   fallback: "discrepancyActionFailed",

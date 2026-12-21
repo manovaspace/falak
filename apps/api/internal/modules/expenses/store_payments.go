@@ -352,7 +352,81 @@ func (s *PostgresStore) createFinancePaymentTx(ctx context.Context, tx *sql.Tx, 
 			return uuid.Nil, err
 		}
 	}
+	if s.discrepancies != nil && input.ChequeID == nil && len(input.Allocations) > 0 {
+		if err := s.closeSettledBouncedChequesTx(ctx, tx, orgID, input.Allocations, insertedID, input.ActorSubject); err != nil {
+			return uuid.Nil, err
+		}
+	}
 	return insertedID, nil
+}
+
+// closeSettledBouncedChequesTx auto-closes open cheque_bounced discrepancies for any
+// bounced cheque linked to an expense that is now fully settled by a non-cheque payment
+// (#1443 Q9A).
+func (s *PostgresStore) closeSettledBouncedChequesTx(ctx context.Context, tx *sql.Tx, orgID uuid.UUID, allocations []Allocation, paymentID uuid.UUID, actor string) error {
+	seen := make(map[uuid.UUID]struct{}, len(allocations))
+	for _, alloc := range allocations {
+		if alloc.EntryID == uuid.Nil {
+			continue
+		}
+		if _, dup := seen[alloc.EntryID]; dup {
+			continue
+		}
+		seen[alloc.EntryID] = struct{}{}
+
+		var remaining int64
+		if err := tx.QueryRowContext(ctx, `
+			SELECT e.amount_minor_units - e.payable_reduction_minor_units
+			     - COALESCE((SELECT SUM(pa.amount_minor_units)
+			                   FROM expenses.payment_allocations pa
+			                   JOIN expenses.payments p ON p.org_id = pa.org_id AND p.id = pa.payment_id
+			                  WHERE pa.org_id = e.org_id AND pa.expense_id = e.id AND NOT p.voided), 0)
+			     - COALESCE((SELECT SUM(ca.amount_minor_units)
+			                   FROM expenses.credit_allocations ca
+			                  WHERE ca.org_id = e.org_id AND ca.target_entry_id = e.id), 0)
+			FROM expenses.expenses e
+			WHERE e.org_id = $1 AND e.id = $2`, orgID, alloc.EntryID).Scan(&remaining); err != nil {
+			return err
+		}
+		if remaining > 0 {
+			continue
+		}
+		rows, err := tx.QueryContext(ctx, `
+			SELECT DISTINCT c.id, c.version
+			FROM expenses.cheques c
+			JOIN expenses.payments p ON p.org_id = c.org_id AND p.cheque_id = c.id
+			JOIN expenses.payment_allocations pa ON pa.org_id = p.org_id AND pa.payment_id = p.id
+			WHERE c.org_id = $1 AND pa.expense_id = $2 AND c.status = 'bounced'`, orgID, alloc.EntryID)
+		if err != nil {
+			return err
+		}
+		type chqRef struct {
+			id      uuid.UUID
+			version int64
+		}
+		var bounced []chqRef
+		for rows.Next() {
+			var cr chqRef
+			if scanErr := rows.Scan(&cr.id, &cr.version); scanErr != nil {
+				_ = rows.Close()
+				return scanErr
+			}
+			bounced = append(bounced, cr)
+		}
+		_ = rows.Close()
+		for _, cr := range bounced {
+			if _, err := s.discrepancies.CloseBySourceTx(
+				ctx, tx,
+				refs.Ref{Module: "finance", Type: "cheque", ID: cr.id, Version: cr.version},
+				refs.Ref{Module: "finance", Type: "payment", ID: paymentID, Version: 1},
+				actor,
+				"settled by payment",
+			); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func (s *PostgresStore) AllocateFinancePayment(ctx context.Context, paymentID uuid.UUID, actor string, allocations []Allocation) (FinancePayment, error) {

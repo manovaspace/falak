@@ -240,7 +240,7 @@ describe("OffboardingSheet", () => {
       assert.ok(screen.getByText("تنخواه شعبه ۱"));
       assert.ok(screen.getByText(/۵۰۰۰۰ تومان/));
       assert.ok(screen.getByText("خرید قهوه"));
-      assert.ok(screen.getByText("quantity_short"));
+      assert.ok(screen.getByText("کسری تعداد"));
       assert.ok(screen.getByRole("checkbox", { name: "چک ch-1" }));
       assert.ok(screen.getByRole("checkbox", { name: "دارایی as-1" }));
       assert.equal(screen.queryByRole("checkbox", { name: "ch-1" }), null);

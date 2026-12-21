@@ -29,9 +29,11 @@ WHERE el.org_id = sqlc.arg(org_id)
   AND el.expense_id = sqlc.arg(expense_id);
 
 -- name: GetPriceBaselineForItem :one
--- The unit price of the latest posted purchase of an item, other than expense_id. No row
--- means there is no baseline yet, so no price judgement is made.
-SELECT p.unit_price
+-- The unit price of the latest posted purchase of an item, other than expense_id,
+-- together with its supplier unit and party so callers normalize to stock unit (#1443 Q7A).
+SELECT p.unit_price,
+       p.supplier_unit,
+       COALESCE(pe.counterparty_party_id, pe.provider_id) AS supplier_party_id
 FROM expenses.expense_lines p
 JOIN expenses.expenses pe ON pe.org_id = p.org_id AND pe.id = p.expense_id
 WHERE p.org_id = sqlc.arg(org_id)

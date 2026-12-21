@@ -39,11 +39,21 @@ func payableReduction(lines []billLineSnapshot) (int64, error) {
 		if err != nil {
 			return 0, fmt.Errorf("expenses: bill unit price: %w", err)
 		}
-		if received.Cmp(billed) >= 0 {
+		factor := big.NewRat(1, 1)
+		if line.conversionFactor != "" {
+			f, fErr := parseDecimal(line.conversionFactor)
+			if fErr != nil || f.Sign() <= 0 {
+				return 0, fmt.Errorf("expenses: conversion factor: %q", line.conversionFactor)
+			}
+			factor = f
+		}
+		expected := new(big.Rat).Mul(billed, factor)
+		if received.Cmp(expected) >= 0 {
 			continue
 		}
-		shortfall := new(big.Rat).Sub(billed, received)
-		total.Add(total, shortfall.Mul(shortfall, price))
+		shortfall := new(big.Rat).Sub(expected, received)
+		pricePerStock := new(big.Rat).Quo(price, factor)
+		total.Add(total, shortfall.Mul(shortfall, pricePerStock))
 	}
 	return roundHalfUpRial(total), nil
 }

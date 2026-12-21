@@ -1147,18 +1147,30 @@ func (q *Queries) ResolveDiscrepancy(ctx context.Context, arg ResolveDiscrepancy
 }
 
 const summaryOpenByModule = `-- name: SummaryOpenByModule :many
-SELECT dr.module, COUNT(DISTINCT d.id)::int AS open_count
-FROM discrepancies.discrepancies d
-JOIN discrepancies.discrepancy_refs dr
-  ON dr.org_id = d.org_id
- AND dr.discrepancy_id = d.id
- AND dr.ref_role = 'source'
-WHERE d.org_id = $1
-  AND d.status = 'open'
-  AND ($2::uuid IS NULL OR d.site_id = $2::uuid)
-  AND (NOT $3::boolean OR d.site_id = ANY(string_to_array(NULLIF($4::text, ''), ',')::uuid[]))
-GROUP BY dr.module
-ORDER BY dr.module ASC
+WITH attributed AS (
+  SELECT d.id, dr.module
+  FROM discrepancies.discrepancies d
+  JOIN discrepancies.discrepancy_refs dr
+    ON dr.org_id = d.org_id
+   AND dr.discrepancy_id = d.id
+   AND dr.ref_role = 'source'
+  WHERE d.org_id = $1
+    AND d.status = 'open'
+    AND ($2::uuid IS NULL OR d.site_id = $2::uuid)
+    AND (NOT $3::boolean OR d.site_id = ANY(string_to_array(NULLIF($4::text, ''), ',')::uuid[]))
+  UNION
+  SELECT d.id, 'inventory'::text AS module
+  FROM discrepancies.discrepancies d
+  WHERE d.org_id = $1
+    AND d.status = 'open'
+    AND d.kind IN ('quantity_short', 'quantity_over')
+    AND ($2::uuid IS NULL OR d.site_id = $2::uuid)
+    AND (NOT $3::boolean OR d.site_id = ANY(string_to_array(NULLIF($4::text, ''), ',')::uuid[]))
+)
+SELECT module, COUNT(DISTINCT id)::int AS open_count
+FROM attributed
+GROUP BY module
+ORDER BY module ASC
 `
 
 type SummaryOpenByModuleParams struct {

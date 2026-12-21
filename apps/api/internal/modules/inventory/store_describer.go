@@ -107,7 +107,7 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 			Accessible: true,
 			Label:      label,
 			Status:     status,
-			Path:       "/inventory/movements",
+			Path:       "/inventory/history",
 		}
 	}
 	return out, nil

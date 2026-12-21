@@ -95,6 +95,8 @@ type RouteDependencies struct {
 	SalesDiscrepancies sales.DiscrepancyWriter
 	// DiscrepancyStore manages cross-module discrepancy records and tolerances. nil answers 503.
 	DiscrepancyStore discrepancies.Store
+	// DiscrepancyMembers returns minimal active member names without requiring IAM permissions.
+	DiscrepancyMembers discrepancies.MemberLookup
 	// LedgerPeriods closes and reopens fiscal periods (ADR-088). nil answers 503.
 	LedgerPeriods ledgerperiods.Store
 	// LedgerReports reads the journal and the report source flag for the reports
@@ -668,13 +670,30 @@ func RegisterParties(app *fiber.App, dependencies RouteDependencies) {
 }
 
 // RegisterDiscrepancies mounts the core cross-module discrepancy inbox under /api/v1/discrepancies.
-// Discrepancies is core infrastructure (not gated by a subscribable entitlement).
+// Discrepancies is core infrastructure (not gated by a subscribable entitlement);
+// /unit-conversions is gated by the inventory entitlement and writable subscription (#1445 Q12A).
 func RegisterDiscrepancies(app *fiber.App, dependencies RouteDependencies) {
 	v1 := app.Group("/api/v1")
+	var unitConvMW []fiber.Handler
+	if dependencies.Entitlements != nil {
+		unitConvMW = append(unitConvMW, entitlements.RequireModule(dependencies.Entitlements, entitlements.ModuleInventory))
+	}
+	if dependencies.Subscriptions != nil {
+		unitConvMW = append(unitConvMW, entitlements.RequireWritableSubscription(dependencies.Subscriptions))
+	}
+	var onUnitConvChanged func(ctx context.Context, supplierPartyID, itemID uuid.UUID, supplierUnit string)
+	if reconciler, ok := dependencies.ExpenseStore.(interface {
+		ReconcileBillsForUnitConversion(ctx context.Context, supplierPartyID, itemID uuid.UUID, supplierUnit string)
+	}); ok {
+		onUnitConvChanged = reconciler.ReconcileBillsForUnitConversion
+	}
 	discrepancies.Handler{
-		Store:     dependencies.DiscrepancyStore,
-		Describer: dependencies.Describer,
-		Auth:      dependencies.Authenticator,
+		Store:                     dependencies.DiscrepancyStore,
+		Describer:                 dependencies.Describer,
+		Auth:                      dependencies.Authenticator,
+		Members:                   dependencies.DiscrepancyMembers,
+		UnitConversionMiddlewares: unitConvMW,
+		OnUnitConversionChanged:   onUnitConvChanged,
 	}.RegisterRoutes(v1)
 }
 

@@ -2,12 +2,36 @@ package app
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/modules/discrepancies"
 	"github.com/manovaspace/falak/apps/api/internal/modules/expenses"
+	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
 	"github.com/manovaspace/falak/apps/api/internal/platform/refs"
 )
+
+type discrepancyMemberLookup struct{ db *sql.DB }
+
+func newDiscrepancyMemberLookup(db *sql.DB) discrepancies.MemberLookup {
+	if db == nil {
+		return nil
+	}
+	return discrepancyMemberLookup{db: db}
+}
+
+func (l discrepancyMemberLookup) ListActiveMemberNames(ctx context.Context) ([]discrepancies.MemberLookupItem, error) {
+	rows, err := identity.ListActiveMemberNames(ctx, l.db)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]discrepancies.MemberLookupItem, len(rows))
+	for i, row := range rows {
+		out[i] = discrepancies.MemberLookupItem{Subject: row.Subject, DisplayName: row.DisplayName}
+	}
+	return out, nil
+}
 
 // discrepancyReceiveAdapter implements expenses.ReceiveDiscrepancies over the
 // discrepancies module store (ADR-052, ADR-084). It maps expenses facts to
@@ -18,9 +42,21 @@ type discrepancyReceiveAdapter struct {
 }
 
 var _ expenses.ReceiveDiscrepancies = (*discrepancyReceiveAdapter)(nil)
+var _ expenses.UnitConversionReader = (*discrepancyReceiveAdapter)(nil)
 
 func newDiscrepancyReceiveAdapter(store *discrepancies.PostgresStore) *discrepancyReceiveAdapter {
 	return &discrepancyReceiveAdapter{store: store}
+}
+
+func (a *discrepancyReceiveAdapter) LookupUnitConversion(ctx context.Context, supplierPartyID, itemID uuid.UUID, supplierUnit string) (string, bool, error) {
+	conv, err := a.store.GetUnitConversion(ctx, supplierPartyID, itemID, supplierUnit)
+	if errors.Is(err, discrepancies.ErrNotFound) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return conv.Factor, true, nil
 }
 
 func (a *discrepancyReceiveAdapter) ReconcileBillLine(ctx context.Context, facts expenses.BillLineDiscrepancyFacts) error {
@@ -29,22 +65,25 @@ func (a *discrepancyReceiveAdapter) ReconcileBillLine(ctx context.Context, facts
 		closing = &refs.Ref{Module: discrepancies.SourceModuleInventory, Type: discrepancies.SourceTypeReceiveBatch, ID: *facts.ClosingBatchID, Version: 0}
 	}
 	_, err := a.store.ReconcileBillLine(ctx, discrepancies.BillLineFacts{
-		ExpenseID:       facts.ExpenseID,
-		LineID:          facts.LineID,
-		SiteID:          facts.SiteID,
-		SupplierPartyID: facts.SupplierPartyID,
-		ItemID:          facts.ItemID,
-		Unit:            facts.Unit,
-		SupplierUnit:    facts.SupplierUnit,
-		Billed:          facts.Billed,
-		Received:        facts.Received,
-		ReceivedKnown:   facts.ReceivedKnown,
-		HasReceipts:     facts.HasReceipts,
-		BillPrice:       facts.BillPrice,
-		PriceBaseline:   facts.PriceBaseline,
-		ClosingRef:      closing,
-		Actor:           facts.Actor,
-		DetectedAt:      facts.DetectedAt,
+		ExpenseID:        facts.ExpenseID,
+		LineID:           facts.LineID,
+		SiteID:           facts.SiteID,
+		SupplierPartyID:  facts.SupplierPartyID,
+		ItemID:           facts.ItemID,
+		CategoryID:       facts.CategoryID,
+		Posted:           facts.Posted,
+		Unit:             facts.Unit,
+		SupplierUnit:     facts.SupplierUnit,
+		ConversionFactor: facts.ConversionFactor,
+		Billed:           facts.Billed,
+		Received:         facts.Received,
+		ReceivedKnown:    facts.ReceivedKnown,
+		HasReceipts:      facts.HasReceipts,
+		BillPrice:        facts.BillPrice,
+		PriceBaseline:    facts.PriceBaseline,
+		ClosingRef:       closing,
+		Actor:            facts.Actor,
+		DetectedAt:       facts.DetectedAt,
 	})
 	return err
 }

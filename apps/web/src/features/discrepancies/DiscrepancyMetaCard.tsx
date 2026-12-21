@@ -16,6 +16,7 @@ import { ToneBadge } from "../../components/ui";
 import { useI18n } from "../../lib/i18n";
 import { memberDisplayName } from "../../lib/members";
 import { systemRoleLabelKey } from "../../lib/members/access";
+import { useCan } from "../../shared/capabilities";
 import { formatDateTime } from "../../shared/format-date";
 import { useMemberPage, useSiteOptions } from "../org";
 import { useUpdateDiscrepancy } from "./api/discrepancies";
@@ -162,7 +163,15 @@ export function DiscrepancyMetaCard({
   editable: boolean;
 }) {
   const { t, locale } = useI18n();
-  const members = useMemberPage({ page: 1, page_size: 100 });
+  const can = useCan();
+  const canReadMembers =
+    can("iam.roles.read") ||
+    can("iam.members.invite") ||
+    can("iam.members.suspend") ||
+    can("iam.assignments.manage");
+  const members = useMemberPage(
+    canReadMembers ? { page: 1, page_size: 100 } : null,
+  );
   const sites = useSiteOptions(Boolean(record.site_id));
   const siteName = record.site_id
     ? sites.sites.find((site) => site.id === record.site_id)?.name

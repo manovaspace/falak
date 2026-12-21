@@ -141,18 +141,30 @@ WHERE org_id = $1
   AND (NOT sqlc.arg(restrict_sites)::boolean OR site_id = ANY(string_to_array(NULLIF(sqlc.arg(allowed_sites_csv)::text, ''), ',')::uuid[]));
 
 -- name: SummaryOpenByModule :many
-SELECT dr.module, COUNT(DISTINCT d.id)::int AS open_count
-FROM discrepancies.discrepancies d
-JOIN discrepancies.discrepancy_refs dr
-  ON dr.org_id = d.org_id
- AND dr.discrepancy_id = d.id
- AND dr.ref_role = 'source'
-WHERE d.org_id = $1
-  AND d.status = 'open'
-  AND (sqlc.narg(site_id)::uuid IS NULL OR d.site_id = sqlc.narg(site_id)::uuid)
-  AND (NOT sqlc.arg(restrict_sites)::boolean OR d.site_id = ANY(string_to_array(NULLIF(sqlc.arg(allowed_sites_csv)::text, ''), ',')::uuid[]))
-GROUP BY dr.module
-ORDER BY dr.module ASC;
+WITH attributed AS (
+  SELECT d.id, dr.module
+  FROM discrepancies.discrepancies d
+  JOIN discrepancies.discrepancy_refs dr
+    ON dr.org_id = d.org_id
+   AND dr.discrepancy_id = d.id
+   AND dr.ref_role = 'source'
+  WHERE d.org_id = $1
+    AND d.status = 'open'
+    AND (sqlc.narg(site_id)::uuid IS NULL OR d.site_id = sqlc.narg(site_id)::uuid)
+    AND (NOT sqlc.arg(restrict_sites)::boolean OR d.site_id = ANY(string_to_array(NULLIF(sqlc.arg(allowed_sites_csv)::text, ''), ',')::uuid[]))
+  UNION
+  SELECT d.id, 'inventory'::text AS module
+  FROM discrepancies.discrepancies d
+  WHERE d.org_id = $1
+    AND d.status = 'open'
+    AND d.kind IN ('quantity_short', 'quantity_over')
+    AND (sqlc.narg(site_id)::uuid IS NULL OR d.site_id = sqlc.narg(site_id)::uuid)
+    AND (NOT sqlc.arg(restrict_sites)::boolean OR d.site_id = ANY(string_to_array(NULLIF(sqlc.arg(allowed_sites_csv)::text, ''), ',')::uuid[]))
+)
+SELECT module, COUNT(DISTINCT id)::int AS open_count
+FROM attributed
+GROUP BY module
+ORDER BY module ASC;
 
 -- name: SummaryOpenBySite :many
 SELECT site_id, COUNT(*)::int AS open_count

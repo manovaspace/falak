@@ -1,6 +1,7 @@
 "use client";
 
 import type {
+  DiscrepancyKind,
   HandoverItemRef,
   OffboardingChecklist,
 } from "@falak/core/api/generated";
@@ -13,8 +14,10 @@ import {
   Row,
   RowList,
 } from "@manovaspace/ui";
+import Link from "next/link";
 import type { MessageKey } from "../../../lib/i18n";
 import { minorUnitsToToman } from "../../../lib/payment-rules";
+import { kindLabelKey } from "../../discrepancies";
 
 function itemKey(kind: HandoverItemRef["kind"], id: string) {
   return `${kind}:${id}`;
@@ -139,6 +142,7 @@ export function OffboardingChecklistCards({
         <ChecklistGroupCard title={t("offboardingDiscrepancies")}>
           {checklist.discrepancies.map((disc) => {
             const ref: HandoverItemRef = { kind: "discrepancy", id: disc.id };
+            const kindLabel = t(kindLabelKey(disc.kind as DiscrepancyKind));
             return (
               <Row
                 key={disc.id}
@@ -151,7 +155,7 @@ export function OffboardingChecklistCards({
                       id={`offboarding-${ref.kind}-${ref.id}`}
                       checked={selected.has(itemKey(ref.kind, ref.id))}
                       onCheckedChange={(v) => onToggleItem(ref, v === true)}
-                      aria-label={disc.kind}
+                      aria-label={kindLabel}
                     />
                   </label>
                 }
@@ -161,7 +165,12 @@ export function OffboardingChecklistCards({
                   </span>
                 }
               >
-                {disc.kind}
+                <Link
+                  href={`/discrepancies?open=${disc.id}`}
+                  className="text-foreground underline-offset-4 hover:underline"
+                >
+                  {kindLabel}
+                </Link>
               </Row>
             );
           })}

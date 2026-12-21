@@ -9,6 +9,7 @@ import { useI18n } from "../lib/i18n";
 import { sessionRoleLabels } from "../lib/members/access";
 import type { User } from "../lib/store";
 import type { ModuleManifest, ModuleSection } from "../modules/types";
+import { useCan } from "../shared/capabilities";
 import ActiveSiteSwitcher from "./ActiveSiteSwitcher";
 
 export type AppDrawerProps = {
@@ -33,6 +34,7 @@ export default function AppDrawer({
   onLogout,
 }: AppDrawerProps) {
   const { t, locale } = useI18n();
+  const can = useCan();
   const sessionRoles = useSessionRoles();
   const roleDisplay = sessionRoleLabels(
     sessionRoles.length > 0 ? sessionRoles : [user.role],
@@ -172,6 +174,20 @@ export default function AppDrawer({
                   <span className="truncate">{t(section.labelKey)}</span>
                 </Link>
               ))}
+            </div>
+          )}
+          {can("discrepancies.read") && (
+            <div className="mt-1 border-t border-border pt-2">
+              <Link
+                href="/discrepancies"
+                onClick={() => onOpenChange(false)}
+                className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+              >
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-foreground">
+                  <Icon name="list" className="size-4" />
+                </span>
+                <span className="truncate">{t("discrepancyNavTitle")}</span>
+              </Link>
             </div>
           )}
         </nav>

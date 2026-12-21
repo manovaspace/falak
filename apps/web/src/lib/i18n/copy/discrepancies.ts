@@ -90,6 +90,8 @@ export const discrepancies = {
     discrepancyHistoryResolved: "حل شد",
     discrepancyHistoryDismissed: "رد شد",
     discrepancyHistoryAutoClosed: "خودکار بسته شد",
+    discrepancyResolutionRefused:
+      "این روش برای این مغایرت مجاز نیست؛ اصلاح را در ماژول مبدا انجام دهید.",
   },
   en: {
     discrepancyNavTitle: "Discrepancies",
@@ -185,5 +187,7 @@ export const discrepancies = {
     discrepancyHistoryResolved: "Resolved",
     discrepancyHistoryDismissed: "Dismissed",
     discrepancyHistoryAutoClosed: "Closed automatically",
+    discrepancyResolutionRefused:
+      "This resolution is not allowed for this discrepancy. Make the correction in the source module instead.",
   },
 } as const;

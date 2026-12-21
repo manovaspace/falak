@@ -47,6 +47,9 @@ func (h Handler) upsertUnitConversion(c fiber.Ctx) error {
 	if err != nil {
 		return discrepancyError(err)
 	}
+	if h.OnUnitConversionChanged != nil {
+		h.OnUnitConversionChanged(c.Context(), conv.SupplierPartyID, conv.ItemID, conv.SupplierUnit)
+	}
 	return c.Status(http.StatusOK).JSON(conv)
 }
 

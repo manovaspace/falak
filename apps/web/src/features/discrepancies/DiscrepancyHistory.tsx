@@ -52,19 +52,47 @@ export function DiscrepancyHistory({ id }: { id: string }) {
         {t("discrepancyHistorySection")}
       </h3>
       <RowList variant="inset">
-        {entries.map((entry) => (
-          <Row key={entry.id}>
-            <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-2">
-              <span className="font-medium">
-                {t(historyEventLabelKeys[entry.event_kind])}
-              </span>
-              <span className="text-xs text-muted-foreground">
-                {formatDateTime(entry.created_at, locale)}
-                {entry.actor_subject ? ` · ${entry.actor_subject}` : ""}
-              </span>
-            </div>
-          </Row>
-        ))}
+        {entries.map((entry) => {
+          const details: string[] = [];
+          if (entry.previous_assigned_role || entry.new_assigned_role) {
+            details.push(
+              `${entry.previous_assigned_role ?? "—"} → ${entry.new_assigned_role ?? "—"}`,
+            );
+          }
+          if (entry.previous_assignee_subject || entry.new_assignee_subject) {
+            details.push(
+              `${entry.previous_assignee_subject ?? "—"} → ${entry.new_assignee_subject ?? "—"}`,
+            );
+          }
+          if (entry.previous_due_on || entry.new_due_on) {
+            details.push(
+              `${entry.previous_due_on ?? "—"} → ${entry.new_due_on ?? "—"}`,
+            );
+          }
+          if (entry.resolution_kind) {
+            details.push(entry.resolution_kind);
+          }
+          return (
+            <Row key={entry.id}>
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
+                  <span className="font-medium">
+                    {t(historyEventLabelKeys[entry.event_kind])}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {formatDateTime(entry.created_at, locale)}
+                    {entry.actor_subject ? ` · ${entry.actor_subject}` : ""}
+                  </span>
+                </div>
+                {(details.length > 0 || entry.note) && (
+                  <p className="text-xs text-muted-foreground">
+                    {[...details, entry.note].filter(Boolean).join(" · ")}
+                  </p>
+                )}
+              </div>
+            </Row>
+          );
+        })}
       </RowList>
     </section>
   );
