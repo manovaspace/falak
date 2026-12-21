@@ -26,6 +26,7 @@ import { useCan } from "../../../../shared/capabilities";
 import { isForbidden, isNotFound } from "../../../../shared/errors";
 import { useMoneyAccounts } from "../../api/money-accounts";
 import { useChequeCalendar, useChequeSites } from "../api/calendar";
+import { ChequeSectionNav } from "../ChequeSectionNav";
 import { CalendarDayCard } from "./CalendarDayCard";
 import {
   type CalendarDirectionFilter,
@@ -184,6 +185,7 @@ export default function ChequeCalendarPage() {
     <AppListPage
       aria-label={t("chequeCalendarTitle")}
       searchHidden
+      lead={<ChequeSectionNav active="calendar" />}
       search={{
         id: "cheque-calendar-search",
         placeholder: t("chequeCalendarTitle"),

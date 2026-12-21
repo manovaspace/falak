@@ -12,6 +12,7 @@ import {
 } from "@tanstack/react-query";
 import { opsApi } from "../../../../../shared/api";
 import { queryRoots } from "../../../../../shared/query-keys";
+import { moneyAccountKeys } from "../../../api/keys";
 import { type GuaranteeFilters, guaranteeKeys } from "./keys";
 
 const PAGE_SIZE = 30;
@@ -66,13 +67,24 @@ export function useCreateGuarantee() {
   });
 }
 
+/** Transition request extended with enforce-only fields already supported by the API (#1239). */
+export type GuaranteeTransitionRequest = GuaranteeTransitionInput & {
+  money_account_id?: string | null;
+  category_id?: string | null;
+};
+
 export function useTransitionGuarantee(id: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: GuaranteeTransitionInput) =>
-      opsApi.transitionGuarantee(id, body),
-    onSuccess: () => {
+    mutationFn: (body: GuaranteeTransitionRequest) =>
+      opsApi.transitionGuarantee(id, body as GuaranteeTransitionInput),
+    onSuccess: (_data, vars) => {
       void client.invalidateQueries({ queryKey: queryRoots.guarantees });
+      if (vars.kind === "enforce") {
+        void client.invalidateQueries({ queryKey: queryRoots.expenses });
+        void client.invalidateQueries({ queryKey: queryRoots.financePayments });
+        void client.invalidateQueries({ queryKey: moneyAccountKeys.all });
+      }
     },
   });
 }

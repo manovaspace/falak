@@ -54,8 +54,8 @@ Keep a register of cheques given or taken as security (rent deposit, employment,
   | Money account, site, cheque book | `guarantees.account`, `guarantees.site`, `guarantees.book` | optional | Optional; site defaults to the account's site |
   | Note | `guarantees.note` | optional, max 2000 | Optional |
 
-- **Not a payment.** A guarantee creates no payment, allocation or ledger posting. The create and detail copy say so once, under the amount.
-- **Return and enforce.** Both are status changes from `held` only. The API makes no money change for either; enforce only records the status. The confirmation copy says that no payment is recorded.
+- **Not a payment while held.** A held guarantee creates no payment, allocation or ledger posting. The create and detail copy say so once, under the amount.
+- **Return and enforce.** Both are status changes from `held` only. `return` has no money effect. `enforce` posts a real `in` (received) or `out` (issued) entry, immediate payment, and ledger repost (`store_guarantees.go`, #1239), requiring `money_account_id` (pre-filled from the guarantee when set, or chosen in the enforce dialog). The confirmation copy states this money effect accurately.
 - **Reason on transitions.** Optional for both (`reason` up to 1000 characters).
 - **Overdue.** `is_overdue` is true when `expected_return_on` is before today in Tehran. The filter `overdue=true` uses the same rule.
 - **Permission and scope.** `finance.guarantees.manage` for every action; the API checks the site on each request. Nothing is shown to cashier, supervisor or staff.
@@ -64,7 +64,7 @@ Keep a register of cheques given or taken as security (rent deposit, employment,
 ## API gaps
 - **No `allowed_actions` on `Guarantee`.** The footer uses `status === "held"`; the rule is mirrored from the API.
 - **No overdue count without a list call.** The reminder strip needs the count; `GET /api/v1/cheques/reminders` returns `overdue_guarantees` only when the caller holds the permission and then as full records. A count field would be lighter.
-- **Enforce has no money effect in the API.** The design says a guarantee "never moves money unless enforced", but `enforce` only sets status to `enforced`. The flow cannot show what enforcing changes; confirm whether enforce should create an entry (see open questions).
+- **Enforce money effect implemented (#1239).** `store_guarantees.go` posts a real `in`/`out` entry and immediate payment on `enforce`, requiring `money_account_id` (optional `category_id`). `apps/api/openapi/openapi.yaml` still needs `money_account_id` and `category_id` added to `GuaranteeTransitionInput`.
 - **Party picker needs `parties.read`.** The guarantee party is a party record; the list shows `party_name` only, so filtering by party needs a party search that the list endpoint does not expose beyond `party_id`.
 
 ## Acceptance
@@ -79,6 +79,6 @@ Keep a register of cheques given or taken as security (rent deposit, employment,
 - Storybook: `none yet`
 
 ## Open questions
-- Should enforce create an entry (for example a bank or party receivable) or stay status-only? Recommended default: status-only in v1, as the API does; the copy says so.
+- Enforce money effect: resolved by #1239 and aligned in UI under #1446 (2026-12-21) — `enforce` posts an `in`/`out` entry + immediate payment on the selected `money_account_id`.
 - Should the direction default be `received` or should the form ask first? Recommended default: ask first, no default.
 - Should the reason labels be exactly the three in the design? Recommended default: yes.
