@@ -15,6 +15,7 @@ import type {
 } from "../../lib/store";
 import { useZodForm } from "../../shared/forms";
 import { useCategories } from "./api/lookups";
+import { CatalogCategoryFields } from "./CatalogCategoryFields";
 import { CatalogItemFields } from "./CatalogItemFields";
 import { CatalogLocationFields } from "./CatalogLocationFields";
 import { CatalogReasonFields } from "./CatalogReasonFields";
@@ -55,7 +56,7 @@ export default function CatalogEntryDialog({
 
   // The category list loads after the dialog opens. Until the user picks one,
   // the first loaded category is the default.
-  const categories = useCategories(kind === "items");
+  const categories = useCategories(kind === "items" || kind === "categories");
   const fallbackCategoryId = categories.data?.[0]?.id ?? "";
 
   const schema = useMemo(
@@ -156,6 +157,19 @@ export default function CatalogEntryDialog({
               />
             )}
           />
+
+          {kind === "categories" && (
+            <CatalogCategoryFields
+              categories={categories}
+              editingId={isEditing ? targetEntity.id : undefined}
+              nameEn={values.nameEn}
+              setNameEn={(value) => form.setValue("nameEn", value)}
+              parentId={values.parentId}
+              setParentId={(value) => form.setValue("parentId", value)}
+              iconSlug={values.iconSlug}
+              setIconSlug={(value) => form.setValue("iconSlug", value)}
+            />
+          )}
 
           {kind === "locations" && (
             <CatalogLocationFields

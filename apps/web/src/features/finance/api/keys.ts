@@ -17,6 +17,15 @@ export const expenseKeys = {
   /** One page of a category's expenses, under `list` so list invalidation refreshes it. */
   byCategory: (categoryId: string, page: number) =>
     [...queryRoots.expenses, "list", "category", categoryId, page] as const,
+  /** Infinite pages of a category's expenses, under `list` so list invalidation refreshes it. */
+  byCategoryInfinite: (categoryId: string) =>
+    [
+      ...queryRoots.expenses,
+      "list",
+      "category",
+      categoryId,
+      "infinite",
+    ] as const,
   listInfinite: (filters: ExpenseFilterParams) =>
     [...queryRoots.expenses, "list", "infinite", filters] as const,
   detail: (id: ExpenseId) => [...queryRoots.expenses, "detail", id] as const,

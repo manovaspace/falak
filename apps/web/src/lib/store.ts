@@ -56,6 +56,9 @@ export type Item = {
 export type NamedEntity = {
   id: string;
   siteId?: string;
+  parentId?: string | null;
+  iconSlug?: string;
+  depth?: number;
   name: {
     fa: string;
     en: string;
