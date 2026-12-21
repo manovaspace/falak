@@ -3,6 +3,7 @@ import {
   clearAccessBlock,
   reportAccessBlock,
 } from "../access-block";
+import type { CapabilityManifest } from "../capabilities";
 import { modulesFromSession } from "../modules";
 import { resetOrgDirectory } from "../org-directory";
 import { parseSessionPlan } from "../plan";
@@ -69,6 +70,7 @@ export async function readSession(token: string): Promise<Session> {
     org_id?: string;
     org_name?: string;
     branding?: unknown;
+    capabilities?: CapabilityManifest;
   };
   if (!body.subject)
     throw new AuthError("unavailable", "session has no subject");
@@ -89,6 +91,7 @@ export async function readSession(token: string): Promise<Session> {
     orgs: [],
     orgsLoaded: false,
     branding: parseSessionBranding(body.branding),
+    ...(body.capabilities ? { capabilities: body.capabilities } : {}),
   };
 }
 

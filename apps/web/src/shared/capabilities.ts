@@ -46,10 +46,19 @@ export function useCapabilities() {
   const auth = useAuthState();
   const orgId =
     auth.status === "authenticated" ? (auth.session.org?.id ?? null) : null;
+  const sessionManifest =
+    auth.status === "authenticated" &&
+    orgId !== null &&
+    auth.session.capabilities?.org_id === orgId
+      ? auth.session.capabilities
+      : undefined;
   const query = useQuery({
     queryKey: capabilitiesKey(orgId ?? ""),
     queryFn: () => opsApi.getMyCapabilities(),
     enabled: orgId !== null,
+    // Hydrate from `/auth/session` when available (decision #1441: 6A) to
+    // avoid a separate cold-boot `/me/capabilities` roundtrip.
+    initialData: sessionManifest,
     // The version header is the freshness signal, so the manifest is not
     // refetched on every window focus.
     staleTime: Number.POSITIVE_INFINITY,
