@@ -9,8 +9,8 @@ import { useCreateMoneyAccount, useMoneyAccounts } from "../api/money-accounts";
 import { usePartyLookup } from "../api/parties";
 import { useCreateProvider, useProviders } from "../api/providers";
 import {
+  categoryMatchesDirection,
   type ExpenseCategory,
-  normalDirectionForCategory,
   orderCategoriesTree,
 } from "../model/categories";
 import type { Provider } from "../model/providers";
@@ -102,7 +102,7 @@ export function useExpenseWizardPickers({
       !showOppositeCategories &&
       (entryType === "in" || entryType === "out") &&
       cat.id !== categoryId &&
-      normalDirectionForCategory(cat) !== entryType
+      !categoryMatchesDirection(cat, entryType)
     ) {
       return false;
     }

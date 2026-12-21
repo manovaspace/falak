@@ -268,7 +268,9 @@ export type ApiErrorMessageKey =
   | "assetErrorCountAlreadyOpen"
   | "assetErrorCountLineInvalid"
   | "assetErrorCustodianNotFound"
-  | "providerNameTakenError";
+  | "providerNameTakenError"
+  | "cannotDeactivateCategoryWithChildren"
+  | "cannotDeactivateCategoryWithItems";
 
 /** Machine codes of catalog, inventory and ledger writes, mapped to their copy. */
 const API_ERROR_COPY: ErrorCopy<ApiErrorMessageKey> = {
@@ -334,6 +336,8 @@ const API_ERROR_COPY: ErrorCopy<ApiErrorMessageKey> = {
     ["asset_count_line_invalid", "assetErrorCountLineInvalid"],
     ["asset_custodian_not_found", "assetErrorCustodianNotFound"],
     ["provider_name_taken", "providerNameTakenError"],
+    ["category_has_active_children", "cannotDeactivateCategoryWithChildren"],
+    ["category_has_active_items", "cannotDeactivateCategoryWithItems"],
   ]),
   status: {
     409: "actionConflict",
