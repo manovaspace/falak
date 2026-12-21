@@ -45,17 +45,17 @@ const OTHER: DiscrepancyRecord = {
 type ResolveArgs = Parameters<typeof opsApi.resolveDiscrepancy>;
 
 describe("discrepancy detail sheet", () => {
-  const origMembers = opsApi.listMembers.bind(opsApi);
+  const origMembers = opsApi.listDiscrepancyMembers.bind(opsApi);
   const origHistory = opsApi.listDiscrepancyHistory.bind(opsApi);
   const origResolve = opsApi.resolveDiscrepancy.bind(opsApi);
   let resolveCalls: ResolveArgs[] = [];
 
   function stubApi() {
-    opsApi.listMembers = async () => ({
-      items: [],
-      page: 1,
-      page_size: 100,
-      total: 0,
+    opsApi.listDiscrepancyMembers = async () => ({
+      items: [
+        { subject: "user-1", display_name: "Sara Ahmadi" },
+        { subject: "user-2", display_name: "Reza Karimi" },
+      ],
     });
     opsApi.listDiscrepancyHistory = async () => ({ items: [] });
     opsApi.resolveDiscrepancy = async (...args: ResolveArgs) => {
@@ -102,7 +102,7 @@ describe("discrepancy detail sheet", () => {
     cleanup();
     resetTestSession();
     resolveCalls = [];
-    opsApi.listMembers = origMembers;
+    opsApi.listDiscrepancyMembers = origMembers;
     opsApi.listDiscrepancyHistory = origHistory;
     opsApi.resolveDiscrepancy = origResolve;
   });
@@ -209,5 +209,46 @@ describe("discrepancy detail sheet", () => {
     assert.ok(screen.getByText(messages.fa.discrepancyNoteRequired));
     assert.equal(resolveCalls.length, 0);
     assert.ok(document.querySelector("textarea"));
+  });
+
+  it("resolves assignee, actor and resolver names via /discrepancies/members without IAM perms", async () => {
+    seedTestSession(["discrepancies.read"]);
+    stubApi();
+    const resolvedRecord: DiscrepancyRecord = {
+      ...OPEN,
+      status: "resolved",
+      assignee_subject: "user-2",
+      resolution_kind: "corrected",
+      resolved_by_subject: "user-1",
+      resolved_at: "2026-12-08T08:00:00Z",
+    };
+    const queryClient = makeTestQueryClient();
+    queryClient.setQueryData(
+      discrepancyKeys.detail(resolvedRecord.id),
+      resolvedRecord,
+    );
+    queryClient.setQueryData(discrepancyKeys.history(resolvedRecord.id), {
+      items: [
+        {
+          id: "hist-1",
+          discrepancy_id: resolvedRecord.id,
+          event_kind: "resolved",
+          actor_subject: "user-1",
+          created_at: "2026-12-08T08:00:00Z",
+        },
+      ],
+    });
+    renderWithNavigation(
+      <DiscrepancyDetailSheet
+        id={resolvedRecord.id}
+        queueIds={[resolvedRecord.id]}
+        onOpen={() => {}}
+        onClose={() => {}}
+      />,
+      { queryClient, pathname: "/discrepancies" },
+    );
+
+    assert.ok(await screen.findByText("Reza Karimi"));
+    assert.ok(screen.getByText("Sara Ahmadi"));
   });
 });

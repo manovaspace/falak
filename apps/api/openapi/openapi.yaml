@@ -6356,6 +6356,18 @@ paths:
               schema: { $ref: "#/components/schemas/DiscrepancySummary" }
         "400": { $ref: "#/components/responses/ApiError", description: Invalid site_id }
         "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+  /api/v1/discrepancies/members:
+    get:
+      operationId: listDiscrepancyMembers
+      summary: List active organization members for discrepancy assignee picking and display (requires discrepancies.read)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Active organization members with subject and display name.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscrepancyMemberList" }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
   /api/v1/discrepancies/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -10999,6 +11011,17 @@ components:
         overdue_count: { type: integer, minimum: 0 }
         by_module: { type: array, items: { $ref: "#/components/schemas/ModuleSummaryCount" } }
         by_site: { type: array, items: { $ref: "#/components/schemas/SiteSummaryCount" } }
+    DiscrepancyMemberItem:
+      type: object
+      required: [subject, display_name]
+      properties:
+        subject: { type: string }
+        display_name: { type: string }
+    DiscrepancyMemberList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/DiscrepancyMemberItem" } }
     DiscrepancyResolveInput:
       type: object
       required: [resolution_kind]

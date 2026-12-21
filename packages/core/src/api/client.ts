@@ -104,6 +104,7 @@ import type {
   Discrepancy,
   DiscrepancyDismissInput,
   DiscrepancyHistoryList,
+  DiscrepancyMemberList,
   DiscrepancyPage,
   DiscrepancyReassignInput,
   DiscrepancyResolveInput,
@@ -435,6 +436,7 @@ import {
   listDayCloses,
   listDiscrepancies,
   listDiscrepancyHistory,
+  listDiscrepancyMembers,
   listEntries,
   listEntryCreditAllocations,
   listEntryRevisions,
@@ -2820,6 +2822,11 @@ export class OpsApiClient {
     return this.read(
       getDiscrepanciesSummary({ client: this.sdkClient, query }),
     );
+  }
+
+  /** Active organization members for discrepancy assignee picking and display (discrepancies.read). */
+  listDiscrepancyMembers(): Promise<DiscrepancyMemberList> {
+    return this.read(listDiscrepancyMembers({ client: this.sdkClient }));
   }
 
   /** One discrepancy with its source and resulting ref summaries (discrepancies.read). */
