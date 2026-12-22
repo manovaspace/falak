@@ -32,6 +32,14 @@ import { apiErrorKind } from "../../../shared/errors";
 import { useMoneyAccounts } from "../api/money-accounts";
 import { uploadPendingPaymentAttachments } from "../api/payment-attachments";
 import type { PaymentInput } from "../model/entry-input";
+import {
+  buildPaymentInput,
+  defaultPaymentMethodForAccount,
+  paymentSubmitErrorKey,
+  pickInitialPaymentAccount,
+  readRecentPaymentAccountIds,
+  recordRecentPaymentAccountId,
+} from "../model/payment-account-defaults";
 import { PaymentPendingAttachmentsPicker } from "../payments/PaymentPendingAttachmentsPicker";
 import { PaymentAccountPickerSheet } from "./PaymentAccountPickerSheet";
 import { PaymentAmountField } from "./PaymentAmountField";
@@ -39,12 +47,6 @@ import { PaymentChequePicker } from "./PaymentChequePicker";
 import { PaymentMethodFields } from "./PaymentMethodFields";
 
 const IDLE_PHASE: SubmitPhase = { kind: "idle" };
-
-const paymentErrorKeys = {
-  conflict: "paymentConflict",
-  invalid: "paymentInvalid",
-  failed: "paymentFailed",
-} as const;
 
 export type PaymentSheetProps = {
   expense: Expense;
@@ -79,6 +81,8 @@ export function PaymentSheet({
   const [accountPickerOpen, setAccountPickerOpen] = useState(false);
   const [accountQuery, setAccountQuery] = useState("");
   const [method, setMethod] = useState<ClosedPaymentMethod>("cash");
+  const [recentAccountIds, setRecentAccountIds] = useState<string[]>([]);
+  const methodTouched = useRef(false);
   const [selectedCheque, setSelectedCheque] = useState<Cheque | null>(null);
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
@@ -86,11 +90,7 @@ export function PaymentSheet({
   const [savedPaymentId, setSavedPaymentId] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
   const [phase, dispatch] = useReducer(reduceSubmit, IDLE_PHASE);
-  // Read synchronously: state is a render late, so a second click in the same
-  // tick would otherwise still see the sheet as idle and send a second payment.
   const phaseRef = useRef<SubmitPhase>(IDLE_PHASE);
-  // One key per opening. A retry after a failure reuses it; a reopen after a
-  // success or a dismissal gets a new one; a request in flight keeps its key.
   const idempotencyKey = useRef("");
   const wasOpen = useRef(false);
 
@@ -116,6 +116,8 @@ export function PaymentSheet({
     setPaidAt(new Date().toISOString());
     setMoneyAccountId(expense.accountId ?? "");
     setMethod("cash");
+    methodTouched.current = false;
+    setRecentAccountIds(readRecentPaymentAccountIds());
     setSelectedCheque(null);
     setReference("");
     setNote("");
@@ -130,15 +132,10 @@ export function PaymentSheet({
     if (moneyAccountId && activeAccounts.some((a) => a.id === moneyAccountId)) {
       return;
     }
-    const matching = expense.accountId
-      ? activeAccounts.find((a) => a.id === expense.accountId)
-      : undefined;
-    if (matching) {
-      setMoneyAccountId(matching.id);
-    } else if (activeAccounts.length === 1 && activeAccounts[0]) {
-      setMoneyAccountId(activeAccounts[0].id);
-    } else {
-      setMoneyAccountId("");
+    const picked = pickInitialPaymentAccount(activeAccounts, expense.accountId);
+    setMoneyAccountId(picked?.id ?? "");
+    if (picked && !methodTouched.current) {
+      setMethod(defaultPaymentMethodForAccount(picked.kind));
     }
   }, [open, activeAccounts, moneyAccountId, expense.accountId]);
 
@@ -195,23 +192,22 @@ export function PaymentSheet({
       return;
     }
     try {
-      const trimmedReference = reference.trim();
-      const trimmedNote = note.trim();
-      const created = await onSubmit({
-        amount: value,
-        paidAt,
-        method,
-        ...(method === "cheque" && selectedCheque
-          ? { chequeId: selectedCheque.id }
-          : {}),
-        ...(moneyAccountId ? { moneyAccountId } : {}),
-        ...(expense.providerId
-          ? { counterpartyPartyId: expense.providerId }
-          : {}),
-        ...(trimmedReference ? { reference: trimmedReference } : {}),
-        ...(trimmedNote ? { note: trimmedNote } : {}),
-        idempotencyKey: idempotencyKey.current,
-      });
+      const created = await onSubmit(
+        buildPaymentInput({
+          amount: value,
+          paidAt,
+          method,
+          chequeId: selectedCheque?.id,
+          moneyAccountId,
+          counterpartyPartyId: expense.providerId,
+          reference,
+          note,
+          idempotencyKey: idempotencyKey.current,
+        }),
+      );
+      if (moneyAccountId) {
+        recordRecentPaymentAccountId(moneyAccountId);
+      }
       if (created?.id && pendingFiles.length > 0) {
         setSavedPaymentId(created.id);
         await uploadQueuedFiles(created.id);
@@ -222,15 +218,12 @@ export function PaymentSheet({
     } catch (failure) {
       // A 409 keeps the sheet open so the operator can lower the amount or pick another cheque.
       const code = apiErrorCode(failure);
-      const errorMessage =
-        code === "payment_exceeds_remaining"
-          ? t("paymentExceedsRemaining")
-          : code === "cheque_already_linked_to_payment"
-            ? t("chequePayAlreadyLinked")
-            : t(paymentErrorKeys[apiErrorKind(failure)]);
+      if (code === "payment_idempotency_key_conflict") {
+        idempotencyKey.current = crypto.randomUUID();
+      }
       send({
         type: "failed",
-        error: errorMessage,
+        error: t(paymentSubmitErrorKey(code, apiErrorKind(failure))),
       });
     }
   }
@@ -287,7 +280,7 @@ export function PaymentSheet({
           empty={empty}
           touched={touched}
           setTouched={setTouched}
-          error={error}
+          error={null}
           send={send}
           applyAmount={applyAmount}
           locked={chequeLocked}
@@ -333,6 +326,7 @@ export function PaymentSheet({
         <PaymentMethodFields
           method={method}
           setMethod={(next) => {
+            methodTouched.current = true;
             setMethod(next);
             if (next !== "cheque") {
               setSelectedCheque(null);
@@ -369,7 +363,7 @@ export function PaymentSheet({
           disabled={phase.kind === "submitting" || savedPaymentId !== null}
         />
 
-        {savedPaymentId && error && (
+        {error && (
           <Alert variant="destructive" role="alert">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
@@ -381,8 +375,16 @@ export function PaymentSheet({
         query={accountQuery}
         onQueryChange={setAccountQuery}
         accounts={activeAccounts}
+        preferredAccountId={expense.accountId}
+        recentAccountIds={recentAccountIds}
         selectedId={moneyAccountId}
-        onSelect={setMoneyAccountId}
+        onSelect={(id) => {
+          setMoneyAccountId(id);
+          if (!methodTouched.current) {
+            const acc = activeAccounts.find((a) => a.id === id);
+            setMethod(defaultPaymentMethodForAccount(acc?.kind));
+          }
+        }}
         isLoading={moneyAccountsQuery.isPending}
         isError={moneyAccountsQuery.isError}
         onRetry={() => void moneyAccountsQuery.refetch()}
