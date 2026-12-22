@@ -18,7 +18,7 @@ Find one purchase by search, filter or sort, and open it.
 - «خریدها» tile on `/finance`, or the finance navigation item.
 - `/finance/transactions?account=<id>` from the account sheet («دیدن خریدهای این حساب»).
 - `/finance/transactions?provider=<id>` from the provider sheet («دیدن خریدهای این تامین‌کننده»).
-- `/finance/transactions?transaction=<id>` from a row on a category page. It opens the detail sheet once.
+- `/finance/transactions?transaction=<id>` from a row on a category page or a shared link. It opens the detail sheet and keeps `transaction=<id>` in the URL while the sheet is open.
 - No in-app link sets `category=<slug>`. The category filter is reached from the filter sheet or a typed URL.
 
 ## Steps
@@ -45,9 +45,9 @@ Find one purchase by search, filter or sort, and open it.
 - The server gets `q`, `type`, `status`, `has_receipt`, `category_id`, `account_id`, `provider_id`, `sort`, `page` and `page_size=20`. Blank search and «all» values are left out (`transactionListParams` in `apps/web/src/features/finance/model/transaction-list.ts`).
 - A category slug is sent only after the category list resolves. No unfiltered rows flash in between.
 - An unknown category slug, or an account or provider id that does not resolve, is reset to «all» once its list loads. Account and provider lists include inactive rows, so a deactivated party still works as a filter.
-- URL keys: `q`, `type` (`out`, `in`, `transfer`), `status` (`unpaid`, `partial`, `paid`, `overdue`), `has_receipt` (`true`, `false`), `category` (slug), `account` (id), `provider` (id), `sort` (left out when `newest`). Each change replaces the URL and never adds a history entry (`use-transactions-query.ts`).
+- URL keys: `q`, `type` (`out`, `in`, `transfer`), `status` (`unpaid`, `partial`, `paid`, `overdue`), `has_receipt` (`true`, `false`), `category` (slug), `account` (id), `provider` (id), `sort` (left out when `newest`), `transaction` (open detail sheet id). Each change replaces the URL and never adds a history entry (`use-transactions-query.ts`, `TransactionsPage.tsx`).
 - `page` and `size` are never in the URL. Old links with them are ignored.
-- The `transaction` key opens the detail sheet on mount. The same mount rewrites the URL without it, so a reload does not reopen the sheet (`use-transactions-query.ts`).
+- Opening a transaction detail sheet writes `transaction=<id>` to the URL with `replaceState` while keeping active list filters; closing the sheet removes `transaction`. Opening `/finance/transactions?transaction=<id>` keeps the parameter in the URL while the sheet is open, so users can reload and share the link.
 - The filter sheet reset and the chip clear control both reset the six filters, not the search.
 - System entries (`opening`, `adjustment`, `reversal`) are listed alongside user entries with their own marker, title (falling back to category or type label), signed amount for `adjustment` (`adjustment_direction`), no payment status pill, and never an overdue state.
 - A row shows «سررسید گذشته» (Overdue) when money is still owed and the due day is before today in the Tehran business day. Due today is not overdue (`apps/api/internal/modules/expenses/amounts.go`).
@@ -76,5 +76,4 @@ Find one purchase by search, filter or sort, and open it.
 ## Open questions
 - The header «ثبت خرید جدید» button and the floating button show without a `finance.entries.write` / `finance.entries.write.own` check (`apps/web/src/features/finance/transactions/TransactionsPage.tsx`). The accounts and providers pages hide their add controls without it. Gate this one too?
 - No in-app link sets the category filter. Add one from the category page, or keep it URL-only?
-- The `transaction` deep link is removed from the URL on mount. Keep, or write `transaction=<id>` while the sheet is open?
 - The API has a CSV export (`finance.entries.export`). This page has no export control. Where should export live?

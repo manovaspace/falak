@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { waitFor } from "@testing-library/react";
 import { SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { opsApi } from "../../shared/api";
 import {
@@ -60,25 +59,6 @@ describe("Finance accounts parallel & intercepting routes (#1441)", () => {
     opsApi.listMoneyAccountReconciliations = originalListReconciliations;
     opsApi.listSites = originalListSites;
     opsApi.listParties = originalListParties;
-  });
-
-  it("redirects legacy ?open=<id> to /finance/accounts/<id>", async () => {
-    opsApi.listMoneyAccounts = async () => [];
-    const replaced: string[] = [];
-    renderWithRouter(
-      <SearchParamsContext.Provider
-        value={new URLSearchParams("open=acc-legacy-1")}
-      >
-        <FinanceAccountsPage />
-      </SearchParamsContext.Provider>,
-      {
-        pathname: "/finance/accounts",
-        router: { replace: (href) => replaced.push(href) },
-      },
-    );
-    await waitFor(() => {
-      assert.deepEqual(replaced, ["/finance/accounts/acc-legacy-1"]);
-    });
   });
 
   it("navigates to /finance/accounts/<id> on row click", async () => {

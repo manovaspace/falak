@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
+import type { Entry } from "@falak/core/api/generated";
 import { SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { navigationFor } from "../../../lib/access";
 import type { Can } from "../../../lib/capabilities";
 import { canOf } from "../../../lib/capabilities";
 import { messages } from "../../../lib/i18n";
+import { asTransactionId } from "../../../lib/list";
 import { operationsForPermissions } from "../../../lib/operations";
 import { opsApi } from "../../../shared/api";
 import {
@@ -197,5 +199,110 @@ describe("Transactions Subsystem", () => {
     const dialog = screen.getByRole("dialog");
     assert.ok(within(dialog).getByText(messages.fa.status));
     assert.ok(within(dialog).getByText(messages.fa.transactionCategory));
+  });
+
+  it("keeps ?transaction=<id> in the URL while the sheet is open and removes it on close", () => {
+    seedTestSession(["finance.entries.read"]);
+    const sampleEntry = {
+      id: "tx-1",
+      type: "out",
+      version: 1,
+      title: "خرید تست",
+      category_id: "cat-1",
+      category_slug: "ingredients",
+      category_name_fa: "مواد اولیه",
+      category_name_en: "Ingredients",
+      status: "posted",
+      record_status: "posted",
+      payment_status: "unpaid",
+      currency_code: "IRR",
+      currency_label: "Toman",
+      denomination_code: "TOMAN",
+      entered_amount: "100000",
+      amount_minor_units: "1000000",
+      amount_paid_units: "0",
+      amount_remaining_units: "1000000",
+      is_overdue: false,
+      occurred_at: "2026-11-01T10:00:00Z",
+      purchase_at: "2026-11-01T10:00:00Z",
+      recorded_by_subject: "u1",
+      recorded_by_name: "Admin",
+      uploader_subject: "u1",
+      uploader_name: "Admin",
+      attachment_count: 0,
+      has_receipt: false,
+      recorded_at: "2026-11-01T10:00:00Z",
+      created_at: "2026-11-01T10:00:00Z",
+    } as unknown as Entry;
+    const origUrl = window.location.href;
+    window.history.replaceState(
+      window.history.state,
+      "",
+      "/finance/transactions?status=unpaid&transaction=tx-1",
+    );
+    const queryClient = makeTestQueryClient();
+    queryClient.setQueryData(transactionCategoryKeys.all, []);
+    queryClient.setQueryData(moneyAccountKeys.list("", true), []);
+    queryClient.setQueryData(providerKeys.list("", true), []);
+    queryClient.setQueryData(
+      transactionKeys.listInfinite({ status: "unpaid", sort: "newest" }),
+      {
+        pages: [{ items: [sampleEntry], page: 1, page_size: 20, total: 1 }],
+        pageParams: [1],
+      },
+    );
+    queryClient.setQueryData(transactionKeys.detail(asTransactionId("tx-1")), {
+      entry: sampleEntry,
+      payments: [],
+      files: [],
+      lines: [],
+      revisions: [],
+    });
+    opsApi.listTransactionCategories = async () => [];
+    opsApi.listMoneyAccounts = async () => [];
+    opsApi.listProviders = async () => [];
+    opsApi.listEntries = async () => ({
+      items: [sampleEntry],
+      page: 1,
+      page_size: 20,
+      total: 1,
+    });
+
+    try {
+      renderWithRouter(
+        <SearchParamsContext.Provider
+          value={new URLSearchParams("status=unpaid&transaction=tx-1")}
+        >
+          <TransactionsPage
+            onOpenTransactionWizard={() => {}}
+            recordPayment={async () => {
+              throw new Error("unused");
+            }}
+            voidPayment={async () => {}}
+          />
+        </SearchParamsContext.Provider>,
+        { queryClient, pathname: "/finance/transactions" },
+      );
+
+      let params = new URLSearchParams(window.location.search);
+      assert.equal(params.get("status"), "unpaid");
+      assert.equal(params.get("transaction"), "tx-1");
+
+      const closeBtn = screen.getByRole("button", { name: messages.fa.close });
+      fireEvent.click(closeBtn);
+
+      params = new URLSearchParams(window.location.search);
+      assert.equal(params.get("status"), "unpaid");
+      assert.equal(params.get("transaction"), null);
+
+      const row = screen.getByText("خرید تست");
+      fireEvent.click(row);
+
+      params = new URLSearchParams(window.location.search);
+      assert.equal(params.get("status"), "unpaid");
+      assert.equal(params.get("transaction"), "tx-1");
+    } finally {
+      window.history.replaceState(window.history.state, "", origUrl);
+    }
   });
 });

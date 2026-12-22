@@ -15,6 +15,7 @@ import { SKELETON_DELAY_MS } from "../../../components/loading/min-skeleton";
 import NotAllowed from "../../../components/NotAllowed";
 import { AppListPage } from "../../../components/page/AppListPage";
 import { useI18n } from "../../../lib/i18n";
+import { useSheetUrlParam } from "../../../lib/list";
 import { useCan } from "../../../shared/capabilities";
 import { useMoneyAccounts } from "../api/money-accounts";
 import { useChequeRegister } from "./api/cheques";
@@ -43,7 +44,7 @@ export default function ChequesRegisterPage() {
     bookId: params.get("book"),
     search: params.get("q") ?? "",
   }));
-  const [openId, setOpenId] = useState<string | null>(() => params.get("open"));
+  const [openId, setOpenId] = useSheetUrlParam("open");
   const [createOpen, setCreateOpen] = useState(false);
   const [replaceTarget, setReplaceTarget] = useState<Cheque | null>(null);
   const [editTarget, setEditTarget] = useState<Cheque | null>(null);
