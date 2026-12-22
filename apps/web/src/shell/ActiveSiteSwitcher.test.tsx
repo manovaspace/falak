@@ -62,7 +62,9 @@ describe("ActiveSiteSwitcher", () => {
     const trigger = screen.getByRole("button", {
       name: new RegExp(messages.fa.activeSiteSwitchAria),
     });
-    assert.ok(trigger.textContent?.includes(messages.fa.expenseSiteWholeOrg));
+    assert.ok(
+      trigger.textContent?.includes(messages.fa.transactionSiteWholeOrg),
+    );
 
     fireEvent.click(trigger);
     fireEvent.click(screen.getByRole("option", { name: "مرکز ب" }));

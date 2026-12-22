@@ -1,5 +1,5 @@
 import type { MovementBatchInput } from "@falak/core/api/generated";
-import type { Transaction } from "../store";
+import type { InventoryTransaction } from "../store";
 
 /**
  * Maps a wizard transaction to the API batch. Pure, so the request shape is
@@ -7,7 +7,7 @@ import type { Transaction } from "../store";
  * each waste item may carry its own reason.
  */
 export function transactionToBatch(
-  transaction: Transaction,
+  transaction: InventoryTransaction,
 ): MovementBatchInput {
   const base = { request_id: transaction.id, action: transaction.type };
   switch (transaction.type) {

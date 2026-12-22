@@ -32,15 +32,18 @@ const cashierPerms = canOf([
 describe("operation URL state", () => {
   it("reads a known action for each permission set", () => {
     assert.equal(operationFromParam("transfer", adminPerms), "transfer");
-    assert.equal(operationFromParam("expense", adminPerms), "expense");
+    assert.equal(operationFromParam("transaction", adminPerms), "transaction");
     assert.equal(operationFromParam("transfer", staffPerms), "transfer");
-    assert.equal(operationFromParam("expense", cashierPerms), "expense");
+    assert.equal(
+      operationFromParam("transaction", cashierPerms),
+      "transaction",
+    );
   });
 
-  it("hides adjust and expense from staff and inventory actions from cashier", () => {
+  it("hides adjust and transaction from staff and inventory actions from cashier", () => {
     assert.equal(operationFromParam("adjust", staffPerms), null);
-    assert.equal(operationFromParam("expense", staffPerms), null);
-    assert.equal(operationFromParam("expense", supervisorPerms), null);
+    assert.equal(operationFromParam("transaction", staffPerms), null);
+    assert.equal(operationFromParam("transaction", supervisorPerms), null);
     assert.equal(operationFromParam("receive", cashierPerms), null);
     assert.equal(operationFromParam("transfer", cashierPerms), null);
   });
@@ -76,7 +79,7 @@ describe("operation URL state", () => {
     assert.equal(transactionHref("a/b c"), "/inventory/history/a%2Fb%20c");
   });
 
-  it("derives wizard list from permissions (no expense for supervisor, no stock for cashier)", () => {
+  it("derives wizard list from permissions (no transaction for supervisor, no stock for cashier)", () => {
     assert.deepEqual(operationsForPermissions(staffPerms), [
       "receive",
       "transfer",
@@ -96,19 +99,19 @@ describe("operation URL state", () => {
       "consume",
       "waste",
       "adjust",
-      "expense",
+      "transaction",
     ]);
-    assert.deepEqual(operationsForPermissions(cashierPerms), ["expense"]);
+    assert.deepEqual(operationsForPermissions(cashierPerms), ["transaction"]);
   });
 
-  it("drops expenses without the finance module and stock actions without inventory", () => {
+  it("drops transactions without the finance module and stock actions without inventory", () => {
     const finance = new Set(["finance"]);
     assert.deepEqual(operationsForPermissions(adminPerms, finance), [
-      "expense",
+      "transaction",
     ]);
     const inventory = new Set(["inventory"]);
     assert.equal(
-      operationsForPermissions(adminPerms, inventory).includes("expense"),
+      operationsForPermissions(adminPerms, inventory).includes("transaction"),
       false,
     );
     assert.equal(
@@ -120,7 +123,10 @@ describe("operation URL state", () => {
   it("allows entry wizard when granted M1 write or transfer permission", () => {
     const finance = new Set(["finance"]);
     const perms = canOf(["finance.transfers.record"]);
-    assert.deepEqual(operationsForPermissions(perms, finance), ["expense"]);
-    assert.equal(operationFromParam("expense", perms, finance), "expense");
+    assert.deepEqual(operationsForPermissions(perms, finance), ["transaction"]);
+    assert.equal(
+      operationFromParam("transaction", perms, finance),
+      "transaction",
+    );
   });
 });

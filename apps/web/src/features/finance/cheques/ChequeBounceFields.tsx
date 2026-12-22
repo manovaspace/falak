@@ -17,7 +17,7 @@ import { Textarea, WheelDatePicker } from "@manovaspace/ui/experimental";
 import { useRef } from "react";
 import { useI18n } from "../../../lib/i18n";
 import { useCan } from "../../../shared/capabilities";
-import { useExpenseCategories } from "../api/categories";
+import { useTransactionCategories } from "../api/categories";
 import { useMoneyAccounts } from "../api/money-accounts";
 import { useUploadChequeAttachment } from "./api/cheques";
 import { todayTehranIsoDate } from "./ChequeTransferPaymentFields";
@@ -86,7 +86,7 @@ export function ChequeBounceFields({
   const pickerLocale = locale === "fa" ? "fa" : undefined;
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const upload = useUploadChequeAttachment(cheque.id);
-  const categories = useExpenseCategories();
+  const categories = useTransactionCategories();
   const accounts = useMoneyAccounts({
     enabled: canPickAccount && !followUpOnly,
   });

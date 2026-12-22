@@ -17,8 +17,8 @@ import { transactionToBatch } from "../../../lib/movements/batch";
 import type {
   CatalogEntry,
   CatalogKind,
+  InventoryTransaction,
   NamedEntity,
-  Transaction,
 } from "../../../lib/store";
 import { opsApi } from "../../../shared/api";
 import {
@@ -218,7 +218,7 @@ export function useInventoryActions() {
   });
 
   const recordTransaction = useCallback(
-    (transaction: Transaction) =>
+    (transaction: InventoryTransaction) =>
       record.mutateAsync(transactionToBatch(transaction)).then(() => undefined),
     [record],
   );

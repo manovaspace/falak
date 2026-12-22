@@ -4,7 +4,7 @@ import type {
 } from "@falak/core/api/generated";
 import { type PartySummary, partySummaryToUi } from "./mappers";
 
-/** Provider (who the expense was paid to) in the UI shape. */
+/** Provider (who the transaction was paid to) in the UI shape. */
 export type Provider = {
   id: string;
   name: string;
@@ -13,7 +13,7 @@ export type Provider = {
   isActive: boolean;
 };
 
-/** Provider with the summary of the expenses that name it. */
+/** Provider with the summary of the transactions that name it. */
 export type ProviderDetail = Provider & {
   summary: PartySummary;
 };

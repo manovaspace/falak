@@ -1,12 +1,9 @@
-import type {
-  Attachment,
-  Entry,
-  ExpenseDraft,
-} from "@falak/core/api/generated";
+import type { Attachment, Entry } from "@falak/core/api/generated";
 import type { WizardDraftState } from "@falak/web/features/finance/model/wizard-draft-state";
+import type { TransactionDraft } from "@falak/web/lib/api-types";
 import {
-  MOCK_EXPENSE_CATEGORIES,
   MOCK_MONEY_ACCOUNTS,
+  MOCK_TRANSACTION_CATEGORIES,
   MOCK_USER_SUBJECT,
 } from "./fixtures";
 
@@ -28,7 +25,7 @@ export type WizardDraftMockOptions = {
   failSave?: number;
   failUpload?: number;
 };
-type Draft = ExpenseDraft & {
+type Draft = TransactionDraft & {
   wizard_state: WizardDraftState;
   draft_revision: number;
 };
@@ -76,8 +73,8 @@ export function makeWizardMockState(
   overrides: Partial<WizardDraftState> = {},
 ): WizardDraftState {
   const category =
-    MOCK_EXPENSE_CATEGORIES.find((item) => item.slug === "ingredients") ??
-    MOCK_EXPENSE_CATEGORIES[1]!;
+    MOCK_TRANSACTION_CATEGORIES.find((item) => item.slug === "ingredients") ??
+    MOCK_TRANSACTION_CATEGORIES[1]!;
   return {
     version: 1,
     entryType: "out",
@@ -116,7 +113,7 @@ export function makeWizardMockState(
   };
 }
 function makeDraft(id: string, state: WizardDraftState): Draft {
-  const category = MOCK_EXPENSE_CATEGORIES.find(
+  const category = MOCK_TRANSACTION_CATEGORIES.find(
     (item) => item.id === state.form.categoryId,
   );
   return {
@@ -451,7 +448,7 @@ export class WizardDraftMock {
       )
         return error(409, "draft_attachment_manifest_conflict");
       if (!(Number(state.form.amount) > 0)) return error(400, "invalid_amount");
-      const category = MOCK_EXPENSE_CATEGORIES.find(
+      const category = MOCK_TRANSACTION_CATEGORIES.find(
         (item) => item.id === state.form.categoryId,
       );
       const amount = Number(state.form.amount) * 10;

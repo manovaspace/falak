@@ -150,7 +150,7 @@ export function ItemList({
                       ) : undefined
                     }
                   >
-                    <div className="flex flex-col min-w-0">
+                    <div className="flex min-h-11 min-w-0 flex-col justify-center py-1.5">
                       <span className="font-semibold text-sm text-foreground truncate">
                         {localized(item, locale)}
                       </span>

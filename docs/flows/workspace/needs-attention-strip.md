@@ -15,17 +15,17 @@ status: "approved 2026-12-08"
 
 ## Purpose and users
 
-Surface urgent, actionable counts — open discrepancies (`GET /api/v1/discrepancies/summary`, shown as one combined row on `/`, with site split in the `/discrepancies` list), money accounts not reconciled after 7 days (threshold is the `not_reconciled_days` query param, default 7), unclosed previous-day day closes (`sales.day_close.read`), plus existing unpaid expenses, low/out-of-stock items, and pending invitations — as one compact strip **above the module tiles** on the home page (`/`) and module homes, with **one row per kind**. Any row whose count is zero or whose permission/module is missing stays hidden; when no rows qualify, the entire strip is hidden (`AttentionStrip`).
+Surface urgent, actionable counts — open discrepancies (`GET /api/v1/discrepancies/summary`, shown as one combined row on `/`, with site split in the `/discrepancies` list), money accounts not reconciled after 7 days (threshold is the `not_reconciled_days` query param, default 7), unclosed previous-day day closes (`sales.day_close.read`), plus existing unpaid transactions, low/out-of-stock items, and pending invitations — as one compact strip **above the module tiles** on the home page (`/`) and module homes, with **one row per kind**. Any row whose count is zero or whose permission/module is missing stays hidden; when no rows qualify, the entire strip is hidden (`AttentionStrip`).
 
 Strip row visibility and navigation use one `can(permission)` check over declarative config (no builder pattern).
 
 Users by role (from `AGENTS.md`, `apps/web/src/lib/attention.ts`, #527 / #531, and owner answers 2026-12-02):
 
 - **Developer:** Sees all enabled-module attention rows org-wide.
-- **Owner:** Sees all enabled-module attention rows org-wide (open discrepancies, accounts not reconciled after 7 days, unclosed previous-day day closes, unpaid expenses, low/out-of-stock items, pending invitations).
+- **Owner:** Sees all enabled-module attention rows org-wide (open discrepancies, accounts not reconciled after 7 days, unclosed previous-day day closes, unpaid transactions, low/out-of-stock items, pending invitations).
 - **Admin:** Same org-wide visibility as Owner.
-- **Site manager:** Sees site-scoped counts for assigned sites only (discrepancies via `discrepancies.read`, accounts not reconciled after 7 days via `finance.accounts.read` / `.reconcile`, unclosed previous-day day closes via `sales.day_close.read`, unpaid expenses via `finance.entries.read`, stock alerts via `inventory.balance.read`, site invites if granted).
-- **Accountant:** Sees finance rows (`unpaidExpenses`, accounts not reconciled after 7 days via `finance.accounts.read` / `.reconcile`), open discrepancies (`discrepancies.read`), and unclosed previous-day day closes (`sales.day_close.read`).
+- **Site manager:** Sees site-scoped counts for assigned sites only (discrepancies via `discrepancies.read`, accounts not reconciled after 7 days via `finance.accounts.read` / `.reconcile`, unclosed previous-day day closes via `sales.day_close.read`, unpaid transactions via `finance.entries.read`, stock alerts via `inventory.balance.read`, site invites if granted).
+- **Accountant:** Sees finance rows (`unpaidTransactions`, accounts not reconciled after 7 days via `finance.accounts.read` / `.reconcile`), open discrepancies (`discrepancies.read`), and unclosed previous-day day closes (`sales.day_close.read`).
 - **Cashier:** Sees unclosed previous-day day closes for their assigned site (`sales.day_close.read`); sees no discrepancies or account reconciliation rows.
 - **Supervisor:** Sees inventory stock alert rows (`outOfStockItems`, `lowStockItems` via `inventory.balance.read`) and open discrepancies (`discrepancies.read`).
 - **Staff:** Sees no attention rows (`hidden` strip) unless granted a relevant read permission.
@@ -41,7 +41,7 @@ Users by role (from `AGENTS.md`, `apps/web/src/lib/attention.ts`, #527 / #531, a
    - `GET /api/v1/discrepancies/summary` when `can('discrepancies.read')` (open count across permitted sites, rendered as one combined row on `/`).
    - Money account reconciliation summary / list filter when `finance` is enabled and `can('finance.accounts.read')` (accounts not reconciled after `7` days; threshold is the `not_reconciled_days` query param, default 7).
    - Sales unclosed previous-day day closes summary when `sales` is enabled and `can('sales.day_close.read')`.
-   - Existing module summaries when permitted (`useUnpaidExpenseCount`, `useStockAlerts`, `usePendingInvites`).
+   - Existing module summaries when permitted (`useUnpaidTransactionCount`, `useStockAlerts`, `usePendingInvites`).
 2. **Filter and render rows above tiles:**
    - Each attention kind with `count > 0` renders as one tappable `Row` inside `RowList` (`variant="inset"`) **above** `ModuleGrid`, showing `needsAttention.row.<key>`, localized count `Badge` (Persian digits on `fa`), and trailing chevron.
    - Open discrepancies render as one combined row (`needsAttention.openDiscrepancies`) rather than splitting by site in the strip; per-site breakdown lives inside `/discrepancies`.
@@ -50,7 +50,7 @@ Users by role (from `AGENTS.md`, `apps/web/src/lib/attention.ts`, #527 / #531, a
    - Tapping the open-discrepancies row opens `/discrepancies?status=open` (with `&module=<module>` on module homes).
    - Tapping the stale-reconciliation accounts row opens `/finance/accounts?staleDays=7`.
    - Tapping the unclosed previous-day day closes row opens `/sales/day-closes?status=open`.
-   - Existing rows keep their routes (`/finance/expenses?status=unpaid`, `/inventory/items?filter=out|low`, `/org/members`).
+   - Existing rows keep their routes (`/finance/transactions?status=unpaid`, `/inventory/items?filter=out|low`, `/org/members`).
 4. **Return to home:** Resolving a discrepancy, finalizing a previous-day day close, or reconciling an account invalidates the summary queries so the strip count decrements or disappears on return.
 
 ## States
@@ -72,7 +72,7 @@ Field visibility uses the IAM design states: `hidden`, `half-hidden`, `read-only
 | Open discrepancies row (combined) | `needsAttention.openDiscrepancies` | Optional (when > 0) | `can('discrepancies.read')` scoped to `AllowedScopes` | One combined `read-only` link to `/discrepancies?status=open` when `count > 0` (site split inside `/discrepancies`); `hidden` otherwise |
 | Stale money account reconciliation row (7+ days) | `needsAttention.unreconciledAccounts` | Optional (when > 0) | `finance` enabled + `can('finance.accounts.read')` (or `.reconcile`) within site scope | `read-only` link to `/finance/accounts?staleDays=7` when permitted and `count > 0`; `hidden` otherwise |
 | Unclosed previous-day day closes row | `needsAttention.unclosedDayCloses` | Optional (when > 0) | `sales` enabled + `can('sales.day_close.read')` within site scope | `read-only` link to `/sales/day-closes?status=open` when permitted and `count > 0`; `hidden` otherwise |
-| Unpaid expenses row (existing) | `needsAttention.unpaidExpenses` | Optional (when > 0) | `finance` enabled + `can('finance.entries.read')` | `read-only` link when permitted and `count > 0`; `hidden` otherwise |
+| Unpaid transactions row (existing) | `needsAttention.unpaidTransactions` | Optional (when > 0) | `finance` enabled + `can('finance.entries.read')` | `read-only` link when permitted and `count > 0`; `hidden` otherwise |
 | Out-of-stock / low-stock rows (existing) | `needsAttention.outOfStock`, `.lowStock` | Optional (when > 0) | `inventory` enabled + `can('inventory.balance.read')` | `read-only` link when permitted and `count > 0`; `hidden` otherwise |
 | Pending invitations row (existing) | `needsAttention.pendingInvites` | Optional (when > 0) | `can('users.staff.manage')` / `can('iam.assignments.manage')` | `read-only` link when permitted and `count > 0`; `hidden` otherwise |
 | Summary load error notice | `needsAttention.loadError` | Conditional (on fetch failure) | Matches failed summary's permission | `read-only` inline `"couldn't load, retry"` notice (`InlineLoadError` + `common.retry`); page continues rendering |

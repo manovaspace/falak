@@ -50,16 +50,16 @@ Copy `docs/flows/_template.md` to `docs/flows/<module>/<flow>.md`. Set `id` to `
 | Flow | Spec | Routes |
 | --- | --- | --- |
 | Finance home (مالی) | [finance/home](finance/home.md) | `/finance` |
-| Expenses list (خریدها) | [finance/expenses-list](finance/expenses-list.md) | `/finance/expenses` |
-| Create expense (ثبت خرید) | [finance/expense-create](finance/expense-create.md) | `/finance/expenses` |
-| Expense detail, edit, history and restore (جزئیات، ویرایش، تاریخچه) | [finance/expense-edit-and-history](finance/expense-edit-and-history.md) | `/finance/expenses` |
-| Record and void payment (ثبت و ابطال پرداخت) | [finance/expense-pay](finance/expense-pay.md) | `/finance/expenses` |
-| Expense categories (دسته‌بندی‌های مالی) | [finance/categories](finance/categories.md) | `/finance/categories`, `/finance/categories/[id]` |
+| Transactions list (خریدها) | [finance/transactions-list](finance/transactions-list.md) | `/finance/transactions` |
+| Create transaction (ثبت خرید) | [finance/transaction-create](finance/transaction-create.md) | `/finance/transactions` |
+| Transaction detail, edit, history and restore (جزئیات، ویرایش، تاریخچه) | [finance/transaction-edit-and-history](finance/transaction-edit-and-history.md) | `/finance/transactions` |
+| Record and void payment (ثبت و ابطال پرداخت) | [finance/transaction-pay](finance/transaction-pay.md) | `/finance/transactions` |
+| Transaction categories (دسته‌بندی‌های مالی) | [finance/categories](finance/categories.md) | `/finance/categories`, `/finance/categories/[id]` |
 | Accounts and providers (حساب‌ها و تامین‌کننده‌ها) | [finance/accounts-and-providers](finance/accounts-and-providers.md) | `/finance/accounts`, `/finance/providers` |
 | Reconcile a money account (draft) | [finance/account-reconcile](finance/account-reconcile.md) | `/finance/accounts` |
 | Cheque register and create received cheque (چک‌ها, draft) | [finance/cheques-register](finance/cheques-register.md) | `/finance/cheques` |
 | Cheque books (دسته چک, draft) | [finance/cheque-books](finance/cheque-books.md) | `/finance/cheques/books` |
-| Pay by cheque and cheque transitions (پرداخت با چک, draft) | [finance/cheque-payments-and-transitions](finance/cheque-payments-and-transitions.md) | `/finance/cheques`, `/finance/expenses` |
+| Pay by cheque and cheque transitions (پرداخت با چک, draft) | [finance/cheque-payments-and-transitions](finance/cheque-payments-and-transitions.md) | `/finance/cheques`, `/finance/transactions` |
 | Guarantee cheques (چک‌های ضمانت, draft) | [finance/guarantees](finance/guarantees.md) | `/finance/cheques/guarantees` |
 | Cheque calendar and reminders (سررسید چک, draft) | [finance/cheque-calendar-and-reminders](finance/cheque-calendar-and-reminders.md) | `/finance/cheques/calendar`, `/finance` |
 | Profit and loss report (سود و زیان, draft) | [finance/reports-profit-and-loss](finance/reports-profit-and-loss.md) | `/finance/reports` |

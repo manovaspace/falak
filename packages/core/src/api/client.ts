@@ -324,10 +324,10 @@ import type {
 import {
   addChequeAttachment,
   addEntryAttachment,
-  addExpenseDraftAttachment,
   addPartyPaymentDetail,
   addPartyRole,
   addPaymentAttachment,
+  addExpenseDraftAttachment as addTransactionDraftAttachment,
   allocateFinancePayment,
   approvePeoplePayslip,
   cancelChequeBook,
@@ -340,8 +340,8 @@ import {
   completeAssetDraft,
   completeChequeAttachmentUpload,
   completeEntryAttachmentUpload,
-  completeExpenseDraftAttachmentUpload,
   completeGoogleLink,
+  completeExpenseDraftAttachmentUpload as completeTransactionDraftAttachmentUpload,
   correctReceiveAllocations,
   createAccount,
   createAsset,
@@ -354,7 +354,6 @@ import {
   createEntryCreditAllocation,
   createExpense,
   createExpenseCategory,
-  createExpenseDraft,
   createFinanceMoneyAccountReconciliation,
   createGuarantee,
   createIamAssignment,
@@ -369,26 +368,27 @@ import {
   createProvider,
   createSalesChannel,
   createTipPayout,
+  createExpenseDraft as createTransactionDraft,
   createTransfer,
   deactivatePartyPaymentDetail,
   deleteBrandingIcon,
   deleteBrandingLogo,
   deleteChequeAttachment,
   deleteEntryAttachment,
-  deleteExpenseDraft,
-  deleteExpenseDraftAttachment,
   deleteIamAssignment,
   deleteIamRole,
   deletePaymentAttachment,
+  deleteExpenseDraft as deleteTransactionDraft,
+  deleteExpenseDraftAttachment as deleteTransactionDraftAttachment,
   disableModule,
   dismissAssetDraft,
   dismissDiscrepancy,
   downloadChequeAttachment,
   downloadEntryAttachment,
   downloadExpenseDraftAttachment,
-  downloadExpenseDraftFile,
-  downloadExpenseFile,
   downloadPaymentAttachment,
+  downloadExpenseDraftFile as downloadTransactionDraftFile,
+  downloadExpenseFile as downloadTransactionFile,
   enableModule,
   exportCashReportCsv,
   exportProfitAndLossReportCsv,
@@ -417,7 +417,6 @@ import {
   getEntryRevision,
   getExpense,
   getExpenseDraft,
-  getExpenseRevision,
   getFinancePayment,
   getGuarantee,
   getImportBatch,
@@ -438,6 +437,7 @@ import {
   getSignInMethods,
   getTipBalances,
   getTotalsReport,
+  getExpenseRevision as getTransactionRevision,
   handoverMemberOffboarding,
   linkPartyMember,
   linkReceipts,
@@ -466,7 +466,6 @@ import {
   listEntryValuations,
   listExpenseCategories,
   listExpenseDrafts,
-  listExpenseRevisions,
   listExpenses,
   listFinanceMoneyAccountReconciliations,
   listFinancePayments,
@@ -502,6 +501,7 @@ import {
   listSitePaymentMethodAccounts,
   listStructureSites,
   listTipPayouts,
+  listExpenseRevisions as listTransactionRevisions,
   listUnbilledReceipts,
   lookupParties,
   markAllMyNotificationsRead,
@@ -510,20 +510,20 @@ import {
   openAssetCount,
   overrideEntryValuation,
   payPeoplePayslip,
-  postExpenseDraft,
+  postExpenseDraft as postTransactionDraft,
   presignChequeAttachmentUpload,
   presignEntryAttachmentUpload,
-  presignExpenseDraftAttachmentUpload,
+  presignExpenseDraftAttachmentUpload as presignTransactionDraftAttachmentUpload,
   previewTipSplit,
   putPeopleDocument,
   reactivateMember,
   reassignDiscrepancy,
   recordAssetCountLine,
-  recordExpensePayment,
   recordFinancePayment,
   recordPeopleAdvance,
   recordPeopleEngagementRate,
   recordPeopleWorkLog,
+  recordExpensePayment as recordTransactionPayment,
   removeMember,
   removePartyRole,
   reopenDayClose,
@@ -535,7 +535,7 @@ import {
   resolveDiscrepancy,
   resolveIamAccessRequest,
   restoreEntryRevision,
-  restoreExpenseRevision,
+  restoreExpenseRevision as restoreTransactionRevision,
   reverseBounceCheque,
   reviewIamMember,
   reviewIamPermission,
@@ -568,10 +568,6 @@ import {
   updateDiscrepancy,
   updateEntry,
   updateEntryAttachment,
-  updateExpense,
-  updateExpenseCategory,
-  updateExpenseDraft,
-  updateExpenseDraftAttachment,
   updateIamRole,
   updateItem,
   updateLocation,
@@ -582,14 +578,18 @@ import {
   updatePeoplePayslipNote,
   updateProvider,
   updateSalesChannel,
+  updateExpense as updateTransaction,
+  updateExpenseCategory as updateTransactionCategory,
+  updateExpenseDraft as updateTransactionDraft,
+  updateExpenseDraftAttachment as updateTransactionDraftAttachment,
   uploadBrandingIcon,
   uploadBrandingLogo,
   voidEntry,
-  voidExpensePayment,
   voidFinancePayment,
   voidPeoplePayslip,
   voidPeoplePayslipPayment,
   voidPeopleWorkLog,
+  voidExpensePayment as voidTransactionPayment,
 } from "./generated";
 import {
   createClient as createFetchClient,
@@ -993,14 +993,14 @@ export class OpsApiClient {
     );
   }
 
-  listExpenses(
+  listTransactions(
     query: NonNullable<ListExpensesData["query"]>,
   ): Promise<ExpensePage> {
     return this.read(listExpenses({ client: this.sdkClient, query }));
   }
 
   /** One expense with its payment ledger; list rows omit the ledger. */
-  getExpense(id: string): Promise<Expense> {
+  getTransaction(id: string): Promise<Expense> {
     return this.read(getExpense({ client: this.sdkClient, path: { id } }));
   }
 
@@ -1263,7 +1263,7 @@ export class OpsApiClient {
   }
 
   /** Upload one captioned attachment to an expense draft (uses direct-to-storage presigned PUT when available). */
-  addExpenseDraftAttachment(
+  addTransactionDraftAttachment(
     id: string,
     body: AttachmentMultipartInput,
   ): Promise<Attachment> {
@@ -1271,12 +1271,12 @@ export class OpsApiClient {
       id,
       body,
       (draftId, input) =>
-        this.presignExpenseDraftAttachmentUpload(draftId, input),
+        this.presignTransactionDraftAttachmentUpload(draftId, input),
       (draftId, input) =>
-        this.completeExpenseDraftAttachmentUpload(draftId, input),
+        this.completeTransactionDraftAttachmentUpload(draftId, input),
       () =>
         this.read(
-          addExpenseDraftAttachment({
+          addTransactionDraftAttachment({
             client: this.sdkClient,
             path: { id },
             body,
@@ -1286,12 +1286,12 @@ export class OpsApiClient {
   }
 
   /** Request a pre-signed PUT URL for a direct-to-storage draft attachment upload. */
-  presignExpenseDraftAttachmentUpload(
+  presignTransactionDraftAttachmentUpload(
     id: string,
     body: PresignAttachmentUploadInput,
   ): Promise<PresignAttachmentUploadResponse> {
     return this.read(
-      presignExpenseDraftAttachmentUpload({
+      presignTransactionDraftAttachmentUpload({
         client: this.sdkClient,
         path: { id },
         body,
@@ -1300,12 +1300,12 @@ export class OpsApiClient {
   }
 
   /** Complete a pre-signed direct-to-storage draft attachment upload. */
-  completeExpenseDraftAttachmentUpload(
+  completeTransactionDraftAttachmentUpload(
     id: string,
     body: CompleteAttachmentUploadInput,
   ): Promise<Attachment> {
     return this.read(
-      completeExpenseDraftAttachmentUpload({
+      completeTransactionDraftAttachmentUpload({
         client: this.sdkClient,
         path: { id },
         body,
@@ -1314,13 +1314,13 @@ export class OpsApiClient {
   }
 
   /** Update caption, kind, or position of an expense draft attachment. */
-  updateExpenseDraftAttachment(
+  updateTransactionDraftAttachment(
     id: string,
     attachmentId: string,
     body: AttachmentUpdateInput,
   ): Promise<Attachment> {
     return this.read(
-      updateExpenseDraftAttachment({
+      updateTransactionDraftAttachment({
         client: this.sdkClient,
         path: { id, attachmentId },
         body,
@@ -1329,13 +1329,13 @@ export class OpsApiClient {
   }
 
   /** Remove an attachment from an expense draft. */
-  deleteExpenseDraftAttachment(
+  deleteTransactionDraftAttachment(
     id: string,
     attachmentId: string,
     query?: { expected_revision: number; operation_id: string },
   ): Promise<void> {
     return this.read(
-      deleteExpenseDraftAttachment({
+      deleteTransactionDraftAttachment({
         client: this.sdkClient,
         path: { id, attachmentId },
         query,
@@ -1344,7 +1344,7 @@ export class OpsApiClient {
   }
 
   /** Download one attachment file from an expense draft. */
-  async downloadExpenseDraftAttachmentFile(
+  async downloadTransactionDraftAttachmentFile(
     id: string,
     attachmentId: string,
   ): Promise<Blob> {
@@ -1802,23 +1802,25 @@ export class OpsApiClient {
   }
 
   /** Expense categories; inactive ones are included only with `include_inactive` (needs expenses.categories.manage). */
-  listExpenseCategories(query?: {
+  listTransactionCategories(query?: {
     include_inactive?: boolean;
   }): Promise<ExpenseCategory[]> {
     return this.read(listExpenseCategories({ client: this.sdkClient, query }));
   }
 
-  createExpenseCategory(body: ExpenseCategoryInput): Promise<ExpenseCategory> {
+  createTransactionCategory(
+    body: ExpenseCategoryInput,
+  ): Promise<ExpenseCategory> {
     return this.read(createExpenseCategory({ client: this.sdkClient, body }));
   }
 
   /** Renames a category or toggles `is_active` through a partial patch. */
-  updateExpenseCategory(
+  updateTransactionCategory(
     id: string,
     body: ExpenseCategoryPatch,
   ): Promise<ExpenseCategory> {
     return this.read(
-      updateExpenseCategory({ client: this.sdkClient, path: { id }, body }),
+      updateTransactionCategory({ client: this.sdkClient, path: { id }, body }),
     );
   }
 
@@ -2029,24 +2031,24 @@ export class OpsApiClient {
   }
 
   /** Uploads the expense file and metadata as one multipart request. */
-  createExpense(body: CreateExpenseData["body"]): Promise<Expense> {
+  createTransaction(body: CreateExpenseData["body"]): Promise<Expense> {
     return this.read(createExpense({ client: this.sdkClient, body }));
   }
 
   /** Open expense drafts: authors see their own, readers see all org drafts. */
-  listExpenseDrafts(
+  listTransactionDrafts(
     query?: NonNullable<ListExpenseDraftsData["query"]>,
   ): Promise<ExpenseDraftPage> {
     return this.read(listExpenseDrafts({ client: this.sdkClient, query }));
   }
 
   /** Fetches one expense draft by id. */
-  getExpenseDraft(id: string): Promise<ExpenseDraft> {
+  getTransactionDraft(id: string): Promise<ExpenseDraft> {
     return this.read(getExpenseDraft({ client: this.sdkClient, path: { id } }));
   }
 
   /** Creates a server-side expense draft with optional partial data and file. */
-  createExpenseDraft(
+  createTransactionDraft(
     body: ExpenseDraftInput | ExpenseDraftMultipartInput,
   ): Promise<ExpenseDraft> {
     if ("file" in body && body.file) {
@@ -2061,7 +2063,7 @@ export class OpsApiClient {
       );
     }
     return this.read(
-      createExpenseDraft({
+      createTransactionDraft({
         client: this.sdkClient,
         body: body as ExpenseDraftInput,
       }),
@@ -2069,7 +2071,7 @@ export class OpsApiClient {
   }
 
   /** Updates a server-side expense draft with partial fields or file changes. */
-  updateExpenseDraft(
+  updateTransactionDraft(
     id: string,
     body: ExpenseDraftInput | ExpenseDraftMultipartInput,
   ): Promise<ExpenseDraft> {
@@ -2086,7 +2088,7 @@ export class OpsApiClient {
       );
     }
     return this.read(
-      updateExpenseDraft({
+      updateTransactionDraft({
         client: this.sdkClient,
         path: { id },
         body: body as ExpenseDraftInput,
@@ -2095,29 +2097,29 @@ export class OpsApiClient {
   }
 
   /** Validates full posted expense rules and promotes an open draft to posted. */
-  postExpenseDraft(
+  postTransactionDraft(
     id: string,
     body?: ExpenseDraftPostInput,
   ): Promise<Expense | Entry> {
     return this.read(
-      postExpenseDraft({ client: this.sdkClient, path: { id }, body }),
+      postTransactionDraft({ client: this.sdkClient, path: { id }, body }),
     );
   }
 
   /** Deletes an open draft (audited server-side). */
-  deleteExpenseDraft(
+  deleteTransactionDraft(
     id: string,
     query?: { expected_revision: number; operation_id: string },
   ): Promise<void> {
     return this.read(
-      deleteExpenseDraft({ client: this.sdkClient, path: { id }, query }),
+      deleteTransactionDraft({ client: this.sdkClient, path: { id }, query }),
     );
   }
 
   /** Fetches the stored file of an expense draft. */
-  async downloadExpenseDraftFile(id: string): Promise<Blob> {
+  async downloadTransactionDraftFile(id: string): Promise<Blob> {
     return this.read(
-      downloadExpenseDraftFile({
+      downloadTransactionDraftFile({
         client: this.sdkClient,
         path: { id },
         parseAs: "blob",
@@ -2126,37 +2128,43 @@ export class OpsApiClient {
   }
 
   /** Edits expense fields. Send only the changed fields plus `expected_version`; a stale version is refused with 409. */
-  updateExpense(id: string, body: ExpenseUpdateInput): Promise<Expense> {
+  updateTransaction(id: string, body: ExpenseUpdateInput): Promise<Expense> {
     return this.read(
-      updateExpense({ client: this.sdkClient, path: { id }, body }),
+      updateTransaction({ client: this.sdkClient, path: { id }, body }),
     );
   }
 
   /** One newest-first page of a expense's revisions, without details or snapshots (needs expenses.history.read). */
-  listExpenseRevisions(
+  listTransactionRevisions(
     id: string,
     query?: { page?: number; page_size?: number },
   ): Promise<ExpenseRevisionPage> {
     return this.read(
-      listExpenseRevisions({ client: this.sdkClient, path: { id }, query }),
+      listTransactionRevisions({ client: this.sdkClient, path: { id }, query }),
     );
   }
 
   /** One revision with its details and editable snapshot (needs expenses.history.read). */
-  getExpenseRevision(id: string, revision: number): Promise<ExpenseRevision> {
+  getTransactionRevision(
+    id: string,
+    revision: number,
+  ): Promise<ExpenseRevision> {
     return this.read(
-      getExpenseRevision({ client: this.sdkClient, path: { id, revision } }),
+      getTransactionRevision({
+        client: this.sdkClient,
+        path: { id, revision },
+      }),
     );
   }
 
   /** Restores a expense to an earlier revision; appends a restored revision (needs expenses.history.restore). */
-  restoreExpenseRevision(
+  restoreTransactionRevision(
     id: string,
     revision: number,
     body: RestoreExpenseRevisionInput,
   ): Promise<Expense> {
     return this.read(
-      restoreExpenseRevision({
+      restoreTransactionRevision({
         client: this.sdkClient,
         path: { id, revision },
         body,
@@ -2165,23 +2173,23 @@ export class OpsApiClient {
   }
 
   /** Adds one payment to the expense ledger; a full expense rejects it with 409. */
-  recordExpensePayment(
+  recordTransactionPayment(
     id: string,
     body: RecordExpensePaymentInput,
   ): Promise<ExpensePayment> {
     return this.read(
-      recordExpensePayment({ client: this.sdkClient, path: { id }, body }),
+      recordTransactionPayment({ client: this.sdkClient, path: { id }, body }),
     );
   }
 
   /** Voids one recorded payment; the row stays in the ledger and leaves the paid total. */
-  voidExpensePayment(
+  voidTransactionPayment(
     id: string,
     paymentId: string,
     body: VoidExpensePaymentInput,
   ): Promise<ExpensePayment> {
     return this.read(
-      voidExpensePayment({
+      voidTransactionPayment({
         client: this.sdkClient,
         path: { id, paymentId },
         body,
@@ -2648,9 +2656,9 @@ export class OpsApiClient {
   }
 
   /** Fetches the stored expense file; the endpoint needs the bearer token, so it cannot be an <img src>. */
-  async downloadExpenseFile(id: string): Promise<Blob> {
+  async downloadTransactionFile(id: string): Promise<Blob> {
     return this.read(
-      downloadExpenseFile({
+      downloadTransactionFile({
         client: this.sdkClient,
         path: { id },
         parseAs: "blob",

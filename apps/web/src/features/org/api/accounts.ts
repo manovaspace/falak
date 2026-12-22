@@ -18,14 +18,14 @@ export function accountNameMutationOptions(client: QueryClient) {
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: accountKeys.all });
       void client.invalidateQueries({ queryKey: memberKeys.all });
-      void client.invalidateQueries({ queryKey: queryRoots.expenses });
+      void client.invalidateQueries({ queryKey: queryRoots.transactions });
       void client.invalidateQueries({ queryKey: inventoryKeys.movements });
       void client.invalidateQueries({ queryKey: inventoryKeys.operators });
     },
   };
 }
 
-/** Saves another account's name. Names are shown across expenses and history, so those caches are refreshed too. */
+/** Saves another account's name. Names are shown across transactions and history, so those caches are refreshed too. */
 export function useUpdateAccountName() {
   const client = useQueryClient();
   return useMutation(accountNameMutationOptions(client));

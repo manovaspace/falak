@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { ExpenseCategory } from "@falak/core/api/generated";
+import type { TransactionCategory } from "./api-types";
 import { canOf } from "./capabilities";
 import {
   allowedCreateEntryTypes,
@@ -26,8 +26,8 @@ import {
 } from "./entry-rules";
 
 function makeCategory(
-  overrides: Partial<ExpenseCategory> = {},
-): ExpenseCategory {
+  overrides: Partial<TransactionCategory> = {},
+): TransactionCategory {
   return {
     id: "cat-1",
     parent_id: null,
@@ -294,9 +294,9 @@ describe("entry category field toggle and type rules", () => {
         occurredAt: "",
       }),
       {
-        fromAccountId: "expenseAccountRequired",
-        amount: "expenseEditAmountInvalid",
-        occurredAt: "expenseEditDateRequired",
+        fromAccountId: "transactionAccountRequired",
+        amount: "transactionEditAmountInvalid",
+        occurredAt: "transactionEditDateRequired",
       },
     );
     assert.deepEqual(

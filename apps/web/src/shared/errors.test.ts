@@ -260,7 +260,7 @@ describe("apiErrorMessageKey", () => {
       undefined,
       "payment_account_required",
     );
-    assert.equal(apiErrorMessageKey(error), "expenseAccountRequired");
+    assert.equal(apiErrorMessageKey(error), "transactionAccountRequired");
   });
 
   it("maps a conflict to the localized conflict copy", () => {

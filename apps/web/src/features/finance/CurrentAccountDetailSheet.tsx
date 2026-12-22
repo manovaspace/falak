@@ -284,19 +284,18 @@ export function CurrentAccountDetailSheet({
                 return (
                   <Row
                     key={`${move.occurred_at}-${move.kind}-${index}`}
-                    chevron={Boolean(entryId)}
                     onPress={
                       entryId
                         ? () => {
                             handleClose();
                             router.push(
-                              `/finance/expenses?open=${encodeURIComponent(entryId)}`,
+                              `/finance/transactions?open=${encodeURIComponent(entryId)}`,
                             );
                           }
                         : undefined
                     }
                   >
-                    <div className="flex w-full min-w-0 flex-col gap-1 py-2.5 text-start">
+                    <div className="flex min-h-11 w-full min-w-0 flex-col gap-1 py-1.5 text-start">
                       <div className="flex min-w-0 items-center justify-between gap-2">
                         <span className="min-w-0 break-words text-sm font-semibold text-foreground">
                           {move.title?.trim() ||

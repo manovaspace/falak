@@ -354,7 +354,7 @@ export const orgMembers = {
     orgMcpAuditTitle: "AI assistant activity log",
     orgMcpSettingsTitle: "AI assistant write controls (MCP)",
     orgMcpSettingsDescription:
-      "When enabled, assistants with mcp:write scope can stage reversible expense drafts; ledger posting always requires human confirmation in Falak.",
+      "When enabled, assistants with mcp:write scope can stage reversible transaction drafts; ledger posting always requires human confirmation in Falak.",
     orgMcpWritesEnabledLabel: "Allow AI assistants to stage drafts",
     orgMcpWritesDisabledBadge: "Disabled (read-only)",
     orgMcpWritesEnabledBadge: "Enabled (drafts only)",

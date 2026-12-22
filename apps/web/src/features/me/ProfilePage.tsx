@@ -74,10 +74,6 @@ export default function ProfilePage({
                   >
                     {nameSet ? currentName : t("profileNameMissing")}
                   </span>
-                  <Icon
-                    name="chevron"
-                    className="size-4 text-muted-foreground shrink-0 rtl:-scale-x-100"
-                  />
                 </Button>
               </dd>
             </div>

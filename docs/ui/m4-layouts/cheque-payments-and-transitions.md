@@ -1,7 +1,7 @@
 ---
 title: Pay by cheque and cheque transitions — M4 layout draft
 flow_spec: docs/flows/finance/cheque-payments-and-transitions.md
-routes: [/finance/cheques, /finance/expenses]
+routes: [/finance/cheques, /finance/transactions]
 status: approved 2026-12-08
 ---
 

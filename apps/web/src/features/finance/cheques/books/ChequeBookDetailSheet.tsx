@@ -245,7 +245,7 @@ export function ChequeBookDetailSheet({
               <RowList variant="inset">
                 {(book.leaves ?? []).map((leaf) => {
                   const content = (
-                    <div key={leaf.id} className="min-w-0">
+                    <div key={leaf.id} className="min-h-11 min-w-0 py-1.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <DataValue
                           dir="ltr"
@@ -268,7 +268,7 @@ export function ChequeBookDetailSheet({
                     </div>
                   );
                   return canReadCheques ? (
-                    <Row key={leaf.id} asChild chevron>
+                    <Row key={leaf.id} asChild>
                       <Link href={`/finance/cheques?open=${leaf.id}`}>
                         {content}
                       </Link>

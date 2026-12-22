@@ -3,7 +3,7 @@ id: finance/purchases-linking
 module: finance
 personas: [owner, admin, site_manager, accountant, developer]
 devices: [phone, tablet, desktop]
-routes: [/finance/expenses, /finance/expenses/[id]]   # web routes (inferred); API under /api/v1
+routes: [/finance/transactions, /finance/transactions/[id]]   # web routes (inferred); API under /api/v1
 permissions:
   - finance.entries.read
   - finance.entries.read.own
@@ -21,15 +21,15 @@ status: approved
 Connect purchase bills (`out` entries) with inventory receipts in both directions: propose inventory receive allocations when creating a bill (bill-first), or link existing unbilled inventory receipts to a bill line (receive-first) and unlink them when needed.
 
 ## Entry points
-- Create expense / bill flow on `/finance/expenses` (`out` entry with item lines -> optional receive allocations per line) (inferred).
-- Expense detail (`/finance/expenses` detail sheet or `/finance/expenses/[id]`) (inferred) -> per-line receive allocation status / correction, and linked receipts section.
+- Create transaction / bill flow on `/finance/transactions` (`out` entry with item lines -> optional receive allocations per line) (inferred).
+- Transaction detail (`/finance/transactions` detail sheet or `/finance/transactions/[id]`) (inferred) -> per-line receive allocation status / correction, and linked receipts section.
 - Unbilled receipts picker inside a bill line's link action (`GET /api/v1/unbilled-receipts`) (inferred).
 
 ## Steps
 
 ### 1. Bill-first: propose receive allocations on bill creation
 1. When creating a posted `out` entry (`POST /api/v1/entries`) with line items that have `item_id`, the user may attach `receive_allocations` to any line: each allocation specifies `location_id` (UUID) and `quantity` (> 0). Server assigns `index` from array order.
-2. In the create-expense wizard (`ExpenseWizard`), when `inventory` is enabled and the caller holds `inventory.catalog.read`, each line shows the «کالای انبار» picker first (with «بدون کالای انبار» as an explicit non-stock choice and a subtle note that unlinked lines are not added to warehouse stock). Picking an item auto-fills «شرح قلم» when empty or still equal to the previously selected item's name, shows the item's base stock unit next to «مقدار», and offers an optional `supplier_unit` selector defaulting to the stock unit. When `inventory` is disabled or `inventory.catalog.read` is absent, lines show free-text «شرح قلم» with no stock controls or permission warning.
+2. In the create-transaction wizard (`TransactionWizard`), when `inventory` is enabled and the caller holds `inventory.catalog.read`, each line shows the «کالای انبار» picker first (with «بدون کالای انبار» as an explicit non-stock choice and a subtle note that unlinked lines are not added to warehouse stock). Picking an item auto-fills «شرح قلم» when empty or still equal to the previously selected item's name, shows the item's base stock unit next to «مقدار», and offers an optional `supplier_unit` selector defaulting to the stock unit. When `inventory` is disabled or `inventory.catalog.read` is absent, lines show free-text «شرح قلم» with no stock controls or permission warning.
 3. Before saving, the server checks `ReceivePort.ValidateReceive`:
    - If the `inventory` module is not enabled for the org, returns `403` (`module_not_enabled`).
    - If inventory refuses an allocation (e.g., invalid item/location), returns `409` with the inventory refusal code.
@@ -88,10 +88,10 @@ Connect purchase bills (`out` entries) with inventory receipts in both direction
 - Given a bill with active receipt links, when the bill is voided, then its receipt links are released and the receipts reappear in `/api/v1/unbilled-receipts`.
 
 ## Screens
-- `/finance/expenses` at 390, 768, 1440
-- `/finance/expenses/[id]` at 390, 768, 1440 (inferred)
-- Storybook: `flows-finance-expensecreate--item-lines-with-catalog`, `flows-finance-expensecreate--item-lines-without-catalog-read`, `flows-finance-expensecreate--item-lines-inventory-disabled`
+- `/finance/transactions` at 390, 768, 1440
+- `/finance/transactions/[id]` at 390, 768, 1440 (inferred)
+- Storybook: `flows-finance-transactioncreate--item-lines-with-catalog`, `flows-finance-transactioncreate--item-lines-without-catalog-read`, `flows-finance-transactioncreate--item-lines-inventory-disabled`
 
 ## Open questions
-- Should receive-first linking (`unbilled-receipts` picker) live inside the expense detail sheet per line, or also have a standalone "Unbilled receipts" tab/queue under `/finance/expenses`?
+- Should receive-first linking (`unbilled-receipts` picker) live inside the transaction detail sheet per line, or also have a standalone "Unbilled receipts" tab/queue under `/finance/transactions`?
 - How should `failed` receive allocations surface in the UI (e.g., inline retry/edit button on the bill line + needs-attention badge)?

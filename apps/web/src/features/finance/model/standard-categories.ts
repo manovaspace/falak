@@ -7,7 +7,7 @@ export type StandardCategoryOption = {
   labelKey: MessageKey;
 };
 
-/** Global read-only `expenses.standard_categories` catalog seeded in migration 00062. */
+/** Global read-only `transactions.standard_categories` catalog seeded in migration 00062. */
 export const STANDARD_CATEGORY_CODES: readonly StandardCategoryOption[] = [
   {
     code: "sales_correction",

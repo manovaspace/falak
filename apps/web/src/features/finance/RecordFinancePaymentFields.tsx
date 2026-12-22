@@ -12,10 +12,10 @@ import {
   WheelDateTimePicker,
 } from "@manovaspace/ui/experimental";
 import Icon from "../../components/Icon";
-import { paymentMethodLabelKeys } from "../../lib/expense-payments";
 import { GENERAL_PAYMENT_METHODS } from "../../lib/payment-rules";
-import { PaymentChequePicker } from "./expenses/PaymentChequePicker";
+import { paymentMethodLabelKeys } from "../../lib/transaction-payments";
 import { paymentDetailLabel } from "./model/payment-picker-options";
+import { PaymentChequePicker } from "./transactions/PaymentChequePicker";
 import type { RecordFinancePaymentState } from "./use-record-finance-payment-sheet";
 
 /** The direction switch, the amount and the money account. */
@@ -82,7 +82,7 @@ export function RecordPaymentDirectionAmountFields({
         </Field>
 
         <Field
-          label={t("expenseAccount")}
+          label={t("transactionAccount")}
           htmlFor="standalone-payment-account"
           required
         >

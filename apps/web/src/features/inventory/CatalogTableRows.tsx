@@ -1,7 +1,6 @@
 "use client";
 
 import { TableCell, TableRow, TableRowAction } from "@manovaspace/ui";
-import Icon from "../../components/Icon";
 import { ItemAvatar } from "../../components/ItemAvatar";
 import { useI18n } from "../../lib/i18n";
 import { localizedName } from "../../lib/localized-name";
@@ -57,12 +56,6 @@ export function CatalogTableRows({
                     <StatusBadge active={item.active !== false} />
                   </div>
                 </TableCell>
-                <TableCell className={cellClass}>
-                  <Icon
-                    name="chevron"
-                    className="size-4 text-muted-foreground rtl:-scale-x-100"
-                  />
-                </TableCell>
               </TableRow>
             );
           })
@@ -87,12 +80,6 @@ export function CatalogTableRows({
                 <div className="text-center">
                   <StatusBadge active={entry.active !== false} />
                 </div>
-              </TableCell>
-              <TableCell className={cellClass}>
-                <Icon
-                  name="chevron"
-                  className="size-4 text-muted-foreground rtl:-scale-x-100"
-                />
               </TableCell>
             </TableRow>
           ))}

@@ -53,7 +53,7 @@ export function PartyDetailDialogs({
             .mutateAsync({ id: party.id, subject })
             .then(() => {
               setLinkPickerOpen(false);
-              saved.show(t("expenseSavedNotice"));
+              saved.show(t("transactionSavedNotice"));
             })
             .catch(() => {
               setLinkPickerOpen(false);

@@ -1,7 +1,13 @@
 "use client";
 
 import type { DayClose } from "@falak/core/api/generated";
-import { Badge, Row, TableCell, TableRow } from "@manovaspace/ui";
+import {
+  Badge,
+  Row,
+  TableCell,
+  TableRow,
+  TableRowAction,
+} from "@manovaspace/ui";
 import { PriceValue } from "../../components/PriceValue";
 import { useI18n } from "../../lib/i18n";
 import { formatDateTime } from "../../shared/format-date";
@@ -77,7 +83,7 @@ export function DayCloseMobileRow({
       onPress={() => onOpen(dayClose.id)}
       trailing={<DayCloseStatusBadge status={dayClose.status} />}
     >
-      <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex min-h-11 min-w-0 flex-col justify-center gap-1 py-1.5">
         <span className="truncate text-sm font-semibold text-foreground">
           {siteName} · {businessDateLabel(dayClose.business_date, locale)}
         </span>
@@ -100,8 +106,12 @@ export function DayCloseTableRow({
 }: DayCloseRowProps) {
   const { locale } = useI18n();
   return (
-    <TableRow data-row-id={dayClose.id} onClick={() => onOpen(dayClose.id)}>
-      <TableCell>{businessDateLabel(dayClose.business_date, locale)}</TableCell>
+    <TableRow data-row-id={dayClose.id} interactive>
+      <TableCell>
+        <TableRowAction onClick={() => onOpen(dayClose.id)}>
+          {businessDateLabel(dayClose.business_date, locale)}
+        </TableRowAction>
+      </TableCell>
       <TableCell className="truncate">{siteName}</TableCell>
       <TableCell>
         <DayCloseStatusBadge status={dayClose.status} />

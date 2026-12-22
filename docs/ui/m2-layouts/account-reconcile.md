@@ -29,7 +29,7 @@ Layout draft for [docs/flows/finance/account-reconcile.md](../../flows/finance/a
   - Notices (`Alert`): saved banner (`reconcile.savedClean` or `reconcile.savedWithDiff` + conditional `Link` to opened `reconciliation_difference` discrepancy), read-only `tip_box` Day Close notice (when `is_tip_box === true`), or submit/load error
   - `detail` view:
     - Facts & balance `Card`s (`PartySummaryCards` + `PartyFact` grid): name, `kind`, site, card/IBAN (`half-hidden` last-4 or full `DataValue` with `parties.sensitive.read`), derived `systemBalance` (`PriceValue`), `last_reconciled_at`, `last_reconciliation_difference`
-    - `Link` to `/finance/expenses?account=<id>` and `PartyStatusToggle` (existing account controls)
+    - `Link` to `/finance/transactions?account=<id>` and `PartyStatusToggle` (existing account controls)
     - Reconciliation history `RowList` (`variant="inset"`, `reconcile.historySection`): insert-only rows showing `reconciled_at` (`Asia/Tehran`), `reconciled_by`, `counted_balance`, `system_balance`, `difference` (`ToneBadge`), `reason`, `reconcile.discrepancyResolvedBadge` (when self-closed via `CloseBySource`), and conditional discrepancy `Link`
   - `reconcile` view (non-tip-box accounts only):
     - Read-only `Stat` card: `reconcile.systemBalance` (`PriceValue`)

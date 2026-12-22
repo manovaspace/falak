@@ -1,11 +1,11 @@
 import type { EntryCreateLineInput } from "@falak/core";
 import type {
-  ExpenseLine,
   ReceiptLink,
   ReceiveAllocation,
   ReceiveAllocationWritable,
   UnbilledReceipt,
 } from "@falak/core/api/generated";
+import type { TransactionLine } from "../../../lib/api-types";
 import type { Can } from "../../../lib/capabilities";
 import {
   canReadEntries,
@@ -249,7 +249,7 @@ export function canWritePurchaseLinks(
 export function canCorrectLineAllocations(
   can: Can,
   entry: EntryPermissionSubject | null | undefined,
-  line: Pick<ExpenseLine, "item_id" | "receive_allocations">,
+  line: Pick<TransactionLine, "item_id" | "receive_allocations">,
   inventoryEnabled: boolean,
 ): boolean {
   if (!inventoryEnabled) return false;
@@ -261,7 +261,7 @@ export function canCorrectLineAllocations(
 export function canReadLineReceiptLinks(
   can: Can,
   entry: EntryPermissionSubject | null | undefined,
-  line: Pick<ExpenseLine, "item_id">,
+  line: Pick<TransactionLine, "item_id">,
 ): boolean {
   if (!isPostedNonVoidOutEntry(entry)) return false;
   if (!line.item_id) return false;

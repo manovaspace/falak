@@ -48,7 +48,7 @@ const SAMPLE_MODULES: ModuleLauncher = {
       name_fa: "مالی",
       name_en: "Finance",
       description_fa: "هزینه‌ها و پرداخت‌ها",
-      description_en: "Expenses and payments",
+      description_en: "Transactions and payments",
       icon: "receipt",
       state: "available",
       request: null,
@@ -170,7 +170,7 @@ describe("PlanPage", () => {
     );
     assert.ok(
       screen.getByRole("progressbar", {
-        name: messages.fa.planMeterExpenses,
+        name: messages.fa.planMeterTransactions,
       }),
     );
     assert.equal(

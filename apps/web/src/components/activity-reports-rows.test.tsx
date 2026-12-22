@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { RowList } from "@manovaspace/ui";
-import { ExpensePaymentsTimeline } from "../features/finance/expenses/ExpensePaymentsTimeline";
+import { TransactionPaymentsTimeline } from "../features/finance/transactions/TransactionPaymentsTimeline";
 import { ActivityCard, ActivityPage } from "../features/inventory/ActivityPage";
 import { ActivityRow } from "../features/inventory/activity/ActivityRow";
 import { lookupKeys } from "../features/inventory/api/keys";
@@ -10,7 +10,7 @@ import { TransactionPage } from "../features/inventory/TransactionPage";
 import { messages } from "../lib/i18n";
 import {
   defaultActivityFilter,
-  type Expense,
+  type InventoryTransaction,
   type Item,
   type NamedEntity,
   type Store,
@@ -67,7 +67,7 @@ const TEST_NAMES: NameLookup = {
   location: (id) => (id === TEST_LOCATION.id ? TEST_LOCATION : undefined),
 };
 
-const SAMPLE_TX: Transaction = {
+const SAMPLE_TX: InventoryTransaction = {
   id: "batch-1",
   type: "receive",
   userId: "u1",
@@ -139,16 +139,17 @@ describe("activity and reports row rendering", () => {
     const list = rowLink.closest('ul[data-slot="row-list"]');
     assert.ok(list);
     assert.equal(list.getAttribute("data-variant"), "flush");
-    assert.ok(
+    assert.equal(
       rowLink
         .closest('[data-slot="row"]')
         ?.querySelector('[data-slot="row-chevron"]'),
+      null,
     );
     fireEvent.click(rowLink);
     assert.deepEqual(opened, ["batch-1"]);
   });
 
-  it("renders ActivityRow and ActivityCard as interactive Rows with chevron", () => {
+  it("renders ActivityRow and ActivityCard as interactive Rows without chevron", () => {
     let pressed = 0;
     renderWithProviders(
       <RowList variant="flush">
@@ -176,7 +177,7 @@ describe("activity and reports row rendering", () => {
     const rows = within(list).getAllByRole("listitem");
     assert.equal(rows.length, 2);
     for (const row of rows) {
-      assert.ok(row.querySelector('[data-slot="row-chevron"]'));
+      assert.equal(row.querySelector('[data-slot="row-chevron"]'), null);
     }
     const buttons = within(list).getAllByRole("button");
     assert.equal(buttons.length, 2);
@@ -211,9 +212,9 @@ describe("activity and reports row rendering", () => {
     assert.ok(within(items[0]!).getByText("یخچال اصلی"));
   });
 
-  it("renders ExpensePaymentsTimeline payments inside an inset RowList and handles void", () => {
+  it("renders TransactionPaymentsTimeline payments inside an inset RowList and handles void", () => {
     const voided: string[] = [];
-    const expense = {
+    const transaction = {
       id: "exp-1",
       title: "خرید",
       categoryId: "cat-1",
@@ -244,11 +245,11 @@ describe("activity and reports row rendering", () => {
           voidReason: "اشتباه",
         },
       ],
-    } as unknown as Expense;
+    } as unknown as Transaction;
 
     renderWithProviders(
-      <ExpensePaymentsTimeline
-        expense={expense}
+      <TransactionPaymentsTimeline
+        transaction={transaction}
         canVoid={true}
         onVoid={(payment) => voided.push(payment.id)}
       />,

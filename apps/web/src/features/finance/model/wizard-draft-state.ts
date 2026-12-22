@@ -1,13 +1,16 @@
-import type { ExpenseDraft as ApiExpenseDraft } from "@falak/core/api/generated";
-import { draftFromApi } from "../../../lib/expense-draft";
-import type { ExpenseCategory } from "./categories";
-import type { AttachmentDefaults, AttachmentKind } from "./expense-attachments";
-import {
-  type ExpenseWizardFormValues,
-  expenseWizardFormDefaults,
-} from "./expense-wizard-form";
+import type { TransactionDraft as ApiTransactionDraft } from "../../../lib/api-types";
+import { draftFromApi } from "../../../lib/transaction-draft";
+import type { TransactionCategory } from "./categories";
 import type { WizardInstallmentDraft } from "./installments";
 import type { WizardItemLineDraft } from "./purchase-linking";
+import type {
+  AttachmentDefaults,
+  AttachmentKind,
+} from "./transaction-attachments";
+import {
+  type TransactionWizardFormValues,
+  transactionWizardFormDefaults,
+} from "./transaction-wizard-form";
 
 export type WizardDraftAttachment = {
   id: string;
@@ -19,7 +22,7 @@ export type WizardDraftState = {
   version: 1;
   entryType: "in" | "out" | "transfer";
   step: 0 | 1 | 2;
-  form: ExpenseWizardFormValues;
+  form: TransactionWizardFormValues;
   itemLines: WizardItemLineDraft[];
   installmentsEnabled: boolean;
   installments: WizardInstallmentDraft[];
@@ -31,7 +34,7 @@ export type WizardDraftState = {
 
 /** Convert a legacy draft once without discarding its attachment metadata. */
 export function legacyWizardDraftState(
-  draft: ApiExpenseDraft,
+  draft: ApiTransactionDraft,
 ): WizardDraftState {
   const mapped = draftFromApi(draft);
   return {
@@ -39,7 +42,7 @@ export function legacyWizardDraftState(
     entryType: "out",
     step: mapped.step,
     form: {
-      ...expenseWizardFormDefaults(),
+      ...transactionWizardFormDefaults(),
       amount: mapped.amount,
       categoryId: mapped.categoryId,
       title: mapped.title,
@@ -108,7 +111,7 @@ export function hasWizardDraftInput(state: WizardDraftState): boolean {
  */
 export function sanitizeRestoredWizardDraft(
   state: WizardDraftState,
-  category: Pick<ExpenseCategory, "field_toggles"> | undefined,
+  category: Pick<TransactionCategory, "field_toggles"> | undefined,
 ): { state: WizardDraftState; clearedAny: boolean; clearAttachments: boolean } {
   if (!category || state.entryType === "transfer") {
     return { state, clearedAny: false, clearAttachments: false };

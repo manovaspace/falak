@@ -61,8 +61,8 @@ export function groupPermissions(
 const MODULE_LABEL_KEYS: Record<string, MessageKey> = {
   inventory: "iamModuleInventory",
   movements: "iamModuleMovements",
-  expenses: "iamModuleExpenses",
-  finance: "iamModuleExpenses",
+  transactions: "iamModuleTransactions",
+  finance: "iamModuleTransactions",
   users: "iamModuleUsers",
   iam: "iamModuleIam",
   structure: "iamModuleStructure",

@@ -255,14 +255,14 @@ export function MoneyAccountForm({
               placeholder={
                 siteRequired
                   ? t("accountSiteRequired")
-                  : t("expenseSiteWholeOrg")
+                  : t("transactionSiteWholeOrg")
               }
             />
           </SelectTrigger>
           <SelectContent>
             {!siteRequired && (
               <SelectItem value={NO_SITE_VALUE}>
-                {t("expenseSiteWholeOrg")}
+                {t("transactionSiteWholeOrg")}
               </SelectItem>
             )}
             {visibleSites.map((site) => (

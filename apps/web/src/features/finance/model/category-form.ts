@@ -6,8 +6,8 @@ import {
   categoryNameProblem,
   categoryPatch,
   DEFAULT_CORE_FIELD_TOGGLES,
-  type ExpenseCategory,
   normalizeFieldToggles,
+  type TransactionCategory,
 } from "./categories";
 
 const MODE = z.enum(CORE_FIELD_MODES);
@@ -50,7 +50,7 @@ export type CategoryFormFields = z.infer<typeof categoryFormSchema>;
 
 /** Starting values. Edit starts from the stored category; create starts from the defaults. */
 export function categoryFormDefaults(
-  current?: ExpenseCategory,
+  current?: TransactionCategory,
 ): CategoryFormFields {
   return {
     name_fa: current?.name_fa ?? "",
@@ -81,7 +81,7 @@ export function toCategoryFormValues(
 /** Whether the form is valid and, on edit, changes the stored category. */
 export function canSaveCategoryForm(
   fields: CategoryFormFields,
-  current?: ExpenseCategory,
+  current?: TransactionCategory,
 ): boolean {
   if (!categoryFormSchema.safeParse(fields).success) return false;
   if (!current) return true;

@@ -327,7 +327,7 @@ function EntityPickerRowText({
   description?: string;
 }) {
   return (
-    <span className="block min-w-0">
+    <span className="flex min-h-11 min-w-0 flex-col justify-center py-1.5">
       <span className="block truncate text-sm font-semibold text-foreground">
         {label}
       </span>

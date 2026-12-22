@@ -86,7 +86,7 @@ export function useLoginPage({
 
   // Signing in unmounts this form while the password field still holds the
   // secret. Browsers read that as a successful sign-in and offer to save it on
-  // the next form submit, such as an expense. Empty the field as the form leaves.
+  // the next form submit, such as an transaction. Empty the field as the form leaves.
   useLayoutEffect(() => {
     return () => {
       const passwordInput = document.getElementById(PASSWORD_ID);

@@ -33,7 +33,12 @@ import {
 } from "../../../lib/movements/request-key";
 import { movementRules } from "../../../lib/movements/rules";
 import { actionMeta, operationTitles } from "../../../lib/operations";
-import type { ActionType, Store, Transaction, User } from "../../../lib/store";
+import type {
+  ActionType,
+  InventoryTransaction,
+  Store,
+  User,
+} from "../../../lib/store";
 import { applyServerErrors, useZodForm } from "../../../shared/forms";
 import { useSelectedItemsAt } from "../api/wizard-queries";
 import {
@@ -51,7 +56,7 @@ export interface MovementWizardProps {
   type: Exclude<ActionType, "adjust">;
   store: Store;
   user: User;
-  onSubmit: (transaction: Transaction) => Promise<void>;
+  onSubmit: (transaction: InventoryTransaction) => Promise<void>;
   onClose: () => void;
 }
 
@@ -221,7 +226,7 @@ export function MovementWizard({
         selected: formValues.selected,
         drafts: formValues.drafts,
       };
-      const draft: Transaction = {
+      const draft: InventoryTransaction = {
         id: "",
         type,
         userId: user.id,

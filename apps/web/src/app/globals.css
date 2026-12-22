@@ -136,8 +136,14 @@
   padding-block: 0.75rem;
 }
 
+/* Interactive list rows control their block padding through their content, so
+   every list row uses the same min-h-11 py-1.5 density. */
+.ui-row[data-interactive]:not([data-has-leading]) {
+  padding-block: 0;
+}
+
 .ui-row[data-interactive]:not([data-has-leading]) > .ui-row__action {
-  padding-block: 0.75rem;
+  padding-block: 0;
 }
 
 /* Full-width row separators across all RowList items, including rows with a leading slot. */

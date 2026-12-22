@@ -148,7 +148,7 @@ export function ItemStockByLocation({ item }: { item: Item }) {
           prevLabel={t("paginationPrevious")}
           nextLabel={t("paginationNext")}
           pageOf={({ page: p, total: tot }) =>
-            t("expensesPageOf")
+            t("transactionsPageOf")
               .replace("{page}", String(p))
               .replace("{of}", String(tot))
           }

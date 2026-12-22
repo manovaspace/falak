@@ -37,7 +37,7 @@ export function useFinanceAccounts(
   });
 }
 
-/** Query options of one finance account with its expense summary; shared by the hook and prefetch. */
+/** Query options of one finance account with its transaction summary; shared by the hook and prefetch. */
 export function financeAccountDetailQueryOptions(id: string) {
   return {
     queryKey: financeAccountKeys.detail(id),
@@ -45,7 +45,7 @@ export function financeAccountDetailQueryOptions(id: string) {
   };
 }
 
-/** One finance account with its expense summary; inactive accounts are included. */
+/** One finance account with its transaction summary; inactive accounts are included. */
 export function useFinanceAccountDetail(id: string, enabled = true) {
   return useQuery({
     ...financeAccountDetailQueryOptions(id),
@@ -77,7 +77,7 @@ export function useCreateFinanceAccount() {
   });
 }
 
-/** Edits a finance account or toggles `isActive`; refreshes its lists, its detail and the expenses that name it. */
+/** Edits a finance account or toggles `isActive`; refreshes its lists, its detail and the transactions that name it. */
 export function useUpdateFinanceAccount() {
   const client = useQueryClient();
   return useMutation({
@@ -99,7 +99,7 @@ export function useUpdateFinanceAccount() {
     },
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: financeAccountKeys.all });
-      void client.invalidateQueries({ queryKey: queryRoots.expenses });
+      void client.invalidateQueries({ queryKey: queryRoots.transactions });
     },
   });
 }

@@ -467,7 +467,7 @@ describe("file downloads through the generated SDK", () => {
         headers: { "Content-Type": "application/pdf" },
       });
     });
-    const blob = await client.downloadExpenseFile("abc");
+    const blob = await client.downloadTransactionFile("abc");
     assert.ok(blob instanceof Blob);
     assert.deepEqual(
       new Uint8Array(await blob.arrayBuffer()),
@@ -495,7 +495,7 @@ describe("file downloads through the generated SDK", () => {
           },
         ),
     );
-    await assert.rejects(client.downloadExpenseFile("missing"), (error) => {
+    await assert.rejects(client.downloadTransactionFile("missing"), (error) => {
       assert.ok(error instanceof OpsApiError);
       assert.equal(error.status, 404);
       assert.equal(apiErrorCode(error), "expense_file_not_found");

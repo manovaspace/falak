@@ -1,7 +1,7 @@
 // Copy for the finance-accounts area: the keys its screens and helpers use. fa and en stay in step.
 export const financeAccounts = {
   fa: {
-    expenseAccountHint: "حسابی که تراکنش روی آن ثبت شده",
+    transactionAccountHint: "حسابی که تراکنش روی آن ثبت شده",
     searchFinanceAccountsCount: "جستجو در {n} حساب",
     newFinanceAccount: "حساب جدید",
     financeAccountsEmpty:
@@ -10,8 +10,8 @@ export const financeAccounts = {
     accountHolder: "صاحب حساب",
     bankLabel: "بانک",
     accountRefLabel: "شماره حساب یا کارت",
-    viewAccountExpenses: "دیدن تراکنش‌های این حساب",
-    noAccountExpenses: "هنوز تراکنشی با این حساب ثبت نشده.",
+    viewAccountTransactions: "دیدن تراکنش‌های این حساب",
+    noAccountTransactions: "هنوز تراکنشی با این حساب ثبت نشده.",
     deactivateAccount: "غیرفعال کردن حساب",
     activateAccount: "فعال کردن حساب",
     deactivateAccountBody:
@@ -90,7 +90,7 @@ export const financeAccounts = {
     currentAccountSettle: "تسویه حساب",
   },
   en: {
-    expenseAccountHint: "The account for this transaction",
+    transactionAccountHint: "The account for this transaction",
     searchFinanceAccountsCount: "Search {n} accounts",
     newFinanceAccount: "New account",
     financeAccountsEmpty:
@@ -99,8 +99,8 @@ export const financeAccounts = {
     accountHolder: "Account holder",
     bankLabel: "Bank",
     accountRefLabel: "Account or card number",
-    viewAccountExpenses: "View this account's transactions",
-    noAccountExpenses: "No transactions with this account yet.",
+    viewAccountTransactions: "View this account's transactions",
+    noAccountTransactions: "No transactions with this account yet.",
     deactivateAccount: "Deactivate account",
     activateAccount: "Activate account",
     deactivateAccountBody:

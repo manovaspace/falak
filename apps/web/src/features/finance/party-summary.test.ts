@@ -4,47 +4,47 @@ import { showsPartyEditPen } from "./party-detail-view";
 import { partySummaryView } from "./party-summary";
 
 describe("partySummaryView", () => {
-  it("passes the Toman totals through and flags the expense list", () => {
+  it("passes the Toman totals through and flags the transaction list", () => {
     assert.deepEqual(
       partySummaryView({
-        expenseCount: 3,
+        transactionCount: 3,
         total: 1_500_000,
         paid: 500_000,
         remaining: 1_000_000,
         unpaidCount: 2,
       }),
       {
-        expenseCount: 3,
+        transactionCount: 3,
         total: 1_500_000,
         remaining: 1_000_000,
         unpaidCount: 2,
-        hasExpenses: true,
+        hasTransactions: true,
         showUnpaidNote: true,
       },
     );
   });
 
-  it("hides the unpaid note and the expense action when there is nothing to show", () => {
+  it("hides the unpaid note and the transaction action when there is nothing to show", () => {
     const view = partySummaryView({
-      expenseCount: 0,
+      transactionCount: 0,
       total: 0,
       paid: 0,
       remaining: 0,
       unpaidCount: 0,
     });
-    assert.equal(view.hasExpenses, false);
+    assert.equal(view.hasTransactions, false);
     assert.equal(view.showUnpaidNote, false);
   });
 
   it("never reads a bad number as a negative amount", () => {
     const view = partySummaryView({
-      expenseCount: -1,
+      transactionCount: -1,
       total: Number.NaN,
       paid: 0,
       remaining: -5,
       unpaidCount: 0,
     });
-    assert.equal(view.expenseCount, 0);
+    assert.equal(view.transactionCount, 0);
     assert.equal(view.total, 0);
     assert.equal(view.remaining, 0);
   });

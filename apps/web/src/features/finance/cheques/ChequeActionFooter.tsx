@@ -63,7 +63,9 @@ export function ChequeActionButtons({
     <div className="flex w-full items-center justify-end gap-2">
       {showPaySupplier && (
         <Button asChild variant="outline" size="touch">
-          <Link href="/finance/expenses">{t("chequesActionPaySupplier")}</Link>
+          <Link href="/finance/transactions">
+            {t("chequesActionPaySupplier")}
+          </Link>
         </Button>
       )}
       {more.length > 0 && (

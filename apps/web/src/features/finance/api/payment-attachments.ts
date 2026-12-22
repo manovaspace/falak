@@ -8,13 +8,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { opsApi } from "../../../shared/api";
 import { queryRoots } from "../../../shared/query-keys";
-import { expenseKeys, financePaymentKeys } from "./keys";
+import { financePaymentKeys, transactionKeys } from "./keys";
 
 function invalidatePaymentAttachments(
   client: ReturnType<typeof useQueryClient>,
 ) {
   void client.invalidateQueries({ queryKey: financePaymentKeys.all });
-  void client.invalidateQueries({ queryKey: expenseKeys.all });
+  void client.invalidateQueries({ queryKey: transactionKeys.all });
   void client.invalidateQueries({ queryKey: queryRoots.planStatus });
 }
 

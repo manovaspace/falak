@@ -27,7 +27,6 @@ import {
 } from "./api/money-accounts";
 import type { PartyOption } from "./api/parties";
 import { EntityStatusField, EntityStatusSheet } from "./EntityStatusSheet";
-import { PartyFormFooter } from "./expenses/ExpensePartyForms";
 import { MoneyAccountForm } from "./MoneyAccountForm";
 import {
   canEditMoneyAccount,
@@ -40,6 +39,7 @@ import {
 import { PartyFactsSkeleton } from "./PartyFactsSkeleton";
 import { type PartyDetailView, showsPartyEditPen } from "./party-detail-view";
 import { ReconcileAccountView } from "./ReconcileAccountView";
+import { PartyFormFooter } from "./transactions/TransactionPartyForms";
 import { useAccountReconcile } from "./use-account-reconcile";
 
 const EDIT_FORM_ID = "money-account-edit-form";
@@ -135,7 +135,7 @@ export function FinanceAccountDetailSheet({
     }
     await update.mutateAsync({ id: account.id, patch });
     setView({ kind: "detail" });
-    saved.show(t("expenseSavedNotice"));
+    saved.show(t("transactionSavedNotice"));
   };
 
   const saveStatus = async (isActive: boolean) => {
@@ -155,7 +155,7 @@ export function FinanceAccountDetailSheet({
     ? account.siteId
       ? (sites.find((s) => s.id === account.siteId)?.name ??
         t("accountBindingUnavailable"))
-      : t("expenseSiteWholeOrg")
+      : t("transactionSiteWholeOrg")
     : undefined;
   const holderLabel = account
     ? account.holderPartyId
@@ -217,7 +217,7 @@ export function FinanceAccountDetailSheet({
       title={
         view.kind === "reconcile"
           ? t("reconcileSheetTitle")
-          : (account?.label ?? t("expenseAccount"))
+          : (account?.label ?? t("transactionAccount"))
       }
       open={accountId !== null}
       onClose={handleClose}

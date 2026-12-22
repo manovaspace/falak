@@ -95,7 +95,9 @@ export function DiscrepancyResolveForm({
                 setLocalError(null);
               }}
             >
-              {t(resolutionChoiceLabelKeys[option])}
+              <span className="flex min-h-11 items-center py-1.5">
+                {t(resolutionChoiceLabelKeys[option])}
+              </span>
             </Row>
           ))}
         </RowList>

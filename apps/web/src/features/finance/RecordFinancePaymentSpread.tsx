@@ -1,7 +1,7 @@
 import { AmountInput, Badge, Button, Field } from "@manovaspace/ui";
 import Icon from "../../components/Icon";
 import { PriceValue } from "../../components/PriceValue";
-import { formatExpenseDate } from "../../lib/expense-payments";
+import { formatTransactionDate } from "../../lib/transaction-payments";
 import { spreadRowTitle } from "./model/spread-row-title";
 import type { RecordFinancePaymentState } from "./use-record-finance-payment-sheet";
 
@@ -62,7 +62,7 @@ export function RecordPaymentSpread({
                     {spreadRowTitle(row, locale)}
                   </p>
                   <p className="m-0 text-xs text-muted-foreground tabular-nums">
-                    {formatExpenseDate(row.occurredAt, locale)} ·{" "}
+                    {formatTransactionDate(row.occurredAt, locale)} ·{" "}
                     {t("billRemainingLabel")}:{" "}
                     <PriceValue amount={row.remainingToman} locale={locale} />{" "}
                     {t("toman")}

@@ -15,7 +15,7 @@ import {
   type ActionType,
   type ActivityFilter,
   ALL_FILTER_VALUE,
-  type Transaction,
+  type InventoryTransaction,
 } from "../../../lib/store";
 import { movementsToTransactions } from "./mappers";
 
@@ -179,7 +179,7 @@ export function activityOperatorNames(
 }
 
 export type ActivityResult = {
-  transactions: Transaction[];
+  transactions: InventoryTransaction[];
   /** Operator display name per operator id, from the loaded rows. */
   operatorNames: ReadonlyMap<string, string>;
   /** Matching ledger rows on the server, across every page. */
@@ -243,7 +243,7 @@ export function activityRows(
 export function activityTransactions(
   pages: ActivityMovementPage[] | undefined,
   sort: ActivitySort,
-): Transaction[] {
+): InventoryTransaction[] {
   const grouped = movementsToTransactions(activityRows(pages));
   return sort === "oldest" ? grouped.reverse() : grouped;
 }

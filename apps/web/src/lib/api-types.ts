@@ -1,0 +1,22 @@
+// Transaction names for the generated API types. The API contract keeps its legacy names.
+export type {
+  CreateExpenseData as CreateTransactionData,
+  Expense as Transaction,
+  ExpenseCategory as TransactionCategory,
+  ExpenseCategoryInput as TransactionCategoryInput,
+  ExpenseCategoryPatch as TransactionCategoryPatch,
+  ExpenseDraft as TransactionDraft,
+  ExpenseDraftInput as TransactionDraftInput,
+  ExpenseDraftMultipartInput as TransactionDraftMultipartInput,
+  ExpenseDraftPostInput as TransactionDraftPostInput,
+  ExpenseLine as TransactionLine,
+  ExpensePage as TransactionPage,
+  ExpensePayment as TransactionPayment,
+  ExpenseRevision as TransactionRevision,
+  ExpenseRevisionChange as TransactionRevisionChange,
+  ExpenseRevisionPage as TransactionRevisionPage,
+  ExpenseRevisionSummary as TransactionRevisionSummary,
+  ExpenseSummary as TransactionSummary,
+  ExpenseUpdateInput as TransactionUpdateInput,
+  VoidExpensePaymentInput as VoidTransactionPaymentInput,
+} from "@falak/core/api/generated";

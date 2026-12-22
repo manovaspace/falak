@@ -153,7 +153,7 @@ describe("Dialog footer errors (useSubmitState + ProgressiveDialog)", () => {
 
 /**
  * No `check:arch` or `check:ui` rule verifies that the three feature wizards
- * (`MovementWizard`, `AdjustWizard`, `ExpenseWizard`) wire `useSubmitState()`
+ * (`MovementWizard`, `AdjustWizard`, `TransactionWizard`) wire `useSubmitState()`
  * into `ProgressiveDialog` footer `error` / `errorAction`, so keep that
  * cross-wizard wiring check here in one place.
  */
@@ -164,7 +164,7 @@ describe("Wizard footer error wiring", () => {
   const WIZARDS = [
     "../../features/inventory/wizards/MovementWizard.tsx",
     "../../features/inventory/wizards/AdjustWizard.tsx",
-    "../../features/finance/expenses/ExpenseWizard.tsx",
+    "../../features/finance/transactions/TransactionWizard.tsx",
   ] as const;
 
   it("hands the message and retry to the dialog footer across all wizards", () => {

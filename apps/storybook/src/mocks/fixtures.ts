@@ -1,7 +1,5 @@
 import type {
   Account,
-  Expense as ApiExpense,
-  ExpensePayment as ApiExpensePayment,
   Item as ApiItem,
   Location as ApiLocation,
   Attachment,
@@ -9,7 +7,6 @@ import type {
   Category,
   CurrentAccountDetail,
   Entry,
-  ExpenseCategory,
   FinancePayment,
   IamAssignment,
   IamPermission,
@@ -30,14 +27,19 @@ import type {
   StockMovement,
 } from "@falak/core/api/generated";
 import type { PeopleState } from "@falak/people";
+import type {
+  Transaction as ApiTransaction,
+  TransactionPayment as ApiTransactionPayment,
+  TransactionCategory,
+} from "@falak/web/lib/api-types";
 import type { ModuleName } from "@falak/web/lib/modules";
 import type { Org } from "@falak/web/lib/orgs";
 import type {
-  Expense,
-  ExpensePayment,
   Item,
   NamedEntity,
   Store,
+  Transaction,
+  TransactionPayment,
   User,
 } from "@falak/web/lib/store";
 
@@ -376,7 +378,7 @@ export const MOCK_API_MOVEMENTS: StockMovement[] = [
   },
 ];
 
-const DEFAULT_FIELD_TOGGLES: ExpenseCategory["field_toggles"] = {
+const DEFAULT_FIELD_TOGGLES: TransactionCategory["field_toggles"] = {
   counterparty: "optional",
   person: "optional",
   site: "optional",
@@ -385,7 +387,7 @@ const DEFAULT_FIELD_TOGGLES: ExpenseCategory["field_toggles"] = {
   period: "optional",
 };
 
-const EXP_CAT_INGREDIENTS: ExpenseCategory = {
+const EXP_CAT_INGREDIENTS: TransactionCategory = {
   id: "55555555-5555-4555-8555-555555555501",
   parent_id: null,
   depth: 1,
@@ -404,7 +406,7 @@ const EXP_CAT_INGREDIENTS: ExpenseCategory = {
   is_active: true,
 };
 
-const EXP_CAT_FOOD_INGREDIENTS: ExpenseCategory = {
+const EXP_CAT_FOOD_INGREDIENTS: TransactionCategory = {
   id: "55555555-5555-4555-8555-555555555511",
   parent_id: EXP_CAT_INGREDIENTS.id,
   depth: 2,
@@ -422,7 +424,7 @@ const EXP_CAT_FOOD_INGREDIENTS: ExpenseCategory = {
   is_active: true,
 };
 
-const EXP_CAT_MEAT_POULTRY: ExpenseCategory = {
+const EXP_CAT_MEAT_POULTRY: TransactionCategory = {
   id: "55555555-5555-4555-8555-555555555512",
   parent_id: EXP_CAT_FOOD_INGREDIENTS.id,
   depth: 3,
@@ -440,7 +442,7 @@ const EXP_CAT_MEAT_POULTRY: ExpenseCategory = {
   is_active: true,
 };
 
-const EXP_CAT_PACKAGING: ExpenseCategory = {
+const EXP_CAT_PACKAGING: TransactionCategory = {
   id: "55555555-5555-4555-8555-555555555502",
   parent_id: null,
   depth: 1,
@@ -455,7 +457,7 @@ const EXP_CAT_PACKAGING: ExpenseCategory = {
   is_active: true,
 };
 
-const EXP_CAT_UTILITIES: ExpenseCategory = {
+const EXP_CAT_UTILITIES: TransactionCategory = {
   id: "55555555-5555-4555-8555-555555555503",
   parent_id: null,
   depth: 1,
@@ -470,7 +472,7 @@ const EXP_CAT_UTILITIES: ExpenseCategory = {
   is_active: true,
 };
 
-export const MOCK_EXPENSE_CATEGORIES: ExpenseCategory[] = [
+export const MOCK_TRANSACTION_CATEGORIES: TransactionCategory[] = [
   {
     id: "55555555-5555-4555-8555-555555555510",
     parent_id: null,
@@ -1038,7 +1040,7 @@ const PROVIDER_SEPEHR: Provider = {
 
 export const MOCK_PROVIDERS: Provider[] = [PROVIDER_BAHAR, PROVIDER_SEPEHR];
 
-const API_PAYMENT_1: ApiExpensePayment = {
+const API_PAYMENT_1: ApiTransactionPayment = {
   id: "88888888-8888-4888-8888-888888888801",
   expense_id: "99999999-9999-4999-8999-999999999902",
   entered_amount: "4500000",
@@ -1055,7 +1057,7 @@ const API_PAYMENT_1: ApiExpensePayment = {
   void_reason: null,
 };
 
-const API_EXPENSE_UNPAID: ApiExpense = {
+const API_TRANSACTION_UNPAID: ApiTransaction = {
   id: "99999999-9999-4999-8999-999999999901",
   version: 1,
   title: "خرید روزانه فیله مرغ",
@@ -1091,7 +1093,7 @@ const API_EXPENSE_UNPAID: ApiExpense = {
   created_at: "2026-11-25T12:00:00Z",
 };
 
-const API_EXPENSE_PARTIAL: ApiExpense = {
+const API_TRANSACTION_PARTIAL: ApiTransaction = {
   id: "99999999-9999-4999-8999-999999999902",
   version: 2,
   title: "سفارش کارتن بیرون‌بر",
@@ -1127,7 +1129,7 @@ const API_EXPENSE_PARTIAL: ApiExpense = {
   created_at: "2026-11-18T12:00:00Z",
 };
 
-const API_EXPENSE_PAID: ApiExpense = {
+const API_TRANSACTION_PAID: ApiTransaction = {
   id: "99999999-9999-4999-8999-999999999903",
   version: 1,
   title: "قبض برق شعبه مرکزی",
@@ -1171,10 +1173,10 @@ const API_EXPENSE_PAID: ApiExpense = {
   created_at: "2026-11-15T12:00:00Z",
 };
 
-export const MOCK_API_EXPENSES: ApiExpense[] = [
-  API_EXPENSE_UNPAID,
-  API_EXPENSE_PARTIAL,
-  API_EXPENSE_PAID,
+export const MOCK_API_TRANSACTIONS: ApiTransaction[] = [
+  API_TRANSACTION_UNPAID,
+  API_TRANSACTION_PARTIAL,
+  API_TRANSACTION_PAID,
 ];
 
 export const MOCK_API_REFERENCE_UNITS: ReferenceUnit[] = [
@@ -1185,7 +1187,7 @@ export const MOCK_API_REFERENCE_UNITS: ReferenceUnit[] = [
 const MOCK_ENTRY_ATTACHMENT_1: Attachment = {
   id: "att-1001",
   owner_type: "entry",
-  owner_id: API_EXPENSE_UNPAID.id,
+  owner_id: API_TRANSACTION_UNPAID.id,
   kind: "receipt",
   caption: "فاکتور رسمی شماره ۱۰۴۲",
   media_type: "image/png",
@@ -1199,13 +1201,13 @@ const MOCK_ENTRY_ATTACHMENT_1: Attachment = {
 
 export const MOCK_API_ENTRIES: Entry[] = [
   {
-    id: API_EXPENSE_UNPAID.id,
+    id: API_TRANSACTION_UNPAID.id,
     type: "out",
     version: 1,
     status: "posted",
     payment_status: "unpaid",
     record_status: "posted",
-    title: API_EXPENSE_UNPAID.title ?? null,
+    title: API_TRANSACTION_UNPAID.title ?? null,
     category_id: EXP_CAT_INGREDIENTS.id,
     category_name_fa: "مواد اولیه",
     category_name_en: "Ingredients",
@@ -1217,7 +1219,7 @@ export const MOCK_API_ENTRIES: Entry[] = [
     amount_minor_units: "125000000",
     amount_paid_units: "0",
     amount_remaining_units: "125000000",
-    notes: API_EXPENSE_UNPAID.notes ?? null,
+    notes: API_TRANSACTION_UNPAID.notes ?? null,
     occurred_at: "2026-11-25T12:00:00Z",
     purchase_at: "2026-11-25T12:00:00Z",
     due_on: "2026-11-28",
@@ -1262,13 +1264,13 @@ export const MOCK_API_ENTRIES: Entry[] = [
     allowed_actions: ["edit", "void", "pay", "attach", "override_rate"],
   },
   {
-    id: API_EXPENSE_PARTIAL.id,
+    id: API_TRANSACTION_PARTIAL.id,
     type: "out",
     version: 2,
     status: "posted",
     payment_status: "partial",
     record_status: "posted",
-    title: API_EXPENSE_PARTIAL.title ?? null,
+    title: API_TRANSACTION_PARTIAL.title ?? null,
     category_id: EXP_CAT_PACKAGING.id,
     category_name_fa: "بسته‌بندی",
     category_name_en: "Packaging",
@@ -1280,7 +1282,7 @@ export const MOCK_API_ENTRIES: Entry[] = [
     amount_minor_units: "100000000",
     amount_paid_units: "45000000",
     amount_remaining_units: "55000000",
-    notes: API_EXPENSE_PARTIAL.notes ?? null,
+    notes: API_TRANSACTION_PARTIAL.notes ?? null,
     occurred_at: "2026-11-18T12:00:00Z",
     purchase_at: "2026-11-18T12:00:00Z",
     due_on: "2026-11-20",
@@ -1406,7 +1408,7 @@ export const MOCK_FINANCE_PAYMENTS: FinancePayment[] = [
     allocations: [
       {
         id: "alloc-1",
-        entry_id: API_EXPENSE_UNPAID.id,
+        entry_id: API_TRANSACTION_UNPAID.id,
         entry_type: "out",
         entry_title: "خرید روزانه فیله مرغ",
         category_id: EXP_CAT_INGREDIENTS.id,
@@ -1419,7 +1421,7 @@ export const MOCK_FINANCE_PAYMENTS: FinancePayment[] = [
       },
       {
         id: "alloc-2",
-        entry_id: API_EXPENSE_PARTIAL.id,
+        entry_id: API_TRANSACTION_PARTIAL.id,
         entry_type: "out",
         entry_title: "سفارش کارتن بیرون‌بر",
         category_id: EXP_CAT_PACKAGING.id,
@@ -1456,7 +1458,7 @@ export const MOCK_FINANCE_PAYMENTS: FinancePayment[] = [
   },
 ];
 
-export const MOCK_UI_PAYMENT: ExpensePayment = {
+export const MOCK_UI_PAYMENT: TransactionPayment = {
   id: API_PAYMENT_1.id,
   amount: 4_500_000,
   paidAt: API_PAYMENT_1.paid_at,
@@ -1467,8 +1469,8 @@ export const MOCK_UI_PAYMENT: ExpensePayment = {
   recordedByName: "علیرضای جعفرتاش",
 };
 
-export const EXPENSE_UNPAID: Expense = {
-  id: API_EXPENSE_UNPAID.id,
+export const TRANSACTION_UNPAID: Transaction = {
+  id: API_TRANSACTION_UNPAID.id,
   version: 1,
   title: "خرید روزانه فیله مرغ",
   categoryId: EXP_CAT_INGREDIENTS.id,
@@ -1490,8 +1492,8 @@ export const EXPENSE_UNPAID: Expense = {
   createdAt: "2026-11-25T12:00:00Z",
 };
 
-export const EXPENSE_PARTIAL: Expense = {
-  id: API_EXPENSE_PARTIAL.id,
+export const TRANSACTION_PARTIAL: Transaction = {
+  id: API_TRANSACTION_PARTIAL.id,
   version: 2,
   title: "سفارش کارتن بیرون‌بر",
   categoryId: EXP_CAT_PACKAGING.id,
@@ -1515,8 +1517,8 @@ export const EXPENSE_PARTIAL: Expense = {
   createdAt: "2026-11-18T12:00:00Z",
 };
 
-export const EXPENSE_PAID: Expense = {
-  id: API_EXPENSE_PAID.id,
+export const TRANSACTION_PAID: Transaction = {
+  id: API_TRANSACTION_PAID.id,
   version: 1,
   title: "قبض برق شعبه مرکزی",
   categoryId: EXP_CAT_UTILITIES.id,
@@ -1536,14 +1538,14 @@ export const EXPENSE_PAID: Expense = {
   createdAt: "2026-11-15T12:00:00Z",
 };
 
-export const MOCK_UI_EXPENSES: Expense[] = [
-  EXPENSE_UNPAID,
-  EXPENSE_PARTIAL,
-  EXPENSE_PAID,
+export const MOCK_UI_TRANSACTIONS: Transaction[] = [
+  TRANSACTION_UNPAID,
+  TRANSACTION_PARTIAL,
+  TRANSACTION_PAID,
 ];
 
-export const EXPENSE_INCOME: Expense = {
-  ...EXPENSE_UNPAID,
+export const TRANSACTION_INCOME: Transaction = {
+  ...TRANSACTION_UNPAID,
   id: "exp-income-1",
   type: "in",
   title: "فروش عمده سس مخصوص",
@@ -1556,8 +1558,8 @@ export const EXPENSE_INCOME: Expense = {
   status: "unpaid",
 };
 
-export const EXPENSE_TRANSFER_SHARED: Expense = {
-  ...EXPENSE_PAID,
+export const TRANSACTION_TRANSFER_SHARED: Transaction = {
+  ...TRANSACTION_PAID,
   id: "exp-transfer-shared",
   type: "transfer",
   title: "انتقال بین بانکی",
@@ -1571,16 +1573,16 @@ export const EXPENSE_TRANSFER_SHARED: Expense = {
   remaining: 0,
 };
 
-export const EXPENSE_TRANSFER_DIFF: Expense = {
-  ...EXPENSE_TRANSFER_SHARED,
+export const TRANSACTION_TRANSFER_DIFF: Transaction = {
+  ...TRANSACTION_TRANSFER_SHARED,
   id: "exp-transfer-diff",
   title: "شارژ صندوق شعبه",
   moneyAccountName: "صندوق نقدی قارن",
   toMoneyAccountName: "شعبه مرکزی — ملت",
 };
 
-export const EXPENSE_OPENING: Expense = {
-  ...EXPENSE_PAID,
+export const TRANSACTION_OPENING: Transaction = {
+  ...TRANSACTION_PAID,
   id: "exp-opening-1",
   type: "opening",
   title: "مانده اول دوره صندوق",
@@ -1590,8 +1592,8 @@ export const EXPENSE_OPENING: Expense = {
   amount: 25_000_000,
 };
 
-export const EXPENSE_ADJUSTMENT_IN: Expense = {
-  ...EXPENSE_PAID,
+export const TRANSACTION_ADJUSTMENT_IN: Transaction = {
+  ...TRANSACTION_PAID,
   id: "exp-adj-in",
   type: "adjustment",
   adjustmentDirection: "in",
@@ -1602,16 +1604,16 @@ export const EXPENSE_ADJUSTMENT_IN: Expense = {
   amount: 750_000,
 };
 
-export const EXPENSE_ADJUSTMENT_OUT: Expense = {
-  ...EXPENSE_ADJUSTMENT_IN,
+export const TRANSACTION_ADJUSTMENT_OUT: Transaction = {
+  ...TRANSACTION_ADJUSTMENT_IN,
   id: "exp-adj-out",
   adjustmentDirection: "out",
   title: "کسر کارمزد تسویه",
   amount: 320_000,
 };
 
-export const EXPENSE_REVERSAL: Expense = {
-  ...EXPENSE_PAID,
+export const TRANSACTION_REVERSAL: Transaction = {
+  ...TRANSACTION_PAID,
   id: "exp-reversal-1",
   type: "reversal",
   title: "برگشت سند شماره ۱۲۴",
@@ -1621,23 +1623,23 @@ export const EXPENSE_REVERSAL: Expense = {
   amount: 2_400_000,
 };
 
-export const EXPENSE_VOIDED: Expense = {
-  ...EXPENSE_PARTIAL,
+export const TRANSACTION_VOIDED: Transaction = {
+  ...TRANSACTION_PARTIAL,
   id: "exp-voided-1",
   recordStatus: "void",
   isOverdue: false,
   title: "سفارش لغو شده بسته‌بندی",
 };
 
-export const EXPENSE_LONG_TITLE: Expense = {
-  ...EXPENSE_UNPAID,
+export const TRANSACTION_LONG_TITLE: Transaction = {
+  ...TRANSACTION_UNPAID,
   id: "exp-long-title",
   title:
     "خرید عمده مواد اولیه آشپزخانه شامل فیله مرغ تازه، روغن سرخ‌کردنی، ادویه‌جات مخصوص و بسته‌بندی بیرون‌بر",
 };
 
-export const EXPENSE_WITH_ATTACHMENTS: Expense = {
-  ...EXPENSE_PAID,
+export const TRANSACTION_WITH_ATTACHMENTS: Transaction = {
+  ...TRANSACTION_PAID,
   id: "exp-attachments-3",
   attachmentCount: 3,
   hasReceipt: true,
@@ -1889,16 +1891,16 @@ export const MOCK_MCP_AUDIT: McpAuditEntry[] = [
     subject: "usr-story-staff-2",
     client_id: "claude-desktop",
     connection_id: "conn-1",
-    tool_name: "list_expenses",
+    tool_name: "list_transactions",
     arguments_digest: "sha256:abc123",
     scopes: ["falak.read"],
     decision: "allowed",
     unmasked_categories: ["parties"],
     row_count: 12,
     duration_ms: 42,
-    entity_type: "expense",
+    entity_type: "transaction",
     entity_id: "exp-1",
-    confirmation_ref: "/finance/expenses?open=exp-1",
+    confirmation_ref: "/finance/transactions?open=exp-1",
     amount_minor_units: 12_500_000,
     created_at: "2026-12-12T11:15:00Z",
   },
@@ -1908,7 +1910,7 @@ export const MOCK_MCP_AUDIT: McpAuditEntry[] = [
     subject: MOCK_USER_SUBJECT,
     client_id: "cursor",
     connection_id: "conn-2",
-    tool_name: "create_expense",
+    tool_name: "create_transaction",
     arguments_digest: "sha256:def456",
     scopes: ["falak.read"],
     decision: "denied",
@@ -1916,7 +1918,7 @@ export const MOCK_MCP_AUDIT: McpAuditEntry[] = [
     unmasked_categories: [],
     row_count: 0,
     duration_ms: 8,
-    entity_type: "expense",
+    entity_type: "transaction",
     created_at: "2026-12-12T10:45:00Z",
   },
   {
@@ -1990,9 +1992,9 @@ export const MOCK_MODULES: ModuleEntry[] = [
   {
     key: "finance",
     name_fa: "مالی و خرید",
-    name_en: "Finance & Expenses",
+    name_en: "Finance & Transactions",
     description_fa: "ثبت خریدها، پرداخت‌ها و تامین‌کنندگان",
-    description_en: "Expenses, payments, and providers",
+    description_en: "Transactions, payments, and providers",
     icon: "receipt",
     state: "enabled",
     request: null,

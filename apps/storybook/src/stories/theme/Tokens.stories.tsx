@@ -111,7 +111,7 @@ function TokensGallery() {
             </p>
             <div className="flex flex-wrap gap-2 pt-2">
               <Button size="touch">
-                {locale === "fa" ? "ثبت خرید" : "Record expense"}
+                {locale === "fa" ? "ثبت خرید" : "Record transaction"}
               </Button>
               <Button variant="outline" size="touch">
                 {locale === "fa" ? "فیلترها" : "Filters"}

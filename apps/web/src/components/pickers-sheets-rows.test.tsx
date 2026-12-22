@@ -1,18 +1,18 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { RowList } from "@manovaspace/ui";
-import { ExpenseEditFields } from "../features/finance/expenses/ExpenseEditFields";
-import { ExpenseWizardPickersSheets } from "../features/finance/expenses/ExpenseWizardPickersSheets";
-import type { ExpenseEditOptions } from "../features/finance/expenses/use-expense-edit-options";
-import type { ExpenseWizardFields } from "../features/finance/expenses/use-expense-wizard-fields";
-import type { ExpenseWizardPickers } from "../features/finance/expenses/use-expense-wizard-pickers";
+import { TransactionEditFields } from "../features/finance/transactions/TransactionEditFields";
+import { TransactionWizardPickersSheets } from "../features/finance/transactions/TransactionWizardPickersSheets";
+import type { TransactionEditOptions } from "../features/finance/transactions/use-transaction-edit-options";
+import type { TransactionWizardFields } from "../features/finance/transactions/use-transaction-wizard-fields";
+import type { TransactionWizardPickers } from "../features/finance/transactions/use-transaction-wizard-pickers";
 import { ItemPicker } from "../features/inventory/wizards/ItemPicker";
 import { notificationFeedKey } from "../features/notifications";
 import { MemberActionsSheet } from "../features/org/members/MemberActionsSheet";
-import { expenseEditFormFrom } from "../lib/expense-edit";
 import { messages } from "../lib/i18n";
 import { initialItemPickerState } from "../lib/item-picker";
-import type { Expense, Item } from "../lib/store";
+import type { Item, Transaction } from "../lib/store";
+import { transactionEditFormFrom } from "../lib/transaction-edit";
 import { opsApi } from "../shared/api";
 import NotificationsSheet from "../shell/NotificationsSheet";
 import { OrgSwitchList } from "../shell/org-switch-list";
@@ -40,7 +40,7 @@ const SAMPLE_ITEM: Item = {
 };
 
 function makeEditPickerState(
-  overrides: Partial<ExpenseEditOptions["category"]> = {},
+  overrides: Partial<TransactionEditOptions["category"]> = {},
 ) {
   return {
     options: [],
@@ -257,12 +257,12 @@ describe("pickers and sheets row rendering", () => {
     assert.deepEqual(picked, ["c1"]);
   });
 
-  it("wires onRetry on ExpenseEditFields category, account and provider EntityPickerSheets", () => {
+  it("wires onRetry on TransactionEditFields category, account and provider EntityPickerSheets", () => {
     const retried: string[] = [];
     const noop = () => {};
     const errOption = (key: string) =>
       makeEditPickerState({ isError: true, retry: () => retried.push(key) });
-    const options: ExpenseEditOptions = {
+    const options: TransactionEditOptions = {
       category: errOption("category"),
       account: errOption("account"),
       toAccount: makeEditPickerState(),
@@ -270,7 +270,7 @@ describe("pickers and sheets row rendering", () => {
       person: makeEditPickerState(),
       selectedCategory: undefined,
     };
-    const expense = {
+    const transaction = {
       id: "e1",
       title: "خرید",
       categoryId: "",
@@ -282,13 +282,13 @@ describe("pickers and sheets row rendering", () => {
       payments: [],
       purchaseAt: "2026-11-01",
       uploaderSubject: "u1",
-    } as unknown as Expense;
+    } as unknown as Transaction;
 
     for (const picker of ["category", "account", "provider"] as const) {
       renderWithProviders(
-        <ExpenseEditFields
-          expense={expense}
-          form={expenseEditFormFrom(expense)}
+        <TransactionEditFields
+          transaction={transaction}
+          form={transactionEditFormFrom(transaction)}
           errors={{}}
           options={options}
           picker={picker}
@@ -307,7 +307,7 @@ describe("pickers and sheets row rendering", () => {
     assert.deepEqual(retried, ["category", "account", "provider"]);
   });
 
-  it("wires onRetry on ExpenseWizardPickersSheets category, account and provider EntityPickerSheets", () => {
+  it("wires onRetry on TransactionWizardPickersSheets category, account and provider EntityPickerSheets", () => {
     const retried: string[] = [];
     const noop = () => {};
     const fields = {
@@ -320,7 +320,7 @@ describe("pickers and sheets row rendering", () => {
         siteId: "",
       },
       form: { setValue: noop },
-    } as unknown as ExpenseWizardFields;
+    } as unknown as TransactionWizardFields;
     const errQuery = (key: string) => ({
       isPending: false,
       isLoading: false,
@@ -375,10 +375,10 @@ describe("pickers and sheets row rendering", () => {
       providerOptions: [],
       personOptions: [],
       closePickers: noop,
-    } as unknown as ExpenseWizardPickers;
+    } as unknown as TransactionWizardPickers;
 
     const categoriesQuery = errQuery("category") as unknown as Parameters<
-      typeof ExpenseWizardPickersSheets
+      typeof TransactionWizardPickersSheets
     >[0]["categoriesQuery"];
     for (const openPatch of [
       { isCategoryPageOpen: true },
@@ -386,7 +386,7 @@ describe("pickers and sheets row rendering", () => {
       { isProviderPageOpen: true },
     ]) {
       renderWithProviders(
-        <ExpenseWizardPickersSheets
+        <TransactionWizardPickersSheets
           categoriesQuery={categoriesQuery}
           entryType="out"
           parsedPaid={0}

@@ -6,7 +6,7 @@ import type {
 } from "@falak/core/api/generated";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import type { Transaction } from "../../../lib/store";
+import type { InventoryTransaction } from "../../../lib/store";
 import { opsApi } from "../../../shared/api";
 import { movementsToTransactions } from "../model/mappers";
 import { inventoryKeys } from "./keys";
@@ -26,7 +26,7 @@ export function useLedgerPage(
   pageSize: number,
   enabled = true,
 ): {
-  transactions: Transaction[];
+  transactions: InventoryTransaction[];
   total: number;
   hasHiddenLines: boolean;
   isLoading: boolean;

@@ -7,6 +7,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableRowAction,
 } from "@manovaspace/ui";
 import { ToneBadge } from "../../../components/ui";
 import { useI18n } from "../../../lib/i18n";
@@ -44,14 +45,13 @@ export function ImportBatchCardRow({
   return (
     <Row
       data-row-id={batch.id}
-      chevron
       onPress={onOpen}
       onPointerEnter={(event) => {
         if (event.pointerType === "mouse") onPrefetch();
       }}
       onPointerDown={onPrefetch}
     >
-      <div className="flex w-full min-w-0 flex-col gap-1 py-3 text-start">
+      <div className="flex min-h-11 w-full min-w-0 flex-col gap-1 py-1.5 text-start">
         <div className="flex min-w-0 items-start justify-between gap-2">
           <span className="truncate font-medium text-foreground">
             {accountName}
@@ -103,13 +103,15 @@ export function ImportBatchTableRow({
   return (
     <TableRow
       data-row-id={batch.id}
-      onClick={onOpen}
+      interactive
       onPointerEnter={(event) => {
         if (event.pointerType === "mouse") onPrefetch();
       }}
     >
       <TableCell>
-        <span className="font-medium text-foreground">{accountName}</span>
+        <TableRowAction onClick={onOpen}>
+          <span className="font-medium text-foreground">{accountName}</span>
+        </TableRowAction>
       </TableCell>
       <TableCell>
         <span className="tabular-nums text-muted-foreground">

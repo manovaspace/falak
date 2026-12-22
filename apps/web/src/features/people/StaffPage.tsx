@@ -185,12 +185,12 @@ export function StaffPage() {
                   ? calculatePay(employee, state.categories, evaluation, period)
                   : null;
                 return (
-                  <Row key={employee.id} asChild chevron>
+                  <Row key={employee.id} asChild>
                     <Link
                       href={`/people/staff/${employee.id}`}
                       className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
+                      <div className="flex min-h-11 min-w-0 flex-1 items-start justify-between gap-3 py-1.5">
                         <div className="min-w-0">
                           <p className="flex min-w-0 items-center gap-2 font-semibold">
                             <span className="min-w-0 truncate">

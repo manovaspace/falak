@@ -20,14 +20,14 @@ describe("OpsFrame route access guard", () => {
     seedTestSession([], { roles: ["admin"] });
     renderWithNavigation(
       <OpsFrame>
-        <div>secret-expenses-content</div>
+        <div>secret-transactions-content</div>
       </OpsFrame>,
-      { pathname: "/finance/expenses" },
+      { pathname: "/finance/transactions" },
     );
 
     const alert = screen.getByRole("alert");
     assert.ok(alert.textContent?.includes(messages.fa.noAccess));
-    assert.equal(screen.queryByText("secret-expenses-content"), null);
+    assert.equal(screen.queryByText("secret-transactions-content"), null);
 
     const accessHeadings = screen.getAllByRole("heading", {
       level: 1,
@@ -35,7 +35,10 @@ describe("OpsFrame route access guard", () => {
     });
     assert.ok(accessHeadings.length >= 1);
     assert.equal(
-      screen.queryByRole("heading", { level: 1, name: messages.fa.expenses }),
+      screen.queryByRole("heading", {
+        level: 1,
+        name: messages.fa.financeTransactions,
+      }),
       null,
     );
     assert.equal(

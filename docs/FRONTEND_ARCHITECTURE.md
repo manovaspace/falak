@@ -19,7 +19,7 @@ the same pull request.
    The only exception is a width or height computed at runtime, set with inline `style`.
 3. **Logic is separate from presentation.** `lib/` holds pure logic and typed data access.
    `components/` holds what the screen shows. Import direction is in section 4.
-4. **The server decides.** The browser never decides authorization. Inventory, expenses,
+4. **The server decides.** The browser never decides authorization. Inventory, transactions,
    identity and People are read and written through the authenticated API.
 
 ---
@@ -33,7 +33,7 @@ apps/web/src/
 ├── shell/                    The app frame: AppShell, navigation, module launcher, org switcher and picker,
 │                             alerts, and the access screens (pending, not a member, module unavailable)
 ├── components/               Shared UI used by more than one feature (see below)
-├── features/                 Feature folders: `org/` (overview, members, settings, branding, access review, data), `me/` (account page), `people/` (staff, payroll, KPI, work-logs), `inventory/` (home, items, locations, catalog, history, reports), `finance/` (expenses, parties, accounts, providers, payments, cheques, reports, imports, tips), `assets/`, `sales/`, `discrepancies/`; each keeps its server data in `api/` and `model/`
+├── features/                 Feature folders: `org/` (overview, members, settings, branding, access review, data), `me/` (account page), `people/` (staff, payroll, KPI, work-logs), `inventory/` (home, items, locations, catalog, history, reports), `finance/` (transactions, parties, accounts, providers, payments, cheques, reports, imports, tips), `assets/`, `sales/`, `discrepancies/`; each keeps its server data in `api/` and `model/`
 ├── shared/                   Cross-feature code: format, format-date, numerals, errors, api client, query client, query keys, prefetch, kit locale, saved notice, forms
 ├── lib/                      Logic: store types, i18n, list state, tenant, branding
 │   ├── list/                 List state and the ListResults error panel
@@ -54,14 +54,14 @@ Route files are server components. Only `app/error.tsx` and `app/global-error.ts
 | `/login`, `/invite` | `app/(auth)/login`, `app/(auth)/invite` |
 | `/` | `app/(ops)/page.tsx` (all modules) |
 | `/me` | `app/(ops)/me` |
-| `/finance` and children | `app/(ops)/finance`: `accounts`, `categories`, `categories/[id]`, `cheques`, `cheques/books`, `cheques/calendar`, `cheques/guarantees`, `current-accounts`, `expenses`, `imports`, `payments`, `periods`, `providers`, `reports`, `tips` |
+| `/finance` and children | `app/(ops)/finance`: `accounts`, `categories`, `categories/[id]`, `cheques`, `cheques/books`, `cheques/calendar`, `cheques/guarantees`, `current-accounts`, `transactions`, `imports`, `payments`, `periods`, `providers`, `reports`, `tips` |
 | `/inventory` and children | `app/(ops)/inventory`: `items`, `locations`, `catalog/[kind]`, `history`, `history/[id]`, `reports` |
 | `/people` and children | `app/(ops)/people`: `kpi`, `payroll`, `staff`, `staff/[id]`, `work-logs` |
 | `/org` and children | `app/(ops)/org`: overview at `/org`, plus `access-review`, `audit`, `brand`, `data`, `mcp`, `members`, `parties`, `plan`, `roles` |
 | `/sales`, `/discrepancies` | `app/(ops)/sales`, `app/(ops)/discrepancies` |
 | `/privacy`, `/tenant-not-found`, `/tenant-unavailable`, `/falak-home` | `app/...` |
 
-Old paths (`/activity`, `/catalog`, `/reports`, `/team`, `/expenses`, `/settings`, `/profile`,
+Old paths (`/activity`, `/catalog`, `/reports`, `/team`, `/expenses`, `/finance/expenses`, `/settings`, `/profile`,
 `/people/:id`) exist only as redirects in `next.config.ts`. `lib/legacy-routes.test.ts` checks them.
 
 ### Components
@@ -117,7 +117,7 @@ apps/web/src/
 │   ├── me/
 │   ├── people/
 │   ├── inventory/
-│   └── finance/   expenses, categories, accounts, providers, payments, parties
+│   └── finance/   transactions, categories, accounts, providers, payments, parties
 ├── shared/        cross-feature code: format, numerals, errors, query client, api, locale, forms
 └── lib/           pure logic with no React import (unchanged in role)
 ```
@@ -230,22 +230,22 @@ Live families. Reference counts include matches from dynamic class prefixes.
 | --- | ---: | ---: | --- | --- |
 | `page` | 1 | 234 | app/(ops)/inventory/catalog, app/(ops)/inventory/history/[id], app/(ops)/me +18 | kit, packages/core, packages/versioning, storybook |
 | `dark` | 1 | 148 | app, features/org/branding, lib +1 | kit, storybook |
-| `field` | 2 | 44 | features/finance/expenses, features/inventory, lib | kit, packages/core |
+| `field` | 2 | 44 | features/finance/transactions, features/inventory, lib | kit, packages/core |
 | `brand` | 1 | 25 | app, components/auth, components/loading +4 | kit, packages/core, storybook |
 | `dialog` | 1 | 24 | components, shell | kit, packages/versioning, storybook |
-| `touch-target` | 1 | 24 | features/finance/expenses, features/inventory, features/me +3 | - |
+| `touch-target` | 1 | 24 | features/finance/transactions, features/inventory, features/me +3 | - |
 | `ui-row` | 1 | 19 | - | kit |
 | `badge` | 5 | 16 | components, features/inventory | kit, packages/core |
 | `chart-tone` | 5 | 15 | features/inventory | - |
 | `item-avatar` | 7 | 14 | components, features/inventory | - |
-| `catalog-detail` | 5 | 10 | features/finance/expenses, features/inventory | - |
-| `section-block` | 1 | 9 | features/finance/expenses, features/inventory | - |
+| `catalog-detail` | 5 | 10 | features/finance/transactions, features/inventory | - |
+| `section-block` | 1 | 9 | features/finance/transactions, features/inventory | - |
 | `avatar` | 1 | 8 | features/me | kit |
-| `page-back` | 1 | 8 | features/finance/expenses, features/inventory, features/people | - |
+| `page-back` | 1 | 8 | features/finance/transactions, features/inventory, features/people | - |
 | `activity-row` | 1 | 2 | features/inventory | - |
 | `section-heading` | 1 | 7 | features/inventory | - |
 | `field-hint` | 1 | 6 | features/inventory | kit |
-| `detail-cards` | 1 | 5 | features/finance/expenses, features/inventory | - |
+| `detail-cards` | 1 | 5 | features/finance/transactions, features/inventory | - |
 | `touch-target-field` | 1 | 5 | components, features/finance, features/finance/parties | - |
 | `adjust-strip` | 4 | 4 | features/inventory | - |
 | `balance-value` | 1 | 4 | components/wizards, features/inventory | - |
@@ -311,8 +311,8 @@ Live families. Reference counts include matches from dynamic class prefixes.
 - Wave 3.4 decides the API client (generated SDK bound to the authenticated instance, or the hand-written client with a contract test).
 - Forms: `features/me/PasswordSheet.tsx` uses the shared form layer (section 10). The other forms
   still use local state. Move each one onto that layer.
-- Wave 4 split the two largest product files: `ExpenseWizard.tsx` (1,662 lines) is now a 360-line
-  entry point with step components and `use-expense-wizard-*` hooks, and `InvitePage.tsx` (1,076)
+- Wave 4 split the two largest product files: `TransactionWizard.tsx` (1,662 lines) is now a 360-line
+  entry point with step components and `use-transaction-wizard-*` hooks, and `InvitePage.tsx` (1,076)
   is a 251-line page over `components/auth/invite/`.
 - Copy: strings live in `lib/i18n.tsx` (`fa` and `en`). Wave 4 splits that catalog by area.
 - Behaviour tests replace the source-text tests in wave 6.

@@ -38,7 +38,7 @@ describe("skeletons row rendering", () => {
     }
   });
 
-  it("renders ActivityRowSkeleton as a Row with leading icon slot and chevron", () => {
+  it("renders ActivityRowSkeleton as a Row with leading icon slot and no chevron", () => {
     const { container } = renderWithProviders(
       <RowList>
         <ActivityRowSkeleton />
@@ -52,6 +52,6 @@ describe("skeletons row rendering", () => {
     assert.ok(row);
     assert.equal(row.getAttribute("aria-hidden"), "true");
     assert.ok(row.querySelector('[data-slot="row-leading"]'));
-    assert.ok(row.querySelector('[data-slot="row-chevron"]'));
+    assert.equal(row.querySelector('[data-slot="row-chevron"]'), null);
   });
 });

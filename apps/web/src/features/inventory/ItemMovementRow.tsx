@@ -38,7 +38,7 @@ export function ItemMovementRow({
   const label = `${t(transaction.type)}, ${formatInventoryDate(transaction.createdAt, locale)}`;
 
   const copy = (
-    <span className="grid flex-1 text-start">
+    <span className="grid min-h-11 flex-1 py-1.5 text-start">
       <strong className="text-sm">{t(transaction.type)}</strong>
       <small className="mt-0.5 text-xs text-muted-foreground">
         {formatInventoryDate(transaction.createdAt, locale)}
@@ -50,7 +50,6 @@ export function ItemMovementRow({
   return (
     <Row
       asChild={Boolean(href)}
-      chevron={Boolean(href)}
       leading={
         <ToneIcon tone={meta.tone}>
           <Icon name={meta.icon} />

@@ -8,11 +8,6 @@ import type {
   EntryCreate,
   EntryUpdate,
   EntryVoidRequest,
-  Expense,
-  ExpenseCategory,
-  ExpenseCategoryInput,
-  ExpenseCategoryPatch,
-  ExpensePayment,
   FinancePayment,
   FinancePaymentCreate,
   LinkPartyMemberInput,
@@ -34,8 +29,15 @@ import type {
   SpreadPaymentInput,
   TransferCreate,
   UpdatePartyInput,
-  VoidExpensePaymentInput,
 } from "@falak/core/api/generated";
+import type {
+  Transaction,
+  TransactionCategory,
+  TransactionCategoryInput,
+  TransactionCategoryPatch,
+  TransactionPayment,
+  VoidTransactionPaymentInput,
+} from "@falak/web/lib/api-types";
 import { handleChequeRequest } from "./cheque-fetch-mock";
 import { handleDiscrepancyRequest } from "./discrepancy-fetch-mock";
 import {
@@ -47,13 +49,12 @@ import {
   MOCK_API_BALANCES,
   MOCK_API_CATEGORIES,
   MOCK_API_ENTRIES,
-  MOCK_API_EXPENSES,
   MOCK_API_ITEMS,
   MOCK_API_LOCATIONS,
   MOCK_API_MOVEMENTS,
   MOCK_API_REFERENCE_UNITS,
+  MOCK_API_TRANSACTIONS,
   MOCK_CURRENT_ACCOUNTS,
-  MOCK_EXPENSE_CATEGORIES,
   MOCK_FINANCE_PAYMENTS,
   MOCK_FRYTO_SVG,
   MOCK_IAM_ASSIGNMENTS,
@@ -74,6 +75,7 @@ import {
   MOCK_PLAN_STATUS,
   MOCK_PROVIDERS,
   MOCK_SITES,
+  MOCK_TRANSACTION_CATEGORIES,
   MOCK_USER_SUBJECT,
 } from "./fixtures";
 import { handleNotificationRequest } from "./notifications-fetch-mock";
@@ -103,11 +105,11 @@ let activeConfig: FalakMockOptions = {
   mode: "ready",
 };
 
-let expensesDb: Expense[] = structuredClone(MOCK_API_EXPENSES);
+let transactionsDb: Transaction[] = structuredClone(MOCK_API_TRANSACTIONS);
 let entriesDb: Entry[] = structuredClone(MOCK_API_ENTRIES);
 let paymentsDb: FinancePayment[] = structuredClone(MOCK_FINANCE_PAYMENTS);
-let expenseCategoriesDb: ExpenseCategory[] = structuredClone(
-  MOCK_EXPENSE_CATEGORIES,
+let transactionCategoriesDb: TransactionCategory[] = structuredClone(
+  MOCK_TRANSACTION_CATEGORIES,
 );
 let accountsDb: Account[] = structuredClone(MOCK_ACCOUNTS);
 let moneyAccountsDb: MoneyAccount[] = structuredClone(MOCK_MONEY_ACCOUNTS);
@@ -180,7 +182,7 @@ function parseBody<T>(init?: RequestInit): T {
       if (text.trim().startsWith("{")) {
         return JSON.parse(text) as T;
       }
-      // Extract JSON/form fields from multipart/form-data cleanly for createExpense.
+      // Extract JSON/form fields from multipart/form-data cleanly for createTransaction.
       const extracted: Record<string, string> = {};
       const fieldRegex = /name="([^"]+)"\r\n\r\n([^\r\n]*)/g;
       for (const match of text.matchAll(fieldRegex)) {
@@ -254,7 +256,7 @@ function filterEntries(url: URL): Entry[] {
   });
 }
 
-function filterExpenses(url: URL): Expense[] {
+function filterTransactions(url: URL): Transaction[] {
   if (activeConfig.mode === "empty") return [];
   const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
   const status = url.searchParams.get("status") ?? "";
@@ -262,7 +264,7 @@ function filterExpenses(url: URL): Expense[] {
   const providerId = url.searchParams.get("provider_id") ?? "";
   const accountId = url.searchParams.get("account_id") ?? "";
 
-  return expensesDb.filter((exp) => {
+  return transactionsDb.filter((exp) => {
     if (status && status !== "all") {
       if (status === "overdue") {
         if (!exp.is_overdue) return false;
@@ -435,14 +437,14 @@ async function handleApiRequest(
 
   const isEmpty = activeConfig.mode === "empty";
 
-  // Finance / Expenses
+  // Finance / Transactions
   if (path === "/api/v1/expense-categories") {
     if (method === "POST") {
-      const body = parseBody<ExpenseCategoryInput>(init);
+      const body = parseBody<TransactionCategoryInput>(init);
       const parent = body.parent_id
-        ? expenseCategoriesDb.find((c) => c.id === body.parent_id)
+        ? transactionCategoriesDb.find((c) => c.id === body.parent_id)
         : undefined;
-      const created: ExpenseCategory = {
+      const created: TransactionCategory = {
         id: `55555555-5555-4555-8555-5555555500${String(idCounter++).padStart(2, "0")}`,
         parent_id: body.parent_id ?? null,
         depth: parent ? parent.depth + 1 : 1,
@@ -463,28 +465,27 @@ async function handleApiRequest(
           attachment: body.field_toggles?.attachment ?? "optional",
           period: body.field_toggles?.period ?? "optional",
         },
-        sort_order: body.sort_order ?? expenseCategoriesDb.length + 1,
+        sort_order: body.sort_order ?? transactionCategoriesDb.length + 1,
         is_active: true,
       };
-      expenseCategoriesDb = [...expenseCategoriesDb, created];
+      transactionCategoriesDb = [...transactionCategoriesDb, created];
       return jsonResponse(created, 201);
     }
     if (isEmpty) return jsonResponse([]);
     const includeInactive = url.searchParams.get("include_inactive") === "true";
     return jsonResponse(
-      expenseCategoriesDb.filter((cat) => includeInactive || cat.is_active),
+      transactionCategoriesDb.filter((cat) => includeInactive || cat.is_active),
     );
   }
-  const expenseCategoryMatch = /^\/api\/v1\/expense-categories\/([^/]+)$/.exec(
-    path,
-  );
-  if (expenseCategoryMatch && method === "PATCH") {
-    const id = expenseCategoryMatch[1];
-    const idx = expenseCategoriesDb.findIndex((c) => c.id === id);
+  const transactionCategoryMatch =
+    /^\/api\/v1\/transaction-categories\/([^/]+)$/.exec(path);
+  if (transactionCategoryMatch && method === "PATCH") {
+    const id = transactionCategoryMatch[1];
+    const idx = transactionCategoriesDb.findIndex((c) => c.id === id);
     if (idx === -1) return errorResponse(404, "expense_category_not_found");
-    const patch = parseBody<ExpenseCategoryPatch>(init);
-    const current = expenseCategoriesDb[idx]!;
-    const updated: ExpenseCategory = {
+    const patch = parseBody<TransactionCategoryPatch>(init);
+    const current = transactionCategoriesDb[idx]!;
+    const updated: TransactionCategory = {
       ...current,
       ...(patch.name_fa !== undefined ? { name_fa: patch.name_fa } : {}),
       ...(patch.name_en !== undefined ? { name_en: patch.name_en } : {}),
@@ -503,7 +504,7 @@ async function handleApiRequest(
         : {}),
       ...(patch.is_active !== undefined ? { is_active: patch.is_active } : {}),
     };
-    expenseCategoriesDb[idx] = updated;
+    transactionCategoriesDb[idx] = updated;
     return jsonResponse(updated);
   }
   if (path === "/api/v1/money-accounts") {
@@ -771,7 +772,7 @@ async function handleApiRequest(
     const body = parseBody<SpreadPaymentInput>(init);
     const totalMinor = Math.max(0, Number(body.amount || 0) * 10);
     let leftMinor = totalMinor;
-    const allocations = expensesDb
+    const allocations = transactionsDb
       .filter((e) => Number(e.remaining_minor_units) > 0)
       .map((e) => {
         const rem = Number(e.remaining_minor_units);
@@ -804,7 +805,7 @@ async function handleApiRequest(
       );
       const totalMinor = Number(body.amount || 0) * 10;
       const allocs = (body.allocations ?? []).map((a, idx) => {
-        const exp = expensesDb.find((e) => e.id === a.entry_id);
+        const exp = transactionsDb.find((e) => e.id === a.entry_id);
         return {
           id: `alloc-new-${idCounter++}-${idx}`,
           entry_id: a.entry_id,
@@ -876,7 +877,7 @@ async function handleApiRequest(
     if (idx === -1) return errorResponse(404, "payment_not_found");
     const current = paymentsDb[idx]!;
     const addedAllocs = (body.allocations ?? []).map((a, i) => {
-      const exp = expensesDb.find((e) => e.id === a.entry_id);
+      const exp = transactionsDb.find((e) => e.id === a.entry_id);
       return {
         id: `alloc-more-${idCounter++}-${i}`,
         entry_id: a.entry_id,
@@ -913,7 +914,7 @@ async function handleApiRequest(
   const paymentVoidMatch = /^\/api\/v1\/payments\/([^/]+)\/void$/.exec(path);
   if (paymentVoidMatch && method === "POST") {
     const id = paymentVoidMatch[1];
-    const body = parseBody<VoidExpensePaymentInput>(init);
+    const body = parseBody<VoidTransactionPaymentInput>(init);
     const idx = paymentsDb.findIndex((p) => p.id === id);
     if (idx === -1) return errorResponse(404, "payment_not_found");
     const updated: FinancePayment = {
@@ -1385,7 +1386,9 @@ async function handleApiRequest(
   if (path === "/api/v1/entries") {
     if (method === "POST") {
       const body = parseBody<EntryCreate>(init);
-      const cat = expenseCategoriesDb.find((c) => c.id === body.category_id);
+      const cat = transactionCategoriesDb.find(
+        (c) => c.id === body.category_id,
+      );
       const acc = moneyAccountsDb.find((a) => a.id === body.money_account_id);
       const counterparty =
         providersDb.find((p) => p.id === body.counterparty_party_id) ??
@@ -1582,12 +1585,12 @@ async function handleApiRequest(
         purchase_at?: string;
       }>(init);
       const cat =
-        MOCK_EXPENSE_CATEGORIES.find((c) => c.id === body.category_id) ??
-        MOCK_EXPENSE_CATEGORIES[0]!;
+        MOCK_TRANSACTION_CATEGORIES.find((c) => c.id === body.category_id) ??
+        MOCK_TRANSACTION_CATEGORIES[0]!;
       const amount = Number(body.entered_amount ?? 0);
       const paid = Number(body.paid_entered_amount ?? 0);
       const remaining = Math.max(amount - paid, 0);
-      const created: Expense = {
+      const created: Transaction = {
         id: `99999999-9999-4999-8999-9999999900${String(idCounter++).padStart(2, "0")}`,
         version: 1,
         title: body.title ?? null,
@@ -1622,10 +1625,10 @@ async function handleApiRequest(
         has_receipt: false,
         created_at: new Date().toISOString(),
       };
-      expensesDb = [created, ...expensesDb];
+      transactionsDb = [created, ...transactionsDb];
       return jsonResponse(created, 201);
     }
-    const items = filterExpenses(url);
+    const items = filterTransactions(url);
     return jsonResponse({
       items,
       page: 1,
@@ -1633,26 +1636,30 @@ async function handleApiRequest(
       total: items.length,
     });
   }
-  const expenseDetailMatch = /^\/api\/v1\/expenses\/([^/]+)$/.exec(path);
-  if (expenseDetailMatch && method === "GET") {
+  const transactionDetailMatch = /^\/api\/v1\/transactions\/([^/]+)$/.exec(
+    path,
+  );
+  if (transactionDetailMatch && method === "GET") {
     const found =
-      expensesDb.find((e) => e.id === expenseDetailMatch[1]) ?? expensesDb[0];
+      transactionsDb.find((e) => e.id === transactionDetailMatch[1]) ??
+      transactionsDb[0];
     return found
       ? jsonResponse(found)
       : errorResponse(404, "expense_not_found");
   }
-  const expensePayMatch = /^\/api\/v1\/expenses\/([^/]+)\/payments$/.exec(path);
-  if (expensePayMatch && method === "POST") {
+  const transactionPayMatch =
+    /^\/api\/v1\/transactions\/([^/]+)\/payments$/.exec(path);
+  if (transactionPayMatch && method === "POST") {
     const body = parseBody<{
       entered_amount?: string;
-      method?: ExpensePayment["method"];
+      method?: TransactionPayment["method"];
       paid_at?: string;
       reference?: string | null;
       note?: string | null;
     }>(init);
-    const payment: ExpensePayment = {
+    const payment: TransactionPayment = {
       id: `88888888-8888-4888-8888-8888888800${String(idCounter++).padStart(2, "0")}`,
-      expense_id: expensePayMatch[1] ?? "",
+      expense_id: transactionPayMatch[1] ?? "",
       entered_amount: body.entered_amount ?? "0",
       amount_minor_units: String(Number(body.entered_amount ?? 0) * 10),
       paid_at: body.paid_at ?? new Date().toISOString(),
@@ -1668,7 +1675,7 @@ async function handleApiRequest(
     };
     return jsonResponse(payment, 201);
   }
-  if (/^\/api\/v1\/expenses\/[^/]+\/revisions$/.test(path)) {
+  if (/^\/api\/v1\/transactions\/[^/]+\/revisions$/.test(path)) {
     return jsonResponse({ items: [], page: 1, page_size: 20, total: 0 });
   }
   if (path === "/api/v1/expenses/field-config") {
@@ -2319,12 +2326,12 @@ async function handleApiRequest(
 export function installFalakApiMock(options: FalakMockOptions = {}): void {
   const brand = options.brand ?? "default";
   activeConfig = { ...options, brand };
-  expensesDb = structuredClone(MOCK_API_EXPENSES);
+  transactionsDb = structuredClone(MOCK_API_TRANSACTIONS);
   entriesDb = structuredClone(MOCK_API_ENTRIES);
   paymentsDb = structuredClone(MOCK_FINANCE_PAYMENTS);
-  expenseCategoriesDb = structuredClone(MOCK_EXPENSE_CATEGORIES);
+  transactionCategoriesDb = structuredClone(MOCK_TRANSACTION_CATEGORIES);
   if (options.wizardDraft?.requiredAttachment) {
-    expenseCategoriesDb = expenseCategoriesDb.map((category) => ({
+    transactionCategoriesDb = transactionCategoriesDb.map((category) => ({
       ...category,
       field_toggles: { ...category.field_toggles, attachment: "required" },
     }));

@@ -37,7 +37,7 @@ import {
   useMoneyAccounts,
 } from "./api/money-accounts";
 import { usePartyOptions } from "./api/parties";
-import { PartyFormFooter } from "./expenses/ExpensePartyForms";
+import { FinanceAccountDetailSheet } from "./FinanceAccountDetailSheet";
 import { MoneyAccountForm } from "./MoneyAccountForm";
 import { accountSortToApi } from "./model/money-account-reconcile";
 import {
@@ -51,6 +51,7 @@ import {
 import { moneyAccountKindFromParam } from "./money-account-helpers";
 import { PartyRowsSkeleton } from "./PartyRows";
 import { usePartyListControls } from "./PartyToolbar";
+import { PartyFormFooter } from "./transactions/TransactionPartyForms";
 import { usePartyListState } from "./use-party-list-state";
 
 const CREATE_FORM_ID = "money-account-create-form";
@@ -114,7 +115,7 @@ export default function FinanceAccountsPage() {
       : undefined;
     const ending = accountEndingDigits(row);
     return [
-      siteName ?? (row.siteId ? undefined : t("expenseSiteWholeOrg")),
+      siteName ?? (row.siteId ? undefined : t("transactionSiteWholeOrg")),
       holderName,
       row.bankName,
       ending ? `${t("accountEndingIn")} ${localizeDigits(ending)}` : undefined,
@@ -280,7 +281,7 @@ export default function FinanceAccountsPage() {
             siteName={
               row.siteId
                 ? (siteNames.get(row.siteId) ?? "")
-                : t("expenseSiteWholeOrg")
+                : t("transactionSiteWholeOrg")
             }
             onOpen={() => openAccount(row.id)}
             onPrefetch={() => prefetch(row.id)}

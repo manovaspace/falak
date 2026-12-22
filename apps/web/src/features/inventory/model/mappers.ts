@@ -14,10 +14,10 @@ import type {
 import { displayName } from "../../../lib/display-name";
 import type {
   ActionType,
+  InventoryTransaction,
   Item,
   MovementLine,
   NamedEntity,
-  Transaction,
   User,
 } from "../../../lib/store";
 
@@ -176,8 +176,8 @@ const MOVEMENT_ACTIONS: Record<
 /** Groups ledger rows into one transaction per batch, newest first. */
 export function movementsToTransactions(
   movements: StockMovement[],
-): Transaction[] {
-  const groups = new Map<string, Transaction>();
+): InventoryTransaction[] {
+  const groups = new Map<string, InventoryTransaction>();
   const transferIns: StockMovement[] = [];
   for (const movement of movements) {
     if (movement.movement_type === "TRANSFER_IN") {

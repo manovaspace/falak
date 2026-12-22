@@ -3,7 +3,7 @@ id: discrepancies/supplier-unit-conversion
 module: discrepancies
 personas: [owner, admin, site_manager, accountant]
 devices: [phone, tablet, desktop]
-routes: [/finance/expenses, /inventory, /discrepancies]
+routes: [/finance/transactions, /inventory, /discrepancies]
 permissions: [inventory.catalog.manage, inventory.catalog.read, discrepancies.read, finance.entries.write]
 entitlement: finance
 status: approved
@@ -15,7 +15,7 @@ status: approved
 Record a purchase line in the supplier's billing unit (for example «کارتن») even when the inventory item is stocked in a different unit (for example «کیلوگرم»), convert billed quantities before comparing with receives, and surface any missing conversion as a `price_variance` discrepancy (`missing_conversion`).
 
 ## Entry points
-1. **Bill line unit (Step 1):** on `/finance/expenses?action=expense` (or expense edit) when `expense_lines_enabled` is on and a line selects an inventory item, an optional `supplier_unit` field defaults to the item's stock unit and can be changed to the supplier's unit.
+1. **Bill line unit (Step 1):** on `/finance/transactions?action=transaction` (or transaction edit) when `expense_lines_enabled` is on and a line selects an inventory item, an optional `supplier_unit` field defaults to the item's stock unit and can be changed to the supplier's unit.
 2. **Conversion table (Step 2):** on the inventory item detail sheet (or supplier detail sheet) under «تبدیل واحد تأمین‌کننده» (`GET/PUT/DELETE /api/v1/discrepancies/unit-conversions`), gated by `inventory.catalog.manage` for writes and `inventory.catalog.read` or `discrepancies.read` for reads.
 
 ## Rules

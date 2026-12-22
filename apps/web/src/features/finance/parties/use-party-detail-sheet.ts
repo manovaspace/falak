@@ -163,7 +163,7 @@ export function usePartyDetailSheet({
       },
     });
     setView({ kind: "detail" });
-    saved.show(t("expenseSavedNotice"));
+    saved.show(t("transactionSavedNotice"));
   };
 
   const saveStatus = async (isActive: boolean) => {
@@ -209,7 +209,7 @@ export function usePartyDetailSheet({
       setAddingRole(false);
       setRoleSince("");
       setRoleUntil("");
-      saved.show(t("expenseSavedNotice"));
+      saved.show(t("transactionSavedNotice"));
     } catch {
       setRoleErrorKey("partySaveFailed");
     }
@@ -269,7 +269,7 @@ export function usePartyDetailSheet({
         });
       }
       setDetailEditor({ mode: "closed" });
-      saved.show(t("expenseSavedNotice"));
+      saved.show(t("transactionSavedNotice"));
     } catch {
       setDetailErrorKey("partySaveFailed");
     }

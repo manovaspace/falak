@@ -17,7 +17,7 @@ export type ActionType =
   | "consume"
   | "adjust";
 
-export type OperationAction = ActionType | "expense";
+export type OperationAction = ActionType | "transaction";
 
 export type User = {
   id: string;
@@ -81,7 +81,7 @@ export type MovementLine = {
   description?: string;
 };
 
-export type Transaction = {
+export type InventoryTransaction = {
   id: string;
   type: ActionType;
   userId: string;
@@ -95,21 +95,21 @@ export type Transaction = {
 export type {
   Attachment,
   EntryType,
-  ExpenseCategory,
   Valuation,
 } from "@falak/core/api/generated";
+export type { TransactionCategory } from "./api-types";
 
 import type {
   ClosedPaymentMethod,
   PaymentAttachment,
 } from "@falak/core/api/generated";
 
-export type ExpenseStatus = "unpaid" | "partial" | "paid";
+export type TransactionStatus = "unpaid" | "partial" | "paid";
 
 export type PaymentMethod = "cash" | "card" | "transfer" | "cheque" | "other";
 
-/** One entry of a expense's payment ledger. */
-export type ExpensePayment = {
+/** One entry of a transaction's payment ledger. */
+export type TransactionPayment = {
   id: string;
   /** Paid Toman amount as a number. */
   amount: number;
@@ -129,9 +129,9 @@ export type ExpensePayment = {
   attachments?: readonly PaymentAttachment[];
 };
 
-export type Expense = {
+export type Transaction = {
   id: string;
-  /** M1 unified entry type; legacy expenses default to `"out"`. */
+  /** M1 unified entry type; legacy transactions default to `"out"`. */
   type?: "in" | "out" | "transfer" | "opening" | "adjustment" | "reversal";
   /** Direction for `adjustment` entries (`"in"` or `"out"`); absent for other types or legacy rows. */
   adjustmentDirection?: "in" | "out";
@@ -146,7 +146,7 @@ export type Expense = {
   categoryNameFA?: string;
   categoryNameEN?: string;
   amount: number;
-  /** Calendar due date (YYYY-MM-DD); absent when the expense has none. */
+  /** Calendar due date (YYYY-MM-DD); absent when the transaction has none. */
   dueOn?: string;
   /** Period range (YYYY-MM-DD); used by rent, utilities, payroll, and similar categories. */
   periodFrom?: string;
@@ -155,11 +155,11 @@ export type Expense = {
   paid: number;
   /** Toman amount still owed; never negative. */
   remaining: number;
-  status: ExpenseStatus;
+  status: TransactionStatus;
   /** True when a due date has passed and money is still owed. */
   isOverdue: boolean;
   /** Payment ledger, oldest first; empty when nothing has been paid. */
-  payments: ExpensePayment[];
+  payments: TransactionPayment[];
   quantity?: number;
   quantityUnit?: "kg" | "g" | "l" | "ml" | "count" | "pack";
   referenceNo?: string;
@@ -168,7 +168,7 @@ export type Expense = {
   uploaderSubject: string;
   /** Current name of the uploader; empty when unset. */
   uploaderName: string;
-  /** Finance account the expense was paid from; absent when none was recorded. */
+  /** Finance account the transaction was paid from; absent when none was recorded. */
   accountId?: string;
   accountName?: string;
   /** Source money account for M1 entries and transfers. */
@@ -177,7 +177,7 @@ export type Expense = {
   /** Destination money account for `transfer` entries. */
   toMoneyAccountId?: string;
   toMoneyAccountName?: string;
-  /** Provider the expense was paid to; absent when none was recorded. */
+  /** Provider the transaction was paid to; absent when none was recorded. */
   providerId?: string;
   providerName?: string;
   /** Counterparty party id and display name for M1 entries. */
@@ -186,9 +186,9 @@ export type Expense = {
   /** Person party id and display name for staff/owner/courier categories. */
   personPartyId?: string;
   personName?: string;
-  /** Owning site; absent when the expense is organization-wide. */
+  /** Owning site; absent when the transaction is organization-wide. */
   siteId?: string;
-  /** Absent when the expense was recorded without a photo. */
+  /** Absent when the transaction was recorded without a photo. */
   originalFilename?: string;
   mediaType?: string;
   fileSize?: number;
@@ -197,7 +197,7 @@ export type Expense = {
   attachmentCount?: number;
   hasReceipt?: boolean;
   /** Relational line items with optional bill-first receive allocations. */
-  lines?: import("@falak/core/api/generated").ExpenseLine[];
+  lines?: import("./api-types").TransactionLine[];
   /** Reference-unit valuation snapshots (USD, GOLD_18K_GRAM). */
   valuations?: import("@falak/core/api/generated").Valuation[];
   /** Server-evaluated allowed actions for this entry. */
@@ -207,27 +207,27 @@ export type Expense = {
   createdAt: string;
 };
 
-/** What the expense wizard collects; the API assigns id, uploader and timestamps. */
-export type ExpenseDraft = {
+/** What the transaction wizard collects; the API assigns id, uploader and timestamps. */
+export type TransactionDraft = {
   title?: string;
   categoryId: string;
   amount: number;
   /** Calendar due date (YYYY-MM-DD); omitted means no due date. */
   dueOn?: string;
-  /** First payment, as a Toman amount; omitted means the expense is unpaid. */
+  /** First payment, as a Toman amount; omitted means the transaction is unpaid. */
   paidAmount?: number;
   /** Method for `paidAmount`; the API assumes cash when omitted. */
   paymentMethod?: PaymentMethod;
   /** Paid-at instant for `paidAmount`; the API uses the purchase time when omitted. */
   paidAt?: string;
-  /** Finance account the expense was paid from; required by the API when `paidAmount` is set. */
+  /** Finance account the transaction was paid from; required by the API when `paidAmount` is set. */
   accountId?: string;
-  /** Provider the expense was paid to; optional. */
+  /** Provider the transaction was paid to; optional. */
   providerId?: string;
   /** Owning site; optional (omit for organization-wide). */
   siteId?: string;
   quantity?: number;
-  quantityUnit?: Expense["quantityUnit"];
+  quantityUnit?: Transaction["quantityUnit"];
   notes?: string;
   purchaseAt: string;
   file?: File;
@@ -257,13 +257,13 @@ export interface CatalogActions {
 export type StockStatus = "ok" | "low" | "out";
 
 export type ItemMovement = {
-  transaction: Transaction;
+  transaction: InventoryTransaction;
   line: MovementLine;
 };
 
 // Transactions are newest first, so the result keeps that order.
 export function itemMovements(
-  transactions: Transaction[],
+  transactions: InventoryTransaction[],
   itemId: string,
 ): ItemMovement[] {
   return transactions.flatMap((transaction) =>

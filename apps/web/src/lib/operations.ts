@@ -15,7 +15,7 @@ export const actionMeta: Record<
   waste: { icon: "waste", tone: "coral" },
   consume: { icon: "consume", tone: "gold" },
   adjust: { icon: "adjust", tone: "slate" },
-  expense: { icon: "receipt", tone: "brand" },
+  transaction: { icon: "receipt", tone: "brand" },
 };
 
 export const operationTitles = {
@@ -24,7 +24,7 @@ export const operationTitles = {
   consume: "consumeAction",
   waste: "wasteAction",
   adjust: "adjust",
-  expense: "expenseAction",
+  transaction: "transactionAction",
 } as const;
 
 export const quickOperations: OperationAction[] = [
@@ -44,10 +44,12 @@ export function operationsForPermissions(
     actions.push("transfer", "consume", "waste");
   }
   if (can("inventory.adjust")) actions.push("adjust");
-  if (canOpenEntryCreate(can)) actions.push("expense");
+  if (canOpenEntryCreate(can)) actions.push("transaction");
   if (!modules) return actions;
   return actions.filter((action) =>
-    action === "expense" ? modules.has("finance") : modules.has("inventory"),
+    action === "transaction"
+      ? modules.has("finance")
+      : modules.has("inventory"),
   );
 }
 

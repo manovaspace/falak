@@ -93,7 +93,7 @@ export function AssetLinksCard({
                     {canReadFinance && (
                       <Button asChild variant="outline" size="touch">
                         <Link
-                          href={`/finance/expenses?open=${link.remote_expense_id}`}
+                          href={`/finance/transactions?open=${link.remote_expense_id}`}
                         >
                           {t("assetsLinkOpenBill")}
                         </Link>

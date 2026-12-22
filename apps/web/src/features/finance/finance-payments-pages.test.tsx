@@ -306,7 +306,7 @@ describe("finance payments page and sheets", () => {
 
     fireEvent.click(
       within(dialog).getByLabelText(
-        new RegExp(`^${messages.fa.expenseAccount}`),
+        new RegExp(`^${messages.fa.transactionAccount}`),
       ),
     );
     const dialogs = screen.getAllByRole("dialog");

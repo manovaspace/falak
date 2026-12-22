@@ -44,7 +44,7 @@ See the modules I can use in my organization and open one.
   - inventory items and locations: `inventory.balance.read`.
   - inventory catalog: `inventory.catalog.manage`.
   - inventory reports: `reports.read`.
-  - finance expenses: `expenses.read`; finance categories: `expenses.categories.manage`.
+  - finance transactions: `expenses.read`; finance categories: `expenses.categories.manage`.
   - people sections: `people.manage`.
   - organization sections: members `users.staff.manage`, roles `iam.roles.read`, audit `iam.audit.read`, brand `settings.branding.manage`, plan none.
 - Falak roles decide the sections; organization tiers (owner, admin, member) decide member management only (see `org/members-and-invite.md`).

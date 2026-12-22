@@ -15,7 +15,7 @@ import {
 import { useModules } from "../../lib/auth";
 import { useCan } from "../../shared/capabilities";
 import { useDiscrepancySummary } from "../discrepancies";
-import { useMoneyAccounts, useUnpaidExpenseQuery } from "../finance";
+import { useMoneyAccounts, useUnpaidTransactionQuery } from "../finance";
 import { useStockAlerts } from "../inventory";
 import { useMemberInvites } from "../org";
 import { useDayCloseSummary } from "../sales";
@@ -38,7 +38,7 @@ export function useAttention(scope: AttentionScope): AttentionState {
     enabled: shown("unreconciledAccounts"),
   });
   const dayCloses = useDayCloseSummary(shown("unclosedDayCloses"));
-  const unpaid = useUnpaidExpenseQuery(shown("unpaidExpenses"));
+  const unpaid = useUnpaidTransactionQuery(shown("unpaidTransactions"));
   const stock = useStockAlerts(shown("outOfStock") || shown("lowStock"));
   const invites = useMemberInvites(shown("pendingInvites"));
 
@@ -49,7 +49,7 @@ export function useAttention(scope: AttentionScope): AttentionState {
     unreconciledAccounts:
       accounts.data?.filter((account) => !account.isTipBox).length ?? 0,
     unclosedDayCloses: dayCloses.data?.unclosed_previous_count ?? 0,
-    unpaidExpenses: unpaid.data?.total ?? 0,
+    unpaidTransactions: unpaid.data?.total ?? 0,
     outOfStock: stock.out,
     lowStock: stock.low,
     pendingInvites: pendingInviteCount(invites.data),
@@ -60,7 +60,7 @@ export function useAttention(scope: AttentionScope): AttentionState {
     discrepancies: discrepancies.isError,
     unreconciledAccounts: accounts.isError,
     unclosedDayCloses: dayCloses.isError,
-    unpaidExpenses: unpaid.isError,
+    unpaidTransactions: unpaid.isError,
     outOfStock: stockFailed,
     lowStock: stockFailed,
     pendingInvites: invites.isError,

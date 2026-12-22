@@ -59,9 +59,9 @@ export function buildDiscrepancySeed(today: string): DiscrepancySeed {
     "count",
     "eeeeeeee-0000-4000-8000-000000000001",
   );
-  const expenseRef = ref(
+  const transactionRef = ref(
     "finance",
-    "expense",
+    "transaction",
     "99999999-9999-4999-8999-999999999901",
   );
   const maskedRef = ref(
@@ -142,13 +142,13 @@ export function buildDiscrepancySeed(today: string): DiscrepancySeed {
     detected_at: stampOn(today, -2),
     created_at: stampOn(today, -2),
     updated_at: stampOn(today, -2),
-    source_refs: [expenseRef, maskedRef],
+    source_refs: [transactionRef, maskedRef],
     ref_summaries: [
       summary(
-        expenseRef,
+        transactionRef,
         "هزینه خرید مواد اولیه",
         true,
-        "/finance/expenses?expense=99999999-9999-4999-8999-999999999901",
+        "/finance/transactions?transaction=99999999-9999-4999-8999-999999999901",
       ),
       summary(maskedRef, "ارجاع با دسترسی محدود", false),
     ],

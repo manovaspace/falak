@@ -47,7 +47,7 @@ describe("colour contrast", () => {
     assert.equal(relativeLuminance("#ffffff"), 1);
   });
 
-  it("keeps expense status pill pairs >= 4.5:1 in light and dark", () => {
+  it("keeps transaction status pill pairs >= 4.5:1 in light and dark", () => {
     const blend = (fgHex: string, bgHex: string, alpha: number) => {
       const fg = parseColor(fgHex);
       const bg = parseColor(bgHex);
@@ -85,7 +85,7 @@ describe("colour contrast", () => {
     assert.ok(contrastRatio("#c5c6d0", "#1a1b21") >= 4.5, "dark void");
   });
 
-  it("checks expense entry marker tint pairs", () => {
+  it("checks transaction entry marker tint pairs", () => {
     const markerPairs: Array<[string, string, string]> = [
       ["out (sand)", "#765e34", "#eee6d7"],
       ["in (sage)", "#385041", "#e4eadf"],

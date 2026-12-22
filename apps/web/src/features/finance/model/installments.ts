@@ -1,6 +1,6 @@
 import type { EntryInstallmentInput } from "@falak/core/api/generated";
 import type { MessageKey } from "../../../lib/i18n";
-import { digitsToNumber } from "./expense-wizard";
+import { digitsToNumber } from "./transaction-wizard";
 
 export type WizardInstallmentDraft = {
   id: string;

@@ -6,7 +6,7 @@ export type CountKind =
   | "location"
   | "category"
   | "reason"
-  | "expense"
+  | "transaction"
   | "operation"
   | "row"
   | "icon"
@@ -23,7 +23,7 @@ const COUNT_KEYS: Record<CountKind, CountKeys> = {
   location: { one: "countLocationOne", many: "countLocationMany" },
   category: { one: "countCategoryOne", many: "countCategoryMany" },
   reason: { one: "countReasonOne", many: "countReasonMany" },
-  expense: { one: "countExpenseOne", many: "countExpenseMany" },
+  transaction: { one: "countTransactionOne", many: "countTransactionMany" },
   operation: { one: "countOperationOne", many: "countOperationMany" },
   row: { one: "countRowOne", many: "countRowMany" },
   icon: { one: "countIconOne", many: "countIconMany" },

@@ -95,11 +95,10 @@ export function AssetRemindersSection({
               <Row
                 key={`${item.asset_id}:${item.kind}:${item.due_on}`}
                 asChild
-                chevron
                 trailing={<ToneBadge tone={tone}>{daysText}</ToneBadge>}
               >
                 <Link href={`/assets/${item.asset_id}`}>
-                  <div className="flex min-w-0 flex-col gap-1 py-1 text-start">
+                  <div className="flex min-h-11 min-w-0 flex-col justify-center gap-1 py-1.5 text-start">
                     <div className="flex flex-wrap items-center gap-2">
                       <code
                         dir="ltr"

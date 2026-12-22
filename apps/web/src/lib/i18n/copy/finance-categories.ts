@@ -1,12 +1,12 @@
 // Copy for the finance-categories area: the keys its screens and helpers use. fa and en stay in step.
 export const financeCategories = {
   fa: {
-    expenseCategoryHint: "دسته‌بندی متناسب با این تراکنش را انتخاب نمایید:",
-    addExpenseCategory: "افزودن دسته‌بندی",
-    editExpenseCategory: "ویرایش دسته‌بندی",
-    expensesInCategory: "تراکنش‌های این دسته",
-    expenseCategoryNameFA: "نام فارسی",
-    expenseCategoryNameEN: "نام انگلیسی",
+    transactionCategoryHint: "دسته‌بندی متناسب با این تراکنش را انتخاب نمایید:",
+    addTransactionCategory: "افزودن دسته‌بندی",
+    editTransactionCategory: "ویرایش دسته‌بندی",
+    transactionsInCategory: "تراکنش‌های این دسته",
+    transactionCategoryNameFA: "نام فارسی",
+    transactionCategoryNameEN: "نام انگلیسی",
     deactivateCategory: "غیرفعال کردن",
     activateCategory: "فعال کردن",
     deactivateCategoryBody:
@@ -108,13 +108,13 @@ export const financeCategories = {
     stdCat_tips: "انعام",
   },
   en: {
-    expenseCategoryHint:
+    transactionCategoryHint:
       "Select the category that best matches this transaction:",
-    addExpenseCategory: "Add Category",
-    editExpenseCategory: "Edit Category",
-    expensesInCategory: "Transactions in this category",
-    expenseCategoryNameFA: "Persian Name",
-    expenseCategoryNameEN: "English Name",
+    addTransactionCategory: "Add Category",
+    editTransactionCategory: "Edit Category",
+    transactionsInCategory: "Transactions in this category",
+    transactionCategoryNameFA: "Persian Name",
+    transactionCategoryNameEN: "English Name",
     deactivateCategory: "Deactivate",
     activateCategory: "Activate",
     deactivateCategoryBody:

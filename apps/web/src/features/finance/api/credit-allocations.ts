@@ -2,23 +2,26 @@
 
 import type { CreditAllocationCreateRequest } from "@falak/core/api/generated";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ExpenseId } from "../../../lib/list";
+import type { TransactionId } from "../../../lib/list";
 import { minorUnitsToToman } from "../../../lib/payment-rules";
 import { opsApi } from "../../../shared/api";
 import { queryRoots } from "../../../shared/query-keys";
-import { invalidateExpenseRecord } from "./expenses";
-import { expenseKeys } from "./keys";
+import { transactionKeys } from "./keys";
+import { invalidateTransactionRecord } from "./transactions";
 
 export const creditAllocationKeys = {
   byEntry: (entryId: string) =>
     [
-      ...expenseKeys.detail(entryId as ExpenseId),
+      ...transactionKeys.detail(entryId as TransactionId),
       "credit-allocations",
     ] as const,
   installments: (entryId: string) =>
-    [...expenseKeys.detail(entryId as ExpenseId), "installments"] as const,
+    [
+      ...transactionKeys.detail(entryId as TransactionId),
+      "installments",
+    ] as const,
   openBills: (counterpartyPartyId: string) =>
-    [...queryRoots.expenses, "open-bills", counterpartyPartyId] as const,
+    [...queryRoots.transactions, "open-bills", counterpartyPartyId] as const,
 };
 
 /** Fetches an entry's installment schedule when not already present on the UI model. */
@@ -78,8 +81,8 @@ export function useCreateEntryCreditAllocation() {
       body: CreditAllocationCreateRequest;
     }) => opsApi.createEntryCreditAllocation(creditEntryId, body),
     onSuccess: (_data, { creditEntryId, body }) => {
-      invalidateExpenseRecord(client, creditEntryId);
-      invalidateExpenseRecord(client, body.target_entry_id);
+      invalidateTransactionRecord(client, creditEntryId);
+      invalidateTransactionRecord(client, body.target_entry_id);
       void client.invalidateQueries({
         queryKey: creditAllocationKeys.byEntry(creditEntryId),
       });

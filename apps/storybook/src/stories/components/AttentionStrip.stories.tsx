@@ -44,10 +44,10 @@ export const WorkspaceRows: Story = {
         href: "/sales/day-closes?status=open",
       },
       {
-        key: "unpaidExpenses",
-        labelKey: "unpaidExpenses",
+        key: "unpaidTransactions",
+        labelKey: "unpaidTransactions",
         count: 4,
-        href: "/finance/expenses?status=unpaid",
+        href: "/finance/transactions?status=unpaid",
       },
     ],
   },

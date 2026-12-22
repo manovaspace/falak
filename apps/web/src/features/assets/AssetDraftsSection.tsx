@@ -186,7 +186,7 @@ export function AssetDraftsSection({
                     <>
                       <span>·</span>
                       <Link
-                        href={`/finance/expenses?open=${draft.source_expense_id}`}
+                        href={`/finance/transactions?open=${draft.source_expense_id}`}
                         className="text-primary underline underline-offset-2"
                       >
                         {t("assetsDraftSourceBill")}

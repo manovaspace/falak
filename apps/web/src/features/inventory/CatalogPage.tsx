@@ -359,7 +359,7 @@ export default function CatalogPage({
           <InlineLoadError message={t("catalogLoadFailed")} onRetry={retry} />
         ) : (
           <AdaptiveEntityTable
-            colSpan={catalog === "items" ? 5 : 4}
+            colSpan={catalog === "items" ? 4 : 3}
             state={queryState}
             header={<CatalogTableHeader catalog={catalog} />}
             mobile={

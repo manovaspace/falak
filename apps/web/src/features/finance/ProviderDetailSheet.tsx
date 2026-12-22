@@ -17,7 +17,6 @@ import { useSavedNotice } from "../../shared/saved-notice";
 import { findPartyBalance, usePartyBalances } from "./api/party-balances";
 import { useProviderDetail, useUpdateProvider } from "./api/providers";
 import { CounterpartyChequeLinks } from "./CounterpartyChequeLinks";
-import { PartyFormFooter, ProviderForm } from "./expenses/ExpensePartyForms";
 import type { Provider, ProviderInput } from "./model/providers";
 import { PartyFact } from "./PartyFact";
 import { PartyFactsSkeleton } from "./PartyFactsSkeleton";
@@ -25,11 +24,15 @@ import { ProviderStatusSheet } from "./ProviderStatusSheet";
 import { type PartyDetailView, showsPartyEditPen } from "./party-detail-view";
 import { providerPatch } from "./party-patch";
 import { partySummaryView } from "./party-summary";
+import {
+  PartyFormFooter,
+  ProviderForm,
+} from "./transactions/TransactionPartyForms";
 
 const EDIT_FORM_ID = "provider-edit-form";
 
 /**
- * Detail of one provider in a full sheet: summary, facts, the expenses that
+ * Detail of one provider in a full sheet: summary, facts, the transactions that
  * name it, activate or deactivate, and the edit view. The list row shows at
  * once; the detail request adds the summary. `providerId` null means closed.
  */
@@ -97,7 +100,7 @@ export function ProviderDetailSheet({
     }
     await update.mutateAsync({ id: provider.id, patch });
     setView({ kind: "detail" });
-    saved.show(t("expenseSavedNotice"));
+    saved.show(t("transactionSavedNotice"));
   };
 
   const saveStatus = async (isActive: boolean) => {
@@ -344,16 +347,16 @@ export function ProviderDetailSheet({
 
           {provider &&
             summary &&
-            (partySummaryView(summary).hasExpenses ? (
+            (partySummaryView(summary).hasTransactions ? (
               <Link
-                href={`/finance/expenses?provider=${encodeURIComponent(provider.id)}`}
+                href={`/finance/transactions?provider=${encodeURIComponent(provider.id)}`}
                 className={cn(buttonVariants(), "w-full min-h-11")}
               >
-                {t("viewProviderExpenses")}
+                {t("viewProviderTransactions")}
               </Link>
             ) : (
               <p className="m-0 text-center text-xs text-muted-foreground">
-                {t("noProviderExpenses")}
+                {t("noProviderTransactions")}
               </p>
             ))}
 

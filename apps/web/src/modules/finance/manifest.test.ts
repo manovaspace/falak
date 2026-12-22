@@ -3,11 +3,11 @@ import { describe, it } from "node:test";
 import finance from "./manifest";
 
 describe("finance manifest", () => {
-  it("lists accounts (finance.accounts.read) and providers (finance.entries.read) after expenses, unpinned", () => {
+  it("lists accounts (finance.accounts.read) and providers (finance.entries.read) after transactions, unpinned", () => {
     const keys = finance.sections.map((section) => section.key);
-    const expensesAt = keys.indexOf("expenses");
-    assert.equal(keys[expensesAt + 1], "accounts");
-    assert.equal(keys[expensesAt + 2], "providers");
+    const transactionsAt = keys.indexOf("transactions");
+    assert.equal(keys[transactionsAt + 1], "accounts");
+    assert.equal(keys[transactionsAt + 2], "providers");
 
     const accounts = finance.sections.find((s) => s.key === "accounts");
     const providers = finance.sections.find((s) => s.key === "providers");

@@ -6,11 +6,11 @@ import Icon from "../../../components/Icon";
 import { MAX_ENTRY_ATTACHMENTS } from "../../../lib/entry-rules";
 import { formatFileSize } from "../../../lib/file-size";
 import { useI18n } from "../../../lib/i18n";
-import {
-  expenseFileError,
-  hasAcceptedFileMagicBytes,
-} from "../model/expense-wizard";
 import { compressReceiptFile } from "../model/image-compression";
+import {
+  hasAcceptedFileMagicBytes,
+  transactionFileError,
+} from "../model/transaction-wizard";
 
 /**
  * Compact optional multi-file picker for payment creation sheets.
@@ -47,17 +47,17 @@ export function PaymentPendingAttachmentsPicker({
           setError(t("attachmentUploadRejected"));
           continue;
         }
-        const fileErr = expenseFileError(file);
+        const fileErr = transactionFileError(file);
         if (fileErr) {
           setError(t(fileErr));
           continue;
         }
         if (!(await hasAcceptedFileMagicBytes(file))) {
-          setError(t("expenseFileType"));
+          setError(t("transactionFileType"));
           continue;
         }
         const processed = await compressReceiptFile(file);
-        const processedErr = expenseFileError(processed);
+        const processedErr = transactionFileError(processed);
         if (processedErr) {
           setError(t(processedErr));
           continue;

@@ -4,7 +4,7 @@ import type {
 } from "@falak/core/api/generated";
 import { type PartySummary, partySummaryToUi } from "./mappers";
 
-/** Finance account (who the expense was paid from) in the UI shape. */
+/** Finance account (who the transaction was paid from) in the UI shape. */
 export type FinanceAccount = {
   id: string;
   holderName: string;
@@ -14,7 +14,7 @@ export type FinanceAccount = {
   isActive: boolean;
 };
 
-/** Finance account with the summary of the expenses that name it. */
+/** Finance account with the summary of the transactions that name it. */
 export type FinanceAccountDetail = FinanceAccount & {
   summary: PartySummary;
 };

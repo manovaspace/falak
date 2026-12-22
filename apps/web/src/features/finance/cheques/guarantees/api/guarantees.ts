@@ -81,7 +81,7 @@ export function useTransitionGuarantee(id: string) {
     onSuccess: (_data, vars) => {
       void client.invalidateQueries({ queryKey: queryRoots.guarantees });
       if (vars.kind === "enforce") {
-        void client.invalidateQueries({ queryKey: queryRoots.expenses });
+        void client.invalidateQueries({ queryKey: queryRoots.transactions });
         void client.invalidateQueries({ queryKey: queryRoots.financePayments });
         void client.invalidateQueries({ queryKey: moneyAccountKeys.all });
       }

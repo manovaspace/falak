@@ -27,9 +27,6 @@ export function CatalogTableHeader({ catalog }: { catalog: CatalogKind }) {
         <TableHead className={`${headCell} w-28 text-center`}>
           {t("status")}
         </TableHead>
-        <TableHead className={`${headCell} w-12`}>
-          <span className="sr-only">{t("tableActions")}</span>
-        </TableHead>
       </TableRow>
     </TableHeader>
   );

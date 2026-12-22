@@ -79,11 +79,10 @@ export function MemberActionsSheet({
               {actions.tierOptions.map((tier) => (
                 <Row
                   key={tier}
-                  chevron
                   leading={<ActionIcon name="tag" className={neutralIcon} />}
                   onPress={() => onAction({ kind: "tier", tier })}
                 >
-                  <span className="text-sm font-semibold">
+                  <span className="flex min-h-11 items-center py-1.5 text-sm font-semibold">
                     {t(memberTierLabelKey(tier))}
                   </span>
                 </Row>
@@ -94,59 +93,54 @@ export function MemberActionsSheet({
         <RowList variant="inset">
           {actions.suspend && (
             <Row
-              chevron
               leading={<ActionIcon name="lock" className={neutralIcon} />}
               onPress={() => onAction({ kind: "suspend" })}
             >
-              <span className="text-sm font-semibold">
+              <span className="flex min-h-11 items-center py-1.5 text-sm font-semibold">
                 {t("memberActionSuspend")}
               </span>
             </Row>
           )}
           {actions.reactivate && (
             <Row
-              chevron
               leading={<ActionIcon name="check" className={neutralIcon} />}
               onPress={() => onAction({ kind: "reactivate" })}
             >
-              <span className="text-sm font-semibold">
+              <span className="flex min-h-11 items-center py-1.5 text-sm font-semibold">
                 {t("memberActionReactivate")}
               </span>
             </Row>
           )}
           {actions.remove && (
             <Row
-              chevron
               leading={
                 <ActionIcon name="warning" className={destructiveIcon} />
               }
               onPress={() => onAction({ kind: "remove" })}
             >
-              <span className="text-sm font-semibold text-destructive">
+              <span className="flex min-h-11 items-center py-1.5 text-sm font-semibold text-destructive">
                 {t("memberActionRemove")}
               </span>
             </Row>
           )}
           <Row
-            chevron
             leading={<ActionIcon name="settings" className={neutralIcon} />}
             onPress={() => onAction({ kind: "roles" })}
           >
-            <span className="text-sm font-semibold">
+            <span className="flex min-h-11 items-center py-1.5 text-sm font-semibold">
               {t("memberActionRoles")}
             </span>
           </Row>
           {can("iam.review.read") && (
             <Row
               asChild
-              chevron
               leading={<ActionIcon name="eye" className={neutralIcon} />}
             >
               <Link
                 href={`/org/access-review?mode=member&subject=${encodeURIComponent(member.subject)}`}
                 onClick={onClose}
               >
-                <span className="text-sm font-semibold">
+                <span className="flex min-h-11 items-center py-1.5 text-sm font-semibold">
                   {t("accessReviewInspectMember")}
                 </span>
               </Link>
@@ -154,11 +148,10 @@ export function MemberActionsSheet({
           )}
           {can("iam.members.suspend") && (
             <Row
-              chevron
               leading={<ActionIcon name="list" className={neutralIcon} />}
               onPress={() => onAction({ kind: "offboarding" })}
             >
-              <span className="text-sm font-semibold">
+              <span className="flex min-h-11 items-center py-1.5 text-sm font-semibold">
                 {t("offboardingActionChecklist")}
               </span>
             </Row>

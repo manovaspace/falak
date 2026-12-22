@@ -4,10 +4,12 @@ import type {
   CoreFieldMode,
   CoreFieldToggles,
   CoreFieldTogglesPatch,
-  ExpenseCategory,
-  ExpenseCategoryInput,
-  ExpenseCategoryPatch,
 } from "@falak/core/api/generated";
+import type {
+  TransactionCategory,
+  TransactionCategoryInput,
+  TransactionCategoryPatch,
+} from "../../../lib/api-types";
 import type { Can } from "../../../lib/capabilities";
 import type { MessageKey } from "../../../lib/i18n";
 import { normalizeSearchText } from "../../../lib/search-text";
@@ -19,9 +21,9 @@ export type {
   CoreFieldMode,
   CoreFieldToggles,
   CoreFieldTogglesPatch,
-  ExpenseCategory,
-  ExpenseCategoryInput,
-  ExpenseCategoryPatch,
+  TransactionCategory,
+  TransactionCategoryInput,
+  TransactionCategoryPatch,
 };
 
 export const MAX_CATEGORY_DEPTH = 3;
@@ -116,7 +118,7 @@ export function normalizeFieldToggles(
 
 function collectDescendantIds(
   rootId: string,
-  allCategories: readonly ExpenseCategory[],
+  allCategories: readonly TransactionCategory[],
 ): Set<string> {
   const descendants = new Set<string>();
   const queue = [rootId];
@@ -135,7 +137,7 @@ function collectDescendantIds(
 
 function maxSubtreeRelativeDepth(
   rootId: string,
-  allCategories: readonly ExpenseCategory[],
+  allCategories: readonly TransactionCategory[],
 ): number {
   let maxRel = 0;
   const queue: Array<{ id: string; rel: number }> = [{ id: rootId, rel: 0 }];
@@ -159,9 +161,9 @@ function maxSubtreeRelativeDepth(
  * `currentId` is undefined). Enforces max depth 3, active parent, and cycle safety.
  */
 export function isEligibleParent(
-  candidate: ExpenseCategory,
+  candidate: TransactionCategory,
   currentId: string | undefined,
-  allCategories: readonly ExpenseCategory[],
+  allCategories: readonly TransactionCategory[],
 ): boolean {
   if (candidate.depth >= MAX_CATEGORY_DEPTH) return false;
   if (!currentId) {
@@ -178,9 +180,9 @@ export function isEligibleParent(
 }
 
 export function eligibleParentsForCategory(
-  allCategories: readonly ExpenseCategory[],
+  allCategories: readonly TransactionCategory[],
   currentId?: string,
-): ExpenseCategory[] {
+): TransactionCategory[] {
   return orderCategoriesTree(allCategories)
     .map((entry) => entry.category)
     .filter((candidate) =>
@@ -192,7 +194,7 @@ export function eligibleParentsForCategory(
 export function effectiveCreateNature(
   selectedNature: CategoryNature,
   parentId: string | null | undefined,
-  allCategories: readonly ExpenseCategory[],
+  allCategories: readonly TransactionCategory[],
   natureOverridden: boolean,
 ): CategoryNature {
   if (natureOverridden) return selectedNature;
@@ -204,16 +206,16 @@ export function effectiveCreateNature(
 }
 
 export type OrderedCategoryNode = {
-  category: ExpenseCategory;
-  parentChain: ExpenseCategory[];
+  category: TransactionCategory;
+  parentChain: TransactionCategory[];
 };
 
 /** Orders categories parent-before-child while keeping `sort_order` order within siblings. */
 export function orderCategoriesTree(
-  categories: readonly ExpenseCategory[],
+  categories: readonly TransactionCategory[],
 ): OrderedCategoryNode[] {
   const byId = new Map(categories.map((c) => [c.id, c]));
-  const childrenMap = new Map<string | null, ExpenseCategory[]>();
+  const childrenMap = new Map<string | null, TransactionCategory[]>();
   for (const cat of categories) {
     const parentKey =
       cat.parent_id && byId.has(cat.parent_id) ? cat.parent_id : null;
@@ -227,7 +229,7 @@ export function orderCategoriesTree(
 
   const out: OrderedCategoryNode[] = [];
   const visited = new Set<string>();
-  const walk = (parentId: string | null, chain: ExpenseCategory[]) => {
+  const walk = (parentId: string | null, chain: TransactionCategory[]) => {
     const siblings = childrenMap.get(parentId) ?? [];
     for (const node of siblings) {
       if (visited.has(node.id)) continue;
@@ -242,11 +244,11 @@ export function orderCategoriesTree(
 
 /** Client-side filter by status, nature, and Persian/English search text. */
 export function filterCategories(
-  categories: readonly ExpenseCategory[],
+  categories: readonly TransactionCategory[],
   status: CategoryStatusFilter,
   nature: CategoryNatureFilter,
   query: string,
-): ExpenseCategory[] {
+): TransactionCategory[] {
   const needle = normalizeSearchText(query);
   return categories.filter((cat) => {
     if (status === "active" && !cat.is_active) return false;
@@ -296,10 +298,10 @@ export function categoryNameProblem(
 
 /** Computes the minimal patch from `current` to `input`. */
 export function categoryPatch(
-  current: ExpenseCategory,
+  current: TransactionCategory,
   input: CategoryFormValues,
-): ExpenseCategoryPatch {
-  const patch: ExpenseCategoryPatch = {};
+): TransactionCategoryPatch {
+  const patch: TransactionCategoryPatch = {};
   const nameFa = input.name_fa.trim();
   const nameEn = input.name_en.trim();
   const parentId = input.parent_id?.trim() || null;
@@ -330,7 +332,7 @@ export function categoryPatch(
 /** Whether the category create/edit form is valid and (on edit) dirty. */
 export function canSaveCategory(
   input: CategoryFormValues,
-  current?: ExpenseCategory,
+  current?: TransactionCategory,
 ): boolean {
   if (categoryNameProblem(input.name_fa, input.name_en) !== null) return false;
   if (!current) return true;
@@ -367,7 +369,7 @@ export function isCategoryConflict(error: unknown): boolean {
 
 /** Resolve a category id to its localized name. Returns the id if not found. */
 export function categoryName(
-  categories: ExpenseCategory[],
+  categories: TransactionCategory[],
   id: string,
   locale: "fa" | "en",
 ): string {

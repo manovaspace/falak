@@ -110,12 +110,17 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/receipts",
-        destination: "/finance/expenses",
+        destination: "/finance/transactions",
         permanent: false,
       },
       {
         source: "/finance/receipts",
-        destination: "/finance/expenses",
+        destination: "/finance/transactions",
+        permanent: false,
+      },
+      {
+        source: "/finance/expenses",
+        destination: "/finance/transactions",
         permanent: false,
       },
       {

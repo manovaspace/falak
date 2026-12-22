@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { RowList } from "@manovaspace/ui";
-import { ExpenseDirectory } from "../features/finance/expenses/ExpenseDirectory";
-import { ExpenseRow } from "../features/finance/expenses/ExpenseRow";
+import { TransactionDirectory } from "../features/finance/transactions/TransactionDirectory";
+import { TransactionRow } from "../features/finance/transactions/TransactionRow";
 import { ItemList } from "../features/inventory/ItemList";
 import { LocationList } from "../features/inventory/LocationList";
 import { messages } from "../lib/i18n";
 import { defaultInventoryListState } from "../lib/inventory-list";
 import type { ListEmptyState, ListLabels } from "../lib/list";
-import type { Expense, Item, NamedEntity } from "../lib/store";
+import type { Item, NamedEntity, Transaction } from "../lib/store";
 import { cleanup, renderWithProviders, screen, within } from "../test/render";
 
 const TEST_LABELS: ListLabels = {
@@ -49,7 +49,7 @@ const SAMPLE_LOCATION: NamedEntity = {
   itemCount: 4,
 };
 
-const SAMPLE_EXPENSE = {
+const SAMPLE_TRANSACTION = {
   id: "exp-1",
   title: "خرید لبنیات",
   categoryId: "cat-1",
@@ -61,7 +61,7 @@ const SAMPLE_EXPENSE = {
   payments: [],
   purchaseAt: "2026-11-01",
   uploaderSubject: "user-1",
-} as unknown as Expense;
+} as unknown as Transaction;
 
 describe("list rows name themselves from their visible text", () => {
   afterEach(() => cleanup());
@@ -123,10 +123,10 @@ describe("list rows name themselves from their visible text", () => {
     assert.equal(tableRowButton.getAttribute("aria-label"), null);
   });
 
-  it("does not override expense row accessible name with a separate aria-label", () => {
+  it("does not override transaction row accessible name with a separate aria-label", () => {
     renderWithProviders(
       <RowList variant="flush">
-        <ExpenseRow expense={SAMPLE_EXPENSE} onOpen={() => {}} />
+        <TransactionRow transaction={SAMPLE_TRANSACTION} onOpen={() => {}} />
       </RowList>,
     );
 
@@ -135,14 +135,14 @@ describe("list rows name themselves from their visible text", () => {
   });
 });
 
-describe("expense list markup", () => {
+describe("transaction list markup", () => {
   afterEach(() => cleanup());
 
-  it("loads ExpenseDirectory with ExpenseRow placeholders after the skeleton delay", async () => {
+  it("loads TransactionDirectory with TransactionRow placeholders after the skeleton delay", async () => {
     const { container } = renderWithProviders(
-      <ExpenseDirectory
+      <TransactionDirectory
         query={{ page: 1, size: 20, q: "", filters: {}, sort: "newest" }}
-        expenses={[]}
+        transactions={[]}
         list={{
           total: 0,
           status: "loading",
@@ -168,11 +168,11 @@ describe("expense list markup", () => {
     assert.ok(skeletonList.querySelectorAll('[data-slot="row"]').length > 0);
   });
 
-  it("renders ready ExpenseDirectory rows in a flush RowList without a table", () => {
+  it("renders ready TransactionDirectory rows in a flush RowList without a table", () => {
     renderWithProviders(
-      <ExpenseDirectory
+      <TransactionDirectory
         query={{ page: 1, size: 20, q: "", filters: {}, sort: "newest" }}
-        expenses={[SAMPLE_EXPENSE]}
+        transactions={[SAMPLE_TRANSACTION]}
         list={{
           total: 1,
           status: "ready",

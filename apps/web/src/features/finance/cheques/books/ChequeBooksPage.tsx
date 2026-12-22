@@ -17,6 +17,7 @@ import {
   TableCell,
   TableHead,
   TableRow,
+  TableRowAction,
 } from "@manovaspace/ui";
 import type { ListPageFilterChip } from "@manovaspace/ui/experimental";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -234,7 +235,7 @@ function ChequeBooksContent() {
                     </ToneBadge>
                   }
                 >
-                  <div className="min-w-0">
+                  <div className="min-h-11 min-w-0 py-1.5">
                     <div className="flex flex-wrap items-center gap-1.5 font-medium">
                       <span>{book.bank_code}</span>
                       <span>·</span>
@@ -256,9 +257,11 @@ function ChequeBooksContent() {
           }
         >
           {books.items.map((book) => (
-            <TableRow key={book.id} onClick={() => setOpenBook(book.id)}>
+            <TableRow key={book.id} interactive>
               <TableCell className={entityTableStartEdgeCellClass}>
-                {book.bank_code}
+                <TableRowAction onClick={() => setOpenBook(book.id)}>
+                  {book.bank_code}
+                </TableRowAction>
               </TableCell>
               <TableCell className={entityTableCellClass}>
                 <DataValue dir="ltr" value={book.series} />

@@ -6,11 +6,10 @@ import Icon from "../../components/Icon";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import ResponsiveSheet from "../../components/Sheet";
 import {
-  formatExpenseDate,
+  formatTransactionDate,
   paymentMethodLabelKeys,
-} from "../../lib/expense-payments";
+} from "../../lib/transaction-payments";
 import { financePaymentDetailQueryOptions } from "./api/payments";
-import { VoidPaymentSheet } from "./expenses/VoidPaymentSheet";
 import {
   PaymentAllocationPlanner,
   PaymentAllocationsList,
@@ -18,6 +17,7 @@ import {
 } from "./FinancePaymentDetailSections";
 import { PartyFactsSkeleton } from "./PartyFactsSkeleton";
 import { PaymentAttachmentsSection } from "./payments/PaymentAttachmentsSection";
+import { VoidPaymentSheet } from "./transactions/VoidPaymentSheet";
 import { useFinancePaymentDetailSheet } from "./use-finance-payment-detail-sheet";
 
 export { financePaymentDetailQueryOptions };
@@ -63,7 +63,7 @@ export function FinancePaymentDetailSheet({
         open={paymentId !== null}
         title={title}
         subtitle={
-          payment ? formatExpenseDate(payment.paid_at, locale) : undefined
+          payment ? formatTransactionDate(payment.paid_at, locale) : undefined
         }
         onClose={onClose}
         footer={

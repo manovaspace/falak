@@ -191,14 +191,13 @@ export default function AssetCountsPage() {
               <Row
                 key={cnt.id}
                 onPress={() => setSelectedCountId(cnt.id)}
-                chevron
                 trailing={
                   <ToneBadge tone={countStatusTone(cnt.status)}>
                     {t(countStatusLabelKey(cnt.status))}
                   </ToneBadge>
                 }
               >
-                <div className="flex min-w-0 flex-col gap-1 py-1 text-start">
+                <div className="flex min-h-11 min-w-0 flex-col justify-center gap-1 py-1.5 text-start">
                   <span className="font-semibold text-foreground">
                     {siteNames.get(cnt.site_id) ?? cnt.site_id}
                   </span>

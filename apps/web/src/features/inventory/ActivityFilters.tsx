@@ -235,7 +235,9 @@ export function useActivityFilterFields({
               selected={option.value === shownPreset}
               onPress={() => choosePreset(option.value)}
             >
-              {option.label}
+              <span className="flex min-h-11 items-center py-1.5">
+                {option.label}
+              </span>
             </Row>
           ))}
         </RowList>

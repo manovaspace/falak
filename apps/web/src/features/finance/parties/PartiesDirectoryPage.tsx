@@ -36,12 +36,12 @@ import {
   useCreateParty,
   usePartiesDirectory,
 } from "../api/parties";
-import { PartyFormFooter } from "../expenses/ExpensePartyForms";
 import { PartyRowsSkeleton } from "../PartyRows";
 import {
   filterPartyRowsByStatus,
   type PartyStatusFilter,
 } from "../party-list-url";
+import { PartyFormFooter } from "../transactions/TransactionPartyForms";
 import { usePartyListState } from "../use-party-list-state";
 import { PartyDetailSheet } from "./PartyDetailSheet";
 import { PartyForm, type PartyFormValues } from "./PartyForm";
@@ -227,14 +227,13 @@ export default function PartiesDirectoryPage() {
           <Row
             key={row.id}
             data-row-id={row.id}
-            chevron
             onPress={() => setOpenId(row.id)}
             onPointerEnter={(event) => {
               if (event.pointerType === "mouse") prefetch(row.id);
             }}
             onPointerDown={() => prefetch(row.id)}
           >
-            <div className="flex w-full min-w-0 flex-col gap-1 py-3 text-start">
+            <div className="flex min-h-11 w-full min-w-0 flex-col gap-1 py-1.5 text-start">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="min-w-0 break-words text-sm font-semibold text-foreground">
                   {row.display_name}

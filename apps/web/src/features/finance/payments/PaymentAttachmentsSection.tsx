@@ -19,12 +19,12 @@ import {
 import { useI18n } from "../../../lib/i18n";
 import { apiErrorMessageKey } from "../../../shared/errors";
 import { usePaymentAttachmentActions } from "../api/payment-attachments";
-import { classifyAttachmentUploadError } from "../model/expense-attachments";
-import {
-  expenseFileError,
-  hasAcceptedFileMagicBytes,
-} from "../model/expense-wizard";
 import { compressReceiptFile } from "../model/image-compression";
+import { classifyAttachmentUploadError } from "../model/transaction-attachments";
+import {
+  hasAcceptedFileMagicBytes,
+  transactionFileError,
+} from "../model/transaction-wizard";
 import { PaymentAttachmentItemRow } from "./PaymentAttachmentItemRow";
 
 type PendingPaymentUpload = {
@@ -83,13 +83,13 @@ export function PaymentAttachmentsSection({
       setError(t("attachmentUploadRejected"));
       return;
     }
-    const fileErr = expenseFileError(file);
+    const fileErr = transactionFileError(file);
     if (fileErr) {
       setError(t(fileErr));
       return;
     }
     if (!(await hasAcceptedFileMagicBytes(file))) {
-      setError(t("expenseFileType"));
+      setError(t("transactionFileType"));
       return;
     }
     const captionErr = validateAttachmentCaption(uploadCaption);
@@ -98,7 +98,7 @@ export function PaymentAttachmentsSection({
       return;
     }
     const processed = await compressReceiptFile(file);
-    const processedErr = expenseFileError(processed);
+    const processedErr = transactionFileError(processed);
     if (processedErr) {
       setError(t(processedErr));
       return;
