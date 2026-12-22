@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/manovaspace/falak/apps/api/internal/middleware"
 	"github.com/manovaspace/falak/apps/api/internal/modules/identity"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	fiberobservability "github.com/manovaspace/falak/apps/api/internal/platform/observability"
 	authorization "github.com/manovaspace/orbit-auth/authorization"
 	orbittoken "github.com/manovaspace/orbit-auth/token"
@@ -167,5 +168,47 @@ func TestRequestLogCarriesTenantAndSubjectOnlyInRequest(t *testing.T) {
 	}
 	if _, ok := outsideAttrs["subject"]; ok {
 		t.Fatalf("outside request subject = %#v, want absent", outsideAttrs["subject"])
+	}
+}
+
+func TestRequestLogCarriesErrorCodeOnClientConflict(t *testing.T) {
+	stdout := captureStdout(t)
+
+	if err := orbit.Configure(orbit.Config{
+		ServiceName:    "falak-test",
+		ServiceVersion: "test",
+		Environment:    "test",
+		Exporter:       orbit.ExporterConsole,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	app := fiber.New(fiber.Config{ErrorHandler: middleware.ErrorHandler})
+	app.Use(fiberobservability.Middleware(context.Background()))
+	app.Post("/conflict", func(fiber.Ctx) error {
+		return apierr.New(fiber.StatusConflict, apierr.PaymentIdempotencyKeyConflict, "conflict details")
+	})
+
+	request := httptest.NewRequest(http.MethodPost, "/conflict", nil)
+	response, err := app.Test(request, fiber.TestConfig{Timeout: 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusConflict {
+		t.Fatalf("status = %d, want 409", response.StatusCode)
+	}
+
+	if err := orbit.Shutdown(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	entries := logEntries(t, stdout.Name())
+	requestEntry := findEntry(entries, "HTTP request completed")
+	if requestEntry == nil {
+		t.Fatal("completed request log line not captured")
+	}
+	attrs, _ := requestEntry["attributes"].(map[string]any)
+	if attrs["error_code"] != string(apierr.PaymentIdempotencyKeyConflict) {
+		t.Fatalf("request error_code = %#v, want %q", attrs["error_code"], apierr.PaymentIdempotencyKeyConflict)
 	}
 }

@@ -283,4 +283,74 @@ describe("PaymentSheet refusal copy and controls", () => {
     });
     assert.equal(closed, false);
   });
+
+  it("maps payment_idempotency_key_conflict and rotates the key for retry", async () => {
+    const keys: string[] = [];
+    renderWithProviders(
+      <PaymentSheet
+        expense={SAMPLE_EXPENSE}
+        open={true}
+        onOpenChange={() => {}}
+        onSubmit={async (input) => {
+          keys.push(input.idempotencyKey);
+          if (keys.length === 1) {
+            throw new OpsApiError(
+              "conflict",
+              409,
+              undefined,
+              "payment_idempotency_key_conflict",
+            );
+          }
+        }}
+      />,
+      { queryClient: makeClient() },
+    );
+
+    const dialog = screen.getByRole("dialog");
+    const submitBtn = within(dialog).getByRole("button", {
+      name: new RegExp(messages.fa.submitPayment),
+    });
+    fireEvent.click(submitBtn);
+    await waitFor(() => {
+      assert.ok(
+        within(dialog).getByText(messages.fa.paymentIdempotencyConflict),
+      );
+    });
+
+    fireEvent.click(submitBtn);
+    await waitFor(() => {
+      assert.equal(keys.length, 2);
+    });
+    assert.notEqual(keys[0], keys[1]);
+  });
+
+  it("maps expense_voided and payroll_entry_managed to specific localized copy", async () => {
+    for (const [code, expected] of [
+      ["expense_voided", messages.fa.paymentEntryVoided],
+      ["payroll_entry_managed", messages.fa.paymentPayrollManaged],
+    ] as const) {
+      const { unmount } = renderWithProviders(
+        <PaymentSheet
+          expense={SAMPLE_EXPENSE}
+          open={true}
+          onOpenChange={() => {}}
+          onSubmit={async () => {
+            throw new OpsApiError("raw", 409, undefined, code);
+          }}
+        />,
+        { queryClient: makeClient() },
+      );
+
+      const dialog = screen.getByRole("dialog");
+      fireEvent.click(
+        within(dialog).getByRole("button", {
+          name: new RegExp(messages.fa.submitPayment),
+        }),
+      );
+      await waitFor(() => {
+        assert.ok(within(dialog).getByText(expected));
+      });
+      unmount();
+    }
+  });
 });

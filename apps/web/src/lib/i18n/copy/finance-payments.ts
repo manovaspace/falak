@@ -33,6 +33,11 @@ export const financePayments = {
     submitPayment: "ثبت پرداخت",
     paymentConflict:
       "پرداخت ثبت نشد؛ مانده تراکنش به‌روز شد. مبلغ را دوباره بررسی کنید.",
+    paymentIdempotencyConflict:
+      "درخواست قبلی با اطلاعات متفاوتی ارسال شده بود. لطفاً دوباره ثبت کنید.",
+    paymentEntryVoided: "این تراکنش باطل شده و امکان ثبت پرداخت روی آن نیست.",
+    paymentPayrollManaged:
+      "این تراکنش از بخش حقوق مدیریت می‌شود و پرداخت مستقیم روی آن مجاز نیست.",
     paymentInvalid:
       "اطلاعات پرداخت پذیرفته نشد؛ مبلغ و تاریخ پرداخت را بررسی کنید.",
     paymentFailed: "ثبت پرداخت انجام نشد.",
@@ -155,6 +160,12 @@ export const financePayments = {
     submitPayment: "Record payment",
     paymentConflict:
       "The payment was not recorded; the invoice balance was refreshed. Check the amount again.",
+    paymentIdempotencyConflict:
+      "An earlier attempt used different details. Please submit again.",
+    paymentEntryVoided:
+      "This transaction is voided and cannot accept payments.",
+    paymentPayrollManaged:
+      "This transaction is managed by payroll and cannot take direct payments.",
     paymentInvalid:
       "Those payment details were rejected. Check the amount and payment date.",
     paymentFailed: "The payment was not recorded.",

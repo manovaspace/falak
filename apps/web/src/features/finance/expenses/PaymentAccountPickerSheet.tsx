@@ -2,7 +2,11 @@
 
 import { EntityPickerSheet } from "../../../components/wizards/EntityPicker";
 import { useI18n } from "../../../lib/i18n";
-import type { MoneyAccount } from "../model/money-accounts";
+import {
+  accountEndingDigits,
+  type MoneyAccount,
+} from "../model/money-accounts";
+import { sortAccountsForPayment } from "../model/payment-account-defaults";
 
 /** Account picker sheet opened from PaymentSheet. */
 export function PaymentAccountPickerSheet({
@@ -11,6 +15,8 @@ export function PaymentAccountPickerSheet({
   query,
   onQueryChange,
   accounts,
+  preferredAccountId,
+  recentAccountIds,
   selectedId,
   onSelect,
   isLoading,
@@ -22,27 +28,42 @@ export function PaymentAccountPickerSheet({
   query: string;
   onQueryChange: (next: string) => void;
   accounts: readonly MoneyAccount[];
+  preferredAccountId?: string;
+  recentAccountIds?: readonly string[];
   selectedId: string;
   onSelect: (id: string) => void;
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, localizeDigits } = useI18n();
   const normalized = query.trim().toLowerCase();
-  const options = accounts
+  const sorted = sortAccountsForPayment(accounts, {
+    preferredAccountId,
+    recentIds: recentAccountIds,
+  });
+  const options = sorted
     .filter((acc) => {
       if (!normalized) return true;
       return `${acc.label} ${acc.bankName ?? ""}`
         .toLowerCase()
         .includes(normalized);
     })
-    .map((acc) => ({
-      id: acc.id,
-      label: acc.label,
-      description: acc.bankName,
-      icon: "wallet" as const,
-    }));
+    .map((acc) => {
+      const ending = accountEndingDigits(acc);
+      const description = [
+        acc.bankName,
+        ending ? `****${localizeDigits(ending)}` : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      return {
+        id: acc.id,
+        label: acc.label,
+        description: description || undefined,
+        icon: "wallet" as const,
+      };
+    });
 
   return (
     <EntityPickerSheet

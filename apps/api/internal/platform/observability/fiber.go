@@ -10,6 +10,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 	orbit "github.com/manovaspace/orbit-kit/observability"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -94,11 +95,20 @@ func Middleware(lifecycle ...context.Context) fiber.Handler {
 		} else if status >= 400 {
 			level = slog.LevelWarn
 		}
-		orbit.Logger().Log(c.Context(), level, "HTTP request completed",
+		attrs := []any{
 			"correlation_id", requestID, "http.request.method", c.Method(),
 			"http.route", route, "http.response.status_code", status,
-			"duration_ms", float64(time.Since(started))/float64(time.Millisecond),
-		)
+			"duration_ms", float64(time.Since(started)) / float64(time.Millisecond),
+		}
+		if status >= 400 {
+			var failure *apierr.Failure
+			if errors.As(err, &failure) && failure.Code != "" {
+				code := string(failure.Code)
+				attrs = append(attrs, "error_code", code)
+				span.SetAttributes(attribute.String("error.code", code))
+			}
+		}
+		orbit.Logger().Log(c.Context(), level, "HTTP request completed", attrs...)
 		return handlerErr
 	}
 }
