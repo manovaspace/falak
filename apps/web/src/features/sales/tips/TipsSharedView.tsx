@@ -1,6 +1,10 @@
 "use client";
 
-import type { TipBalances, TipPayout } from "@falak/core/api/generated";
+import type {
+  TipBalances,
+  TipPayout,
+  TipSplitPreview,
+} from "@falak/core/api/generated";
 import {
   Alert,
   AlertDescription,
@@ -21,7 +25,7 @@ import { useI18n } from "../../../lib/i18n";
 import { minorUnitsToToman } from "../../../lib/payment-rules";
 import { currentJalaliPeriodKey } from "../../../lib/people/jalali-period";
 import { usePartyLookup } from "../../finance";
-import { useCreateTipPayout } from "../api/tips";
+import { useCreateTipPayout, usePreviewTipSplit } from "../api/tips";
 import { tipsErrorMessageKey, tipsPeriodOptions } from "./tips-helpers";
 
 type TipBalancePerson = TipBalances["persons"][number];
@@ -47,6 +51,7 @@ export function TipsSharedView({
 }) {
   const { locale, t, localizeDigits } = useI18n();
   const payout = useCreateTipPayout();
+  const previewMutation = usePreviewTipSplit();
   const idempotencyKey = useRef("");
   const partyLookup = usePartyLookup({ limit: 100 });
 
@@ -70,10 +75,12 @@ export function TipsSharedView({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [splitMode, setSplitMode] = useState<"equal" | "hours">("equal");
   const [period, setPeriod] = useState(() => currentJalaliPeriodKey());
+  const [preview, setPreview] = useState<TipSplitPreview | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const resetAttempt = () => {
     idempotencyKey.current = "";
+    setPreview(null);
     setErrorMsg(null);
   };
 
@@ -92,6 +99,32 @@ export function TipsSharedView({
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
+  };
+
+  const handlePreview = async () => {
+    if (
+      !siteId ||
+      selectedIds.length === 0 ||
+      sharedMinor <= 0 ||
+      previewMutation.isPending ||
+      payout.isPending
+    ) {
+      return;
+    }
+    setErrorMsg(null);
+    try {
+      const res = await previewMutation.mutateAsync({
+        site_id: siteId,
+        total_minor: sharedMinor,
+        split_mode: splitMode,
+        ...(splitMode === "hours" ? { period } : {}),
+        recipient_party_ids: selectedIds,
+      });
+      setPreview(res);
+    } catch (err) {
+      setPreview(null);
+      setErrorMsg(t(tipsErrorMessageKey(err)));
+    }
   };
 
   const handleSubmit = async () => {
@@ -210,6 +243,47 @@ export function TipsSharedView({
         </>
       )}
 
+      {preview && (
+        <div className="flex flex-col gap-2">
+          <div className="text-sm font-medium">{t("tipsPreviewTitle")}</div>
+          <ul className="divide-y divide-border rounded-lg border border-border">
+            {preview.allocations.map((line) => (
+              <li
+                key={line.recipient_party_id}
+                className="flex items-center justify-between px-3 py-2 text-sm"
+              >
+                <span className="flex flex-col gap-0.5">
+                  <span>
+                    {(line.party_name ?? "").trim() ||
+                      nameById.get(line.recipient_party_id) ||
+                      t("tipsNoNameFallback")}
+                  </span>
+                  {typeof line.minutes === "number" && (
+                    <span className="text-xs text-muted-foreground">
+                      {localizeDigits(
+                        t("tipsPreviewMinutes").replace(
+                          "{m}",
+                          String(line.minutes),
+                        ),
+                      )}
+                    </span>
+                  )}
+                </span>
+                <span className="inline-flex items-baseline gap-1">
+                  <PriceValue
+                    amount={minorUnitsToToman(String(line.amount_minor))}
+                    locale={locale}
+                  />
+                  <span className="text-xs text-muted-foreground">
+                    {t("toman")}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <SheetFooterSlot>
         <Button
           type="button"
@@ -219,6 +293,20 @@ export function TipsSharedView({
           onClick={onCancel}
         >
           {t("cancel")}
+        </Button>
+        <Button
+          type="button"
+          size="touch"
+          variant="outline"
+          disabled={
+            previewMutation.isPending ||
+            payout.isPending ||
+            selectedIds.length === 0 ||
+            sharedMinor <= 0
+          }
+          onClick={() => void handlePreview()}
+        >
+          {t("tipsPreview")}
         </Button>
         <Button
           type="button"

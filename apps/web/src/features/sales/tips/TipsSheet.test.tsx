@@ -16,6 +16,8 @@ import { TipsSheet } from "./TipsSheet";
 
 describe("TipsSheet", () => {
   const origGetBalances = opsApi.getTipBalances.bind(opsApi);
+  const origListPayouts = opsApi.listTipPayouts.bind(opsApi);
+  const origPreviewSplit = opsApi.previewTipSplit.bind(opsApi);
   const origCreatePayout = opsApi.createTipPayout.bind(opsApi);
   const origLookupParties = opsApi.lookupParties.bind(opsApi);
 
@@ -23,6 +25,8 @@ describe("TipsSheet", () => {
     cleanup();
     resetTestSession();
     opsApi.getTipBalances = origGetBalances;
+    opsApi.listTipPayouts = origListPayouts;
+    opsApi.previewTipSplit = origPreviewSplit;
     opsApi.createTipPayout = origCreatePayout;
     opsApi.lookupParties = origLookupParties;
   });
@@ -172,6 +176,167 @@ describe("TipsSheet", () => {
       assert.ok(screen.getAllByText(messages.fa.tipsResultTitle).length > 0);
       assert.ok(screen.getByText("علی"));
       assert.ok(screen.getByText("مریم"));
+    });
+  });
+
+  it("renders payout history tab with recent payouts and empty state", async () => {
+    seedTestSession(["sales.tips.payout", "sales.day_close.read"]);
+    const queryClient = makeTestQueryClient();
+    const balances = {
+      site_id: "site-1",
+      shared_minor: 0,
+      persons: [],
+    };
+    queryClient.setQueryData(tipKeys.balances("site-1"), balances);
+    opsApi.getTipBalances = async () => balances;
+    opsApi.listTipPayouts = async () => [
+      {
+        id: "tp-hist-1",
+        site_id: "site-1",
+        pool: "shared",
+        kind: "cash",
+        split_mode: "equal",
+        total_minor: 2000000,
+        idempotency_key: "k-1",
+        actor_subject: "sub-1",
+        created_at: "2026-12-21T10:00:00Z",
+        lines: [
+          { recipient_party_id: "p1", amount_minor: 1000000 },
+          { recipient_party_id: "p2", amount_minor: 1000000 },
+        ],
+      },
+    ];
+
+    renderWithProviders(
+      <TipsSheet
+        open
+        onClose={() => {}}
+        sites={[{ id: "site-1", name: "شعبه اصلی" }]}
+      />,
+      { queryClient },
+    );
+
+    fireEvent.click(
+      screen.getByRole("radio", { name: messages.fa.tipsTabHistory }),
+    );
+
+    await waitFor(() => {
+      assert.ok(screen.getByText(messages.fa.toman));
+      assert.ok(screen.getByText(/برابر/));
+      assert.ok(screen.getByText(/۲ نفر/));
+    });
+  });
+
+  it("shows dry-run empty history state when site has no payouts", async () => {
+    seedTestSession(["sales.tips.payout", "sales.day_close.read"]);
+    const queryClient = makeTestQueryClient();
+    const balances = {
+      site_id: "site-empty",
+      shared_minor: 0,
+      persons: [],
+    };
+    queryClient.setQueryData(tipKeys.balances("site-empty"), balances);
+    opsApi.getTipBalances = async () => balances;
+    opsApi.listTipPayouts = async () => [];
+
+    renderWithProviders(
+      <TipsSheet
+        open
+        onClose={() => {}}
+        sites={[{ id: "site-empty", name: "شعبه خالی" }]}
+      />,
+      { queryClient },
+    );
+
+    fireEvent.click(
+      screen.getByRole("radio", { name: messages.fa.tipsTabHistory }),
+    );
+
+    await waitFor(() => {
+      assert.ok(screen.getByText(messages.fa.tipsHistoryEmpty));
+    });
+  });
+
+  it("previews shared split allocation lines before submitting", async () => {
+    seedTestSession([
+      "sales.tips.payout",
+      "sales.day_close.read",
+      "parties.names.read",
+    ]);
+    const queryClient = makeTestQueryClient();
+    const balances = {
+      site_id: "site-prev",
+      shared_minor: 3000000,
+      persons: [],
+    };
+    queryClient.setQueryData(tipKeys.balances("site-prev"), balances);
+    opsApi.getTipBalances = async () => balances;
+    opsApi.lookupParties = async () => ({
+      items: [
+        {
+          id: "p1",
+          name: "علی",
+          type: "person",
+          status: "active",
+          roles: ["staff"],
+        },
+        {
+          id: "p2",
+          name: "مریم",
+          type: "person",
+          status: "active",
+          roles: ["staff"],
+        },
+      ],
+      has_more: false,
+    });
+
+    const previewCalls: Array<Record<string, unknown>> = [];
+    opsApi.previewTipSplit = async (body) => {
+      previewCalls.push(body as unknown as Record<string, unknown>);
+      return {
+        site_id: body.site_id,
+        split_mode: body.split_mode,
+        total_minor: 3000000,
+        allocations: [
+          {
+            recipient_party_id: "p1",
+            party_name: "علی",
+            amount_minor: 1500000,
+          },
+          {
+            recipient_party_id: "p2",
+            party_name: "مریم",
+            amount_minor: 1500000,
+          },
+        ],
+      };
+    };
+
+    renderWithProviders(
+      <TipsSheet
+        open
+        onClose={() => {}}
+        sites={[{ id: "site-prev", name: "شعبه مرکزی" }]}
+      />,
+      { queryClient },
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: messages.fa.tipsPayShared }),
+    );
+    fireEvent.click(await screen.findByLabelText("علی"));
+    fireEvent.click(await screen.findByLabelText("مریم"));
+
+    fireEvent.click(
+      screen.getByRole("button", { name: messages.fa.tipsPreview }),
+    );
+
+    await waitFor(() => {
+      assert.equal(previewCalls.length, 1);
+      assert.equal(previewCalls[0]?.split_mode, "equal");
+      assert.equal(previewCalls[0]?.total_minor, 3000000);
+      assert.ok(screen.getByText(messages.fa.tipsPreviewTitle));
     });
   });
 });
