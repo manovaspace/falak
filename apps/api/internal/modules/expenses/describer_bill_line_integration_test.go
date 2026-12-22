@@ -60,7 +60,7 @@ func TestBillLineDescriberFollowsBillVisibility(t *testing.T) {
 	}
 	for i := 0; i < 2; i++ {
 		got := accountant[i]
-		if !got.Accessible || got.Path != "/expenses/"+expense.String() || got.Label != "Chicken Breast" {
+		if !got.Accessible || got.Path != "/finance/expenses?expense="+expense.String() || got.Label != "Chicken Breast" {
 			t.Fatalf("accountant summary %d = %+v, want the bill path and line label", i, got)
 		}
 	}
