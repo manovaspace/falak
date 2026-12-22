@@ -2,14 +2,7 @@
 
 import { Badge, Button, EmptyState, Row, RowList } from "@manovaspace/ui";
 import { useDelayedLoading } from "@manovaspace/ui/loading";
-import { useSearchParams } from "next/navigation";
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
 import Icon from "../../../components/Icon";
 import { InlineLoadError } from "../../../components/InlineLoadError";
 import type { SortOption } from "../../../components/ListToolbar";
@@ -19,7 +12,7 @@ import {
   type AppListPageFilters,
 } from "../../../components/page/AppListPage";
 import { useI18n } from "../../../lib/i18n";
-import { replaceListSearch } from "../../../lib/list";
+import { useSheetUrlParam } from "../../../lib/list";
 import { singleField } from "../../../lib/list/filter-fields";
 import { useCan } from "../../../shared/capabilities";
 import {
@@ -39,15 +32,10 @@ import { CATEGORY_NATURE_LABEL_KEYS } from "./category-helpers";
 import { TransactionCategoryDetailSheet } from "./TransactionCategoryDetailSheet";
 import { TransactionCategoryDialog } from "./TransactionCategoryDialog";
 
-function openParamFromSearch(searchParams: URLSearchParams): string | null {
-  return searchParams.get("open")?.trim() || null;
-}
-
 export default function TransactionCategoriesPage() {
   const { t, locale, localizeDigits } = useI18n();
   const can = useCan();
   const canManage = can("finance.categories.manage");
-  const searchParams = useSearchParams();
 
   const adminQuery = useTransactionCategoriesAdmin(canManage);
   const activeQuery = useTransactionCategories();
@@ -60,16 +48,7 @@ export default function TransactionCategoriesPage() {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<CategoryStatusFilter>("all");
   const [nature, setNature] = useState<CategoryNatureFilter>("all");
-  const [openId, setOpenId] = useState<string | null>(() =>
-    openParamFromSearch(searchParams),
-  );
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (openId) params.set("open", openId);
-    else params.delete("open");
-    replaceListSearch(params);
-  }, [openId]);
+  const [openId, setOpenId] = useSheetUrlParam("open");
 
   const categories = useMemo(() => listQuery.data ?? [], [listQuery.data]);
   const ordered = useMemo(() => orderCategoriesTree(categories), [categories]);
@@ -135,8 +114,8 @@ export default function TransactionCategoriesPage() {
         localizeDigits(String(visibleNodes.length)),
       );
 
-  const closeOpen = useCallback(() => setOpenId(null), []);
-  const onMissing = useCallback(() => setOpenId(null), []);
+  const closeOpen = useCallback(() => setOpenId(null), [setOpenId]);
+  const onMissing = useCallback(() => setOpenId(null), [setOpenId]);
 
   let body: ReactNode;
   if (showSkeleton) {

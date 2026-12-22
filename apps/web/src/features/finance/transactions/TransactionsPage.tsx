@@ -1,7 +1,6 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Icon from "../../../components/Icon";
 import { AppListPage } from "../../../components/page/AppListPage";
 import { displayName } from "../../../lib/display-name";
@@ -15,8 +14,8 @@ import {
 import { useI18n } from "../../../lib/i18n";
 import {
   asTransactionId,
-  replaceListSearch,
   type TransactionId,
+  useSheetUrlParam,
 } from "../../../lib/list";
 import type { Transaction, TransactionPayment } from "../../../lib/store";
 import { transactionListLabels } from "../../../lib/transaction-list-copy";
@@ -61,24 +60,14 @@ export default function TransactionsPage({
   const transactionsQuery = useTransactionsQuery();
   const { query, list } = transactionsQuery;
   const transactions = list.items;
-  const searchParams = useSearchParams();
-  // Deep link from another page (e.g. a category's transactions): `?transaction=<id>` opens it.
-  const [selectedTransactionId, setSelectedTransactionId] =
-    useState<TransactionId | null>(() => {
-      const raw = searchParams.get("transaction");
-      return raw ? asTransactionId(raw) : null;
-    });
+  // Deep link from another page or shared URL: `?transaction=<id>` opens the sheet
+  // and stays in the URL while it is open.
+  const [rawSelectedId, setRawSelectedId] = useSheetUrlParam("transaction");
+  const selectedTransactionId: TransactionId | null = rawSelectedId
+    ? asTransactionId(rawSelectedId)
+    : null;
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [voidTarget, setVoidTarget] = useState<TransactionPayment | null>(null);
-
-  // Keep `?transaction=<id>` in the URL while the detail sheet is open so users
-  // can see, reload, and share the link, without dropping active list filters.
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (selectedTransactionId) params.set("transaction", selectedTransactionId);
-    else params.delete("transaction");
-    replaceListSearch(params);
-  }, [selectedTransactionId]);
 
   // The list row renders the dialog immediately; the detail query adds the ledger.
   const selectedRow = useMemo(
@@ -113,12 +102,14 @@ export default function TransactionsPage({
       : historicName || selectedTransaction.categoryId
     : undefined;
 
-  const openTransaction = useCallback((transaction: Transaction) => {
-    const id = asTransactionId(transaction.id);
-    setSelectedTransactionId(id);
-    setPaymentOpen(false);
-    setVoidTarget(null);
-  }, []);
+  const openTransaction = useCallback(
+    (transaction: Transaction) => {
+      setRawSelectedId(transaction.id);
+      setPaymentOpen(false);
+      setVoidTarget(null);
+    },
+    [setRawSelectedId],
+  );
 
   // Warms the detail the row is about to open, so the edit pen and the ledger
   // are ready from the first frame. Same options as useTransactionDetail.
@@ -134,10 +125,10 @@ export default function TransactionsPage({
   );
 
   const closeTransaction = useCallback(() => {
-    setSelectedTransactionId(null);
+    setRawSelectedId(null);
     setPaymentOpen(false);
     setVoidTarget(null);
-  }, []);
+  }, [setRawSelectedId]);
 
   const labels = transactionListLabels(localizeDigits, t);
   const emptyState = useTransactionEmptyStates(

@@ -29,6 +29,7 @@ import {
 } from "../../../../components/page/AppListPage";
 import { ToneBadge } from "../../../../components/ui";
 import { useI18n } from "../../../../lib/i18n";
+import { useSheetUrlParam } from "../../../../lib/list";
 import { singleField } from "../../../../lib/list/filter-fields";
 import { useCan } from "../../../../shared/capabilities";
 import { formatChequeDate } from "../model/format";
@@ -58,7 +59,7 @@ export default function GuaranteesPage() {
     ...DEFAULT_FILTERS,
     partyId: params.get("party") ?? "",
   }));
-  const [openId, setOpenId] = useState<string | null>(() => params.get("open"));
+  const [openId, setOpenId] = useSheetUrlParam("open");
   const [createOpen, setCreateOpen] = useState(false);
 
   const allowed = can("finance.guarantees.manage");
