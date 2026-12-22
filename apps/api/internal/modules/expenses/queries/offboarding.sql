@@ -4,13 +4,13 @@
 SELECT id, label, currency, site_id
 FROM expenses.accounts
 WHERE org_id = $1
-  AND kind = $2
+  AND (kind = $2 OR is_petty_cash = true)
   AND is_active = true
   AND holder_party_id = $3
 ORDER BY label, id;
 
 -- name: GetAccountForOffboardingHandover :one
-SELECT label, kind, currency, is_active, holder_party_id, site_id
+SELECT label, kind, is_petty_cash, currency, is_active, holder_party_id, site_id
 FROM expenses.accounts
 WHERE org_id = $1 AND id = $2
 FOR UPDATE;

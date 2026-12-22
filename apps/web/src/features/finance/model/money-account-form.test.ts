@@ -24,6 +24,7 @@ const base: MoneyAccountFields = {
   cardNumber: "",
   iban: "",
   isTipBox: false,
+  isPettyCash: false,
 };
 
 describe("money account form schema", () => {
@@ -139,6 +140,7 @@ describe("toMoneyAccountInput", () => {
       "cardNumber",
       "iban",
       "isTipBox",
+      "isPettyCash",
     ]);
     assert.equal(input.label, " حساب ");
     assert.equal(input.isTipBox, false);

@@ -120,7 +120,7 @@ func ValidCurrency(code string) bool {
 	return true
 }
 
-func validateMoneyAccountInvariants(kind MoneyAccountKind, isTipBox bool, siteID, holderPartyID *uuid.UUID) error {
+func validateMoneyAccountInvariants(kind MoneyAccountKind, isTipBox, isPettyCash bool, siteID, holderPartyID *uuid.UUID) error {
 	if !ValidMoneyAccountKind(kind) {
 		return ErrMoneyAccountInvalidKind
 	}
@@ -130,7 +130,7 @@ func validateMoneyAccountInvariants(kind MoneyAccountKind, isTipBox bool, siteID
 	if (kind == KindCashBox || kind == KindPOSTerminal || isTipBox) && siteID == nil {
 		return ErrMoneyAccountSiteRequired
 	}
-	if (kind == KindPettyCash || kind == KindPersonal) && holderPartyID == nil {
+	if (isPettyCash || kind == KindPettyCash || kind == KindPersonal) && holderPartyID == nil {
 		return ErrMoneyAccountHolderPartyRequired
 	}
 	return nil
@@ -193,6 +193,7 @@ type moneyAccountCreateRequest struct {
 	IBAN          *string `json:"iban"`
 	CardNumber    *string `json:"card_number"`
 	IsTipBox      *bool   `json:"is_tip_box"`
+	IsPettyCash   *bool   `json:"is_petty_cash"`
 }
 
 type moneyAccountPatchRequest struct {
@@ -208,6 +209,7 @@ type moneyAccountPatchRequest struct {
 	IBAN          *string         `json:"iban"`
 	CardNumber    *string         `json:"card_number"`
 	IsTipBox      *bool           `json:"is_tip_box"`
+	IsPettyCash   *bool           `json:"is_petty_cash"`
 	IsActive      *bool           `json:"is_active"`
 }
 
@@ -240,6 +242,13 @@ func (h Handler) listMoneyAccounts(c fiber.Ctx) error {
 			return apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "is_tip_box must be true or false")
 		}
 		filter.IsTipBox = &parsed
+	}
+	if raw := strings.TrimSpace(c.Query("is_petty_cash")); raw != "" {
+		parsed, err := strconv.ParseBool(raw)
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "is_petty_cash must be true or false")
+		}
+		filter.IsPettyCash = &parsed
 	}
 	if raw := strings.TrimSpace(c.Query("not_reconciled_days")); raw != "" {
 		days, err := strconv.Atoi(raw)
@@ -371,7 +380,11 @@ func (h Handler) createMoneyAccount(c fiber.Ctx) error {
 	if req.IsTipBox != nil {
 		isTipBox = *req.IsTipBox
 	}
-	if err := validateMoneyAccountInvariants(kind, isTipBox, siteID, holderPartyID); err != nil {
+	isPettyCash := kind == KindPettyCash
+	if req.IsPettyCash != nil {
+		isPettyCash = *req.IsPettyCash || kind == KindPettyCash
+	}
+	if err := validateMoneyAccountInvariants(kind, isTipBox, isPettyCash, siteID, holderPartyID); err != nil {
 		return mapMoneyAccountStoreError(err, "invalid money account")
 	}
 	if err := requireSitePermission(c.Context(), uuidText(siteID), identity.PermFinanceAccountsManage); err != nil {
@@ -396,6 +409,7 @@ func (h Handler) createMoneyAccount(c fiber.Ctx) error {
 		IBAN:          iban,
 		CardNumber:    cardNumber,
 		IsTipBox:      isTipBox,
+		IsPettyCash:   isPettyCash,
 		ActorSubject:  identity.Subject(c),
 	})
 	if err != nil {
@@ -615,6 +629,10 @@ func parseMoneyAccountPatch(req moneyAccountPatchRequest) (MoneyAccountPatch, er
 	if req.IsTipBox != nil {
 		hasField = true
 		patch.IsTipBox = req.IsTipBox
+	}
+	if req.IsPettyCash != nil {
+		hasField = true
+		patch.IsPettyCash = req.IsPettyCash
 	}
 	if req.IsActive != nil {
 		hasField = true

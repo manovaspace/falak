@@ -138,7 +138,7 @@ export function PaymentSheet({
     );
     setMoneyAccountId(picked?.id ?? "");
     if (picked && !methodTouched.current) {
-      setMethod(defaultPaymentMethodForAccount(picked.kind));
+      setMethod(defaultPaymentMethodForAccount(picked));
     }
   }, [open, activeAccounts, moneyAccountId, transaction.accountId]);
 
@@ -388,7 +388,7 @@ export function PaymentSheet({
           setMoneyAccountId(id);
           if (!methodTouched.current) {
             const acc = activeAccounts.find((a) => a.id === id);
-            setMethod(defaultPaymentMethodForAccount(acc?.kind));
+            setMethod(defaultPaymentMethodForAccount(acc));
           }
         }}
         isLoading={moneyAccountsQuery.isPending}

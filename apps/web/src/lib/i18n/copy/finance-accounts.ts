@@ -36,6 +36,9 @@ export const financeAccounts = {
     accountBalance: "مانده حساب",
     accountTipBox: "صندوق انعام",
     accountTipBoxHint: "مخصوص انعام نقدی و کارتی پرسنل این مرکز",
+    accountPettyCash: "تنخواه",
+    accountPettyCashHint:
+      "این حساب در اختیار یک فرد مشخص برای هزینه‌های جاری است",
     accountSite: "مرکز",
     accountSiteRequired: "انتخاب مرکز",
     accountHolderParty: "صاحب حساب",
@@ -125,6 +128,8 @@ export const financeAccounts = {
     accountBalance: "Balance",
     accountTipBox: "Tip box",
     accountTipBoxHint: "Dedicated to staff cash and card tips at this site",
+    accountPettyCash: "Petty cash",
+    accountPettyCashHint: "Assigned to a holder for day-to-day expenses",
     accountSite: "Site",
     accountSiteRequired: "Select site",
     accountHolderParty: "Holder",

@@ -746,3 +746,14 @@ Agents add an entry the same day the owner decides something; the open questions
 Maintained, not append-only. When a question is answered, add a dated entry above and delete the question here.
 
 None open. The 13 questions of 2026-11-24 were answered; see the entry of that date.
+
+### 2026-12-22 · Simplified Money Account model (expand-first)
+- **Decision:** Consolidate the 7 `MoneyAccountKind` options in the create UI into 5 kinds (`bank_account`, `cash_box`, `pos_terminal`, `marketplace`, `personal`) plus composable flags:
+  - `bank_card` folds into `bank_account` (optional `card_number` field).
+  - `petty_cash` becomes `is_petty_cash` (requires `holder_party_id`) on `bank_account` or `cash_box`.
+  - `personal` stays distinct for now because it is excluded from company cash totals (`#1461`).
+  - `cash_box` keeps `is_tip_box` (requires `site_id`).
+  - `pos_terminal` and `marketplace` stay distinct for inflow/day-close/settlement flows and are deprioritized on outgoing payment pickers.
+- **Rollout:** Expand-first. Migration `00125_money_account_petty_flag.sql` adds `is_petty_cash boolean NOT NULL DEFAULT false`, backfills from `kind = 'petty_cash'`, and enforces `NOT is_petty_cash OR holder_party_id IS NOT NULL`. Existing rows with `kind IN ('petty_cash', 'bank_card')` remain valid and editable; the create dropdown offers the 5 canonical kinds only.
+- **Payment method defaults:** `defaultPaymentMethodForAccount` picks `card_to_card` for `bank_card`, `personal`, or `bank_account` with `cardNumber`; `bank_transfer` for `bank_account` without `cardNumber`; `cash` for `cash_box`/`petty_cash`; `other` for `pos_terminal`/`marketplace`. Manual override is always allowed.
+- **Source:** owner approval, 2026-12-22.

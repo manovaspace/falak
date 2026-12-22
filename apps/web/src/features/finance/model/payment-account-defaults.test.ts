@@ -17,6 +17,10 @@ describe("defaultPaymentMethodForAccount", () => {
       defaultPaymentMethodForAccount("bank_account"),
       "bank_transfer",
     );
+    assert.equal(
+      defaultPaymentMethodForAccount("bank_account", "6037-9911-2222-3333"),
+      "card_to_card",
+    );
     assert.equal(defaultPaymentMethodForAccount("pos_terminal"), "other");
     assert.equal(defaultPaymentMethodForAccount("marketplace"), "other");
     assert.equal(defaultPaymentMethodForAccount(undefined), "cash");
