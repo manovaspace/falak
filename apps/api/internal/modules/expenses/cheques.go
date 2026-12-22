@@ -161,6 +161,28 @@ type ChequeFollowUpInput struct {
 	ActorSubject               string
 }
 
+// ChequeDraftUpdateInput captures validated fields for editing a drafted or
+// received cheque leaf via PATCH /cheques/:id (before registration/payment).
+type ChequeDraftUpdateInput struct {
+	ChequeID         uuid.UUID
+	SetAmount        bool
+	AmountMinorUnits int64
+	SetIssueDate     bool
+	IssueDate        time.Time
+	SetDueDate       bool
+	DueDate          time.Time
+	SetPayeePartyID  bool
+	PayeePartyID     *uuid.UUID
+	SetSayadID       bool
+	SayadID          *string
+	SetBranch        bool
+	Branch           *string
+	SetNote          bool
+	Note             *string
+	ExpectedVersion  *int
+	ActorSubject     string
+}
+
 // Cheque list sort keys accepted by GET /api/v1/cheques.
 const (
 	ChequeSortDueAsc     = "due_asc"

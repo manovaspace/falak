@@ -70,6 +70,17 @@ export function useDiscrepancySummary() {
   });
 }
 
+/** Active organization members for discrepancy assignee picking and actor/resolver display. */
+export function useDiscrepancyMembers(enabled = true) {
+  const can = useCan();
+  return useQuery({
+    queryKey: discrepancyKeys.members(),
+    queryFn: () => opsApi.listDiscrepancyMembers(),
+    enabled: enabled && can("discrepancies.read"),
+    staleTime: 5 * 60_000,
+  });
+}
+
 /** Assignee and due-date edits. Both are written to the history. */
 export function useUpdateDiscrepancy() {
   const client = useQueryClient();

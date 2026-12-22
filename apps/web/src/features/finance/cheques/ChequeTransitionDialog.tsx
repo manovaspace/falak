@@ -30,6 +30,7 @@ import {
 import { Textarea } from "@manovaspace/ui/experimental";
 import { useEffect, useState } from "react";
 import { useI18n } from "../../../lib/i18n";
+import { useCan } from "../../../shared/capabilities";
 import { useMoneyAccounts } from "../api/money-accounts";
 import { usePartyOptions } from "../api/parties";
 import {
@@ -37,7 +38,18 @@ import {
   useTransitionCheque,
   useUpdateChequeFollowUp,
 } from "./api/cheques";
-import { type BounceFormState, ChequeBounceFields } from "./ChequeBounceFields";
+import {
+  type BounceFormState,
+  buildBouncePayload,
+  ChequeBounceFields,
+  createInitialBounceState,
+} from "./ChequeBounceFields";
+import {
+  buildTransferSupplierPayment,
+  ChequeTransferPaymentFields,
+  createInitialTransferPaymentState,
+  type TransferPaymentFormState,
+} from "./ChequeTransferPaymentFields";
 import { actionLabelKey } from "./model/actions";
 import {
   isValidSayad16,
@@ -51,20 +63,6 @@ export type ChequeTransitionDialogProps = {
   onClose: () => void;
 };
 
-function todayIsoDate(): string {
-  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Tehran" });
-}
-
-const INITIAL_BOUNCE = (cheque: Cheque | null): BounceFormState => ({
-  bounceDate: todayIsoDate(),
-  certificateId: cheque?.non_payment_certificate_attachment_id ?? "",
-  feeToman: "",
-  feeCategoryId: "",
-  feeAccountId: "",
-  followUpNote: cheque?.follow_up_note ?? "",
-  followUpOn: cheque?.follow_up_on ?? "",
-});
-
 /** Transition, follow-up, and owner reverse-bounce dialogs for a single cheque. */
 export function ChequeTransitionDialog({
   cheque,
@@ -72,12 +70,15 @@ export function ChequeTransitionDialog({
   onClose,
 }: ChequeTransitionDialogProps) {
   const { t } = useI18n();
+  const can = useCan();
   const [sayadId, setSayadId] = useState("");
   const [reason, setReason] = useState("");
   const [depositAccountId, setDepositAccountId] = useState("");
   const [transferPartyId, setTransferPartyId] = useState("");
+  const [transferPayment, setTransferPayment] =
+    useState<TransferPaymentFormState>(createInitialTransferPaymentState);
   const [bounce, setBounce] = useState<BounceFormState>(() =>
-    INITIAL_BOUNCE(cheque),
+    createInitialBounceState(cheque),
   );
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -94,7 +95,8 @@ export function ChequeTransitionDialog({
     setReason("");
     setDepositAccountId(cheque.money_account_id ?? "");
     setTransferPartyId("");
-    setBounce(INITIAL_BOUNCE(cheque));
+    setTransferPayment(createInitialTransferPaymentState());
+    setBounce(createInitialBounceState(cheque));
     setFieldError(null);
     setSubmitError(null);
   }, [kind, cheque]);
@@ -103,6 +105,10 @@ export function ChequeTransitionDialog({
 
   const isPending =
     transition.isPending || reverseBounce.isPending || followUp.isPending;
+  const canAttachTransferPayment =
+    kind === "transfer" &&
+    cheque.direction === "received" &&
+    can("finance.payments.record");
   const needsReason =
     kind === "cancel" ||
     kind === "return" ||
@@ -113,23 +119,6 @@ export function ChequeTransitionDialog({
     kind === "follow_up"
       ? "chequesActionFollowUp"
       : (actionLabelKey(cheque.direction, kind) ?? "chequesTitle");
-
-  function buildBouncePayload() {
-    const feeNum = Number(normalizeDigits(bounce.feeToman || "0"));
-    return {
-      bounce_date: bounce.bounceDate || null,
-      non_payment_certificate_attachment_id: bounce.certificateId || null,
-      follow_up_note: bounce.followUpNote.trim() || null,
-      follow_up_on: bounce.followUpOn || null,
-      ...(feeNum > 0 ? { bank_fee_minor_units: Math.round(feeNum * 10) } : {}),
-      ...(bounce.feeCategoryId
-        ? { bank_fee_category_id: bounce.feeCategoryId }
-        : {}),
-      ...(bounce.feeAccountId
-        ? { bank_fee_money_account_id: bounce.feeAccountId }
-        : {}),
-    };
-  }
 
   async function handleSubmit() {
     if (!cheque || !kind || isPending) return;
@@ -163,9 +152,16 @@ export function ChequeTransitionDialog({
         await reverseBounce.mutateAsync({
           reason: reason.trim(),
           expected_version: cheque.version,
-          ...buildBouncePayload(),
+          ...buildBouncePayload(bounce),
         });
       } else {
+        const supplierPayment = canAttachTransferPayment
+          ? buildTransferSupplierPayment(
+              cheque,
+              transferPayment,
+              transferPartyId,
+            )
+          : undefined;
         const body: ChequeTransitionInput = {
           kind: kind as ChequeTransitionInput["kind"],
           expected_version: cheque.version,
@@ -178,8 +174,9 @@ export function ChequeTransitionDialog({
           ...(kind === "transfer" && transferPartyId
             ? { party_id: transferPartyId }
             : {}),
+          ...(supplierPayment ? { supplier_payment: supplierPayment } : {}),
           ...(needsReason ? { reason: reason.trim() } : {}),
-          ...(kind === "bounce" ? buildBouncePayload() : {}),
+          ...(kind === "bounce" ? buildBouncePayload(bounce) : {}),
         };
         await transition.mutateAsync(body);
       }
@@ -253,24 +250,38 @@ export function ChequeTransitionDialog({
       )}
 
       {kind === "transfer" && (
-        <Field label={t("chequesTransferParty")}>
-          <Select
-            value={transferPartyId || "__none__"}
-            onValueChange={(v) => setTransferPartyId(v === "__none__" ? "" : v)}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder={t("chequesTransferPartyPlaceholder")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__none__">—</SelectItem>
-              {(parties.parties ?? []).map((p) => (
-                <SelectItem key={p.id} value={p.id}>
-                  {p.displayName}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
+        <>
+          <Field label={t("chequesTransferParty")}>
+            <Select
+              value={transferPartyId || "__none__"}
+              onValueChange={(v) =>
+                setTransferPartyId(v === "__none__" ? "" : v)
+              }
+            >
+              <SelectTrigger>
+                <SelectValue
+                  placeholder={t("chequesTransferPartyPlaceholder")}
+                />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">—</SelectItem>
+                {(parties.parties ?? []).map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.displayName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          {canAttachTransferPayment && (
+            <ChequeTransferPaymentFields
+              state={transferPayment}
+              onChange={(patch) =>
+                setTransferPayment((prev) => ({ ...prev, ...patch }))
+              }
+            />
+          )}
+        </>
       )}
 
       {needsReason && (

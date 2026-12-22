@@ -1,7 +1,7 @@
 "use client";
 
 import { useDelayedLoading } from "@manovaspace/ui/loading";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Icon from "../../../components/Icon";
 import { InlineLoadError } from "../../../components/InlineLoadError";
 import { SKELETON_DELAY_MS } from "../../../components/loading/min-skeleton";
@@ -11,6 +11,7 @@ import { useI18n } from "../../../lib/i18n";
 import { useCan } from "../../../shared/capabilities";
 import { useSavedNotice } from "../../../shared/saved-notice";
 import { useUpdateExpenseCategory } from "../api/categories";
+import { EntityStatusField } from "../EntityStatusSheet";
 import {
   type CategoryFormValues,
   categoryPatch,
@@ -20,9 +21,9 @@ import {
 import { PartyFactsSkeleton } from "../PartyFactsSkeleton";
 import { type PartyDetailView, showsPartyEditPen } from "../party-detail-view";
 import {
-  CategoryArchiveSection,
   CategoryExpenses,
   CategoryFacts,
+  CategoryStatusSheet,
 } from "./CategoryDetailContent";
 import { CategoryForm } from "./CategoryForm";
 import { PartyFormFooter } from "./ExpensePartyForms";
@@ -61,8 +62,9 @@ export function ExpenseCategoryDetailSheet({
   const update = useUpdateExpenseCategory();
   const saved = useSavedNotice();
   const [view, setView] = useState<PartyDetailView>({ kind: "detail" });
-  const [toggleFailed, setToggleFailed] = useState(false);
+  const [statusSheetOpen, setStatusSheetOpen] = useState(false);
   const [editCanSave, setEditCanSave] = useState(false);
+  const statusTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const factsPending =
     category === undefined && categoryId !== null && listPending;
@@ -81,7 +83,7 @@ export function ExpenseCategoryDetailSheet({
 
   const handleClose = () => {
     setView({ kind: "detail" });
-    setToggleFailed(false);
+    setStatusSheetOpen(false);
     onClose();
   };
 
@@ -97,13 +99,20 @@ export function ExpenseCategoryDetailSheet({
     saved.show(t("saved"));
   };
 
-  const toggle = (isActive: boolean) => {
+  const saveStatus = async (isActive: boolean) => {
     if (!category) return;
-    setToggleFailed(false);
-    update
-      .mutateAsync({ id: category.id, patch: { is_active: isActive } })
-      .then(() => saved.show(t("saved")))
-      .catch(() => setToggleFailed(true));
+    await update.mutateAsync({
+      id: category.id,
+      patch: { is_active: isActive },
+    });
+    setStatusSheetOpen(false);
+    saved.show(
+      t(
+        isActive
+          ? "categoryStatusActivatedNotice"
+          : "categoryStatusDeactivatedNotice",
+      ),
+    );
   };
 
   const primaryName = category
@@ -181,7 +190,18 @@ export function ExpenseCategoryDetailSheet({
               cells={["half", "half", "half", "half", "half", "half", "full"]}
             />
           ) : category ? (
-            <CategoryFacts category={category} categories={categories} />
+            <CategoryFacts
+              category={category}
+              categories={categories}
+              statusField={
+                <EntityStatusField
+                  isActive={category.is_active}
+                  editable={canManage}
+                  triggerRef={statusTriggerRef}
+                  onOpen={() => setStatusSheetOpen(true)}
+                />
+              }
+            />
           ) : (
             listError && (
               <InlineLoadError
@@ -192,11 +212,13 @@ export function ExpenseCategoryDetailSheet({
           )}
 
           {canManage && category && (
-            <CategoryArchiveSection
+            <CategoryStatusSheet
+              open={statusSheetOpen}
               category={category}
               pending={update.isPending}
-              failed={toggleFailed}
-              onToggle={toggle}
+              returnFocus={statusTriggerRef}
+              onClose={() => setStatusSheetOpen(false)}
+              onSubmit={saveStatus}
             />
           )}
 

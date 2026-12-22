@@ -179,11 +179,25 @@ describe("parties directory and current accounts permission gates", () => {
       }),
       null,
     );
-    // Deactivate uses PartyStatusToggle confirmation.
+    // Status opens the status sheet with radio options and deactivation warning.
     fireEvent.click(
-      within(dialog).getByRole("button", { name: messages.fa.deactivateParty }),
+      within(dialog).getByRole("button", {
+        name: new RegExp(messages.fa.status),
+      }),
     );
-    assert.ok(screen.getByText(messages.fa.deactivateQuestion));
+    const statusSheet = screen.getByRole("dialog", {
+      name: messages.fa.partyStatusTitle,
+    });
+    const commitBtn = within(statusSheet).getByRole("button", {
+      name: messages.fa.activateParty,
+    }) as HTMLButtonElement;
+    assert.equal(commitBtn.disabled, true);
+    fireEvent.click(
+      within(statusSheet).getByRole("radio", {
+        name: new RegExp(messages.fa.inactive),
+      }),
+    );
+    assert.ok(within(statusSheet).getByText(messages.fa.deactivatePartyBody));
 
     cleanup();
     resetTestSession();

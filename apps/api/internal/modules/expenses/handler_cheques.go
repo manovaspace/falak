@@ -87,6 +87,17 @@ type updateChequeFollowUpRequest struct {
 	ExpectedVersion                   *int            `json:"expected_version"`
 }
 
+type updateChequeDraftRequest struct {
+	AmountMinorUnits *int64          `json:"amount_minor_units"`
+	IssueDate        *string         `json:"issue_date"`
+	DueDate          *string         `json:"due_date"`
+	PayeePartyID     json.RawMessage `json:"payee_party_id"`
+	SayadID          json.RawMessage `json:"sayad_id"`
+	Branch           json.RawMessage `json:"branch"`
+	Note             json.RawMessage `json:"note"`
+	ExpectedVersion  *int            `json:"expected_version"`
+}
+
 func parseChequeCalendarDate(raw, field string) (time.Time, error) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
@@ -1069,6 +1080,119 @@ func (h Handler) updateChequeFollowUp(c fiber.Ctx) error {
 	updated, err := h.Store.UpdateChequeFollowUp(c.Context(), in)
 	if err != nil {
 		return chequeStoreError(err, "unable to update cheque follow-up")
+	}
+	return c.JSON(h.populateChequeAllowedActions(c.Context(), updated))
+}
+
+func (h Handler) updateChequeDraft(c fiber.Ctx) error {
+	id, err := uuid.Parse(strings.TrimSpace(c.Params("id")))
+	if err != nil || id == uuid.Nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid cheque ID")
+	}
+	var req updateChequeDraftRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid cheque update body")
+	}
+	if err := checkExpectedVersion(req.ExpectedVersion); err != nil {
+		return err
+	}
+
+	in := ChequeDraftUpdateInput{
+		ChequeID:        id,
+		ExpectedVersion: req.ExpectedVersion,
+		ActorSubject:    identity.Subject(c),
+	}
+	if req.AmountMinorUnits != nil {
+		if *req.AmountMinorUnits < 0 {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidAmount, "amount_minor_units must be >= 0")
+		}
+		in.SetAmount = true
+		in.AmountMinorUnits = *req.AmountMinorUnits
+	}
+	if req.IssueDate != nil {
+		parsed, err := parseChequeCalendarDate(*req.IssueDate, "issue_date")
+		if err != nil {
+			return err
+		}
+		in.SetIssueDate = true
+		in.IssueDate = parsed
+	}
+	if req.DueDate != nil {
+		parsed, err := parseChequeCalendarDate(*req.DueDate, "due_date")
+		if err != nil {
+			return err
+		}
+		in.SetDueDate = true
+		in.DueDate = parsed
+	}
+	if len(req.PayeePartyID) > 0 {
+		in.SetPayeePartyID = true
+		val, err := optionalJSONString(req.PayeePartyID)
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "payee_party_id must be a UUID or null")
+		}
+		parsed, err := parseOptionalBodyUUID(&val, "payee_party_id")
+		if err != nil {
+			return err
+		}
+		if err := h.validatePartyExists(c.Context(), parsed); err != nil {
+			return err
+		}
+		in.PayeePartyID = parsed
+	}
+	if len(req.SayadID) > 0 {
+		in.SetSayadID = true
+		val, err := optionalJSONString(req.SayadID)
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "sayad_id must be a 16-digit string or null")
+		}
+		if strings.TrimSpace(val) != "" {
+			normalized, err := ValidateSayadID(&val)
+			if err != nil {
+				return apierr.New(fiber.StatusBadRequest, apierr.ChequeInvalidSayadID, err.Error())
+			}
+			in.SayadID = normalized
+		}
+	}
+	if len(req.Branch) > 0 {
+		in.SetBranch = true
+		val, err := optionalJSONString(req.Branch)
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "branch must be a string or null")
+		}
+		trimmed, err := optionalText(&val, "branch", maxChequeBranchRunes, apierr.InvalidBody)
+		if err != nil {
+			return err
+		}
+		in.Branch = trimmed
+	}
+	if len(req.Note) > 0 {
+		in.SetNote = true
+		val, err := optionalJSONString(req.Note)
+		if err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "note must be a string or null")
+		}
+		trimmed, err := optionalText(&val, "note", maxChequeNoteRunes, apierr.InvalidBody)
+		if err != nil {
+			return err
+		}
+		in.Note = trimmed
+	}
+
+	ch, err := h.Store.GetCheque(c.Context(), id)
+	if err != nil {
+		return chequeStoreError(err, "unable to load cheque")
+	}
+	if ch.Purpose != ChequePurposePayment {
+		return chequeStoreError(ErrChequeNotFound, "cheque not found")
+	}
+	if err := requireSitePermission(c.Context(), ch.SiteID, identity.PermFinanceChequesWrite); err != nil {
+		return err
+	}
+
+	updated, err := h.Store.UpdateChequeDraft(c.Context(), in)
+	if err != nil {
+		return chequeStoreError(err, "unable to update cheque")
 	}
 	return c.JSON(h.populateChequeAllowedActions(c.Context(), updated))
 }

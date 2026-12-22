@@ -24,9 +24,11 @@ import {
   currentAccountDirectionLabelKey,
   currentAccountMovementKindLabelKey,
 } from "../../lib/party-rules";
+import { canRecordPayments } from "../../lib/payment-rules";
 import { useCan } from "../../shared/capabilities";
 import { isNotFound } from "../../shared/errors";
 import { formatDateTime } from "../../shared/format-date";
+import { useAdvanceSummary } from "../people";
 import { useCurrentAccountDetail } from "./api/current-accounts";
 import { usePartyDetail } from "./api/parties";
 import { SignedTomanValue } from "./CurrentAccountAmount";
@@ -52,6 +54,8 @@ export function CurrentAccountDetailSheet({
   const router = useRouter();
   const can = useCan();
   const allowPartyRead = canReadParties(can);
+  const allowRecordPayment = canRecordPayments(can);
+  const allowPayrollRead = can("people.payroll.read");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
 
@@ -62,6 +66,10 @@ export function CurrentAccountDetailSheet({
       ...(toDate ? { to: toDate } : {}),
     },
     partyId !== null,
+  );
+  const advanceSummary = useAdvanceSummary(
+    partyId ?? "",
+    partyId !== null && allowPayrollRead,
   );
   const partyDetail = usePartyDetail(
     partyId ?? "",
@@ -87,6 +95,22 @@ export function CurrentAccountDetailSheet({
     t("sectionCurrentAccounts");
   const direction = data?.direction ?? row?.direction;
   const balanceMinor = data?.balance_minor_units ?? row?.balance_minor_units;
+  const balanceToman =
+    balanceMinor !== undefined ? currentAccountBalanceToman(balanceMinor) : 0;
+  const canSettle =
+    Boolean(partyId) &&
+    allowRecordPayment &&
+    Boolean(direction) &&
+    direction !== "settled" &&
+    balanceToman !== 0;
+  const advanceToman =
+    allowPayrollRead && advanceSummary.data
+      ? currentAccountBalanceToman(advanceSummary.data.unsettled_minor_units)
+      : 0;
+  const showAdvanceBalance = allowPayrollRead && advanceToman > 0;
+  const staffHref = advanceSummary.data?.employee_id
+    ? `/people/staff/${encodeURIComponent(advanceSummary.data.employee_id)}`
+    : "/people/staff";
   const scope = data?.scope;
   const pending = detail.isPending && !data;
   const showSkeleton = useDelayedLoading(pending, SKELETON_DELAY_MS);
@@ -148,19 +172,65 @@ export function CurrentAccountDetailSheet({
           )
         )}
 
-        {partyId && allowPartyRead && (
-          <div className="flex flex-wrap gap-2">
+        {showAdvanceBalance && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border px-3 py-2.5">
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-xs text-muted-foreground">
+                {t("currentAccountAdvanceBalance")}
+              </span>
+              <span className="inline-flex items-baseline gap-1 text-sm font-semibold text-foreground tabular-nums">
+                <SignedTomanValue amount={advanceToman} locale={locale} />
+                <span>{t("toman")}</span>
+              </span>
+            </div>
             <Button
               type="button"
               variant="outline"
               size="touch"
               onClick={() => {
                 handleClose();
-                router.push(`/org/parties?open=${encodeURIComponent(partyId)}`);
+                router.push(staffHref);
               }}
             >
-              {t("currentAccountOpenParty")}
+              {t("currentAccountOpenStaff")}
             </Button>
+          </div>
+        )}
+
+        {partyId && (allowPartyRead || canSettle) && (
+          <div className="flex flex-wrap gap-2">
+            {canSettle && direction && (
+              <Button
+                type="button"
+                size="touch"
+                onClick={() => {
+                  const settleDir =
+                    direction === "business_owes" ? "out" : "in";
+                  const settleAmount = Math.abs(balanceToman);
+                  handleClose();
+                  router.push(
+                    `/finance/payments?record=1&party=${encodeURIComponent(partyId)}&direction=${settleDir}&amount=${settleAmount}`,
+                  );
+                }}
+              >
+                {t("currentAccountSettle")}
+              </Button>
+            )}
+            {allowPartyRead && (
+              <Button
+                type="button"
+                variant="outline"
+                size="touch"
+                onClick={() => {
+                  handleClose();
+                  router.push(
+                    `/org/parties?open=${encodeURIComponent(partyId)}`,
+                  );
+                }}
+              >
+                {t("currentAccountOpenParty")}
+              </Button>
+            )}
           </div>
         )}
 

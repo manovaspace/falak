@@ -85,9 +85,10 @@ type TipHoursReader interface {
 	WorkMinutesByParty(ctx context.Context, siteID uuid.UUID, period string) (map[uuid.UUID]int64, error)
 }
 
-// TipPayoutStore reads tip balances and records payouts for a site.
+// TipPayoutStore reads tip balances, lists payout history, and records payouts for a site.
 type TipPayoutStore interface {
 	TipBalances(ctx context.Context, siteID uuid.UUID) (TipBalancesView, error)
+	ListTipPayouts(ctx context.Context, siteID *uuid.UUID, limit int) ([]TipPayout, error)
 	PayTips(ctx context.Context, req TipPayoutRequest, finance TipPayoutFinance) (TipPayout, bool, error)
 }
 
@@ -122,6 +123,39 @@ func tipBalancesWith(ctx context.Context, q *sqlcgen.Queries, org, siteID uuid.U
 	}
 	balances := ComputeTipBalances(ledger, paid)
 	return TipBalancesView{SiteID: siteID, SharedMinor: balances.SharedMinor, Persons: balances.Persons}, nil
+}
+
+// ListTipPayouts returns recorded tip payouts for the org, optionally filtered by site,
+// ordered newest first and bounded to at most 200 rows (default 50).
+func (s *PostgresStore) ListTipPayouts(ctx context.Context, siteID *uuid.UUID, limit int) ([]TipPayout, error) {
+	if limit <= 0 {
+		limit = defaultTipPayoutLimit
+	}
+	if limit > maxTipPayoutLimit {
+		limit = maxTipPayoutLimit
+	}
+	org := orgID(ctx)
+	var site uuid.NullUUID
+	if siteID != nil && *siteID != uuid.Nil {
+		site = uuid.NullUUID{UUID: *siteID, Valid: true}
+	}
+	rows, err := s.queries.ListTipPayouts(ctx, sqlcgen.ListTipPayoutsParams{
+		OrgID:    org,
+		SiteID:   site,
+		RowLimit: int32(limit),
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]TipPayout, 0, len(rows))
+	for _, header := range rows {
+		payout, err := loadTipPayout(ctx, s.queries, org, header)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, payout)
+	}
+	return out, nil
 }
 
 // PayTips records one payout. It takes a per-site advisory lock, re-reads the balance

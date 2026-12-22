@@ -1,4 +1,5 @@
 import type { Party } from "@falak/core/api/generated";
+import type { ReactNode } from "react";
 import { PartyFact } from "../PartyFact";
 import type { PartyDetailSheetState } from "./use-party-detail-sheet";
 
@@ -6,9 +7,11 @@ import type { PartyDetailSheetState } from "./use-party-detail-sheet";
 export function PartyDetailFacts({
   sheet,
   party,
+  statusField,
 }: {
   sheet: PartyDetailSheetState;
   party: Party;
+  statusField?: ReactNode;
 }) {
   const {
     t,
@@ -25,9 +28,11 @@ export function PartyDetailFacts({
             ? t("partyKindOrganization")
             : t("partyKindPerson")}
         </PartyFact>
-        <PartyFact label={t("status")}>
-          {party.is_active ? t("active") : t("inactive")}
-        </PartyFact>
+        {statusField ?? (
+          <PartyFact label={t("status")}>
+            {party.is_active ? t("active") : t("inactive")}
+          </PartyFact>
+        )}
         {(party.first_name || party.last_name) && (
           <PartyFact
             label={`${t("partyFirstName")} / ${t("partyLastName")}`}

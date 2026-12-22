@@ -8,6 +8,14 @@
 -- the cursor (after_purchase_at, after_id), so no row repeats or is skipped.
 
 -- name: ListExpensesForExport :many
+WITH RECURSIVE cat_tree(id) AS (
+  SELECT cat.id FROM expenses.expense_categories cat
+  WHERE cat.org_id = sqlc.arg(org_id)::uuid AND cat.id = sqlc.narg(category_id)::uuid
+  UNION ALL
+  SELECT cat.id FROM expenses.expense_categories cat
+  JOIN cat_tree ct ON cat.parent_id = ct.id
+  WHERE cat.org_id = sqlc.arg(org_id)::uuid
+)
 SELECT r.id,COALESCE(r.title,'') AS title,c.name_en,r.currency_code,r.denomination_code,
   r.entered_amount::text AS entered_amount,r.amount_minor_units::text AS amount_minor_units,
   COALESCE(r.quantity::text,'')::text AS quantity,COALESCE(r.quantity_unit,'') AS quantity_unit,
@@ -66,7 +74,7 @@ WHERE r.org_id = sqlc.arg(org_id)
   ))
   AND (sqlc.narg(ledger_status)::text IS NULL OR (CASE WHEN pay.paid = 0 AND (r.amount_minor_units - r.payable_reduction_minor_units) > 0 THEN 'unpaid' WHEN pay.paid >= (r.amount_minor_units - r.payable_reduction_minor_units) THEN 'paid' ELSE 'partial' END) = sqlc.narg(ledger_status)::text)
   AND (NOT sqlc.arg(overdue)::boolean OR (r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date AND pay.paid < (r.amount_minor_units - r.payable_reduction_minor_units)))
-  AND (sqlc.narg(category_id)::uuid IS NULL OR r.category_id = sqlc.narg(category_id)::uuid)
+  AND (sqlc.narg(category_id)::uuid IS NULL OR r.category_id IN (SELECT id FROM cat_tree))
   AND (sqlc.narg(account_id)::uuid IS NULL OR r.account_id = sqlc.narg(account_id)::uuid)
   AND (sqlc.narg(provider_id)::uuid IS NULL OR COALESCE(r.counterparty_party_id, r.provider_id) = sqlc.narg(provider_id)::uuid)
   AND (sqlc.narg(site_id)::uuid IS NULL OR r.site_id = sqlc.narg(site_id)::uuid)

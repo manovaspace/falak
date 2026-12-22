@@ -14,13 +14,44 @@ import (
 	"github.com/manovaspace/falak/apps/api/internal/platform/apierr"
 )
 
-// registerAdvanceRoutes mounts the staff advance routes (#546). Both read and write
-// amounts, so each needs people.manage and people.payroll.read.
+// registerAdvanceRoutes mounts the staff advance routes (#546). Writes need
+// people.manage and people.payroll.read; the summary read needs people.payroll.read.
 func (h Handler) registerAdvanceRoutes(api fiber.Router) {
 	manage := h.Auth.Middleware(identity.PermPeopleManage)
 	payrollRead := h.Auth.Middleware(identity.PermPeoplePayrollRead)
+	api.Get("/people/advances/summary", payrollRead, h.getAdvanceSummary)
 	api.Post("/people/advances", manage, payrollRead, h.recordAdvance)
 	api.Put("/people/payslips/:id/advance-settlement", manage, payrollRead, h.setAdvanceSettlement)
+}
+
+type advanceSummaryJSON struct {
+	PartyID             string  `json:"party_id"`
+	EmployeeID          *string `json:"employee_id"`
+	Linked              bool    `json:"linked"`
+	UnsettledMinorUnits string  `json:"unsettled_minor_units"`
+}
+
+// getAdvanceSummary returns the unsettled advance balance owed by the employee
+// linked to party_id, in Rial minor units ("0" when none or not linked).
+func (h Handler) getAdvanceSummary(c fiber.Ctx) error {
+	if h.Payslips == nil {
+		return h.payslipsUnavailable(c)
+	}
+	partyID, err := uuid.Parse(strings.TrimSpace(c.Query("party_id")))
+	if err != nil || partyID == uuid.Nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "party_id must be a UUID")
+	}
+	summary, err := h.Payslips.AdvanceSummary(c.Context(), partyID)
+	if err != nil {
+		return payslipError(c, err)
+	}
+	c.Set(fiber.HeaderCacheControl, "no-store")
+	return c.JSON(advanceSummaryJSON{
+		PartyID:             summary.PartyID.String(),
+		EmployeeID:          summary.EmployeeID,
+		Linked:              summary.Linked,
+		UnsettledMinorUnits: formatMinor(summary.UnsettledMinor),
+	})
 }
 
 type recordAdvanceRequest struct {

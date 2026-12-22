@@ -285,6 +285,7 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 	api.Get("/cheques/reminders", chequesCalendarRead, h.getChequeReminders)
 	api.Get("/cheques/summary", chequesRead, h.getChequeSummary)
 	api.Get("/cheques/:id", chequesRead, h.getCheque)
+	api.Patch("/cheques/:id", chequesWrite, h.updateChequeDraft)
 	api.Post("/cheques/:id/transitions", chequesTransition, h.transitionCheque)
 	api.Post("/cheques/:id/reverse-bounce", chequesSettle, h.reverseBounceCheque)
 	api.Patch("/cheques/:id/follow-up", chequesAttachmentWrite, h.updateChequeFollowUp)

@@ -37,18 +37,25 @@ import {
 } from "./api/payments";
 import { useProviders } from "./api/providers";
 import { defaultPaymentMethodForAccountKind } from "./model/expense-wizard-form";
+import {
+  buildCounterpartyOptions,
+  type RecordFinancePaymentInitial,
+} from "./model/record-finance-payment-helpers";
+
+export type { RecordFinancePaymentInitial };
 
 const IDLE_PHASE: SubmitPhase = { kind: "idle" };
-
 /** State, queries and handlers of the record-payment sheet. */
 export function useRecordFinancePaymentSheet({
   open,
   onOpenChange,
   onRecorded,
+  initial,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onRecorded?: (paymentId: string) => void;
+  initial?: RecordFinancePaymentInitial;
 }) {
   const { locale, t, localizeDigits } = useI18n();
   const kitLocale = locale === "fa" ? "fa-IR" : "en-US";
@@ -59,9 +66,7 @@ export function useRecordFinancePaymentSheet({
     includeInactive: false,
     enabled: open,
   });
-  const partiesQuery = usePartyLookup({
-    enabled: open && canReadParties,
-  });
+  const partiesQuery = usePartyLookup({ enabled: open && canReadParties });
   const providersQuery = useProviders({ enabled: open });
   const spreadMutation = useSpreadFinancePayment();
   const recordMutation = useRecordFinancePayment();
@@ -121,11 +126,11 @@ export function useRecordFinancePaymentSheet({
     wasOpen.current = true;
     send({ type: "reset" });
     if (phaseRef.current.kind === "submitting") return;
-    setDirection("out");
+    setDirection(initial?.direction ?? "out");
     setMoneyAccountId("");
-    setCounterpartyId("");
+    setCounterpartyId(initial?.counterpartyId ?? "");
     setPaymentDetailId("");
-    setAmount("");
+    setAmount(initial?.amount ?? "");
     setPaidAt(new Date().toISOString());
     setMethodState("bank_transfer");
     setSelectedCheque(null);
@@ -136,7 +141,13 @@ export function useRecordFinancePaymentSheet({
     setSpreadRows([]);
     setSpreadLoaded(false);
     idempotencyKey.current = crypto.randomUUID();
-  }, [open, send]);
+  }, [
+    open,
+    send,
+    initial?.amount,
+    initial?.counterpartyId,
+    initial?.direction,
+  ]);
 
   useEffect(() => {
     if (
@@ -150,26 +161,15 @@ export function useRecordFinancePaymentSheet({
     setMoneyAccountId(activeAccounts[0].id);
   }, [open, moneyAccountId, activeAccounts]);
 
-  const counterpartyOptions = useMemo<EntityPickerOption[]>(() => {
-    const rows: EntityPickerOption[] = [];
-    const seen = new Set<string>();
-    for (const party of partiesQuery.parties) {
-      seen.add(party.id);
-      rows.push({ id: party.id, label: party.displayName, icon: "users" });
-    }
-    for (const provider of providersQuery.data ?? []) {
-      if (seen.has(provider.id)) continue;
-      rows.push({
-        id: provider.id,
-        label: provider.name,
-        description: provider.phone
-          ? localizeDigits(provider.phone)
-          : undefined,
-        icon: "users",
-      });
-    }
-    return rows;
-  }, [partiesQuery.parties, providersQuery.data, localizeDigits]);
+  const counterpartyOptions = useMemo<EntityPickerOption[]>(
+    () =>
+      buildCounterpartyOptions(
+        partiesQuery.parties,
+        providersQuery.data ?? [],
+        localizeDigits,
+      ),
+    [partiesQuery.parties, providersQuery.data, localizeDigits],
+  );
 
   const parsedAmount = Number(amount || "0");
   const allocatedSum = sumAllocatedToman(

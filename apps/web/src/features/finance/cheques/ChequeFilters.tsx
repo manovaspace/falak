@@ -11,11 +11,23 @@ import { STATUS_LABEL_KEYS } from "./model/labels";
 import {
   ALL_STATUSES,
   activeFilterCount,
+  CHEQUE_SORT_OPTIONS,
+  type ChequeSort,
   clearFilters,
+  DEFAULT_CHEQUE_SORT,
   type RegisterFilters,
   type StatusFilter,
   statusesFor,
 } from "./model/register-query";
+
+const SORT_LABEL_KEYS: Record<NonNullable<ChequeSort>, MessageKey> = {
+  due_asc: "chequesSortDueAsc",
+  due_desc: "chequesSortDueDesc",
+  amount_desc: "chequesSortAmountDesc",
+  amount_asc: "chequesSortAmountAsc",
+  newest: "chequesSortNewest",
+  oldest: "chequesSortOldest",
+};
 
 type Translate = (key: MessageKey) => string;
 
@@ -74,6 +86,13 @@ export function buildChequeFilters({
       onRemove: () => setFilters({ ...filters, dueFrom: null, dueTo: null }),
     });
   }
+  if (filters.sort !== DEFAULT_CHEQUE_SORT) {
+    chips.push({
+      id: "sort",
+      label: t(SORT_LABEL_KEYS[filters.sort]),
+      onRemove: () => setFilters({ ...filters, sort: DEFAULT_CHEQUE_SORT }),
+    });
+  }
 
   const dueSummary = chips.find((chip) => chip.id === "due")?.label;
   const clearAll = () => setFilters(clearFilters(filters));
@@ -106,6 +125,17 @@ export function buildChequeFilters({
           onValueChange: (next) =>
             setFilters({ ...filters, moneyAccountId: next }),
         },
+        singleField<NonNullable<ChequeSort>>({
+          id: "sort",
+          label: t("chequesSortLabel"),
+          options: CHEQUE_SORT_OPTIONS.map((value) => ({
+            value,
+            label: t(SORT_LABEL_KEYS[value]),
+          })),
+          value: filters.sort,
+          allValue: DEFAULT_CHEQUE_SORT,
+          onChange: (sort) => setFilters({ ...filters, sort }),
+        }),
         {
           kind: "page",
           id: "due",

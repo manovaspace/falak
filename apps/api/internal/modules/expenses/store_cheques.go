@@ -1174,6 +1174,111 @@ func (s *PostgresStore) UpdateChequeFollowUp(ctx context.Context, input ChequeFo
 	return s.GetCheque(ctx, input.ChequeID)
 }
 
+// UpdateChequeDraft edits mutable fields on a payment cheque while it is still
+// in `drafted` (issued book leaf) or `received` status and not yet linked to a payment.
+func (s *PostgresStore) UpdateChequeDraft(ctx context.Context, input ChequeDraftUpdateInput) (Cheque, error) {
+	orgID := tenancy.MustOrg(ctx)
+	tx, err := database.BeginTx(ctx, s.db, nil)
+	if err != nil {
+		return Cheque{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	q := sqlcgen.New(tx)
+	locked, err := q.LockChequeForDraftEdit(ctx, sqlcgen.LockChequeForDraftEditParams{
+		OrgID: orgID,
+		ID:    input.ChequeID,
+	})
+	if errors.Is(err, sql.ErrNoRows) || locked.Purpose != string(ChequePurposePayment) {
+		return Cheque{}, ErrChequeNotFound
+	}
+	if err != nil {
+		return Cheque{}, err
+	}
+	version := int(locked.Version)
+	if input.ExpectedVersion != nil && *input.ExpectedVersion != version {
+		return Cheque{}, ErrChequeVersionConflict
+	}
+	if locked.Status != string(ChequeStatusDrafted) && locked.Status != string(ChequeStatusReceived) {
+		return Cheque{}, ErrChequeInvalidTransition
+	}
+
+	payDir := EntryTypeOut
+	if locked.Direction == string(ChequeDirectionReceived) {
+		payDir = EntryTypeIn
+	}
+	linked, err := q.ChequePaymentExistsForDirection(ctx, sqlcgen.ChequePaymentExistsForDirectionParams{
+		OrgID:     orgID,
+		ChequeID:  uuid.NullUUID{UUID: input.ChequeID, Valid: true},
+		Direction: payDir,
+	})
+	if err != nil {
+		return Cheque{}, err
+	}
+	if linked {
+		return Cheque{}, ErrChequeAlreadyLinkedToPayment
+	}
+
+	amountMinor := locked.AmountMinorUnits
+	if input.SetAmount {
+		if input.AmountMinorUnits < 0 {
+			return Cheque{}, errPaymentAmount
+		}
+		amountMinor = input.AmountMinorUnits
+	}
+
+	issueDate := locked.IssueDate.UTC()
+	if input.SetIssueDate {
+		issueDate = input.IssueDate.UTC()
+	}
+	dueDate := locked.DueDate.UTC()
+	if input.SetDueDate {
+		dueDate = input.DueDate.UTC()
+	}
+	if dueDate.Before(issueDate) {
+		return Cheque{}, ErrChequeInvalidDates
+	}
+
+	payeePartyID := locked.PayeePartyID
+	if input.SetPayeePartyID {
+		payeePartyID = nullUUIDFromPtr(input.PayeePartyID)
+	}
+	sayadID := locked.SayadID
+	if input.SetSayadID {
+		sayadID = nullString(input.SayadID)
+	}
+	branch := locked.Branch
+	if input.SetBranch {
+		branch = nullString(input.Branch)
+	}
+	note := locked.Note
+	if input.SetNote {
+		note = nullString(input.Note)
+	}
+
+	if err := q.UpdateChequeDraft(ctx, sqlcgen.UpdateChequeDraftParams{
+		AmountMinorUnits: amountMinor,
+		IssueDate:        issueDate.Format("2006-01-02"),
+		DueDate:          dueDate.Format("2006-01-02"),
+		PayeePartyID:     payeePartyID,
+		SayadID:          sayadID,
+		Branch:           branch,
+		Note:             note,
+		OrgID:            orgID,
+		ID:               input.ChequeID,
+	}); err != nil {
+		if isChequeSayadUniqueViolation(err) {
+			return Cheque{}, ErrChequeDuplicateSayadID
+		}
+		return Cheque{}, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return Cheque{}, err
+	}
+	return s.GetCheque(ctx, input.ChequeID)
+}
+
 type chequeBounceSideEffectParams struct {
 	orgID                   uuid.UUID
 	chequeID                uuid.UUID

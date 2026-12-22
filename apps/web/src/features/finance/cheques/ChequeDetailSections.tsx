@@ -1,22 +1,17 @@
 "use client";
 
-import type {
-  Cheque,
-  ChequeAttachment,
-  ChequeEvent,
-} from "@falak/core/api/generated";
+import type { Cheque, ChequeEvent } from "@falak/core/api/generated";
 import { Button, Card, CardContent, DataValue } from "@manovaspace/ui";
 import Link from "next/link";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import Icon from "../../../components/Icon";
 import { PriceValue } from "../../../components/PriceValue";
 import { ToneBadge } from "../../../components/ui";
-import { formatFileSize } from "../../../lib/file-size";
 import { type Locale, type MessageKey, useI18n } from "../../../lib/i18n";
 import { minorUnitsToToman } from "../../../lib/payment-rules";
 import { useCan } from "../../../shared/capabilities";
 import { formatDateTime } from "../../../shared/format-date";
-import { saveChequeAttachment } from "./api/cheques";
+import { AttachmentsSection } from "./ChequeAttachmentsSection";
 import { counterpartyName } from "./ChequeRows";
 import { formatChequeDate } from "./model/format";
 import {
@@ -204,70 +199,7 @@ function BounceDiscrepancyLink({ id }: { id: string }) {
   );
 }
 
-/** Attachments: download only. Add, edit and remove are not in this slice. */
-export function AttachmentsSection({ cheque }: ChequeSectionProps) {
-  const { t } = useI18n();
-  const [failed, setFailed] = useState(false);
-  const attachments = cheque.attachments ?? [];
-  return (
-    <SectionCard title="chequesSheetAttachments">
-      {attachments.length === 0 ? (
-        <p className="m-0 text-sm text-muted-foreground">
-          {t("chequesAttachmentsEmpty")}
-        </p>
-      ) : (
-        <ul className="m-0 flex list-none flex-col gap-2 p-0">
-          {attachments.map((attachment) => (
-            <AttachmentRow
-              key={attachment.id}
-              cheque={cheque}
-              attachment={attachment}
-              onFailed={() => setFailed(true)}
-            />
-          ))}
-        </ul>
-      )}
-      {failed && (
-        <p role="alert" className="m-0 text-sm text-destructive">
-          {t("chequesAttachmentFailed")}
-        </p>
-      )}
-    </SectionCard>
-  );
-}
-
-function AttachmentRow({
-  cheque,
-  attachment,
-  onFailed,
-}: {
-  cheque: Cheque;
-  attachment: ChequeAttachment;
-  onFailed: () => void;
-}) {
-  const { t, locale, localizeDigits } = useI18n();
-  return (
-    <li className="flex min-w-0 items-center justify-between gap-3">
-      <span className="min-w-0 truncate text-sm text-foreground">
-        {attachment.caption || attachment.original_filename}
-        <span className="ms-2 text-xs text-muted-foreground">
-          {formatFileSize(attachment.size_bytes, locale, localizeDigits, t)}
-        </span>
-      </span>
-      <Button
-        type="button"
-        variant="ghost"
-        size="touch"
-        className="shrink-0"
-        onClick={() => {
-          void saveChequeAttachment(cheque, attachment).catch(onFailed);
-        }}
-      >
-        {t("chequesAttachmentDownload")}
-      </Button>
-    </li>
-  );
-}
+export { AttachmentsSection } from "./ChequeAttachmentsSection";
 
 /** History: every event in time order, with the status change and the actor. */
 export function TimelineSection({ events }: ChequeSectionProps) {

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
+import { OpsApiError } from "@falak/core/api/client";
 import type { DiscrepancyKind } from "@falak/core/api/generated";
 import { messages } from "../../lib/i18n";
 import {
@@ -173,5 +174,27 @@ describe("discrepancy resolve form", () => {
     assert.ok(screen.getByText("خارج از دسترس"));
     assert.equal(container.querySelector("textarea"), null);
     assert.equal(container.querySelector("form"), null);
+  });
+
+  it("renders localized copy when the server refuses a resolution with 409", () => {
+    seedTestSession(["discrepancies.resolve"]);
+    renderWithNavigation(
+      <DiscrepancyResolveForm
+        formId="test-resolve-form"
+        kind="quantity_short"
+        pending={false}
+        serverError={
+          new OpsApiError(
+            "refused",
+            409,
+            undefined,
+            "discrepancy_resolution_refused",
+          )
+        }
+        onSubmit={() => {}}
+      />,
+      { pathname: "/discrepancies", locale: "en" },
+    );
+    assert.ok(screen.getByText(messages.en.discrepancyResolutionRefused));
   });
 });

@@ -188,6 +188,21 @@ describe("catalog mapping", () => {
     assert.equal(edited.parent_id, "p1");
     assert.equal(edited.icon_slug, "meat");
     assert.equal(edited.sort_order, 1);
+
+    const reparented = categoryInputFromUi(
+      {
+        id: "c1",
+        parentId: null,
+        iconSlug: "leaf",
+        name: { fa: "پروتئین تازه", en: "Fresh Protein" },
+        active: true,
+      },
+      stored,
+      fixed,
+    );
+    assert.equal(reparented.name_en, "Fresh Protein");
+    assert.equal(reparented.parent_id, null);
+    assert.equal(reparented.icon_slug, "leaf");
     const location = locationInputFromUi({ ...entity, type: "freezer" }, fixed);
     assert.match(location.code, /^LOC-[0-9A-Z]{4}$/);
     assert.equal(location.storage_capability, "icebox");

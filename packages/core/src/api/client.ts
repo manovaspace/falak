@@ -20,6 +20,25 @@ export type UpsertUnitConversionInput = {
   factor: string;
 };
 
+export type DiscrepancyTolerance = {
+  id?: string;
+  target_type?: "item" | "category";
+  target_id?: string;
+  percent?: string | null;
+  absolute_amount?: string | null;
+  unit?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type UpsertToleranceInput = {
+  target_type: "item" | "category";
+  target_id: string;
+  percent?: string | null;
+  absolute_amount?: string | null;
+  unit?: string | null;
+};
+
 export type ImportBankStatementInput = {
   idempotency_key?: string;
   account_id: string;
@@ -79,6 +98,7 @@ import type {
   ChequeBookPage,
   ChequeCalendar,
   ChequeCreate,
+  ChequeDraftUpdateInput,
   ChequeEventList,
   ChequeFollowUpInput,
   ChequePage,
@@ -103,6 +123,7 @@ import type {
   Discrepancy,
   DiscrepancyDismissInput,
   DiscrepancyHistoryList,
+  DiscrepancyMemberList,
   DiscrepancyPage,
   DiscrepancyReassignInput,
   DiscrepancyResolveInput,
@@ -241,6 +262,7 @@ import type {
   PayslipDetail,
   PayslipGeneration,
   PeopleAdvance,
+  PeopleAdvanceSummary,
   PeopleDocument,
   PlanStatus,
   PresignAttachmentUploadInput,
@@ -287,6 +309,8 @@ import type {
   TipBalances,
   TipPayout,
   TipPayoutInput,
+  TipSplitPreview,
+  TipSplitPreviewInput,
   TotalsReport,
   TransferCreate,
   UnbilledReceiptList,
@@ -349,6 +373,7 @@ import {
   deactivatePartyPaymentDetail,
   deleteBrandingIcon,
   deleteBrandingLogo,
+  deleteChequeAttachment,
   deleteEntryAttachment,
   deleteExpenseDraft,
   deleteExpenseDraftAttachment,
@@ -403,6 +428,7 @@ import {
   getMovementSummary,
   getMyCapabilities,
   getParty,
+  getPeopleAdvanceSummary,
   getPeopleDocument,
   getPeopleEngagementRates,
   getPeoplePayslip,
@@ -433,6 +459,7 @@ import {
   listDayCloses,
   listDiscrepancies,
   listDiscrepancyHistory,
+  listDiscrepancyMembers,
   listEntries,
   listEntryCreditAllocations,
   listEntryRevisions,
@@ -474,6 +501,7 @@ import {
   listSalesPaymentMethods,
   listSitePaymentMethodAccounts,
   listStructureSites,
+  listTipPayouts,
   listUnbilledReceipts,
   lookupParties,
   markAllMyNotificationsRead,
@@ -486,6 +514,7 @@ import {
   presignChequeAttachmentUpload,
   presignEntryAttachmentUpload,
   presignExpenseDraftAttachmentUpload,
+  previewTipSplit,
   putPeopleDocument,
   reactivateMember,
   reassignDiscrepancy,
@@ -533,6 +562,7 @@ import {
   updateAssetClass,
   updateBranding,
   updateCategory,
+  updateChequeDraft,
   updateChequeFollowUp,
   updateDayClose,
   updateDiscrepancy,
@@ -2299,10 +2329,27 @@ export class OpsApiClient {
     );
   }
 
+  /** Update mutable fields on a drafted or received payment cheque. */
+  updateChequeDraft(id: string, body: ChequeDraftUpdateInput): Promise<Cheque> {
+    return this.read(
+      updateChequeDraft({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
   /** Update bounce follow-up note, date, or non-payment certificate attachment. */
   updateChequeFollowUp(id: string, body: ChequeFollowUpInput): Promise<Cheque> {
     return this.read(
       updateChequeFollowUp({ client: this.sdkClient, path: { id }, body }),
+    );
+  }
+
+  /** Delete an attachment from a cheque. */
+  deleteChequeAttachment(id: string, attachmentId: string): Promise<void> {
+    return this.read(
+      deleteChequeAttachment({
+        client: this.sdkClient,
+        path: { id, attachmentId },
+      }),
     );
   }
 
@@ -2534,6 +2581,16 @@ export class OpsApiClient {
     );
   }
 
+  /** Read unsettled advance balance for the employee linked to a party. */
+  getPeopleAdvanceSummary(partyId: string): Promise<PeopleAdvanceSummary> {
+    return this.read(
+      getPeopleAdvanceSummary({
+        client: this.sdkClient,
+        query: { party_id: partyId },
+      }),
+    );
+  }
+
   /** Record a staff advance against a linked employee's party. */
   recordPeopleAdvance(
     body: RecordPeopleAdvanceData["body"],
@@ -2626,6 +2683,27 @@ export class OpsApiClient {
     return this.read(
       getTipBalances({ client: this.sdkClient, query: { site_id: siteId } }),
     );
+  }
+
+  /** List recorded tip payouts, newest first, optionally filtered by site (sales.tips.payout). */
+  listTipPayouts(query?: {
+    siteId?: string;
+    limit?: number;
+  }): Promise<TipPayout[]> {
+    return this.read(
+      listTipPayouts({
+        client: this.sdkClient,
+        query: {
+          site_id: query?.siteId,
+          limit: query?.limit,
+        },
+      }),
+    );
+  }
+
+  /** Preview a shared tip pool split without posting any payout or Finance entry (sales.tips.payout). */
+  previewTipSplit(body: TipSplitPreviewInput): Promise<TipSplitPreview> {
+    return this.read(previewTipSplit({ client: this.sdkClient, body }));
   }
 
   /** Pay held tips out of the tip box (sales.tips.payout). */
@@ -2802,6 +2880,11 @@ export class OpsApiClient {
     );
   }
 
+  /** Active organization members for discrepancy assignee picking and display (discrepancies.read). */
+  listDiscrepancyMembers(): Promise<DiscrepancyMemberList> {
+    return this.read(listDiscrepancyMembers({ client: this.sdkClient }));
+  }
+
   /** One discrepancy with its source and resulting ref summaries (discrepancies.read). */
   getDiscrepancy(id: string): Promise<Discrepancy> {
     return this.read(getDiscrepancy({ client: this.sdkClient, path: { id } }));
@@ -2914,6 +2997,29 @@ export class OpsApiClient {
         url: `/api/v1/discrepancies/unit-conversions/${encodeURIComponent(id)}`,
       }),
     );
+  }
+
+  /** Get the discrepancy tolerance rule for an item or category (discrepancies.read or inventory.catalog.read). */
+  getTolerance(query: {
+    target_type: "item" | "category";
+    target_id: string;
+  }): Promise<{ tolerance: DiscrepancyTolerance | null }> {
+    return this.read(
+      this.sdkClient.get({
+        url: "/api/v1/discrepancies/tolerances",
+        query,
+      }),
+    ) as Promise<{ tolerance: DiscrepancyTolerance | null }>;
+  }
+
+  /** Create or update a discrepancy tolerance rule for an item or category (inventory.catalog.manage). */
+  upsertTolerance(body: UpsertToleranceInput): Promise<DiscrepancyTolerance> {
+    return this.read(
+      this.sdkClient.put({
+        url: "/api/v1/discrepancies/tolerances",
+        body,
+      }),
+    ) as Promise<DiscrepancyTolerance>;
   }
 
   /** List import batches in the sites the caller may read (imports.read). */

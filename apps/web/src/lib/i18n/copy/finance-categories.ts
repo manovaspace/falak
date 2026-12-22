@@ -11,6 +11,14 @@ export const financeCategories = {
     activateCategory: "فعال کردن",
     deactivateCategoryBody:
       "دسته‌های غیرفعال توی ثبت و فیلترهای جدید نمیان. تراکنش‌های قبلی دست نمی‌خورن.",
+    categoryStatusTitle: "وضعیت دسته‌بندی",
+    categoryStatusActiveDesc: "توی ثبت تراکنش و فیلترهای جدید نمایش داده میشه.",
+    categoryStatusInactiveDesc:
+      "توی ثبت و فیلترهای جدید نمیاد؛ تراکنش‌های قبلی دست نمی‌خورن.",
+    categoryStatusReactivateHint:
+      "بعد از فعال شدن، دوباره توی ثبت تراکنش و فیلترهای جدید میاد.",
+    categoryStatusDeactivatedNotice: "دسته‌بندی غیرفعال شد.",
+    categoryStatusActivatedNotice: "دسته‌بندی فعال شد.",
     categoryNature: "ماهیت",
     allNatures: "همه ماهیت‌ها",
     categoryNatureHint:
@@ -111,6 +119,15 @@ export const financeCategories = {
     activateCategory: "Activate",
     deactivateCategoryBody:
       "Inactive categories do not appear when you pick a category for a new transaction. Earlier transactions are not changed.",
+    categoryStatusTitle: "Category status",
+    categoryStatusActiveDesc:
+      "Shown when recording new transactions and in new filters.",
+    categoryStatusInactiveDesc:
+      "Hidden from new transactions and filters; earlier transactions stay intact.",
+    categoryStatusReactivateHint:
+      "Once active again, this category reappears in pickers and filters.",
+    categoryStatusDeactivatedNotice: "Category deactivated.",
+    categoryStatusActivatedNotice: "Category activated.",
     categoryNature: "Nature",
     allNatures: "All natures",
     categoryNatureHint:

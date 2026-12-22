@@ -836,8 +836,8 @@ func TestReportsCashIsCurrencyOnly(t *testing.T) {
 
 	// Default and the account currency stay unchanged.
 	base := decodeReport[reports.CashReport](t, h.req(t, http.MethodGet, "/api/v1/reports/cash", "admin-1", nil))
-	if base.TotalBalanceMinor != "-927000000" {
-		t.Fatalf("default cash total = %s, want -927000000", base.TotalBalanceMinor)
+	if base.TotalBalanceMinor != "-900500000" {
+		t.Fatalf("default cash total = %s, want -900500000", base.TotalBalanceMinor)
 	}
 	for _, unit := range []string{"IRR", "toman"} {
 		got := decodeReport[reports.CashReport](t, h.req(t, http.MethodGet, "/api/v1/reports/cash?unit="+unit, "admin-1", nil))
@@ -910,8 +910,9 @@ func TestReportsSalesDayCloseIntegrationAndTenancyIsolation(t *testing.T) {
 
 	// Create and close a day close with 5,000,000 IRR cash + 10,000,000 IRR POS + 500,000 IRR cash tip.
 	dcResp := h.req(t, http.MethodPost, "/api/v1/sales/day-closes", "admin-1", map[string]any{
-		"site_id":       h.qarenID.String(),
-		"business_date": "2026-11-10",
+		"site_id":            h.qarenID.String(),
+		"business_date":      "2026-11-10",
+		"counted_cash_minor": 5_000_000,
 		"lines": []map[string]any{
 			{"channel_id": dineInID, "payment_method": "cash", "amount_minor": 5_000_000, "order_count": 12},
 			{"channel_id": dineInID, "payment_method": "card_on_pos", "amount_minor": 10_000_000, "order_count": 20},

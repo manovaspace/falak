@@ -5,6 +5,14 @@
 -- Keep the WHERE clauses of the two queries identical.
 
 -- name: CountExpenseList :one
+WITH RECURSIVE cat_tree(id) AS (
+  SELECT cat.id FROM expenses.expense_categories cat
+  WHERE cat.org_id = sqlc.arg(org_id)::uuid AND cat.id = sqlc.narg(category_id)::uuid
+  UNION ALL
+  SELECT cat.id FROM expenses.expense_categories cat
+  JOIN cat_tree ct ON cat.parent_id = ct.id
+  WHERE cat.org_id = sqlc.arg(org_id)::uuid
+)
 SELECT count(*)
 FROM expenses.expenses r
 JOIN expenses.expense_categories c ON c.org_id = r.org_id AND c.id = r.category_id
@@ -50,7 +58,7 @@ WHERE r.org_id = sqlc.arg(org_id)::uuid
     WHEN sqlc.narg(status)::text = 'overdue' THEN (r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date AND pay.paid < (r.amount_minor_units - r.payable_reduction_minor_units))
     ELSE (CASE WHEN pay.paid = 0 AND (r.amount_minor_units - r.payable_reduction_minor_units) > 0 THEN 'unpaid' WHEN pay.paid >= (r.amount_minor_units - r.payable_reduction_minor_units) THEN 'paid' ELSE 'partial' END) = sqlc.narg(status)::text
   END)
-  AND (sqlc.narg(category_id)::uuid IS NULL OR r.category_id = sqlc.narg(category_id)::uuid)
+  AND (sqlc.narg(category_id)::uuid IS NULL OR r.category_id IN (SELECT id FROM cat_tree))
   AND (sqlc.narg(account_id)::uuid IS NULL OR r.account_id = sqlc.narg(account_id)::uuid)
   AND (sqlc.narg(provider_id)::uuid IS NULL OR COALESCE(r.counterparty_party_id, r.provider_id) = sqlc.narg(provider_id)::uuid)
   AND (sqlc.narg(site_id)::uuid IS NULL OR r.site_id = sqlc.narg(site_id)::uuid)
@@ -68,6 +76,14 @@ WHERE r.org_id = sqlc.arg(org_id)::uuid
         AND (sqlc.arg(own_all_sites)::boolean OR r.site_id = ANY(string_to_array(NULLIF(sqlc.arg(own_sites_csv)::text, ''), ',')::uuid[]))));
 
 -- name: ListExpenseList :many
+WITH RECURSIVE cat_tree(id) AS (
+  SELECT cat.id FROM expenses.expense_categories cat
+  WHERE cat.org_id = sqlc.arg(org_id)::uuid AND cat.id = sqlc.narg(category_id)::uuid
+  UNION ALL
+  SELECT cat.id FROM expenses.expense_categories cat
+  JOIN cat_tree ct ON cat.parent_id = ct.id
+  WHERE cat.org_id = sqlc.arg(org_id)::uuid
+)
 SELECT r.id, r.title, r.category_id, c.name_fa, c.name_en, r.currency_code, r.denomination_code,
   COALESCE(r.entered_amount::text, '')::text AS entered_amount,
   COALESCE(r.amount_minor_units::text, '')::text AS amount_minor_units,
@@ -141,7 +157,7 @@ WHERE r.org_id = sqlc.arg(org_id)::uuid
     WHEN sqlc.narg(status)::text = 'overdue' THEN (r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Tehran')::date AND pay.paid < (r.amount_minor_units - r.payable_reduction_minor_units))
     ELSE (CASE WHEN pay.paid = 0 AND (r.amount_minor_units - r.payable_reduction_minor_units) > 0 THEN 'unpaid' WHEN pay.paid >= (r.amount_minor_units - r.payable_reduction_minor_units) THEN 'paid' ELSE 'partial' END) = sqlc.narg(status)::text
   END)
-  AND (sqlc.narg(category_id)::uuid IS NULL OR r.category_id = sqlc.narg(category_id)::uuid)
+  AND (sqlc.narg(category_id)::uuid IS NULL OR r.category_id IN (SELECT id FROM cat_tree))
   AND (sqlc.narg(account_id)::uuid IS NULL OR r.account_id = sqlc.narg(account_id)::uuid)
   AND (sqlc.narg(provider_id)::uuid IS NULL OR COALESCE(r.counterparty_party_id, r.provider_id) = sqlc.narg(provider_id)::uuid)
   AND (sqlc.narg(site_id)::uuid IS NULL OR r.site_id = sqlc.narg(site_id)::uuid)

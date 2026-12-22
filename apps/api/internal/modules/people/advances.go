@@ -32,6 +32,66 @@ type AdvanceResult struct {
 	PaidAt         time.Time
 }
 
+// AdvanceSummary is the unsettled advance balance for the employee linked to a party.
+type AdvanceSummary struct {
+	PartyID        uuid.UUID
+	EmployeeID     *string
+	Linked         bool
+	UnsettledMinor int64
+}
+
+// AdvanceSummary returns the total unsettled advance balance owed by the employee
+// linked to partyID, in Rial minor units. A party not linked to an employee returns
+// Linked=false and UnsettledMinor=0. A negative financing balance clamps to 0.
+func (s *Store) AdvanceSummary(ctx context.Context, partyID uuid.UUID) (AdvanceSummary, error) {
+	org := tenancy.MustOrg(ctx)
+	tx, err := database.BeginTx(ctx, s.db, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return AdvanceSummary{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	queries := s.queries.WithTx(tx)
+
+	rows, err := queries.ListEmployeePartyLinks(ctx, org)
+	if err != nil {
+		return AdvanceSummary{}, err
+	}
+	var employeeID *string
+	for _, row := range rows {
+		if row.PartyID == partyID {
+			id := row.EmployeeID
+			employeeID = &id
+			break
+		}
+	}
+	if employeeID == nil {
+		return AdvanceSummary{PartyID: partyID, Linked: false, UnsettledMinor: 0}, nil
+	}
+	ledger, err := s.advanceLedger()
+	if err != nil {
+		return AdvanceSummary{}, err
+	}
+	owed, err := ledger.OpenAdvance(ctx, tx, partyID)
+	if err != nil {
+		return AdvanceSummary{}, err
+	}
+	return AdvanceSummary{
+		PartyID:        partyID,
+		EmployeeID:     employeeID,
+		Linked:         true,
+		UnsettledMinor: normalizeUnsettledAdvanceMinor(owed),
+	}, nil
+}
+
+// normalizeUnsettledAdvanceMinor clamps negative financing balances to zero so
+// the summary only reports advances owed by the employee.
+func normalizeUnsettledAdvanceMinor(owed int64) int64 {
+	if owed < 0 {
+		return 0
+	}
+	return owed
+}
+
 // RecordAdvance posts an advance to a staff member. It needs the finance ledger and
 // a party linked to a People employee; the caller checks the finance permissions and
 // the amount limit first. The advance is a financing out entry, so it never counts as

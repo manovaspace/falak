@@ -95,7 +95,7 @@ export function usePartyDetailSheet({
 
   const [view, setView] = useState<PartyDetailView>({ kind: "detail" });
   const [editCanSave, setEditCanSave] = useState(false);
-  const [toggleFailed, setToggleFailed] = useState(false);
+  const [statusSheetOpen, setStatusSheetOpen] = useState(false);
 
   const [linkPickerOpen, setLinkPickerOpen] = useState(false);
   const [linkQuery, setLinkQuery] = useState("");
@@ -145,7 +145,7 @@ export function usePartyDetailSheet({
 
   const handleClose = () => {
     setView({ kind: "detail" });
-    setToggleFailed(false);
+    setStatusSheetOpen(false);
     setAddingRole(false);
     setDetailEditor({ mode: "closed" });
     setLinkPickerOpen(false);
@@ -166,18 +166,23 @@ export function usePartyDetailSheet({
     saved.show(t("expenseSavedNotice"));
   };
 
-  const toggleActive = (isActive: boolean) => {
+  const saveStatus = async (isActive: boolean) => {
     if (!party) return;
-    setToggleFailed(false);
-    updateParty
-      .mutateAsync({
-        id: party.id,
-        input: {
-          expected_version: party.version,
-          is_active: isActive,
-        },
-      })
-      .catch(() => setToggleFailed(true));
+    await updateParty.mutateAsync({
+      id: party.id,
+      input: {
+        expected_version: party.version,
+        is_active: isActive,
+      },
+    });
+    setStatusSheetOpen(false);
+    saved.show(
+      t(
+        isActive
+          ? "partyStatusActivatedNotice"
+          : "partyStatusDeactivatedNotice",
+      ),
+    );
   };
 
   const submitRole = async () => {
@@ -313,8 +318,8 @@ export function usePartyDetailSheet({
     setView,
     editCanSave,
     setEditCanSave,
-    toggleFailed,
-    setToggleFailed,
+    statusSheetOpen,
+    setStatusSheetOpen,
     linkPickerOpen,
     setLinkPickerOpen,
     linkQuery,
@@ -356,7 +361,7 @@ export function usePartyDetailSheet({
     showFactsSkeleton,
     handleClose,
     saveEdit,
-    toggleActive,
+    saveStatus,
     submitRole,
     openAddDetail,
     openReplaceDetail,

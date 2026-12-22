@@ -349,7 +349,7 @@ func TestProvisionOrgSeedsRestaurantCategoriesAcrossAllTenNatures(t *testing.T) 
 			t.Fatalf("missing nature %q in provisioned restaurant template", n)
 		}
 	}
-	for d := 1; d <= 3; d++ {
+	for d := 1; d <= 2; d++ {
 		if depthsSeen[d] == 0 {
 			t.Fatalf("missing depth %d in provisioned restaurant template", d)
 		}

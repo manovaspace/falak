@@ -102,6 +102,9 @@ export function requirementFromCondition(
 export function categoryToUi(category: Category): NamedEntity {
   return {
     id: category.id,
+    parentId: category.parent_id ?? null,
+    ...(category.icon_slug ? { iconSlug: category.icon_slug } : {}),
+    depth: category.depth,
     name: { fa: category.name_fa, en: category.name_en },
     active: category.active,
   };
@@ -270,12 +273,18 @@ export function categoryInputFromUi(
   const inputNameEn = entry.name.en.trim();
   const nameEn =
     inputNameEn && inputNameEn !== nameFa ? inputNameEn : stored?.name_en;
+  const parentId =
+    entry.parentId !== undefined ? entry.parentId : stored?.parent_id;
+  const iconSlug =
+    entry.iconSlug !== undefined
+      ? entry.iconSlug.trim() || undefined
+      : stored?.icon_slug;
   return {
     slug: stored?.slug ?? `${slugify(nameFa) || "category"}-${suffix(random)}`,
     name_fa: nameFa,
     ...(nameEn ? { name_en: nameEn } : {}),
-    ...(stored?.parent_id ? { parent_id: stored.parent_id } : {}),
-    ...(stored?.icon_slug ? { icon_slug: stored.icon_slug } : {}),
+    ...(parentId !== undefined ? { parent_id: parentId } : {}),
+    ...(iconSlug ? { icon_slug: iconSlug } : {}),
     ...(stored?.sort_order !== undefined
       ? { sort_order: stored.sort_order }
       : {}),
