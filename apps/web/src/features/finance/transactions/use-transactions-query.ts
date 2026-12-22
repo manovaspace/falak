@@ -51,9 +51,17 @@ export function useTransactionsQuery() {
   }, [searchInput]);
 
   // Search, filter and sort changes land in the URL with replace, never push,
-  // so browser back does not replay every keystroke.
+  // so browser back does not replay every keystroke. Preserve an open
+  // `?transaction=<id>` sheet parameter so filter updates do not drop it.
   useEffect(() => {
-    replaceListSearch(transactionListSearch(query));
+    const next = transactionListSearch(query);
+    if (typeof window !== "undefined") {
+      const openTransaction = new URLSearchParams(window.location.search).get(
+        "transaction",
+      );
+      if (openTransaction) next.set("transaction", openTransaction);
+    }
+    replaceListSearch(next);
   }, [query]);
 
   const list = useTransactionsInfiniteList(query, canReadEntries(can));

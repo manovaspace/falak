@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Icon from "../../../components/Icon";
 import { AppListPage } from "../../../components/page/AppListPage";
 import { displayName } from "../../../lib/display-name";
@@ -13,7 +13,11 @@ import {
   canWriteEntries,
 } from "../../../lib/entry-rules";
 import { useI18n } from "../../../lib/i18n";
-import { asTransactionId, type TransactionId } from "../../../lib/list";
+import {
+  asTransactionId,
+  replaceListSearch,
+  type TransactionId,
+} from "../../../lib/list";
 import type { Transaction, TransactionPayment } from "../../../lib/store";
 import { transactionListLabels } from "../../../lib/transaction-list-copy";
 import { useCan } from "../../../shared/capabilities";
@@ -66,6 +70,15 @@ export default function TransactionsPage({
     });
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [voidTarget, setVoidTarget] = useState<TransactionPayment | null>(null);
+
+  // Keep `?transaction=<id>` in the URL while the detail sheet is open so users
+  // can see, reload, and share the link, without dropping active list filters.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (selectedTransactionId) params.set("transaction", selectedTransactionId);
+    else params.delete("transaction");
+    replaceListSearch(params);
+  }, [selectedTransactionId]);
 
   // The list row renders the dialog immediately; the detail query adds the ledger.
   const selectedRow = useMemo(

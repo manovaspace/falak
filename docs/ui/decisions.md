@@ -757,3 +757,8 @@ None open. The 13 questions of 2026-11-24 were answered; see the entry of that d
 - **Rollout:** Expand-first. Migration `00125_money_account_petty_flag.sql` adds `is_petty_cash boolean NOT NULL DEFAULT false`, backfills from `kind = 'petty_cash'`, and enforces `NOT is_petty_cash OR holder_party_id IS NOT NULL`. Existing rows with `kind IN ('petty_cash', 'bank_card')` remain valid and editable; the create dropdown offers the 5 canonical kinds only.
 - **Payment method defaults:** `defaultPaymentMethodForAccount` picks `card_to_card` for `bank_card`, `personal`, or `bank_account` with `cardNumber`; `bank_transfer` for `bank_account` without `cardNumber`; `cash` for `cash_box`/`petty_cash`; `other` for `pos_terminal`/`marketplace`. Manual override is always allowed.
 - **Source:** owner approval, 2026-12-22.
+
+### 2026-12-22 · Keep `?transaction=<id>` in URL while transaction sheet is open
+- **Decision:** Keep `?transaction=<id>` in the URL of `/finance/transactions` while the transaction detail sheet is open. Opening a row sets `transaction=<id>` with `history.replaceState` (`replaceListSearch`), closing the sheet removes it, and list query updates preserve it so users can see, reload, and share the link.
+- **Where applied:** `apps/web/src/features/finance/transactions/TransactionsPage.tsx`, `apps/web/src/features/finance/transactions/use-transactions-query.ts`, `docs/flows/finance/transactions-list.md`.
+- **Source:** owner, 2026-12-22.
