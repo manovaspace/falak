@@ -2,13 +2,15 @@
 
 import type { Party } from "@falak/core/api/generated";
 import { Button } from "@manovaspace/ui";
+import { useRef } from "react";
 import Icon from "../../../components/Icon";
 import { InlineLoadError } from "../../../components/InlineLoadError";
 import ResponsiveSheet from "../../../components/Sheet";
 import { IconButton } from "../../../components/ui";
+import { CounterpartyChequeLinks } from "../CounterpartyChequeLinks";
+import { EntityStatusField, EntityStatusSheet } from "../EntityStatusSheet";
 import { PartyFormFooter } from "../expenses/ExpensePartyForms";
 import { PartyFactsSkeleton } from "../PartyFactsSkeleton";
-import { PartyStatusToggle } from "../PartyStatusToggle";
 import { showsPartyEditPen } from "../party-detail-view";
 import { PartyDetailDialogs } from "./PartyDetailDialogs";
 import { PartyDetailFacts } from "./PartyDetailFacts";
@@ -19,6 +21,7 @@ import { PartyRolesSection } from "./PartyRolesSection";
 import { usePartyDetailSheet } from "./use-party-detail-sheet";
 
 const EDIT_FORM_ID = "party-edit-form";
+const PARTY_STATUS_RADIO_NAME = "party-status";
 
 /**
  * Full detail sheet for a party directory entry: profile & sensitive field
@@ -37,6 +40,7 @@ export function PartyDetailSheet({
   onMissing: () => void;
 }) {
   const sheet = usePartyDetailSheet({ partyId, row, onClose, onMissing });
+  const statusTriggerRef = useRef<HTMLButtonElement | null>(null);
   const {
     t,
     router,
@@ -49,12 +53,13 @@ export function PartyDetailSheet({
     view,
     setView,
     editCanSave,
-    toggleFailed,
+    statusSheetOpen,
+    setStatusSheetOpen,
     party,
     showFactsSkeleton,
     handleClose,
     saveEdit,
-    toggleActive,
+    saveStatus,
     setEditCanSave,
     detail,
   } = sheet;
@@ -124,7 +129,18 @@ export function PartyDetailSheet({
               />
             ) : party ? (
               <>
-                <PartyDetailFacts sheet={sheet} party={party} />
+                <PartyDetailFacts
+                  sheet={sheet}
+                  party={party}
+                  statusField={
+                    <EntityStatusField
+                      isActive={party.is_active}
+                      editable={canWrite}
+                      triggerRef={statusTriggerRef}
+                      onOpen={() => setStatusSheetOpen(true)}
+                    />
+                  }
+                />
 
                 {canViewCurrentAccount && (
                   <div>
@@ -145,6 +161,12 @@ export function PartyDetailSheet({
                   </div>
                 )}
 
+                <CounterpartyChequeLinks
+                  partyId={party.id}
+                  partyName={party.display_name}
+                  onNavigate={handleClose}
+                />
+
                 <PartyMemberLinkSection sheet={sheet} party={party} />
 
                 <PartyRolesSection sheet={sheet} party={party} />
@@ -152,21 +174,23 @@ export function PartyDetailSheet({
                 <PartyPaymentDetailsSection sheet={sheet} />
 
                 {canWrite && (
-                  <>
-                    <PartyStatusToggle
-                      isActive={party.is_active}
-                      pending={updateParty.isPending}
-                      deactivateLabel={t("deactivateParty")}
-                      activateLabel={t("activateParty")}
-                      deactivateBody={t("deactivatePartyBody")}
-                      onChange={toggleActive}
-                    />
-                    {toggleFailed && (
-                      <p role="alert" className="m-0 text-xs text-destructive">
-                        {t("partySaveFailed")}
-                      </p>
-                    )}
-                  </>
+                  <EntityStatusSheet
+                    open={statusSheetOpen}
+                    radioName={PARTY_STATUS_RADIO_NAME}
+                    title={t("partyStatusTitle")}
+                    entityName={party.display_name}
+                    isActive={party.is_active}
+                    pending={updateParty.isPending}
+                    activeDescription={t("partyStatusActiveDesc")}
+                    inactiveDescription={t("partyStatusInactiveDesc")}
+                    deactivateBody={t("deactivatePartyBody")}
+                    reactivateHint={t("partyStatusReactivateHint")}
+                    activateLabel={t("activateParty")}
+                    deactivateLabel={t("deactivateParty")}
+                    returnFocus={statusTriggerRef}
+                    onClose={() => setStatusSheetOpen(false)}
+                    onSubmit={saveStatus}
+                  />
                 )}
               </>
             ) : (

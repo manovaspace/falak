@@ -23,6 +23,9 @@ export type CatalogEntryForm = {
   id: string;
   active: boolean;
   trimmedFa: string;
+  nameEn?: string;
+  parentId?: string | null;
+  iconSlug?: string;
   targetItem: Item | undefined;
   categoryId: string;
   imageSlug: string | null;
@@ -90,5 +93,17 @@ export function buildCatalogEntry(form: CatalogEntryForm): CatalogEntry {
     };
   }
 
-  return { kind, value: { id, name, active } };
+  const trimmedEn = form.nameEn?.trim() ?? "";
+  return {
+    kind,
+    value: {
+      id,
+      name: { fa: trimmedFa, en: trimmedEn || trimmedFa },
+      active,
+      ...(form.parentId !== undefined ? { parentId: form.parentId } : {}),
+      ...(form.iconSlug !== undefined
+        ? { iconSlug: form.iconSlug.trim() }
+        : {}),
+    },
+  };
 }

@@ -16,6 +16,7 @@ import { isNotFound } from "../../shared/errors";
 import { useSavedNotice } from "../../shared/saved-notice";
 import { findPartyBalance, usePartyBalances } from "./api/party-balances";
 import { useProviderDetail, useUpdateProvider } from "./api/providers";
+import { CounterpartyChequeLinks } from "./CounterpartyChequeLinks";
 import { PartyFormFooter, ProviderForm } from "./expenses/ExpensePartyForms";
 import type { Provider, ProviderInput } from "./model/providers";
 import { PartyFact } from "./PartyFact";
@@ -355,6 +356,14 @@ export function ProviderDetailSheet({
                 {t("noProviderExpenses")}
               </p>
             ))}
+
+          {provider && (
+            <CounterpartyChequeLinks
+              partyId={provider.id}
+              partyName={provider.name}
+              onNavigate={handleClose}
+            />
+          )}
 
           {canWrite && provider && (
             <ProviderStatusSheet

@@ -52,6 +52,15 @@ export const financeParties = {
     activateParty: "فعال کردن شخص",
     deactivatePartyBody:
       "این شخص در انتخاب‌های جدید نمایش داده نمی‌شود، ولی سوابق مالی و اسناد قبلی سر جایش می‌ماند.",
+    partyStatusTitle: "وضعیت شخص",
+    partyStatusActiveDesc:
+      "در انتخاب طرف حساب برای تراکنش‌ها و پرداخت‌های جدید نمایش داده می‌شود.",
+    partyStatusInactiveDesc:
+      "در انتخاب‌های جدید نمایش داده نمی‌شود؛ سوابق مالی و اسناد قبلی سر جایش می‌ماند.",
+    partyStatusReactivateHint:
+      "بعد از فعال شدن، دوباره در انتخاب طرف حساب برای تراکنش‌های جدید می‌آید.",
+    partyStatusDeactivatedNotice: "شخص غیرفعال شد.",
+    partyStatusActivatedNotice: "شخص فعال شد.",
     partyKindLabel: "نوع شخصیت",
     partyKindPerson: "شخص حقیقی",
     partyKindOrganization: "شرکت / سازمان",
@@ -119,6 +128,8 @@ export const financeParties = {
     partyLinkMemberPlaceholder: "جست‌وجوی نام، موبایل یا ایمیل عضو...",
     partyLinkMemberEmpty: "عضوی پیدا نشد.",
     partyViewCurrentAccount: "مشاهده حساب جاری",
+    partyViewCheques: "مشاهده چک‌ها",
+    partyViewGuarantees: "مشاهده چک‌های ضمانت",
     currentAccountBusinessOwes: "بستانکار (طلب شخص از کسب‌وکار)",
     currentAccountPartyOwes: "بدهکار (بدهی شخص به کسب‌وکار)",
     currentAccountSettled: "تسویه",
@@ -130,6 +141,8 @@ export const financeParties = {
     currentAccountMovePersonalAdjustment: "تعدیل حساب شخصی",
     currentAccountMoveOwnerOut: "برداشت / پرداخت جاری مالک",
     currentAccountMoveOwnerIn: "واریز / تأمین مالی مالک",
+    currentAccountAdvanceBalance: "مانده مساعده تسویه‌نشده",
+    currentAccountOpenStaff: "مشاهده پرونده پرسنل",
   },
   en: {
     searchProvidersCount: "Search {n} providers",
@@ -183,6 +196,15 @@ export const financeParties = {
     activateParty: "Activate party",
     deactivatePartyBody:
       "This party will be hidden from new selections, while existing financial records remain intact.",
+    partyStatusTitle: "Party status",
+    partyStatusActiveDesc:
+      "Shown in counterparty pickers for new transactions and payments.",
+    partyStatusInactiveDesc:
+      "Hidden from new selections; existing financial records remain intact.",
+    partyStatusReactivateHint:
+      "Once active again, this party reappears in pickers for new transactions.",
+    partyStatusDeactivatedNotice: "Party deactivated.",
+    partyStatusActivatedNotice: "Party activated.",
     partyKindLabel: "Kind",
     partyKindPerson: "Person",
     partyKindOrganization: "Organization",
@@ -250,6 +272,8 @@ export const financeParties = {
     partyLinkMemberPlaceholder: "Search member name, mobile or email...",
     partyLinkMemberEmpty: "No matching members found.",
     partyViewCurrentAccount: "View current account",
+    partyViewCheques: "View cheques",
+    partyViewGuarantees: "View guarantees",
     currentAccountBusinessOwes: "Business owes party",
     currentAccountPartyOwes: "Party owes business",
     currentAccountSettled: "Settled",
@@ -262,5 +286,7 @@ export const financeParties = {
     currentAccountMovePersonalAdjustment: "Personal account adjustment",
     currentAccountMoveOwnerOut: "Owner withdrawal / financing out",
     currentAccountMoveOwnerIn: "Owner deposit / financing in",
+    currentAccountAdvanceBalance: "Unsettled advance balance",
+    currentAccountOpenStaff: "View staff profile",
   },
 } as const;

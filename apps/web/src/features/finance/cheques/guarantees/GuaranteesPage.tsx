@@ -53,7 +53,10 @@ export default function GuaranteesPage() {
   const { locale, t, localizeDigits } = useI18n();
   const can = useCan();
   const params = useSearchParams();
-  const [filters, setFilters] = useState<GuaranteeFilters>(DEFAULT_FILTERS);
+  const [filters, setFilters] = useState<GuaranteeFilters>(() => ({
+    ...DEFAULT_FILTERS,
+    partyId: params.get("party") ?? "",
+  }));
   const [openId, setOpenId] = useState<string | null>(() => params.get("open"));
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -90,6 +93,13 @@ export default function GuaranteesPage() {
       id: "overdue",
       label: t("guaranteesOverdueOnly"),
       onRemove: () => setFilters((prev) => ({ ...prev, overdue: false })),
+    });
+  }
+  if (filters.partyId) {
+    chips.push({
+      id: "party",
+      label: t("guaranteesFilteredByParty"),
+      onRemove: () => setFilters((prev) => ({ ...prev, partyId: "" })),
     });
   }
 

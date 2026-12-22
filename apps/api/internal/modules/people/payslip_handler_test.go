@@ -288,6 +288,10 @@ func (f *fakePayslips) AdvanceSettlementMinor(context.Context, uuid.UUID) (int64
 	return 0, nil
 }
 
+func (f *fakePayslips) AdvanceSummary(_ context.Context, partyID uuid.UUID) (AdvanceSummary, error) {
+	return AdvanceSummary{PartyID: partyID}, nil
+}
+
 func (f *fakePayslips) RecordAdvance(context.Context, NewAdvance, string) (AdvanceResult, error) {
 	return AdvanceResult{}, nil
 }

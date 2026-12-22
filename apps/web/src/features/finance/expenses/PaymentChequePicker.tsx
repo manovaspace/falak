@@ -97,9 +97,20 @@ export function PaymentChequePicker({
         {!canRead && (
           <FieldMessage variant="error">{t("chequePayNeedsRead")}</FieldMessage>
         )}
-        {selectedCheque && (
-          <FieldMessage>{t("chequePayLockedNote")}</FieldMessage>
-        )}
+        {selectedCheque &&
+          (selectedCheque.amount_minor_units <= 0 ? (
+            <FieldMessage variant="error">
+              <span>{t("chequePayBlankLeafHint")} </span>
+              <Link
+                href={`/finance/cheques?open=${selectedCheque.id}`}
+                className="underline"
+              >
+                {t("chequePayEditLeafLink")}
+              </Link>
+            </FieldMessage>
+          ) : (
+            <FieldMessage>{t("chequePayLockedNote")}</FieldMessage>
+          ))}
       </Field>
 
       <Dialog open={open} onOpenChange={setOpen}>

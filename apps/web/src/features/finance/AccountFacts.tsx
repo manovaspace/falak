@@ -1,6 +1,7 @@
 "use client";
 
 import { Skeleton, Stat } from "@manovaspace/ui";
+import type { ReactNode } from "react";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import { useI18n } from "../../lib/i18n";
 import { formatDateTime } from "../../shared/format-date";
@@ -19,6 +20,7 @@ export function AccountFacts({
   maskedAccountNumber,
   maskedCardNumber,
   maskedIban,
+  statusField,
 }: {
   account: MoneyAccount;
   siteLabel: string | undefined;
@@ -26,6 +28,7 @@ export function AccountFacts({
   maskedAccountNumber: string | undefined;
   maskedCardNumber: string | undefined;
   maskedIban: string | undefined;
+  statusField?: ReactNode;
 }) {
   const { t, localizeDigits } = useI18n();
   return (
@@ -34,9 +37,11 @@ export function AccountFacts({
         {t(MONEY_ACCOUNT_KIND_LABEL_KEYS[account.kind])}
         {account.isTipBox ? ` · ${t("accountTipBox")}` : ""}
       </PartyFact>
-      <PartyFact label={t("status")}>
-        {account.isActive ? t("active") : t("inactive")}
-      </PartyFact>
+      {statusField ?? (
+        <PartyFact label={t("status")}>
+          {account.isActive ? t("active") : t("inactive")}
+        </PartyFact>
+      )}
       <PartyFact label={t("accountSite")}>{siteLabel ?? "—"}</PartyFact>
       <PartyFact label={t("accountHolderParty")}>
         {holderLabel ?? "—"}

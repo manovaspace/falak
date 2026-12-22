@@ -35,6 +35,18 @@ export type StatusFilter = ChequeStatus | typeof ALL_STATUSES;
 
 export const CHEQUE_PAGE_SIZE = 50;
 
+export type ChequeSort = NonNullable<ListChequesData["query"]>["sort"];
+export const DEFAULT_CHEQUE_SORT: NonNullable<ChequeSort> = "due_asc";
+
+export const CHEQUE_SORT_OPTIONS = [
+  "due_asc",
+  "due_desc",
+  "amount_desc",
+  "amount_asc",
+  "newest",
+  "oldest",
+] as const satisfies readonly NonNullable<ChequeSort>[];
+
 export type RegisterFilters = {
   direction: ChequeDirection;
   status: StatusFilter;
@@ -43,6 +55,8 @@ export type RegisterFilters = {
   dueTo: string | null;
   /** Set by a deep link `?book=<id>` from a cheque book sheet. */
   bookId: string | null;
+  search: string;
+  sort: NonNullable<ChequeSort>;
 };
 
 export const DEFAULT_FILTERS: RegisterFilters = {
@@ -52,6 +66,8 @@ export const DEFAULT_FILTERS: RegisterFilters = {
   dueFrom: null,
   dueTo: null,
   bookId: null,
+  search: "",
+  sort: DEFAULT_CHEQUE_SORT,
 };
 
 /** The statuses the filter offers for one direction. */
@@ -89,6 +105,7 @@ export function listQuery(
   page: number,
   pageSize: number = CHEQUE_PAGE_SIZE,
 ): NonNullable<ListChequesData["query"]> {
+  const trimmedSearch = filters.search.trim();
   return {
     page,
     page_size: pageSize,
@@ -100,6 +117,8 @@ export function listQuery(
     ...(filters.bookId ? { cheque_book_id: filters.bookId } : {}),
     ...(filters.dueFrom ? { due_from: filters.dueFrom } : {}),
     ...(filters.dueTo ? { due_to: filters.dueTo } : {}),
+    ...(trimmedSearch ? { q: trimmedSearch } : {}),
+    ...(filters.sort !== DEFAULT_CHEQUE_SORT ? { sort: filters.sort } : {}),
   };
 }
 
@@ -112,6 +131,8 @@ export function clearFilters(filters: RegisterFilters): RegisterFilters {
     dueFrom: null,
     dueTo: null,
     bookId: null,
+    search: "",
+    sort: DEFAULT_CHEQUE_SORT,
   };
 }
 
@@ -123,5 +144,7 @@ export function activeFilterCount(filters: RegisterFilters): number {
     filters.dueFrom !== null,
     filters.dueTo !== null,
     filters.bookId !== null,
+    filters.search.trim().length > 0,
+    filters.sort !== DEFAULT_CHEQUE_SORT,
   ].filter(Boolean).length;
 }

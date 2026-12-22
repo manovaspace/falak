@@ -478,6 +478,7 @@ type Store interface {
 	TransitionCheque(ctx context.Context, input ChequeTransitionInput) (Cheque, error)
 	ReverseBounceCheque(ctx context.Context, input ChequeReverseBounceInput) (Cheque, error)
 	UpdateChequeFollowUp(ctx context.Context, input ChequeFollowUpInput) (Cheque, error)
+	UpdateChequeDraft(ctx context.Context, input ChequeDraftUpdateInput) (Cheque, error)
 	ListChequeEvents(ctx context.Context, chequeID uuid.UUID) ([]ChequeEvent, error)
 	ListIssuedDeliveredChequesForAccounts(ctx context.Context, accountIDs []uuid.UUID) (map[uuid.UUID][]DueChequeExposure, error)
 	ListChequesForCalendar(ctx context.Context, filter ChequeCalendarFilter) (ChequeCalendarData, error)

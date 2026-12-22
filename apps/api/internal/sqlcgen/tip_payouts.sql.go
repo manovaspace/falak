@@ -167,6 +167,57 @@ func (q *Queries) ListTipPayoutLines(ctx context.Context, arg ListTipPayoutLines
 	return items, nil
 }
 
+const listTipPayouts = `-- name: ListTipPayouts :many
+SELECT id, org_id, site_id, pool, person_party_id, kind, split_mode, period, total_minor, idempotency_key, actor_subject, created_at
+FROM sales.tip_payouts
+WHERE org_id = $1
+  AND ($2::uuid IS NULL OR site_id = $2::uuid)
+ORDER BY created_at DESC, id DESC
+LIMIT $3::int
+`
+
+type ListTipPayoutsParams struct {
+	OrgID    uuid.UUID
+	SiteID   uuid.NullUUID
+	RowLimit int32
+}
+
+func (q *Queries) ListTipPayouts(ctx context.Context, arg ListTipPayoutsParams) ([]SalesTipPayout, error) {
+	rows, err := q.db.QueryContext(ctx, listTipPayouts, arg.OrgID, arg.SiteID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SalesTipPayout
+	for rows.Next() {
+		var i SalesTipPayout
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrgID,
+			&i.SiteID,
+			&i.Pool,
+			&i.PersonPartyID,
+			&i.Kind,
+			&i.SplitMode,
+			&i.Period,
+			&i.TotalMinor,
+			&i.IdempotencyKey,
+			&i.ActorSubject,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockTipPool = `-- name: LockTipPool :exec
 SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
 `

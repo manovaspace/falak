@@ -75,4 +75,39 @@ describe("catalogEntryFormDefaults and toCatalogEntry", () => {
     assert.equal(reason.reasonType, "consume");
     assert.equal(reason.requiresDescription, true);
   });
+
+  it("seeds and maps category parentId, nameEn, and iconSlug", () => {
+    const defaults = catalogEntryFormDefaults("categories", {
+      id: "cat-2",
+      parentId: "cat-1",
+      iconSlug: "dairy",
+      name: { fa: "لبنیات", en: "Dairy" },
+      active: true,
+    });
+    assert.equal(defaults.nameEn, "Dairy");
+    assert.equal(defaults.parentId, "cat-1");
+    assert.equal(defaults.iconSlug, "dairy");
+
+    const entry = toCatalogEntry({
+      kind: "categories",
+      id: "cat-2",
+      active: true,
+      targetItem: undefined,
+      fallbackCategoryId: "",
+      fields: {
+        ...defaults,
+        nameFa: "ماست",
+        nameEn: "Yogurt",
+        parentId: null,
+        iconSlug: "cup",
+      },
+    });
+    assert.equal(entry.kind, "categories");
+    if (entry.kind === "categories") {
+      assert.equal(entry.value.name.fa, "ماست");
+      assert.equal(entry.value.name.en, "Yogurt");
+      assert.equal(entry.value.parentId, null);
+      assert.equal(entry.value.iconSlug, "cup");
+    }
+  });
 });

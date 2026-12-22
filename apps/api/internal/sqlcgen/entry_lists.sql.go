@@ -16,6 +16,14 @@ import (
 
 const countEntryList = `-- name: CountEntryList :one
 
+WITH RECURSIVE cat_tree(id) AS (
+  SELECT cat.id FROM expenses.expense_categories cat
+  WHERE cat.org_id = $1::uuid AND cat.id = $11::uuid
+  UNION ALL
+  SELECT cat.id FROM expenses.expense_categories cat
+  JOIN cat_tree ct ON cat.parent_id = ct.id
+  WHERE cat.org_id = $1::uuid
+)
 SELECT count(*)
 FROM expenses.expenses r
 LEFT JOIN expenses.expense_categories c ON c.org_id = r.org_id AND c.id = r.category_id
@@ -87,7 +95,7 @@ WHERE r.org_id = $1::uuid
   END)
   AND (NOT $9::boolean OR r.record_status = 'posted')
   AND ($10::text IS NULL OR r.record_status = $10::text)
-  AND ($11::uuid IS NULL OR r.category_id = $11::uuid)
+  AND ($11::uuid IS NULL OR r.category_id IN (SELECT id FROM cat_tree))
   AND ($12::uuid IS NULL OR r.account_id = $12::uuid
     OR r.to_money_account_id = $12::uuid
     OR EXISTS (
@@ -187,6 +195,14 @@ func (q *Queries) CountEntryList(ctx context.Context, arg CountEntryListParams) 
 }
 
 const listEntryList = `-- name: ListEntryList :many
+WITH RECURSIVE cat_tree(id) AS (
+  SELECT cat.id FROM expenses.expense_categories cat
+  WHERE cat.org_id = $1::uuid AND cat.id = $11::uuid
+  UNION ALL
+  SELECT cat.id FROM expenses.expense_categories cat
+  JOIN cat_tree ct ON cat.parent_id = ct.id
+  WHERE cat.org_id = $1::uuid
+)
 SELECT r.id, r.type, r.adjustment_direction, r.title,
   r.category_id, c.name_fa, c.name_en, c.nature,
   r.currency_code, r.denomination_code, r.entered_amount, r.amount_minor_units,
@@ -283,7 +299,7 @@ WHERE r.org_id = $1::uuid
   END)
   AND (NOT $9::boolean OR r.record_status = 'posted')
   AND ($10::text IS NULL OR r.record_status = $10::text)
-  AND ($11::uuid IS NULL OR r.category_id = $11::uuid)
+  AND ($11::uuid IS NULL OR r.category_id IN (SELECT id FROM cat_tree))
   AND ($12::uuid IS NULL OR r.account_id = $12::uuid
     OR r.to_money_account_id = $12::uuid
     OR EXISTS (

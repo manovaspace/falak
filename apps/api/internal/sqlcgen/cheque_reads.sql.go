@@ -653,6 +653,58 @@ func (q *Queries) LockChequeBookForUpdate(ctx context.Context, arg LockChequeBoo
 	return i, err
 }
 
+const lockChequeForDraftEdit = `-- name: LockChequeForDraftEdit :one
+SELECT ch.purpose, ch.direction, ch.status, ch.sayad_id, ch.branch,
+  ch.money_account_id, COALESCE(ch.site_id, ma.site_id) AS site_id,
+  ch.payee_party_id, ch.amount_minor_units, ch.issue_date, ch.due_date, ch.note, ch.version
+FROM expenses.cheques ch
+LEFT JOIN expenses.accounts ma ON ma.org_id = ch.org_id AND ma.id = ch.money_account_id
+WHERE ch.org_id = $1 AND ch.id = $2
+FOR UPDATE OF ch
+`
+
+type LockChequeForDraftEditParams struct {
+	OrgID uuid.UUID
+	ID    uuid.UUID
+}
+
+type LockChequeForDraftEditRow struct {
+	Purpose          string
+	Direction        string
+	Status           string
+	SayadID          sql.NullString
+	Branch           sql.NullString
+	MoneyAccountID   uuid.NullUUID
+	SiteID           uuid.NullUUID
+	PayeePartyID     uuid.NullUUID
+	AmountMinorUnits int64
+	IssueDate        time.Time
+	DueDate          time.Time
+	Note             sql.NullString
+	Version          int32
+}
+
+func (q *Queries) LockChequeForDraftEdit(ctx context.Context, arg LockChequeForDraftEditParams) (LockChequeForDraftEditRow, error) {
+	row := q.db.QueryRowContext(ctx, lockChequeForDraftEdit, arg.OrgID, arg.ID)
+	var i LockChequeForDraftEditRow
+	err := row.Scan(
+		&i.Purpose,
+		&i.Direction,
+		&i.Status,
+		&i.SayadID,
+		&i.Branch,
+		&i.MoneyAccountID,
+		&i.SiteID,
+		&i.PayeePartyID,
+		&i.AmountMinorUnits,
+		&i.IssueDate,
+		&i.DueDate,
+		&i.Note,
+		&i.Version,
+	)
+	return i, err
+}
+
 const lockChequeForFollowUp = `-- name: LockChequeForFollowUp :one
 SELECT purpose, status, bounced_on, money_account_id, amount_minor_units,
   follow_up_note, follow_up_on, non_payment_certificate_attachment_id, version

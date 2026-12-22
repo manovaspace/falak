@@ -761,10 +761,10 @@ func TestPaymentAllowedActionsPerRole(t *testing.T) {
 		canRead     bool
 		wantActions []string
 	}{
-		{role: "owner", canRead: true, wantActions: []string{"allocate", "void"}},
-		{role: "admin", canRead: true, wantActions: []string{"allocate", "void"}},
-		{role: "site_manager", canRead: true, wantActions: []string{"allocate", "void"}},
-		{role: "accountant", canRead: true, wantActions: []string{"allocate", "void"}},
+		{role: "owner", canRead: true, wantActions: []string{"allocate", "attach", "void"}},
+		{role: "admin", canRead: true, wantActions: []string{"allocate", "attach", "void"}},
+		{role: "site_manager", canRead: true, wantActions: []string{"allocate", "attach", "void"}},
+		{role: "accountant", canRead: true, wantActions: []string{"allocate", "attach", "void"}},
 		{role: "reader", canRead: true, wantActions: []string{}},
 		{role: "cashier", canRead: false},
 		{role: "supervisor", canRead: false},
@@ -874,11 +874,11 @@ func TestPaymentAllowedActionsPerRole(t *testing.T) {
 			t.Fatalf("site_manager void cross-site payment = %d, want 403", mgrVoid.StatusCode)
 		}
 
-		// Admin sees ["void"] (no "allocate" since fully allocated).
+		// Admin sees ["attach", "void"] (no "allocate" since fully allocated).
 		admGet := env.req(t, "admin", http.MethodGet, "/api/v1/payments/"+crossPayID, "", "")
 		admActions := assertAllowedActionsField(t, decodeRawJSONMap(t, admGet))
-		if !slices.Equal(admActions, []string{"void"}) {
-			t.Fatalf("admin fully allocated payment allowed_actions = %v, want [void]", admActions)
+		if !slices.Equal(admActions, []string{"attach", "void"}) {
+			t.Fatalf("admin fully allocated payment allowed_actions = %v, want [attach void]", admActions)
 		}
 
 		// Close Oct period -> admin loses "void" too.

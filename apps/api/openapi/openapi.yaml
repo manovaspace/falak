@@ -2150,6 +2150,15 @@ paths:
         - name: due_to
           in: query
           schema: { type: string, format: date }
+        - name: q
+          in: query
+          description: Case-insensitive search across serial, Sayad ID, branch, note, and counterparty display name
+          schema: { type: string, maxLength: 200 }
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [due_asc, due_desc, amount_desc, amount_asc, newest, oldest]
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":
@@ -2241,6 +2250,26 @@ paths:
         "400": { $ref: "#/components/responses/ApiError", description: Invalid cheque ID }
         "403": { $ref: "#/components/responses/ApiError", description: Forbidden by site scope }
         "404": { $ref: "#/components/responses/ApiError", description: Cheque not found }
+    patch:
+      operationId: updateChequeDraft
+      summary: Edit mutable fields on a drafted or received payment cheque not yet linked to a payment (requires finance.cheques.write)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChequeDraftUpdateInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Updated cheque
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cheque" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid cheque fields, Sayad ID, or dates }
+        "403": { $ref: "#/components/responses/ApiError", description: Missing finance.cheques.write permission on account site }
+        "404": { $ref: "#/components/responses/ApiError", description: Cheque or party not found }
+        "409": { $ref: "#/components/responses/ApiError", description: Version conflict, duplicate sayad_id, or cheque already linked to a payment }
+        "422": { $ref: "#/components/responses/ApiError", description: Cheque is not editable in its current status }
   /api/v1/cheques/{id}/transitions:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -3683,6 +3712,26 @@ paths:
         "403": { $ref: "#/components/responses/ApiError", description: "The caller lacks people.manage or finance.payments.record on the account's site" }
         "404": { $ref: "#/components/responses/ApiError", description: Payslip or money account not found (payslip_not_found) }
         "409": { $ref: "#/components/responses/ApiError", description: "The payslip is not approved (payslip_not_approved), its net is not payable (payslip_net_not_payable), or the version changed (version_conflict, current_version)" }
+  /api/v1/people/advances/summary:
+    get:
+      operationId: getPeopleAdvanceSummary
+      summary: Read unsettled advance balance for the employee linked to a party (requires people.payroll.read)
+      description: |
+        Returns the total unsettled advance balance owed by the employee linked to `party_id`, in Rial
+        minor units. Returns `linked: false` and `"0"` when the party is not linked to an employee, and
+        clamps negative financing balances to `"0"`.
+      parameters:
+        - { name: party_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Unsettled advance balance summary for the party.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PeopleAdvanceSummary" }
+        "400": { $ref: "#/components/responses/ApiError", description: "party_id is missing or not a valid UUID (invalid_id)" }
+        "403": { $ref: "#/components/responses/ApiError", description: "The caller lacks people.payroll.read" }
+        "503": { $ref: "#/components/responses/ApiError", description: "People payslips or finance ledger is unavailable" }
   /api/v1/people/advances:
     post:
       operationId: recordPeopleAdvance
@@ -6327,6 +6376,18 @@ paths:
               schema: { $ref: "#/components/schemas/DiscrepancySummary" }
         "400": { $ref: "#/components/responses/ApiError", description: Invalid site_id }
         "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+  /api/v1/discrepancies/members:
+    get:
+      operationId: listDiscrepancyMembers
+      summary: List active organization members for discrepancy assignee picking and display (requires discrepancies.read)
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Active organization members with subject and display name.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscrepancyMemberList" }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
   /api/v1/discrepancies/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -6516,6 +6577,47 @@ paths:
         "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
         "404": { $ref: "#/components/responses/ApiError", description: "Code: discrepancy_not_found when the conversion does not exist in the organization" }
         "500": { $ref: "#/components/responses/ApiError", description: Unable to delete the conversion }
+        "503": { $ref: "#/components/responses/ApiError", description: Discrepancies service unavailable }
+  /api/v1/discrepancies/tolerances:
+    get:
+      operationId: getTolerance
+      summary: Get a discrepancy tolerance rule
+      description: Requires discrepancies.read or inventory.catalog.read. Returns tolerance null when no rule exists for the target.
+      parameters:
+        - { name: target_type, in: query, required: true, schema: { type: string, enum: [item, category] } }
+        - { name: target_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Tolerance rule for the target, or null when unset.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ToleranceResponse" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Code: invalid_request for invalid target_type or invalid_id for invalid target_id" }
+        "401": { $ref: "#/components/responses/ApiError", description: Authentication required }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "500": { $ref: "#/components/responses/ApiError", description: Unable to load tolerance }
+        "503": { $ref: "#/components/responses/ApiError", description: Discrepancies service unavailable }
+    put:
+      operationId: upsertTolerance
+      summary: Create or update a discrepancy tolerance rule
+      description: Requires inventory.catalog.manage. Creates or updates the tolerance rule for an item or category.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ToleranceInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Created or updated tolerance rule.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tolerance" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Code: invalid_request for invalid JSON, target, or threshold" }
+        "401": { $ref: "#/components/responses/ApiError", description: Authentication required }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission }
+        "500": { $ref: "#/components/responses/ApiError", description: Unable to save tolerance }
         "503": { $ref: "#/components/responses/ApiError", description: Discrepancies service unavailable }
   /api/v1/staff/tenants/{id}/ledger/report-source:
     parameters:
@@ -7346,7 +7448,43 @@ paths:
               schema: { $ref: "#/components/schemas/TipBalances" }
         "400": { $ref: "#/components/responses/ApiError", description: site_id missing or invalid }
         "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+  /api/v1/sales/tips/split-preview:
+    post:
+      operationId: previewTipSplit
+      summary: Preview a shared tip pool split without posting any payout or Finance entry (requires sales.tips.payout in the site)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TipSplitPreviewInput" }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Dry-run per-recipient tip allocations in minor units.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TipSplitPreview" }
+        "400": { $ref: "#/components/responses/ApiError", description: "Invalid site_id, split_mode, period, recipients, or total_minor (fractional_toman when total_minor or shared pool is not a whole Toman)" }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
+        "503": { $ref: "#/components/responses/ApiError", description: Tip balance or tip hours service unavailable }
   /api/v1/sales/tips/payouts:
+    get:
+      operationId: listTipPayouts
+      summary: List recorded tip payouts, newest first, optionally filtered by site (requires sales.tips.payout)
+      parameters:
+        - { name: site_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Recorded tip payouts ordered newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/TipPayout" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid site_id or limit }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
     post:
       operationId: createTipPayout
       summary: Pay held tips out of the tip box, to one person (cash, or food at menu value) or from the shared pool split equally or by hours (requires sales.tips.payout in the site)
@@ -8043,6 +8181,14 @@ components:
         amount_minor_units: { type: string }
         money_account_id: { type: string, format: uuid }
         paid_at: { type: string, format: date-time }
+    PeopleAdvanceSummary:
+      type: object
+      required: [party_id, employee_id, linked, unsettled_minor_units]
+      properties:
+        party_id: { type: string, format: uuid }
+        employee_id: { type: [string, "null"], description: Linked People employee ID, or null if not linked }
+        linked: { type: boolean, description: Whether the party is linked to a People employee }
+        unsettled_minor_units: { type: string, description: Unsettled advance balance owed by the employee in Rial minor units ("0" when none or not linked) }
     PayslipGeneration:
       type: object
       required: [period, created, refreshed, unchanged, locked, inactive, unlinked, invalid, stale_drafts]
@@ -10970,6 +11116,17 @@ components:
         overdue_count: { type: integer, minimum: 0 }
         by_module: { type: array, items: { $ref: "#/components/schemas/ModuleSummaryCount" } }
         by_site: { type: array, items: { $ref: "#/components/schemas/SiteSummaryCount" } }
+    DiscrepancyMemberItem:
+      type: object
+      required: [subject, display_name]
+      properties:
+        subject: { type: string }
+        display_name: { type: string }
+    DiscrepancyMemberList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/DiscrepancyMemberItem" } }
     DiscrepancyResolveInput:
       type: object
       required: [resolution_kind]
@@ -11065,6 +11222,34 @@ components:
         factor: { type: string, description: Stored conversion factor with six decimal places. }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    ToleranceInput:
+      type: object
+      required: [target_type, target_id]
+      properties:
+        target_type: { type: string, enum: [item, category] }
+        target_id: { type: string, format: uuid }
+        percent: { type: string, nullable: true, description: Non-negative percentage tolerance accepted by the server numeric parser. }
+        absolute_amount: { type: string, nullable: true, description: Non-negative absolute tolerance accepted by the server numeric parser. }
+        unit: { type: string, nullable: true, maxLength: 32, description: Unit for absolute_amount (required when absolute_amount is set). }
+    Tolerance:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        target_type: { type: string, enum: [item, category] }
+        target_id: { type: string, format: uuid }
+        percent: { type: string, nullable: true }
+        absolute_amount: { type: string, nullable: true }
+        unit: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ToleranceResponse:
+      type: object
+      required: [tolerance]
+      properties:
+        tolerance:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/Tolerance"
     StaffUpdateReportSourceRequest:
       type: object
       required: [report_source]
@@ -11723,6 +11908,34 @@ components:
         recipient_party_id: { type: string, format: uuid }
         minutes: { type: integer, format: int64, description: Minutes worked in the period, for an hours split only. }
         amount_minor: { type: integer, format: int64 }
+    TipSplitPreviewInput:
+      type: object
+      required: [site_id, split_mode, recipient_party_ids]
+      properties:
+        site_id: { type: string, format: uuid }
+        total_minor: { type: integer, format: int64, description: "Optional total in Rial minor units (whole Toman, multiple of 10). When omitted, uses the site's current shared tip balance." }
+        split_mode: { type: string, enum: [equal, hours], description: "Hours requires period." }
+        period: { type: string, pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$", description: "YYYY-MM for an hours split; minutes come from work logs at the site." }
+        recipient_party_ids: { type: array, items: { type: string, format: uuid } }
+    TipSplitPreview:
+      type: object
+      required: [site_id, split_mode, total_minor, allocations]
+      properties:
+        site_id: { type: string, format: uuid }
+        split_mode: { type: string, enum: [equal, hours] }
+        period: { type: string }
+        total_minor: { type: integer, format: int64 }
+        allocations:
+          type: array
+          items: { $ref: "#/components/schemas/TipSplitPreviewLine" }
+    TipSplitPreviewLine:
+      type: object
+      required: [recipient_party_id, amount_minor]
+      properties:
+        recipient_party_id: { type: string, format: uuid }
+        party_name: { type: string }
+        minutes: { type: integer, format: int64, description: Minutes worked in the period, for an hours split only. }
+        amount_minor: { type: integer, format: int64 }
     ReopenDayCloseInput:
       type: object
       required: [reason]
@@ -12288,6 +12501,17 @@ components:
         follow_up_on: { type: [string, "null"], format: date }
         non_payment_certificate_attachment_id: { type: [string, "null"], format: uuid }
         expected_version: { type: [integer, "null"], minimum: 1 }
+    ChequeDraftUpdateInput:
+      type: object
+      properties:
+        amount_minor_units: { type: [integer, "null"], format: int64, minimum: 0 }
+        issue_date: { type: [string, "null"], format: date }
+        due_date: { type: [string, "null"], format: date }
+        payee_party_id: { type: [string, "null"], format: uuid }
+        sayad_id: { type: [string, "null"], pattern: "^[0-9]{16}$" }
+        branch: { type: [string, "null"], maxLength: 120 }
+        note: { type: [string, "null"], maxLength: 2000 }
+        expected_version: { type: [integer, "null"], minimum: 1 }
     ChequeEvent:
       type: object
       required: [id, cheque_id, kind, occurred_at, actor_subject, actor_name, to_status, created_at]
@@ -12535,6 +12759,8 @@ components:
           enum: [return, enforce]
         occurred_at: { type: [string, "null"], format: date-time }
         reason: { type: [string, "null"], maxLength: 1000 }
+        money_account_id: { type: [string, "null"], format: uuid }
+        category_id: { type: [string, "null"], format: uuid }
         expected_version: { type: [integer, "null"], minimum: 1 }
     ChequeCalendarDay:
       type: object

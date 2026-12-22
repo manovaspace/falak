@@ -4,7 +4,7 @@ import type { ReconcileMoneyAccountInput } from "@falak/core/api/generated";
 import { Alert, AlertDescription, Button } from "@manovaspace/ui";
 import { useDelayedLoading } from "@manovaspace/ui/loading";
 import Link from "next/link";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import Icon from "../../components/Icon";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import { SKELETON_DELAY_MS } from "../../components/loading/min-skeleton";
@@ -26,6 +26,7 @@ import {
   useUpdateMoneyAccount,
 } from "./api/money-accounts";
 import type { PartyOption } from "./api/parties";
+import { EntityStatusField, EntityStatusSheet } from "./EntityStatusSheet";
 import { PartyFormFooter } from "./expenses/ExpensePartyForms";
 import { MoneyAccountForm } from "./MoneyAccountForm";
 import {
@@ -37,13 +38,13 @@ import {
   moneyAccountPatch,
 } from "./model/money-accounts";
 import { PartyFactsSkeleton } from "./PartyFactsSkeleton";
-import { PartyStatusToggle } from "./PartyStatusToggle";
 import { type PartyDetailView, showsPartyEditPen } from "./party-detail-view";
 import { ReconcileAccountView } from "./ReconcileAccountView";
 import { useAccountReconcile } from "./use-account-reconcile";
 
 const EDIT_FORM_ID = "money-account-edit-form";
 const RECONCILE_FORM_ID = "money-account-reconcile-form";
+const ACCOUNT_STATUS_RADIO_NAME = "money-account-status";
 
 /**
  * Detail of one typed money account in a full sheet: derived balance, last
@@ -79,8 +80,9 @@ export function FinanceAccountDetailSheet({
   const update = useUpdateMoneyAccount();
   const saved = useSavedNotice();
   const [view, setView] = useState<PartyDetailView>({ kind: "detail" });
-  const [toggleFailed, setToggleFailed] = useState(false);
+  const [statusSheetOpen, setStatusSheetOpen] = useState(false);
   const [editCanSave, setEditCanSave] = useState(false);
+  const statusTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const account: MoneyAccount | undefined = detail.data ?? row;
   const canEdit = canEditMoneyAccount(can, account);
@@ -111,7 +113,7 @@ export function FinanceAccountDetailSheet({
 
   const handleClose = () => {
     setView({ kind: "detail" });
-    setToggleFailed(false);
+    setStatusSheetOpen(false);
     reconcile.reset();
     onClose();
   };
@@ -136,12 +138,17 @@ export function FinanceAccountDetailSheet({
     saved.show(t("expenseSavedNotice"));
   };
 
-  const toggle = (isActive: boolean) => {
+  const saveStatus = async (isActive: boolean) => {
     if (!account) return;
-    setToggleFailed(false);
-    update
-      .mutateAsync({ id: account.id, patch: { isActive } })
-      .catch(() => setToggleFailed(true));
+    await update.mutateAsync({ id: account.id, patch: { isActive } });
+    setStatusSheetOpen(false);
+    saved.show(
+      t(
+        isActive
+          ? "accountStatusActivatedNotice"
+          : "accountStatusDeactivatedNotice",
+      ),
+    );
   };
 
   const siteLabel = account
@@ -321,6 +328,14 @@ export function FinanceAccountDetailSheet({
               maskedAccountNumber={maskedAccountNumber}
               maskedCardNumber={maskedCardNumber}
               maskedIban={maskedIban}
+              statusField={
+                <EntityStatusField
+                  isActive={account.isActive}
+                  editable={canEdit}
+                  triggerRef={statusTriggerRef}
+                  onOpen={() => setStatusSheetOpen(true)}
+                />
+              }
             />
           ) : (
             detail.isError && (
@@ -358,21 +373,23 @@ export function FinanceAccountDetailSheet({
           )}
 
           {canEdit && account && (
-            <>
-              <PartyStatusToggle
-                isActive={account.isActive}
-                pending={update.isPending}
-                deactivateLabel={t("deactivateAccount")}
-                activateLabel={t("activateAccount")}
-                deactivateBody={t("deactivateAccountBody")}
-                onChange={toggle}
-              />
-              {toggleFailed && (
-                <p role="alert" className="m-0 text-xs text-destructive">
-                  {t("partySaveFailed")}
-                </p>
-              )}
-            </>
+            <EntityStatusSheet
+              open={statusSheetOpen}
+              radioName={ACCOUNT_STATUS_RADIO_NAME}
+              title={t("accountStatusTitle")}
+              entityName={account.label}
+              isActive={account.isActive}
+              pending={update.isPending}
+              activeDescription={t("accountStatusActiveDesc")}
+              inactiveDescription={t("accountStatusInactiveDesc")}
+              deactivateBody={t("deactivateAccountBody")}
+              reactivateHint={t("accountStatusReactivateHint")}
+              activateLabel={t("activateAccount")}
+              deactivateLabel={t("deactivateAccount")}
+              returnFocus={statusTriggerRef}
+              onClose={() => setStatusSheetOpen(false)}
+              onSubmit={saveStatus}
+            />
           )}
         </div>
       )}

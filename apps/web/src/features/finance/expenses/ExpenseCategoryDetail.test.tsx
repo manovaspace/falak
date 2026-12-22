@@ -180,10 +180,24 @@ describe("CategoryForm, ExpenseCategoryDetailSheet and ExpenseCategoryDetailPage
 
     fireEvent.click(
       within(dialog).getByRole("button", {
-        name: messages.fa.deactivateCategory,
+        name: new RegExp(messages.fa.status),
       }),
     );
-    assert.ok(screen.getByText(messages.fa.deactivateQuestion));
+    const statusSheet = screen.getByRole("dialog", {
+      name: messages.fa.categoryStatusTitle,
+    });
+    const commitBtn = within(statusSheet).getByRole("button", {
+      name: messages.fa.activateCategory,
+    }) as HTMLButtonElement;
+    assert.equal(commitBtn.disabled, true);
+    fireEvent.click(
+      within(statusSheet).getByRole("radio", {
+        name: new RegExp(messages.fa.inactive),
+      }),
+    );
+    assert.ok(
+      within(statusSheet).getByText(messages.fa.deactivateCategoryBody),
+    );
 
     cleanup();
     resetTestSession();

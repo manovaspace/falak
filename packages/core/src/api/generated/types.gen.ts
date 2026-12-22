@@ -347,6 +347,22 @@ export type PeopleAdvance = {
     paid_at: string;
 };
 
+export type PeopleAdvanceSummary = {
+    party_id: string;
+    /**
+     * Linked People employee ID
+     */
+    employee_id: string | null;
+    /**
+     * Whether the party is linked to a People employee
+     */
+    linked: boolean;
+    /**
+     * Unsettled advance balance owed by the employee in Rial minor units ("0" when none or not linked)
+     */
+    unsettled_minor_units: string;
+};
+
 export type PayslipGeneration = {
     period: string;
     created: number;
@@ -3522,6 +3538,15 @@ export type DiscrepancySummary = {
     by_site: Array<SiteSummaryCount>;
 };
 
+export type DiscrepancyMemberItem = {
+    subject: string;
+    display_name: string;
+};
+
+export type DiscrepancyMemberList = {
+    items: Array<DiscrepancyMemberItem>;
+};
+
 export type DiscrepancyResolveInput = {
     resolution_kind: 'corrected' | 'explained' | 'written_off' | 'dismissed';
     resolution_note?: string | null;
@@ -3615,6 +3640,38 @@ export type SupplierUnitConversion = {
     factor: string;
     created_at: string;
     updated_at: string;
+};
+
+export type ToleranceInput = {
+    target_type: 'item' | 'category';
+    target_id: string;
+    /**
+     * Non-negative percentage tolerance accepted by the server numeric parser.
+     */
+    percent?: string;
+    /**
+     * Non-negative absolute tolerance accepted by the server numeric parser.
+     */
+    absolute_amount?: string;
+    /**
+     * Unit for absolute_amount (required when absolute_amount is set).
+     */
+    unit?: string;
+};
+
+export type Tolerance = {
+    id?: string;
+    target_type?: 'item' | 'category';
+    target_id?: string;
+    percent?: string;
+    absolute_amount?: string;
+    unit?: string;
+    created_at?: string;
+    updated_at?: string;
+};
+
+export type ToleranceResponse = {
+    tolerance: Tolerance;
 };
 
 export type StaffUpdateReportSourceRequest = {
@@ -4306,6 +4363,41 @@ export type TipPayoutLine = {
     amount_minor: number;
 };
 
+export type TipSplitPreviewInput = {
+    site_id: string;
+    /**
+     * Optional total in Rial minor units (whole Toman, multiple of 10). When omitted, uses the site's current shared tip balance.
+     */
+    total_minor?: number;
+    /**
+     * Hours requires period.
+     */
+    split_mode: 'equal' | 'hours';
+    /**
+     * YYYY-MM for an hours split; minutes come from work logs at the site.
+     */
+    period?: string;
+    recipient_party_ids: Array<string>;
+};
+
+export type TipSplitPreview = {
+    site_id: string;
+    split_mode: 'equal' | 'hours';
+    period?: string;
+    total_minor: number;
+    allocations: Array<TipSplitPreviewLine>;
+};
+
+export type TipSplitPreviewLine = {
+    recipient_party_id: string;
+    party_name?: string;
+    /**
+     * Minutes worked in the period
+     */
+    minutes?: number;
+    amount_minor: number;
+};
+
 export type ReopenDayCloseInput = {
     reason: string;
     expected_version?: number | null;
@@ -4787,6 +4879,17 @@ export type ChequeFollowUpInput = {
     expected_version?: number | null;
 };
 
+export type ChequeDraftUpdateInput = {
+    amount_minor_units?: number | null;
+    issue_date?: string | null;
+    due_date?: string | null;
+    payee_party_id?: string | null;
+    sayad_id?: string | null;
+    branch?: string | null;
+    note?: string | null;
+    expected_version?: number | null;
+};
+
 export type ChequeEvent = {
     id: string;
     cheque_id: string;
@@ -4985,6 +5088,8 @@ export type GuaranteeTransitionInput = {
     kind: 'return' | 'enforce';
     occurred_at?: string | null;
     reason?: string | null;
+    money_account_id?: string | null;
+    category_id?: string | null;
     expected_version?: number | null;
 };
 
@@ -9937,6 +10042,11 @@ export type ListChequesData = {
         money_account_id?: string;
         due_from?: string;
         due_to?: string;
+        /**
+         * Case-insensitive search across serial, Sayad ID, branch, note, and counterparty display name
+         */
+        q?: string;
+        sort?: 'due_asc' | 'due_desc' | 'amount_desc' | 'amount_asc' | 'newest' | 'oldest';
     };
     url: '/api/v1/cheques';
 };
@@ -10133,6 +10243,53 @@ export type GetChequeResponses = {
 };
 
 export type GetChequeResponse = GetChequeResponses[keyof GetChequeResponses];
+
+export type UpdateChequeDraftData = {
+    body: ChequeDraftUpdateInput;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/cheques/{id}';
+};
+
+export type UpdateChequeDraftErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpdateChequeDraftError = UpdateChequeDraftErrors[keyof UpdateChequeDraftErrors];
+
+export type UpdateChequeDraftResponses = {
+    /**
+     * Updated cheque
+     */
+    200: Cheque;
+};
+
+export type UpdateChequeDraftResponse = UpdateChequeDraftResponses[keyof UpdateChequeDraftResponses];
 
 export type TransitionChequeData = {
     body: ChequeTransitionInput;
@@ -12874,6 +13031,45 @@ export type PayPeoplePayslipResponses = {
 };
 
 export type PayPeoplePayslipResponse = PayPeoplePayslipResponses[keyof PayPeoplePayslipResponses];
+
+export type GetPeopleAdvanceSummaryData = {
+    body?: never;
+    path?: never;
+    query: {
+        party_id: string;
+    };
+    url: '/api/v1/people/advances/summary';
+};
+
+export type GetPeopleAdvanceSummaryErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetPeopleAdvanceSummaryError = GetPeopleAdvanceSummaryErrors[keyof GetPeopleAdvanceSummaryErrors];
+
+export type GetPeopleAdvanceSummaryResponses = {
+    /**
+     * Unsettled advance balance summary for the party.
+     */
+    200: PeopleAdvanceSummary;
+};
+
+export type GetPeopleAdvanceSummaryResponse = GetPeopleAdvanceSummaryResponses[keyof GetPeopleAdvanceSummaryResponses];
 
 export type RecordPeopleAdvanceData = {
     body: {
@@ -17749,6 +17945,35 @@ export type GetDiscrepanciesSummaryResponses = {
 
 export type GetDiscrepanciesSummaryResponse = GetDiscrepanciesSummaryResponses[keyof GetDiscrepanciesSummaryResponses];
 
+export type ListDiscrepancyMembersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/discrepancies/members';
+};
+
+export type ListDiscrepancyMembersErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListDiscrepancyMembersError = ListDiscrepancyMembersErrors[keyof ListDiscrepancyMembersErrors];
+
+export type ListDiscrepancyMembersResponses = {
+    /**
+     * Active organization members with subject and display name.
+     */
+    200: DiscrepancyMemberList;
+};
+
+export type ListDiscrepancyMembersResponse = ListDiscrepancyMembersResponses[keyof ListDiscrepancyMembersResponses];
+
 export type GetDiscrepancyData = {
     body?: never;
     path: {
@@ -18165,6 +18390,99 @@ export type DeleteSupplierUnitConversionResponses = {
 };
 
 export type DeleteSupplierUnitConversionResponse = DeleteSupplierUnitConversionResponses[keyof DeleteSupplierUnitConversionResponses];
+
+export type GetToleranceData = {
+    body?: never;
+    path?: never;
+    query: {
+        target_type: 'item' | 'category';
+        target_id: string;
+    };
+    url: '/api/v1/discrepancies/tolerances';
+};
+
+export type GetToleranceErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    500: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type GetToleranceError = GetToleranceErrors[keyof GetToleranceErrors];
+
+export type GetToleranceResponses = {
+    /**
+     * Tolerance rule for the target, or null when unset.
+     */
+    200: ToleranceResponse;
+};
+
+export type GetToleranceResponse = GetToleranceResponses[keyof GetToleranceResponses];
+
+export type UpsertToleranceData = {
+    body: ToleranceInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/discrepancies/tolerances';
+};
+
+export type UpsertToleranceErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    500: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type UpsertToleranceError = UpsertToleranceErrors[keyof UpsertToleranceErrors];
+
+export type UpsertToleranceResponses = {
+    /**
+     * Created or updated tolerance rule.
+     */
+    200: Tolerance;
+};
+
+export type UpsertToleranceResponse = UpsertToleranceResponses[keyof UpsertToleranceResponses];
 
 export type UpdateStaffTenantReportSourceData = {
     body: StaffUpdateReportSourceRequest;
@@ -19891,6 +20209,79 @@ export type GetTipBalancesResponses = {
 };
 
 export type GetTipBalancesResponse = GetTipBalancesResponses[keyof GetTipBalancesResponses];
+
+export type PreviewTipSplitData = {
+    body: TipSplitPreviewInput;
+    path?: never;
+    query?: never;
+    url: '/api/v1/sales/tips/split-preview';
+};
+
+export type PreviewTipSplitErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    503: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type PreviewTipSplitError = PreviewTipSplitErrors[keyof PreviewTipSplitErrors];
+
+export type PreviewTipSplitResponses = {
+    /**
+     * Dry-run per-recipient tip allocations in minor units.
+     */
+    200: TipSplitPreview;
+};
+
+export type PreviewTipSplitResponse = PreviewTipSplitResponses[keyof PreviewTipSplitResponses];
+
+export type ListTipPayoutsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        site_id?: string;
+        limit?: number;
+    };
+    url: '/api/v1/sales/tips/payouts';
+};
+
+export type ListTipPayoutsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    default: ErrorEnvelope;
+};
+
+export type ListTipPayoutsError = ListTipPayoutsErrors[keyof ListTipPayoutsErrors];
+
+export type ListTipPayoutsResponses = {
+    /**
+     * Recorded tip payouts ordered newest first.
+     */
+    200: Array<TipPayout>;
+};
+
+export type ListTipPayoutsResponse = ListTipPayoutsResponses[keyof ListTipPayoutsResponses];
 
 export type CreateTipPayoutData = {
     body: TipPayoutInput;

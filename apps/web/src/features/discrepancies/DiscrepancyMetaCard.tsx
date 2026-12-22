@@ -1,6 +1,9 @@
 "use client";
 
-import type { DiscrepancyUpdateInput, Member } from "@falak/core/api/generated";
+import type {
+  DiscrepancyMemberItem,
+  DiscrepancyUpdateInput,
+} from "@falak/core/api/generated";
 import {
   Alert,
   AlertDescription,
@@ -14,12 +17,13 @@ import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import { OptionalWheelDatePicker } from "../../components/OptionalWheelDatePicker";
 import { ToneBadge } from "../../components/ui";
 import { useI18n } from "../../lib/i18n";
-import { memberDisplayName } from "../../lib/members";
 import { systemRoleLabelKey } from "../../lib/members/access";
-import { useCan } from "../../shared/capabilities";
 import { formatDateTime } from "../../shared/format-date";
-import { useMemberPage, useSiteOptions } from "../org";
-import { useUpdateDiscrepancy } from "./api/discrepancies";
+import { useSiteOptions } from "../org";
+import {
+  useDiscrepancyMembers,
+  useUpdateDiscrepancy,
+} from "./api/discrepancies";
 import type { DiscrepancyRecord } from "./api/types";
 import { businessToday, isOverdue } from "./model/inbox-query";
 import { kindLabelKey } from "./model/kinds";
@@ -53,9 +57,9 @@ function AssignmentEditor({
   members,
 }: {
   record: DiscrepancyRecord;
-  members: Member[];
+  members: DiscrepancyMemberItem[];
 }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const update = useUpdateDiscrepancy();
   const [assignee, setAssignee] = useState(
     record.assignee_subject ?? NO_ASSIGNEE,
@@ -71,7 +75,7 @@ function AssignmentEditor({
       seen.add(member.subject);
       rows.push({
         value: member.subject,
-        label: memberDisplayName(member, locale),
+        label: member.display_name || member.subject,
       });
     }
     // A current assignee the list does not return stays visible and selectable.
@@ -82,7 +86,7 @@ function AssignmentEditor({
       });
     }
     return rows;
-  }, [members, record.assignee_subject, locale, t]);
+  }, [members, record.assignee_subject, t]);
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -163,15 +167,7 @@ export function DiscrepancyMetaCard({
   editable: boolean;
 }) {
   const { t, locale } = useI18n();
-  const can = useCan();
-  const canReadMembers =
-    can("iam.roles.read") ||
-    can("iam.members.invite") ||
-    can("iam.members.suspend") ||
-    can("iam.assignments.manage");
-  const members = useMemberPage(
-    canReadMembers ? { page: 1, page_size: 100 } : null,
-  );
+  const members = useDiscrepancyMembers();
   const sites = useSiteOptions(Boolean(record.site_id));
   const siteName = record.site_id
     ? sites.sites.find((site) => site.id === record.site_id)?.name
@@ -185,9 +181,7 @@ export function DiscrepancyMetaCard({
       )
     : undefined;
   const assigneeLabel = record.assignee_subject
-    ? assigneeMember
-      ? memberDisplayName(assigneeMember, locale)
-      : record.assignee_subject
+    ? assigneeMember?.display_name || record.assignee_subject
     : t("discrepancyNoAssignee");
 
   return (

@@ -2,7 +2,7 @@
 
 import { Badge, Button, EmptyState } from "@manovaspace/ui";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import Icon from "../../../components/Icon";
 import { InlineLoadError } from "../../../components/InlineLoadError";
 import { BackButton } from "../../../components/ui";
@@ -15,6 +15,7 @@ import {
   useExpenseCategoriesAdmin,
   useUpdateExpenseCategory,
 } from "../api/categories";
+import { EntityStatusField } from "../EntityStatusSheet";
 import {
   type CategoryFormValues,
   categoryPatch,
@@ -22,9 +23,9 @@ import {
   normalizeFieldToggles,
 } from "../model/categories";
 import {
-  CategoryArchiveSection,
   CategoryExpenses,
   CategoryFacts,
+  CategoryStatusSheet,
 } from "./CategoryDetailContent";
 import { CategoryForm } from "./CategoryForm";
 import { CATEGORY_NATURE_LABEL_KEYS } from "./category-helpers";
@@ -131,7 +132,8 @@ function CategoryDetailBody({
   const saved = useSavedNotice();
   const [editing, setEditing] = useState(false);
   const [canSave, setCanSave] = useState(false);
-  const [toggleFailed, setToggleFailed] = useState(false);
+  const [statusSheetOpen, setStatusSheetOpen] = useState(false);
+  const statusTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const handleSave = async (values: CategoryFormValues) => {
     const patch = categoryPatch(category, values);
@@ -144,12 +146,19 @@ function CategoryDetailBody({
     saved.show(t("saved"));
   };
 
-  const handleToggle = (isActive: boolean) => {
-    setToggleFailed(false);
-    update
-      .mutateAsync({ id: category.id, patch: { is_active: isActive } })
-      .then(() => saved.show(t("saved")))
-      .catch(() => setToggleFailed(true));
+  const saveStatus = async (isActive: boolean) => {
+    await update.mutateAsync({
+      id: category.id,
+      patch: { is_active: isActive },
+    });
+    setStatusSheetOpen(false);
+    saved.show(
+      t(
+        isActive
+          ? "categoryStatusActivatedNotice"
+          : "categoryStatusDeactivatedNotice",
+      ),
+    );
   };
 
   return (
@@ -210,13 +219,26 @@ function CategoryDetailBody({
           </div>
         ) : (
           <>
-            <CategoryFacts category={category} categories={categories} />
+            <CategoryFacts
+              category={category}
+              categories={categories}
+              statusField={
+                <EntityStatusField
+                  isActive={category.is_active}
+                  editable={canManage}
+                  triggerRef={statusTriggerRef}
+                  onOpen={() => setStatusSheetOpen(true)}
+                />
+              }
+            />
             {canManage && (
-              <CategoryArchiveSection
+              <CategoryStatusSheet
+                open={statusSheetOpen}
                 category={category}
                 pending={update.isPending}
-                failed={toggleFailed}
-                onToggle={handleToggle}
+                returnFocus={statusTriggerRef}
+                onClose={() => setStatusSheetOpen(false)}
+                onSubmit={saveStatus}
               />
             )}
           </>

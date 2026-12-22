@@ -3,6 +3,7 @@ package sales
 import (
 	"encoding/json"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -36,8 +37,99 @@ type tipPersonBalance struct {
 	AmountMinor int64     `json:"amount_minor"`
 }
 
+type tipSplitPreviewRequestBody struct {
+	SiteID            string   `json:"site_id"`
+	TotalMinor        *int64   `json:"total_minor,omitempty"`
+	SplitMode         string   `json:"split_mode"`
+	Period            string   `json:"period,omitempty"`
+	RecipientPartyIDs []string `json:"recipient_party_ids"`
+}
+
+type tipSplitPreviewBody struct {
+	SiteID      uuid.UUID             `json:"site_id"`
+	SplitMode   string                `json:"split_mode"`
+	Period      *string               `json:"period,omitempty"`
+	TotalMinor  int64                 `json:"total_minor"`
+	Allocations []tipSplitPreviewLine `json:"allocations"`
+}
+
+type tipSplitPreviewLine struct {
+	RecipientPartyID uuid.UUID `json:"recipient_party_id"`
+	PartyName        string    `json:"party_name,omitempty"`
+	Minutes          *int64    `json:"minutes,omitempty"`
+	AmountMinor      int64     `json:"amount_minor"`
+}
+
 // maxTipIdempotencyKeyLen matches the database check on sales.tip_payouts.idempotency_key.
 const maxTipIdempotencyKeyLen = 64
+
+const (
+	defaultTipPayoutLimit = 50
+	maxTipPayoutLimit     = 200
+)
+
+// listTipPayouts returns recorded tip payouts, newest first, optionally filtered to one site.
+func (h Handler) listTipPayouts(c fiber.Ctx) error {
+	if h.TipPayouts == nil {
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "sales tip service unavailable")
+	}
+	var siteID *uuid.UUID
+	if raw := strings.TrimSpace(c.Query("site_id")); raw != "" {
+		parsed, err := uuid.Parse(raw)
+		if err != nil || parsed == uuid.Nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid site_id")
+		}
+		if err := requireSiteAnyPermission(c.Context(), parsed, identity.PermSalesTipsPayout); err != nil {
+			return err
+		}
+		siteID = &parsed
+	}
+	scope, err := siteScopeFor(c.Context(), identity.PermSalesTipsPayout)
+	if err != nil {
+		return err
+	}
+	if scope.Restrict && len(scope.SiteIDs) == 0 {
+		return c.JSON([]TipPayout{})
+	}
+	if siteID == nil && scope.Restrict && len(scope.SiteIDs) == 1 {
+		only := scope.SiteIDs[0]
+		siteID = &only
+	}
+
+	limit := defaultTipPayoutLimit
+	if raw := strings.TrimSpace(c.Query("limit")); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed <= 0 {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidQuery, "limit must be a positive integer")
+		}
+		if parsed > maxTipPayoutLimit {
+			parsed = maxTipPayoutLimit
+		}
+		limit = parsed
+	}
+
+	payouts, err := h.TipPayouts.ListTipPayouts(c.Context(), siteID, limit)
+	if err != nil {
+		return salesError(err)
+	}
+	if payouts == nil {
+		payouts = []TipPayout{}
+	}
+	if scope.Restrict && siteID == nil {
+		allowed := make(map[uuid.UUID]struct{}, len(scope.SiteIDs))
+		for _, id := range scope.SiteIDs {
+			allowed[id] = struct{}{}
+		}
+		filtered := make([]TipPayout, 0, len(payouts))
+		for _, p := range payouts {
+			if _, ok := allowed[p.SiteID]; ok {
+				filtered = append(filtered, p)
+			}
+		}
+		payouts = filtered
+	}
+	return c.JSON(payouts)
+}
 
 // getTipBalances answers the shared pool and each person's tip balance at one site.
 func (h Handler) getTipBalances(c fiber.Ctx) error {
@@ -187,6 +279,114 @@ func (h Handler) createTipPayout(c fiber.Ctx) error {
 		return c.Status(fiber.StatusOK).JSON(payout)
 	}
 	return c.Status(fiber.StatusCreated).JSON(payout)
+}
+
+// previewTipSplit computes a dry-run shared tip split using SplitSharedTip without
+// recording a payout or posting any Finance entry.
+func (h Handler) previewTipSplit(c fiber.Ctx) error {
+	var body tipSplitPreviewRequestBody
+	if err := json.Unmarshal(c.Body(), &body); err != nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "invalid tip split preview body")
+	}
+	siteID, err := uuid.Parse(strings.TrimSpace(body.SiteID))
+	if err != nil || siteID == uuid.Nil {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "site_id must be a valid UUID")
+	}
+	if err := requireSiteAnyPermission(c.Context(), siteID, identity.PermSalesTipsPayout); err != nil {
+		return err
+	}
+	splitMode := strings.TrimSpace(body.SplitMode)
+	if splitMode != TipSplitEqual && splitMode != TipSplitHours {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidRequest, "split_mode must be equal or hours for a shared payout")
+	}
+	if len(body.RecipientPartyIDs) == 0 {
+		return apierr.New(fiber.StatusBadRequest, apierr.InvalidBody, "recipient_party_ids is required for a shared payout")
+	}
+
+	recipients := make([]TipRecipient, 0, len(body.RecipientPartyIDs))
+	ids := make([]uuid.UUID, 0, len(body.RecipientPartyIDs))
+	for _, raw := range body.RecipientPartyIDs {
+		id, err := uuid.Parse(strings.TrimSpace(raw))
+		if err != nil || id == uuid.Nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "recipient_party_ids must be valid UUIDs")
+		}
+		if h.Parties != nil {
+			if err := h.requirePartyExists(c, id); err != nil {
+				return err
+			}
+		}
+		recipients = append(recipients, TipRecipient{PartyID: id})
+		ids = append(ids, id)
+	}
+
+	var periodPtr *string
+	if splitMode == TipSplitHours {
+		period := strings.TrimSpace(body.Period)
+		if _, err := time.Parse("2006-01", period); err != nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidDate, "period must be YYYY-MM for an hours split")
+		}
+		if h.TipHours == nil {
+			return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "sales tip hours service unavailable")
+		}
+		minutes, err := h.TipHours.WorkMinutesByParty(c.Context(), siteID, period)
+		if err != nil {
+			return salesError(err)
+		}
+		for i := range recipients {
+			recipients[i].Minutes = minutes[recipients[i].PartyID]
+		}
+		periodPtr = &period
+	}
+
+	var totalMinor int64
+	if body.TotalMinor != nil {
+		totalMinor = *body.TotalMinor
+	} else {
+		if h.TipPayouts == nil {
+			return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "sales tip service unavailable")
+		}
+		balances, err := h.TipPayouts.TipBalances(c.Context(), siteID)
+		if err != nil {
+			return salesError(err)
+		}
+		totalMinor = balances.SharedMinor
+	}
+
+	shares, err := SplitSharedTip(totalMinor, recipients, splitMode)
+	if err != nil {
+		return salesError(err)
+	}
+
+	names := map[uuid.UUID]string{}
+	if h.Parties != nil && len(ids) > 0 {
+		resolved, err := h.Parties.PartyNames(c.Context(), ids)
+		if err != nil {
+			return salesError(err)
+		}
+		names = resolved
+	}
+
+	allocations := make([]tipSplitPreviewLine, 0, len(shares))
+	for _, share := range shares {
+		line := tipSplitPreviewLine{
+			RecipientPartyID: share.PartyID,
+			PartyName:        names[share.PartyID],
+			AmountMinor:      share.AmountMinor,
+		}
+		if splitMode == TipSplitHours {
+			m := share.Minutes
+			line.Minutes = &m
+		}
+		allocations = append(allocations, line)
+	}
+
+	return c.Status(fiber.StatusOK).JSON(tipSplitPreviewBody{
+		SiteID:      siteID,
+		SplitMode:   splitMode,
+		Period:      periodPtr,
+		TotalMinor:  totalMinor,
+		Allocations: allocations,
+	})
 }
 
 // requirePartyExists checks a party through the party port, without reading parties tables.

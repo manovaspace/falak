@@ -485,7 +485,7 @@ func TestIssuedAndReceivedChequeBounceBankFeeDiscrepancyAndFollowUp(t *testing.T
 	}
 	chqRef := []refs.Ref{{Module: "finance", Type: "cheque", ID: uuid.MustParse(issued.ID), Version: 4}}
 	adminSummaries, err := h.store.DescribeMany(callerCtx("cb-admin"), chqRef)
-	if err != nil || len(adminSummaries) != 1 || !adminSummaries[0].Accessible || adminSummaries[0].Path != "/cheques/"+issued.ID {
+	if err != nil || len(adminSummaries) != 1 || !adminSummaries[0].Accessible || adminSummaries[0].Path != "/finance/cheques?open="+issued.ID {
 		t.Fatalf("admin DescribeMany = (%+v, %v), want accessible", adminSummaries, err)
 	}
 	cashierSummaries, err := h.store.DescribeMany(callerCtx("cb-cashier"), chqRef)
@@ -684,5 +684,92 @@ func TestOwnerOnlyReverseClearedToBouncedAndIsolationContracts(t *testing.T) {
 	lastEvent := eventsWrap.Items[len(eventsWrap.Items)-1]
 	if lastEvent.Kind != ChequeEventReverseBounce || lastEvent.FromStatus == nil || *lastEvent.FromStatus != ChequeStatusCleared || lastEvent.ToStatus != ChequeStatusBounced {
 		t.Fatalf("last event = %+v", lastEvent)
+	}
+}
+
+func TestChequeBouncedAutoClosedByNonChequePayment(t *testing.T) {
+	h := setupChequeBounceHarness(t)
+	admin := h.tokens["cb-admin"]
+
+	// Seed balance on siteABank.
+	_ = decodeChequeJSON[FinancePayment](t, h.req(t, admin, http.MethodPost, "/api/v1/payments", fmt.Sprintf(
+		`{"direction":"in","money_account_id":%q,"amount":"10000000","method":"bank_transfer","counterparty_party_id":%q,"paid_at":"2026-12-01T08:00:00Z"}`,
+		h.siteABankID, h.customerID,
+	)), http.StatusCreated)
+
+	// 1. Direct non-cheque payment settling a bounced cheque's bill closes the discrepancy.
+	bill1 := decodeChequeJSON[Entry](t, h.req(t, admin, http.MethodPost, "/api/v1/entries", fmt.Sprintf(
+		`{"type":"out","category_id":%q,"amount":"1000000","counterparty_party_id":%q,"site_id":%q,"occurred_at":"2026-12-01T09:00:00Z","title":"قبض برگشتی ۱"}`,
+		h.outCatID, h.supplierID, h.siteA,
+	)), http.StatusCreated)
+	chq1 := decodeChequeJSON[Cheque](t, h.req(t, admin, http.MethodPost, "/api/v1/cheques", fmt.Sprintf(
+		`{"direction":"issued","sayad_id":"5555000011110001","serial":"NC-1","bank_code":"SAMAN","money_account_id":%q,"payee_party_id":%q,"amount_minor_units":10000000,"issue_date":"2026-12-01","due_date":"2026-12-02"}`,
+		h.siteABankID, h.supplierID,
+	)), http.StatusCreated)
+	_ = decodeChequeJSON[Cheque](t, h.req(t, admin, http.MethodPost, "/api/v1/cheques/"+chq1.ID+"/transitions", `{"kind":"register"}`), http.StatusOK)
+	_ = decodeChequeJSON[Cheque](t, h.req(t, admin, http.MethodPost, "/api/v1/cheques/"+chq1.ID+"/transitions", `{"kind":"deliver"}`), http.StatusOK)
+	_ = decodeChequeJSON[FinancePayment](t, h.req(t, admin, http.MethodPost, "/api/v1/payments", fmt.Sprintf(
+		`{"direction":"out","money_account_id":%q,"cheque_id":%q,"amount":"1000000","method":"cheque","counterparty_party_id":%q,"allocations":[{"entry_id":%q,"amount":"1000000"}]}`,
+		h.siteABankID, chq1.ID, h.supplierID, bill1.ID,
+	)), http.StatusCreated)
+	chq1 = decodeChequeJSON[Cheque](t, h.req(t, admin, http.MethodPost, "/api/v1/cheques/"+chq1.ID+"/transitions",
+		`{"kind":"bounce","reason":"عدم کفایت موجودی"}`), http.StatusOK)
+	if chq1.DiscrepancyID == nil {
+		t.Fatal("expected DiscrepancyID on bounced cheque 1")
+	}
+
+	pay1 := decodeChequeJSON[FinancePayment](t, h.req(t, admin, http.MethodPost, "/api/v1/payments", fmt.Sprintf(
+		`{"direction":"out","money_account_id":%q,"amount":"1000000","method":"bank_transfer","counterparty_party_id":%q,"allocations":[{"entry_id":%q,"amount":"1000000"}]}`,
+		h.siteABankID, h.supplierID, bill1.ID,
+	)), http.StatusCreated)
+	disc1, err := h.discrepancyStore.Get(tenancy.WithOrg(context.Background(), testutil.OrgID), uuid.MustParse(*chq1.DiscrepancyID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if disc1.Status != discrepancies.StatusResolved || disc1.ResolutionKind == nil || *disc1.ResolutionKind != "auto_closed" {
+		t.Fatalf("disc1 after direct non-cheque payment = %+v", disc1)
+	}
+	if len(disc1.ResultingRefs) != 1 || disc1.ResultingRefs[0].ID.String() != pay1.ID {
+		t.Fatalf("disc1.ResultingRefs = %+v, want [%s]", disc1.ResultingRefs, pay1.ID)
+	}
+
+	// 2. Allocating an existing unallocated non-cheque payment also closes the discrepancy.
+	bill2 := decodeChequeJSON[Entry](t, h.req(t, admin, http.MethodPost, "/api/v1/entries", fmt.Sprintf(
+		`{"type":"out","category_id":%q,"amount":"500000","counterparty_party_id":%q,"site_id":%q,"occurred_at":"2026-12-01T09:00:00Z","title":"قبض برگشتی ۲"}`,
+		h.outCatID, h.supplierID, h.siteA,
+	)), http.StatusCreated)
+	chq2 := decodeChequeJSON[Cheque](t, h.req(t, admin, http.MethodPost, "/api/v1/cheques", fmt.Sprintf(
+		`{"direction":"issued","sayad_id":"5555000011110002","serial":"NC-2","bank_code":"SAMAN","money_account_id":%q,"payee_party_id":%q,"amount_minor_units":5000000,"issue_date":"2026-12-01","due_date":"2026-12-02"}`,
+		h.siteABankID, h.supplierID,
+	)), http.StatusCreated)
+	_ = decodeChequeJSON[Cheque](t, h.req(t, admin, http.MethodPost, "/api/v1/cheques/"+chq2.ID+"/transitions", `{"kind":"register"}`), http.StatusOK)
+	_ = decodeChequeJSON[Cheque](t, h.req(t, admin, http.MethodPost, "/api/v1/cheques/"+chq2.ID+"/transitions", `{"kind":"deliver"}`), http.StatusOK)
+	_ = decodeChequeJSON[FinancePayment](t, h.req(t, admin, http.MethodPost, "/api/v1/payments", fmt.Sprintf(
+		`{"direction":"out","money_account_id":%q,"cheque_id":%q,"amount":"500000","method":"cheque","counterparty_party_id":%q,"allocations":[{"entry_id":%q,"amount":"500000"}]}`,
+		h.siteABankID, chq2.ID, h.supplierID, bill2.ID,
+	)), http.StatusCreated)
+	chq2 = decodeChequeJSON[Cheque](t, h.req(t, admin, http.MethodPost, "/api/v1/cheques/"+chq2.ID+"/transitions",
+		`{"kind":"bounce","reason":"عدم کفایت موجودی"}`), http.StatusOK)
+	if chq2.DiscrepancyID == nil {
+		t.Fatal("expected DiscrepancyID on bounced cheque 2")
+	}
+
+	pay2 := decodeChequeJSON[FinancePayment](t, h.req(t, admin, http.MethodPost, "/api/v1/payments", fmt.Sprintf(
+		`{"direction":"out","money_account_id":%q,"amount":"500000","method":"bank_transfer","counterparty_party_id":%q}`,
+		h.siteABankID, h.supplierID,
+	)), http.StatusCreated)
+	_ = decodeChequeJSON[FinancePayment](t, h.req(t, admin, http.MethodPost, "/api/v1/payments/"+pay2.ID+"/allocations", fmt.Sprintf(
+		`{"allocations":[{"entry_id":%q,"amount":"500000"}]}`,
+		bill2.ID,
+	)), http.StatusOK)
+	disc2, err := h.discrepancyStore.Get(tenancy.WithOrg(context.Background(), testutil.OrgID), uuid.MustParse(*chq2.DiscrepancyID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if disc2.Status != discrepancies.StatusResolved || disc2.ResolutionKind == nil || *disc2.ResolutionKind != "auto_closed" {
+		t.Fatalf("disc2 after allocated non-cheque payment = %+v", disc2)
+	}
+	if len(disc2.ResultingRefs) != 1 || disc2.ResultingRefs[0].ID.String() != pay2.ID {
+		t.Fatalf("disc2.ResultingRefs = %+v, want [%s]", disc2.ResultingRefs, pay2.ID)
 	}
 }

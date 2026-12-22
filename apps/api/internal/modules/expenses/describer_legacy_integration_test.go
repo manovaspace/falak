@@ -58,7 +58,7 @@ func TestLegacyLineDescriberFollowsBillLineVisibility(t *testing.T) {
 	if err != nil {
 		t.Fatalf("accountant DescribeMany: %v", err)
 	}
-	if got := accountant[0]; !got.Accessible || got.Ref != legacyLine || got.Path != "/expenses/"+expense.String() || got.Label != "Chicken Breast" {
+	if got := accountant[0]; !got.Accessible || got.Ref != legacyLine || got.Path != "/finance/expenses?expense="+expense.String() || got.Label != "Chicken Breast" {
 		t.Fatalf("accountant legacy line = %+v, want the bill path and line label under the legacy ref", got)
 	}
 	if accountant[1].Accessible || accountant[1].Ref != unknownLine {

@@ -88,7 +88,7 @@ func TestReceiveBatchDescriberSummaryForDiscrepancyAndFinanceReaders(t *testing.
 		if strings.Contains(got.Label, "lines") || !strings.HasPrefix(got.Label, "Receive · ") {
 			t.Fatalf("accountant label %d = %q, want the date-only summary label", i, got.Label)
 		}
-		if got.Status == "" || got.Path != "/inventory/movements" || got.Amount != nil {
+		if got.Status == "" || got.Path != "/inventory/history" || got.Amount != nil {
 			t.Fatalf("accountant summary %d = %+v, want status and path only", i, got)
 		}
 	}
