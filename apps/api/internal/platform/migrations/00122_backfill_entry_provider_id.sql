@@ -7,6 +7,8 @@ SET statement_timeout = '60s';
 
 -- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
 ALTER TABLE expenses.expenses NO FORCE ROW LEVEL SECURITY;
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE expenses.providers NO FORCE ROW LEVEL SECURITY;
 
 UPDATE expenses.expenses e
 SET provider_id = e.counterparty_party_id
@@ -19,6 +21,8 @@ WHERE e.provider_id IS NULL
       AND p.id = e.counterparty_party_id
   );
 
+-- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
+ALTER TABLE expenses.providers FORCE ROW LEVEL SECURITY;
 -- squawk-ignore prefer-robust-stmts -- goose wraps this migration in a transaction
 ALTER TABLE expenses.expenses FORCE ROW LEVEL SECURITY;
 

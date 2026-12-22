@@ -485,7 +485,7 @@ func TestIssuedAndReceivedChequeBounceBankFeeDiscrepancyAndFollowUp(t *testing.T
 	}
 	chqRef := []refs.Ref{{Module: "finance", Type: "cheque", ID: uuid.MustParse(issued.ID), Version: 4}}
 	adminSummaries, err := h.store.DescribeMany(callerCtx("cb-admin"), chqRef)
-	if err != nil || len(adminSummaries) != 1 || !adminSummaries[0].Accessible || adminSummaries[0].Path != "/cheques/"+issued.ID {
+	if err != nil || len(adminSummaries) != 1 || !adminSummaries[0].Accessible || adminSummaries[0].Path != "/finance/cheques?open="+issued.ID {
 		t.Fatalf("admin DescribeMany = (%+v, %v), want accessible", adminSummaries, err)
 	}
 	cashierSummaries, err := h.store.DescribeMany(callerCtx("cb-cashier"), chqRef)

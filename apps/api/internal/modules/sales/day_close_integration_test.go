@@ -333,9 +333,10 @@ func TestDayCloseLifecycleFinancePostingReopenAndBalances(t *testing.T) {
 
 	// 2. Cashier creates open day close for 2026-11-15 with cash + card_on_pos lines.
 	createResp := h.req(t, http.MethodPost, "/api/v1/sales/day-closes", "cashier-a", map[string]any{
-		"site_id":       h.siteA.String(),
-		"business_date": "2026-11-15",
-		"notes":         "شیفت شب",
+		"site_id":            h.siteA.String(),
+		"business_date":      "2026-11-15",
+		"counted_cash_minor": 500000,
+		"notes":              "شیفت شب",
 		"lines": []map[string]any{
 			{"payment_method": "cash", "amount_minor": 500000, "order_count": 10},
 			{"payment_method": "card_on_pos", "amount_minor": 1200000, "order_count": 20},
@@ -557,7 +558,8 @@ func TestDayCloseLifecycleFinancePostingReopenAndBalances(t *testing.T) {
 
 	// Edit amounts while open + add marketplace channel line (unmapped initially).
 	editResp := h.req(t, http.MethodPatch, "/api/v1/sales/day-closes/"+dcID, "mgr-a", map[string]any{
-		"notes": "اصلاح شده",
+		"notes":              "اصلاح شده",
+		"counted_cash_minor": 600000,
 		"lines": []map[string]any{
 			{"payment_method": "cash", "amount_minor": 600000, "order_count": 12},
 			{"payment_method": "card_on_pos", "amount_minor": 1500000, "order_count": 25},
@@ -688,8 +690,9 @@ func TestDayCloseLateEventAndCustomCutoff(t *testing.T) {
 
 	// Late event at 01:30 Tehran on 2026-11-16 attributes to 2026-11-15 under cutoff.
 	createResp := h.req(t, http.MethodPost, "/api/v1/sales/day-closes", "owner-1", map[string]any{
-		"site_id":     h.siteA.String(),
-		"occurred_at": "2026-11-16T01:30:00+03:30",
+		"site_id":            h.siteA.String(),
+		"occurred_at":        "2026-11-16T01:30:00+03:30",
+		"counted_cash_minor": 100000,
 		"lines": []map[string]any{
 			{"payment_method": "cash", "amount_minor": 100000},
 		},
@@ -1284,12 +1287,12 @@ func TestDayCloseTipsHeldForOthersAndSeparateTipBox(t *testing.T) {
 		t.Fatalf("tip_box_id = %v, want %s", closedA["tip_box_id"], tipBoxAcc.ID)
 	}
 
-	// Verify account balances: cashBox = 400,000; tipBox = 180,000; posAcc = 840,000.
+	// Verify account balances: cashBox = 400,000; tipBox = 185,000 (180,000 + 5,000 adjustment); posAcc = 840,000.
 	if b, _ := expenses.DeriveAccountBalance(orgCtx, h.expenseDB, cashAccID); b != 400000 {
 		t.Fatalf("cashBox balance = %d, want 400000", b)
 	}
-	if b, _ := expenses.DeriveAccountBalance(orgCtx, h.expenseDB, tipBoxID); b != 180000 {
-		t.Fatalf("tipBox balance = %d, want 180000", b)
+	if b, _ := expenses.DeriveAccountBalance(orgCtx, h.expenseDB, tipBoxID); b != 185000 {
+		t.Fatalf("tipBox balance = %d, want 185000", b)
 	}
 	if b, _ := expenses.DeriveAccountBalance(orgCtx, h.expenseDB, posAccID); b != 840000 {
 		t.Fatalf("posAcc balance = %d, want 840000", b)
@@ -1908,10 +1911,11 @@ func TestDayCloseSearchSummaryAndReadPermissions(t *testing.T) {
 
 	createDC := func(site uuid.UUID, date, note string) string {
 		r := h.req(t, http.MethodPost, "/api/v1/sales/day-closes", "owner-1", map[string]any{
-			"site_id":       site.String(),
-			"business_date": date,
-			"notes":         note,
-			"lines":         []map[string]any{},
+			"site_id":            site.String(),
+			"business_date":      date,
+			"counted_cash_minor": 0,
+			"notes":              note,
+			"lines":              []map[string]any{},
 		})
 		if r.StatusCode != http.StatusCreated {
 			t.Fatalf("createDC(%s, %s) = %d, body=%s", site, date, r.StatusCode, readBodyString(t, r))
@@ -1922,6 +1926,15 @@ func TestDayCloseSearchSummaryAndReadPermissions(t *testing.T) {
 	dcA1 := createDC(h.siteA, prevDay1, "یادداشت ویژه آلفا")
 	_ = createDC(h.siteA, prevDay2, "روز قبل")
 	dcAClosed := createDC(h.siteA, prevDay3, "بسته شده")
+	if _, err := h.expenseDB.InsertMoneyAccount(tenancy.WithOrg(context.Background(), h.orgID), expenses.MoneyAccountInput{
+		Kind:         expenses.KindCashBox,
+		Label:        "صندوق شعبه اول",
+		SiteID:       &h.siteA,
+		Currency:     "IRR",
+		ActorSubject: "setup",
+	}); err != nil {
+		t.Fatalf("InsertMoneyAccount cashBox: %v", err)
+	}
 	closeResp := h.req(t, http.MethodPost, "/api/v1/sales/day-closes/"+dcAClosed+"/close", "owner-1", map[string]any{})
 	if closeResp.StatusCode != http.StatusOK {
 		t.Fatalf("close dcAClosed = %d", closeResp.StatusCode)
