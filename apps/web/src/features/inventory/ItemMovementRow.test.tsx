@@ -67,7 +67,7 @@ describe("ItemMovementRow", () => {
     assert.equal(rows.length, 2);
     const link = within(rows[0]!).getByRole("link");
     assert.equal(link.getAttribute("href"), "/inventory/history/tx-1");
-    assert.ok(rows[0]!.querySelector('[data-slot="row-chevron"]'));
+    assert.equal(rows[0]!.querySelector('[data-slot="row-chevron"]'), null);
     assert.equal(within(rows[1]!).queryByRole("link"), null);
     assert.equal(rows[1]!.querySelector('[data-slot="row-chevron"]'), null);
   });

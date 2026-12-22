@@ -63,7 +63,6 @@ export function ChequeRemindersStrip({ siteId }: { siteId?: string }) {
           <Row
             key={item.kind}
             asChild
-            chevron
             leading={
               <Badge variant="secondary">
                 {localizeDigits(String(item.count))}
@@ -82,7 +81,12 @@ export function ChequeRemindersStrip({ siteId }: { siteId?: string }) {
               ) : undefined
             }
           >
-            <Link href={item.href}>{t(REMINDER_LABEL_KEYS[item.kind])}</Link>
+            <Link
+              href={item.href}
+              className="flex min-h-11 items-center py-1.5"
+            >
+              {t(REMINDER_LABEL_KEYS[item.kind])}
+            </Link>
           </Row>
         ))}
       </RowList>

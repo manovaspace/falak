@@ -1,5 +1,5 @@
 import { PriceValue } from "@falak/web/components/PriceValue";
-import { ExpensePaymentProgress } from "@falak/web/features/finance/expenses/ExpensePaymentProgress";
+import { TransactionPaymentProgress } from "@falak/web/features/finance/transactions/TransactionPaymentProgress";
 import { useI18n } from "@falak/web/lib/i18n";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
@@ -20,7 +20,7 @@ function PriceAndProgressShowcase() {
         <span className="text-xs text-muted-foreground">
           Default progress (45%)
         </span>
-        <ExpensePaymentProgress
+        <TransactionPaymentProgress
           paid={4_500_000}
           total={10_000_000}
           locale={locale}
@@ -30,7 +30,7 @@ function PriceAndProgressShowcase() {
         <span className="text-xs text-muted-foreground">
           Compact complete (100%)
         </span>
-        <ExpensePaymentProgress
+        <TransactionPaymentProgress
           paid={3_200_000}
           total={3_200_000}
           locale={locale}

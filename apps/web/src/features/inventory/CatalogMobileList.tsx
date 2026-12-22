@@ -31,7 +31,6 @@ export function CatalogMobileList({
     <Row
       key={id}
       asChild
-      chevron
       leading={leading}
       trailing={<StatusBadge active={active} />}
     >
@@ -43,7 +42,7 @@ export function CatalogMobileList({
           pushedDetail.current = true;
         }}
       >
-        <span className="min-w-0 flex-1">
+        <span className="flex min-h-11 min-w-0 flex-1 flex-col justify-center py-1.5">
           <span className="block truncate text-sm font-semibold text-foreground">
             {title}
           </span>

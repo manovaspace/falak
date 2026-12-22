@@ -102,7 +102,7 @@ export function useCreateReceivedCheque() {
 
 function invalidateChequeLedger(client: ReturnType<typeof useQueryClient>) {
   void client.invalidateQueries({ queryKey: queryRoots.cheques });
-  void client.invalidateQueries({ queryKey: queryRoots.expenses });
+  void client.invalidateQueries({ queryKey: queryRoots.transactions });
   void client.invalidateQueries({ queryKey: queryRoots.financePayments });
   void client.invalidateQueries({ queryKey: moneyAccountKeys.all });
 }

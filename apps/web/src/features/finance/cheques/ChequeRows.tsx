@@ -89,7 +89,7 @@ export function ChequeRows({ items, selectedId, onOpen, state }: RowsProps) {
                 </span>
               }
             >
-              <div className="flex w-full min-w-0 flex-col gap-1.5 py-3 text-start">
+              <div className="flex min-h-11 w-full min-w-0 flex-col gap-1.5 py-1.5 text-start">
                 <p className="m-0 truncate text-sm font-semibold text-foreground">
                   {counterpartyName(cheque) ?? t("chequesNoCounterparty")}
                 </p>

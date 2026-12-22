@@ -213,11 +213,11 @@ export type ApiErrorMessageKey =
   | "actionConflict"
   | "actionInvalid"
   | "actionFailedFallback"
-  | "expenseVersionConflict"
-  | "expenseRevisionNotFound"
-  | "expenseAccountRequired"
-  | "expenseFileTooLarge"
-  | "expenseFileType"
+  | "transactionVersionConflict"
+  | "transactionRevisionNotFound"
+  | "transactionAccountRequired"
+  | "transactionFileTooLarge"
+  | "transactionFileType"
   | "entryCoreFieldRequired"
   | "entryCoreFieldHidden"
   | "entryHasActivePaymentsError"
@@ -275,9 +275,9 @@ export type ApiErrorMessageKey =
 /** Machine codes of catalog, inventory and ledger writes, mapped to their copy. */
 const API_ERROR_COPY: ErrorCopy<ApiErrorMessageKey> = {
   codes: new Map<string, ApiErrorMessageKey>([
-    ["expense_version_conflict", "expenseVersionConflict"],
-    ["expense_revision_not_found", "expenseRevisionNotFound"],
-    ["payment_account_required", "expenseAccountRequired"],
+    ["expense_version_conflict", "transactionVersionConflict"],
+    ["expense_revision_not_found", "transactionRevisionNotFound"],
+    ["payment_account_required", "transactionAccountRequired"],
     ["expense_core_field_required", "entryCoreFieldRequired"],
     ["expense_core_field_hidden", "entryCoreFieldHidden"],
     ["expense_has_active_payments", "entryHasActivePaymentsError"],
@@ -307,8 +307,8 @@ const API_ERROR_COPY: ErrorCopy<ApiErrorMessageKey> = {
     ["invalid_people_record", "advanceRefusedNotStaff"],
     ["amount_limit_exceeded", "advanceRefusedAmountLimit"],
     ["storage_mismatch", "storageMismatch"],
-    ["file_too_large", "expenseFileTooLarge"],
-    ["unsupported_file_type", "expenseFileType"],
+    ["file_too_large", "transactionFileTooLarge"],
+    ["unsupported_file_type", "transactionFileType"],
     ["module_not_enabled", "purchaseModuleNotEnabledError"],
     ["expense_lines_disabled", "purchaseLinesDisabledError"],
     ["expense_line_invalid", "purchaseLineInvalidError"],
@@ -342,8 +342,8 @@ const API_ERROR_COPY: ErrorCopy<ApiErrorMessageKey> = {
   status: {
     409: "actionConflict",
     400: "actionInvalid",
-    413: "expenseFileTooLarge",
-    415: "expenseFileType",
+    413: "transactionFileTooLarge",
+    415: "transactionFileType",
   },
   fallback: "actionFailedFallback",
 };

@@ -155,13 +155,13 @@ export function validateFinancePaymentInput(input: {
 }): FinancePaymentFormErrors {
   const errors: FinancePaymentFormErrors = {};
   if (!input.moneyAccountId) {
-    errors.moneyAccountId = "expenseAccountRequired";
+    errors.moneyAccountId = "transactionAccountRequired";
   }
   if (!Number.isFinite(input.amount) || input.amount <= 0) {
     errors.amount = "paymentAmountRequired";
   }
   if (!input.paidAt.trim()) {
-    errors.paidAt = "expenseEditDateRequired";
+    errors.paidAt = "transactionEditDateRequired";
   }
   if (!CLOSED_PAYMENT_METHODS.includes(input.method)) {
     errors.method = "paymentInvalid";

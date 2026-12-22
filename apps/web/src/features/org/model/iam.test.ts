@@ -110,7 +110,7 @@ describe("permission grouping", () => {
 
   it("only names modules the copy knows", () => {
     assert.equal(permissionModuleLabelKey("inventory"), "iamModuleInventory");
-    assert.equal(permissionModuleLabelKey("finance"), "iamModuleExpenses");
+    assert.equal(permissionModuleLabelKey("finance"), "iamModuleTransactions");
     assert.equal(permissionModuleLabelKey("iam"), "iamModuleIam");
     assert.equal(permissionModuleLabelKey("structure"), "iamModuleStructure");
     assert.equal(permissionModuleLabelKey("custom"), null);

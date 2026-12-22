@@ -157,7 +157,7 @@ describe("ProviderStatusSheet & ProviderDetailSheet status field (#1438)", () =>
     seedTestSession(["finance.entries.write"]);
     const queryClient = makeTestQueryClient();
     queryClient.setQueryData(providerKeys.all, []);
-    queryClient.setQueryData(queryRoots.expenses, []);
+    queryClient.setQueryData(queryRoots.transactions, []);
     queryClient.setQueryData(partyDirectoryKeys.lookup({}), []);
 
     let sentPatch: Record<string, unknown> | undefined;
@@ -220,7 +220,7 @@ describe("ProviderStatusSheet & ProviderDetailSheet status field (#1438)", () =>
       true,
     );
     assert.equal(
-      queryClient.getQueryState(queryRoots.expenses)?.isInvalidated,
+      queryClient.getQueryState(queryRoots.transactions)?.isInvalidated,
       true,
     );
     assert.equal(

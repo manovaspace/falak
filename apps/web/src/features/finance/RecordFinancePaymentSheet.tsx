@@ -136,7 +136,7 @@ export function RecordFinancePaymentSheet({
       <EntityPickerSheet
         open={accountPickerOpen}
         onClose={() => setAccountPickerOpen(false)}
-        title={t("expenseAccount")}
+        title={t("transactionAccount")}
         searchPlaceholder={t("searchFinanceAccounts")}
         query={accountQuery}
         onQueryChange={setAccountQuery}

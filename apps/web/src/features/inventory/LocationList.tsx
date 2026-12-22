@@ -126,7 +126,7 @@ export function LocationList({
                       ) : undefined
                     }
                   >
-                    <span className="font-semibold text-sm text-foreground truncate">
+                    <span className="flex min-h-11 items-center py-1.5 font-semibold text-sm text-foreground truncate">
                       {localized(location, locale)}
                     </span>
                   </Row>
@@ -151,7 +151,7 @@ export function LocationList({
                         <span className="size-10 rounded-lg shrink-0 flex items-center justify-center bg-brand-soft text-primary">
                           <Icon name="location" className="size-4.5" />
                         </span>
-                        <span className="font-semibold text-sm text-foreground truncate">
+                        <span className="flex min-h-11 items-center py-1.5 font-semibold text-sm text-foreground truncate">
                           {localized(location, locale)}
                         </span>
                       </div>

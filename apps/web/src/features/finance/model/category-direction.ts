@@ -1,4 +1,4 @@
-import type { CategoryNature, ExpenseCategory } from "./categories";
+import type { CategoryNature, TransactionCategory } from "./categories";
 
 /** Normal entry direction ("in" | "out") for a closed nature. */
 export function normalDirectionForNature(nature: CategoryNature): "in" | "out" {
@@ -20,7 +20,7 @@ export function normalDirectionForNature(nature: CategoryNature): "in" | "out" {
 
 /** Normal entry direction ("in" | "out") for one category, accounting for owner contributions. */
 export function normalDirectionForCategory(
-  category: Pick<ExpenseCategory, "nature" | "standard_category_code">,
+  category: Pick<TransactionCategory, "nature" | "standard_category_code">,
 ): "in" | "out" {
   if (category.standard_category_code === "owner_contribution") return "in";
   return normalDirectionForNature(category.nature);
@@ -32,7 +32,7 @@ export function normalDirectionForCategory(
  * and `out`, matching `ledger/chart.go` (`OtherAllowed: true`).
  */
 export function categoryMatchesDirection(
-  category: Pick<ExpenseCategory, "nature" | "standard_category_code">,
+  category: Pick<TransactionCategory, "nature" | "standard_category_code">,
   direction: "in" | "out",
 ): boolean {
   if (category.nature === "owner" && !category.standard_category_code) {

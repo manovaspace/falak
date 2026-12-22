@@ -20,7 +20,12 @@ import type { DateRange } from "../../lib/date-filter";
 import { useI18n } from "../../lib/i18n";
 import { type ListEmptyState, ListResults } from "../../lib/list";
 import { transactionHref } from "../../lib/operations";
-import type { ActivityFilter, Store, Transaction, User } from "../../lib/store";
+import type {
+  ActivityFilter,
+  InventoryTransaction,
+  Store,
+  User,
+} from "../../lib/store";
 import { formatDateTime } from "../../shared/format-date";
 import { ActivityItemPicker } from "./ActivityItemPicker";
 import {
@@ -212,7 +217,7 @@ export default function ActivityPage({
         </AdaptiveEntityTable>
       ) : null}
 
-      <ListResults<Transaction, ActivitySort>
+      <ListResults<InventoryTransaction, ActivitySort>
         mode="load-more"
         storageKey="activity.ledger"
         pageSize={listQuery.size}

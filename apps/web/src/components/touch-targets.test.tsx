@@ -258,19 +258,22 @@ describe("touch targets below the lg breakpoint (CSS & feature screens)", () => 
       ),
     );
     assert.ok(
-      read("features/finance/expenses/ExpenseWizardFieldsStep.tsx").includes(
-        "<AmountInput",
-      ),
+      read(
+        "features/finance/transactions/TransactionWizardFieldsStep.tsx",
+      ).includes("<AmountInput"),
     );
 
-    const expenses = read("features/finance/expenses/ExpensesPage.tsx");
-    assert.ok(
-      expenses.includes("<AppListPage") && expenses.includes("addAction={"),
+    const transactions = read(
+      "features/finance/transactions/TransactionsPage.tsx",
     );
     assert.ok(
-      read("features/finance/expenses/ExpensePaymentsTimeline.tsx").includes(
-        'size="touch"',
-      ),
+      transactions.includes("<AppListPage") &&
+        transactions.includes("addAction={"),
+    );
+    assert.ok(
+      read(
+        "features/finance/transactions/TransactionPaymentsTimeline.tsx",
+      ).includes('size="touch"'),
     );
     assert.ok(read("features/me/ProfilePage.tsx").includes("min-h-11"));
   });

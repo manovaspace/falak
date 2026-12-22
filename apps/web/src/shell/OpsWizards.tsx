@@ -15,8 +15,8 @@ const MovementWizard = dynamic(
   { ssr: false },
 );
 
-const ExpenseWizard = dynamic(
-  () => import("../features/finance").then((mod) => mod.ExpenseWizard),
+const TransactionWizard = dynamic(
+  () => import("../features/finance").then((mod) => mod.TransactionWizard),
   { ssr: false },
 );
 
@@ -30,7 +30,7 @@ function ActiveInventoryWizard({
   user,
   onClose,
 }: {
-  action: Exclude<OperationAction, "expense">;
+  action: Exclude<OperationAction, "transaction">;
   user: User;
   onClose: () => void;
 }) {
@@ -68,12 +68,12 @@ export function OpsActiveWizard({
   orgId: string | null;
   user: User;
   draftId: string | null;
-  onCreateExpense: ComponentProps<typeof ExpenseWizard>["onSubmit"];
+  onCreateExpense: ComponentProps<typeof TransactionWizard>["onSubmit"];
   onClose: () => void;
 }) {
-  if (action === "expense") {
+  if (action === "transaction") {
     return (
-      <ExpenseWizard
+      <TransactionWizard
         orgId={orgId}
         userId={user.id}
         draftId={draftId}

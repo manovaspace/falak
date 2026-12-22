@@ -122,7 +122,6 @@ export function AssetClassesSection() {
             <Row
               key={cls.id}
               onPress={canManage ? () => setSheetTarget(cls) : undefined}
-              chevron={canManage}
               trailing={
                 <ToneBadge tone={cls.is_active ? "success" : "neutral"}>
                   {t(
@@ -131,7 +130,7 @@ export function AssetClassesSection() {
                 </ToneBadge>
               }
             >
-              <div className="flex min-w-0 flex-col gap-1 py-1 text-start">
+              <div className="flex min-h-11 min-w-0 flex-col justify-center gap-1 py-1.5 text-start">
                 <span className="font-semibold text-foreground">
                   {cls.name}
                 </span>

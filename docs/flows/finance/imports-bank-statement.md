@@ -22,7 +22,7 @@ Upload a bank statement CSV/TSV for one money account, stage its lines idempoten
 2. Submit to `POST /api/v1/imports/bank-statements`. The server stages new lines and reports `created_count`, `already_seen_external_ids`, and `replayed`.
 3. Review staged lines in the batch detail list (`GET /api/v1/imports/batches/:id`):
    - **Accept as draft** (`accept_as_draft`): marks the line accepted for draft creation.
-   - **Match** (`match`): links the line to an existing payment/expense record (`matched_record_id`).
+   - **Match** (`match`): links the line to an existing payment/transaction record (`matched_record_id`).
    - **Skip** (`skip`): ignores the line (for example, opening balance or duplicate).
    - Once no `pending` lines remain, the batch status transitions from `staged` to `reviewed`.
 

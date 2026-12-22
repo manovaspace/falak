@@ -4,8 +4,8 @@ import path from "node:path";
 import { afterEach, describe, it } from "node:test";
 import type { IamAuditEntry, IamRole, Member } from "@falak/core/api/generated";
 import { createEmployee, createInitialPeopleState } from "@falak/people";
-import ExpenseCategoryDetailPage from "../features/finance/expenses/ExpenseCategoryDetailPage";
-import { ExpenseDirectory } from "../features/finance/expenses/ExpenseDirectory";
+import TransactionCategoryDetailPage from "../features/finance/transactions/TransactionCategoryDetailPage";
+import { TransactionDirectory } from "../features/finance/transactions/TransactionDirectory";
 import { ActivityPage } from "../features/inventory/ActivityPage";
 import { lookupKeys } from "../features/inventory/api/keys";
 import { CatalogMobileList } from "../features/inventory/CatalogMobileList";
@@ -21,10 +21,10 @@ import { defaultInventoryListState } from "../lib/inventory-list";
 import type { ListEmptyState, ListLabels } from "../lib/list";
 import {
   defaultActivityFilter,
-  type Expense,
   type Item,
   type NamedEntity,
   type Store,
+  type Transaction,
   type User,
 } from "../lib/store";
 import { opsApi } from "../shared/api";
@@ -87,7 +87,7 @@ const TEST_STORE = {
   users: [TEST_USER],
   balancesVisible: true,
 } as unknown as Store;
-const TEST_EXPENSE = {
+const TEST_TRANSACTION = {
   id: "exp-1",
   title: "خرید",
   amount: 50000,
@@ -95,7 +95,7 @@ const TEST_EXPENSE = {
   remaining: 50000,
   status: "unpaid",
   purchaseAt: "2026-11-01",
-} as unknown as Expense;
+} as unknown as Transaction;
 
 const FLUSH_LIST_SELECTOR = '[data-slot="row-list"][data-variant="flush"]';
 
@@ -119,8 +119,8 @@ describe("flush RowList gutter", () => {
     listIamAudit: opsApi.listIamAudit.bind(opsApi),
     listIamRoles: opsApi.listIamRoles.bind(opsApi),
     getPeopleDocument: opsApi.getPeopleDocument.bind(opsApi),
-    listExpenseCategories: opsApi.listExpenseCategories.bind(opsApi),
-    listExpenses: opsApi.listExpenses.bind(opsApi),
+    listTransactionCategories: opsApi.listTransactionCategories.bind(opsApi),
+    listTransactions: opsApi.listTransactions.bind(opsApi),
   };
 
   afterEach(() => {
@@ -147,10 +147,10 @@ describe("flush RowList gutter", () => {
       roles: [],
     };
     const views = [
-      <ExpenseDirectory
+      <TransactionDirectory
         key="exp"
         query={{ page: 1, size: 20, q: "", filters: {}, sort: "newest" }}
-        expenses={[TEST_EXPENSE]}
+        transactions={[TEST_TRANSACTION]}
         list={{
           total: 1,
           status: "ready",
@@ -314,7 +314,7 @@ describe("flush RowList gutter", () => {
     assertFlushListGutter(staffList, false);
   });
 
-  it("keeps the gutter class on CatalogMobileList, ListPageSkeleton and ExpenseCategoryDetailPage", async () => {
+  it("keeps the gutter class on CatalogMobileList, ListPageSkeleton and TransactionCategoryDetailPage", async () => {
     const catalog = renderWithProviders(
       <CatalogMobileList
         catalog="items"
@@ -339,11 +339,11 @@ describe("flush RowList gutter", () => {
     cleanup();
 
     seedTestSession(["finance.entries.read"]);
-    opsApi.listExpenseCategories = async () =>
+    opsApi.listTransactionCategories = async () =>
       [
         {
           id: "cat-1",
-          nature: "expense",
+          nature: "transaction",
           slug: "food",
           name_fa: "مواد غذایی",
           name_en: "Food",
@@ -356,7 +356,7 @@ describe("flush RowList gutter", () => {
           is_active: true,
         },
       ] as never;
-    opsApi.listExpenses = async () =>
+    opsApi.listTransactions = async () =>
       pageOf([
         {
           id: "exp-1",
@@ -371,7 +371,7 @@ describe("flush RowList gutter", () => {
         },
       ]) as never;
 
-    renderWithRouter(<ExpenseCategoryDetailPage id="cat-1" />);
+    renderWithRouter(<TransactionCategoryDetailPage id="cat-1" />);
     assertFlushListGutter(
       await screen.findByRole("button", { name: /خرید پنیر/ }),
       true,

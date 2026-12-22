@@ -1,18 +1,18 @@
 import Icon from "@falak/web/components/Icon";
 import { AppListPage } from "@falak/web/components/page/AppListPage";
-import { ExpenseRow } from "@falak/web/features/finance/expenses/ExpenseRow";
+import { TransactionRow } from "@falak/web/features/finance/transactions/TransactionRow";
 import { singleField } from "@falak/web/lib/list/filter-fields";
 import { RowList } from "@manovaspace/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { MOCK_UI_EXPENSES } from "../../mocks/fixtures";
+import { MOCK_UI_TRANSACTIONS } from "../../mocks/fixtures";
 
 function SampleListPage({ mode }: { mode: "ready" | "empty" | "loading" }) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("newest");
   const [status, setStatus] = useState("all");
 
-  const items = mode === "ready" ? MOCK_UI_EXPENSES : [];
+  const items = mode === "ready" ? MOCK_UI_TRANSACTIONS : [];
   const filtered = items.filter((e) =>
     query.trim() ? (e.title ?? "").includes(query.trim()) : true,
   );
@@ -26,7 +26,7 @@ function SampleListPage({ mode }: { mode: "ready" | "empty" | "loading" }) {
         onClick: () => {},
       }}
       search={{
-        id: "storybook-expenses-search",
+        id: "storybook-transactions-search",
         value: query,
         onValueChange: setQuery,
         placeholder: `جستجو در ${filtered.length} خرید`,
@@ -80,8 +80,12 @@ function SampleListPage({ mode }: { mode: "ready" | "empty" | "loading" }) {
         </div>
       ) : (
         <RowList variant="inset">
-          {filtered.map((expense) => (
-            <ExpenseRow key={expense.id} expense={expense} onOpen={() => {}} />
+          {filtered.map((transaction) => (
+            <TransactionRow
+              key={transaction.id}
+              transaction={transaction}
+              onOpen={() => {}}
+            />
           ))}
         </RowList>
       )}

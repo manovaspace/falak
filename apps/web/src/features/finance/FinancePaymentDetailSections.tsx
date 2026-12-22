@@ -63,7 +63,7 @@ export function PaymentSummary({
       </div>
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <PartyFact label={t("expenseAccount")}>
+        <PartyFact label={t("transactionAccount")}>
           {payment.money_account_label || "—"}
         </PartyFact>
         <PartyFact label={t("paymentCounterparty")}>
@@ -193,7 +193,7 @@ export function PaymentAllocationPlanner({
   );
 }
 
-/** The bills a payment is allocated to. Each row links to its expense. */
+/** The bills a payment is allocated to. Each row links to its transaction. */
 export function PaymentAllocationsList({
   sheet,
   payment,
@@ -218,7 +218,7 @@ export function PaymentAllocationsList({
               key={alloc.id}
               onPress={() =>
                 router.push(
-                  `/finance/expenses?expense=${encodeURIComponent(alloc.entry_id)}`,
+                  `/finance/transactions?transaction=${encodeURIComponent(alloc.entry_id)}`,
                 )
               }
               trailing={
@@ -231,7 +231,7 @@ export function PaymentAllocationsList({
                 </span>
               }
             >
-              <div className="min-w-0 space-y-0.5 py-2.5">
+              <div className="min-h-11 min-w-0 space-y-0.5 py-1.5">
                 <p className="m-0 text-sm font-semibold text-foreground truncate">
                   {alloc.restricted
                     ? t("accountBindingUnavailable")

@@ -41,7 +41,7 @@ Five M4 flow specs and layouts for the cheque feature (#456, ADR-086).
 
 These are listed in full in each flow spec under `## API gaps`. The ones that change the design:
 
-- **Expense payments cannot link a cheque.** `POST /api/v1/expenses/{id}/payments` has no `cheque_id`; cheque payments need `POST /api/v1/payments`. Recommended: add an optional `cheque_id` to the expense payment request.
+- **Transaction payments cannot link a cheque.** `POST /api/v1/expenses/{id}/payments` has no `cheque_id`; cheque payments need `POST /api/v1/payments`. Recommended: add an optional `cheque_id` to the transaction payment request.
 - **No `allowed_actions` on cheques or guarantees.** Footers mirror the state machine and can drift. Recommended: add the field as `FinancePayment` already has.
 - **Owner-only reverse bounce has no permission key.** Recommended: an `allowed_actions` entry or a dedicated key.
 - **Transfer records no supplier payment.** The payment is a separate request, and the API accepts it only once the cheque is `transferred`.

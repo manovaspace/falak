@@ -23,13 +23,13 @@ import {
   useMoneyAccounts,
 } from "./api/money-accounts";
 import { providerDetailQueryOptions } from "./api/providers";
-import { PartyFormFooter } from "./expenses/ExpensePartyForms";
 import { FinanceAccountDetailSheet } from "./FinanceAccountDetailSheet";
 import FinanceAccountsPage from "./FinanceAccountsPage";
 import type { MoneyAccount } from "./model/money-accounts";
 import type { Provider } from "./model/providers";
 import { ProviderDetailSheet } from "./ProviderDetailSheet";
 import ProvidersPage from "./ProvidersPage";
+import { PartyFormFooter } from "./transactions/TransactionPartyForms";
 
 const SAMPLE_ACCOUNT: MoneyAccount = {
   id: "acc-1",
@@ -116,7 +116,7 @@ describe("finance accounts and providers pages, sheets and routes", () => {
       null,
     );
 
-    const rowBtn = screen.getByRole("button", { name: /حساب اصلی/ });
+    const rowBtn = screen.getAllByRole("button", { name: /حساب اصلی/ })[0]!;
     fireEvent.pointerDown(rowBtn);
     await new Promise((resolve) => setTimeout(resolve, 10));
     assert.equal(prefetchedId, "acc-1");

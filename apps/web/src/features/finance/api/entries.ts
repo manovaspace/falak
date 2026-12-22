@@ -5,8 +5,6 @@ import type {
   EntryCreate,
   EntryCreateMultipartInput,
   EntryUpdate,
-  ExpenseRevision,
-  ExpenseRevisionPage,
   ListUnbilledReceiptsData,
   ManualValuationOverrideRequest,
   ReceiptLinkList,
@@ -20,13 +18,17 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { asExpenseId, type ExpenseId } from "../../../lib/list";
+import type {
+  TransactionRevision,
+  TransactionRevisionPage,
+} from "../../../lib/api-types";
+import { asTransactionId, type TransactionId } from "../../../lib/list";
 import { opsApi } from "../../../shared/api";
 import { queryRoots } from "../../../shared/query-keys";
-import { EXPENSE_REVISION_PAGE_SIZE } from "../model/expense-list";
 import { entryToUi } from "../model/mappers";
-import { invalidateExpenseRecord } from "./expenses";
-import { expenseKeys } from "./keys";
+import { TRANSACTION_REVISION_PAGE_SIZE } from "../model/transaction-list";
+import { transactionKeys } from "./keys";
+import { invalidateTransactionRecord } from "./transactions";
 
 /** Creates a posted M1 entry (`in` or `out`), with optional multipart file upload. */
 export function useCreateEntry() {
@@ -36,7 +38,7 @@ export function useCreateEntry() {
       body: EntryCreate | EntryCreateWithLines | EntryCreateMultipartInput,
     ) => opsApi.createEntry(body).then(entryToUi),
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: expenseKeys.all });
+      void client.invalidateQueries({ queryKey: transactionKeys.all });
       void client.invalidateQueries({ queryKey: queryRoots.planStatus });
       void client.invalidateQueries({ queryKey: queryRoots.inventory });
     },
@@ -50,7 +52,7 @@ export function useCreateTransfer() {
     mutationFn: (body: TransferCreate) =>
       opsApi.createTransfer(body).then(entryToUi),
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: expenseKeys.all });
+      void client.invalidateQueries({ queryKey: transactionKeys.all });
       void client.invalidateQueries({ queryKey: queryRoots.planStatus });
       void client.invalidateQueries({ queryKey: queryRoots.moneyAccounts });
     },
@@ -63,8 +65,8 @@ export function useUpdateEntry() {
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: EntryUpdate }) =>
       opsApi.updateEntry(id, body).then(entryToUi),
-    onSuccess: (_entry, { id }) => invalidateExpenseRecord(client, id),
-    onError: (_error, { id }) => invalidateExpenseRecord(client, id),
+    onSuccess: (_entry, { id }) => invalidateTransactionRecord(client, id),
+    onError: (_error, { id }) => invalidateTransactionRecord(client, id),
   });
 }
 
@@ -85,17 +87,17 @@ export function useVoidEntry() {
         .voidEntry(id, { expected_version: expectedVersion, reason })
         .then(entryToUi),
     onSuccess: (_entry, { id }) => {
-      invalidateExpenseRecord(client, id);
+      invalidateTransactionRecord(client, id);
       void client.invalidateQueries({ queryKey: queryRoots.moneyAccounts });
       void client.invalidateQueries({
-        queryKey: expenseKeys.receiptLinksOf(id),
+        queryKey: transactionKeys.receiptLinksOf(id),
       });
       void client.invalidateQueries({
-        queryKey: expenseKeys.unbilledReceiptsRoot,
+        queryKey: transactionKeys.unbilledReceiptsRoot,
       });
       void client.invalidateQueries({ queryKey: queryRoots.inventory });
     },
-    onError: (_error, { id }) => invalidateExpenseRecord(client, id),
+    onError: (_error, { id }) => invalidateTransactionRecord(client, id),
   });
 }
 
@@ -112,12 +114,13 @@ export function useOverrideEntryValuation() {
       unit: string;
       body: ManualValuationOverrideRequest;
     }) => opsApi.overrideEntryValuation(entryId, unit, body),
-    onSuccess: (_val, { entryId }) => invalidateExpenseRecord(client, entryId),
+    onSuccess: (_val, { entryId }) =>
+      invalidateTransactionRecord(client, entryId),
   });
 }
 
 /** Restores an entry to an earlier revision; the restore appends a new revision. */
-export function useRestoreExpenseRevision() {
+export function useRestoreTransactionRevision() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({
@@ -133,51 +136,56 @@ export function useRestoreExpenseRevision() {
         expected_version: expectedVersion,
       }),
     onSuccess: (_entry, { id }) => {
-      invalidateExpenseRecord(client, id);
+      invalidateTransactionRecord(client, id);
       void client.invalidateQueries({ queryKey: queryRoots.moneyAccounts });
       void client.invalidateQueries({
-        queryKey: expenseKeys.receiptLinksOf(id),
+        queryKey: transactionKeys.receiptLinksOf(id),
       });
       void client.invalidateQueries({
-        queryKey: expenseKeys.unbilledReceiptsRoot,
+        queryKey: transactionKeys.unbilledReceiptsRoot,
       });
       void client.invalidateQueries({ queryKey: queryRoots.inventory });
     },
-    onError: (_error, { id }) => invalidateExpenseRecord(client, id),
+    onError: (_error, { id }) => invalidateTransactionRecord(client, id),
   });
 }
 
 /**
  * Newest-first revision history, loaded page by page. Only the summaries come
- * back; `useExpenseRevision` reads one revision's snapshot.
+ * back; `useTransactionRevision` reads one revision's snapshot.
  */
-export function useExpenseRevisions(id: ExpenseId | undefined, enabled = true) {
+export function useTransactionRevisions(
+  id: TransactionId | undefined,
+  enabled = true,
+) {
   return useInfiniteQuery({
-    queryKey: expenseKeys.revisions(id ?? asExpenseId("")),
+    queryKey: transactionKeys.revisions(id ?? asTransactionId("")),
     queryFn: ({ pageParam }) => {
-      if (!id) throw new Error("useExpenseRevisions requires a expense id");
+      if (!id)
+        throw new Error("useTransactionRevisions requires a transaction id");
       return opsApi.listEntryRevisions(id, {
         page: pageParam,
-        page_size: EXPENSE_REVISION_PAGE_SIZE,
+        page_size: TRANSACTION_REVISION_PAGE_SIZE,
       });
     },
     initialPageParam: 1,
-    getNextPageParam: (last: ExpenseRevisionPage) =>
+    getNextPageParam: (last: TransactionRevisionPage) =>
       last.page * last.page_size < last.total ? last.page + 1 : undefined,
     enabled: Boolean(id) && enabled,
   });
 }
 
 /** One revision with its details and snapshot. */
-export function useExpenseRevision(
-  id: ExpenseId | undefined,
+export function useTransactionRevision(
+  id: TransactionId | undefined,
   revision: number,
   enabled = true,
 ) {
-  return useQuery<ExpenseRevision>({
-    queryKey: expenseKeys.revision(id ?? asExpenseId(""), revision),
+  return useQuery<TransactionRevision>({
+    queryKey: transactionKeys.revision(id ?? asTransactionId(""), revision),
     queryFn: () => {
-      if (!id) throw new Error("useExpenseRevision requires a expense id");
+      if (!id)
+        throw new Error("useTransactionRevision requires a transaction id");
       return opsApi.getEntryRevision(id, revision);
     },
     enabled: Boolean(id) && enabled,
@@ -201,10 +209,11 @@ export function useCorrectReceiveAllocations() {
         .correctReceiveAllocations(entryId, lineId, { allocations })
         .then(entryToUi),
     onSuccess: (_entry, { entryId }) => {
-      invalidateExpenseRecord(client, entryId);
+      invalidateTransactionRecord(client, entryId);
       void client.invalidateQueries({ queryKey: queryRoots.inventory });
     },
-    onError: (_error, { entryId }) => invalidateExpenseRecord(client, entryId),
+    onError: (_error, { entryId }) =>
+      invalidateTransactionRecord(client, entryId),
   });
 }
 
@@ -215,7 +224,7 @@ export function useReceiptLinks(
   enabled = true,
 ) {
   return useQuery<ReceiptLinkList>({
-    queryKey: expenseKeys.receiptLinks(entryId ?? "", lineId ?? ""),
+    queryKey: transactionKeys.receiptLinks(entryId ?? "", lineId ?? ""),
     queryFn: () => {
       if (!entryId || !lineId) {
         throw new Error("useReceiptLinks requires entryId and lineId");
@@ -232,7 +241,7 @@ export function useUnbilledReceipts(
   enabled = true,
 ) {
   return useQuery<UnbilledReceiptList>({
-    queryKey: expenseKeys.unbilledReceipts(query),
+    queryKey: transactionKeys.unbilledReceipts(query),
     queryFn: () => opsApi.listUnbilledReceipts(query),
     enabled,
   });
@@ -252,11 +261,11 @@ export function useLinkReceipts() {
       batchIds: string[];
     }) => opsApi.linkReceipts(entryId, lineId, { batch_ids: batchIds }),
     onSuccess: (data, { entryId, lineId }) => {
-      client.setQueryData(expenseKeys.receiptLinks(entryId, lineId), data);
+      client.setQueryData(transactionKeys.receiptLinks(entryId, lineId), data);
       void client.invalidateQueries({
-        queryKey: expenseKeys.unbilledReceiptsRoot,
+        queryKey: transactionKeys.unbilledReceiptsRoot,
       });
-      invalidateExpenseRecord(client, entryId);
+      invalidateTransactionRecord(client, entryId);
     },
   });
 }
@@ -275,11 +284,11 @@ export function useUnlinkReceipt() {
       batchId: string;
     }) => opsApi.unlinkReceipt(entryId, lineId, batchId),
     onSuccess: (data, { entryId, lineId }) => {
-      client.setQueryData(expenseKeys.receiptLinks(entryId, lineId), data);
+      client.setQueryData(transactionKeys.receiptLinks(entryId, lineId), data);
       void client.invalidateQueries({
-        queryKey: expenseKeys.unbilledReceiptsRoot,
+        queryKey: transactionKeys.unbilledReceiptsRoot,
       });
-      invalidateExpenseRecord(client, entryId);
+      invalidateTransactionRecord(client, entryId);
     },
   });
 }

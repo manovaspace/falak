@@ -1,8 +1,5 @@
-import type {
-  CoreFieldMode,
-  EntryType,
-  ExpenseCategory,
-} from "@falak/core/api/generated";
+import type { CoreFieldMode, EntryType } from "@falak/core/api/generated";
+import type { TransactionCategory } from "./api-types";
 import type { Can } from "./capabilities";
 import type { MessageKey } from "./i18n";
 
@@ -85,7 +82,7 @@ export function canVoidEntry(
 export function canAttachToEntry(
   can: Can,
   entry: EntryPermissionSubject | null | undefined,
-  category?: Pick<ExpenseCategory, "field_toggles"> | null,
+  category?: Pick<TransactionCategory, "field_toggles"> | null,
 ): boolean {
   if (!entry || entry.recordStatus === "void" || entry.type === "transfer") {
     return false;
@@ -141,7 +138,7 @@ export type EntryCoreFieldVisibility = {
 };
 
 export function entryFieldVisibility(
-  category: Pick<ExpenseCategory, "field_toggles"> | null | undefined,
+  category: Pick<TransactionCategory, "field_toggles"> | null | undefined,
   entryType: EntryType,
 ): EntryCoreFieldVisibility {
   if (entryType === "transfer") {
@@ -167,7 +164,7 @@ export type EntryCoreFieldKey = keyof EntryCoreFieldVisibility;
 
 export function entryCoreFieldErrors(
   category:
-    | Pick<ExpenseCategory, "field_toggles" | "nature">
+    | Pick<TransactionCategory, "field_toggles" | "nature">
     | null
     | undefined,
   state: {
@@ -218,18 +215,18 @@ export function validateTransferInput(input: {
 }): TransferErrors {
   const errors: TransferErrors = {};
   if (!input.fromAccountId) {
-    errors.fromAccountId = "expenseAccountRequired";
+    errors.fromAccountId = "transactionAccountRequired";
   }
   if (!input.toAccountId) {
-    errors.toAccountId = "expenseAccountRequired";
+    errors.toAccountId = "transactionAccountRequired";
   } else if (input.fromAccountId && input.fromAccountId === input.toAccountId) {
     errors.toAccountId = "transferAccountsMustDiffer";
   }
   if (!Number.isFinite(input.amount) || input.amount <= 0) {
-    errors.amount = "expenseEditAmountInvalid";
+    errors.amount = "transactionEditAmountInvalid";
   }
   if (!input.occurredAt.trim()) {
-    errors.occurredAt = "expenseEditDateRequired";
+    errors.occurredAt = "transactionEditDateRequired";
   }
   return errors;
 }

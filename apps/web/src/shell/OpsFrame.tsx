@@ -8,7 +8,7 @@ import { BootScreen } from "../components/loading/BootScreen";
 import { ServerUnavailable } from "../components/loading/ServerUnavailable";
 import NotAllowed from "../components/NotAllowed";
 import { ShellOrgProvider } from "../components/shell-org";
-import { useExpenseActions } from "../features/finance";
+import { useTransactionActions } from "../features/finance";
 import { canAccess, canUseModule, routeModuleFor } from "../lib/access";
 import {
   useAccessBlock,
@@ -110,7 +110,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
     permitted,
   });
 
-  const { createExpense } = useExpenseActions();
+  const { createTransaction } = useTransactionActions();
 
   const activeAction = operationFromParam(
     searchParams.get(OPERATION_PARAM),
@@ -316,7 +316,7 @@ function OpsLayoutContent({ children }: { children: ReactNode }) {
               user={user}
               draftId={activeDraftId}
               onCreateExpense={async (draft) => {
-                await createExpense(draft);
+                await createTransaction(draft);
               }}
               onClose={closeAction}
             />

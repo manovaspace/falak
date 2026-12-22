@@ -23,7 +23,7 @@ Layout draft for [docs/flows/workspace/needs-attention-strip.md](../../flows/wor
       - `Link` to `/discrepancies?status=open` (with `&module=<module>` on module homes; one combined row across sites)
       - `Link` to `/finance/accounts?staleDays=7` (accounts not reconciled after 7 days)
       - `Link` to `/sales/day-closes?status=open` (unclosed previous-day day closes)
-      - Existing rows: unpaid expenses (`/finance/expenses?status=unpaid`), out-of-stock / low-stock (`/inventory/items?filter=out|low`), pending invitations (`/org/members`)
+      - Existing rows: unpaid transactions (`/finance/transactions?status=unpaid`), out-of-stock / low-stock (`/inventory/items?filter=out|low`), pending invitations (`/org/members`)
       - Each `Row` trailing slot renders a `Badge` (`variant="secondary"`) with localized `DataValue` / `localizeDigits(count)`
     - `InlineLoadError` (conditional `"couldn't load, retry"` compact banner with `common.retry` when any permitted summary request fails, without blocking `ModuleGrid` / `ModuleHomeGrid` below)
   - `ModuleGrid` (on `/`, via `AllModulesPage`) or `ModuleHomeGrid` (on `/finance`, `/inventory`, `/people`, `/sales`)
@@ -46,7 +46,7 @@ All queries and row builders are gated via declarative config using `can(permiss
 | Open discrepancies `Row` (combined) | `can("discrepancies.read")` within `AllowedScopes` | `hidden` for `cashier` and `staff`; combined count only (site split lives inside `/discrepancies`) |
 | Stale reconciliation accounts `Row` (7+ days) | `modules.has("finance")` && (`can("finance.accounts.read")` \|\| `can("finance.accounts.reconcile")`) | `hidden` for `cashier`, `supervisor`, `staff`, or when `finance` is off |
 | Unclosed previous-day day closes `Row` | `modules.has("sales")` && `can("sales.day_close.read")` within `AllowedScopes` | `hidden` for `supervisor`, `staff`, or when `sales` is off; visible to `cashier` for assigned site |
-| Unpaid expenses `Row` | `modules.has("finance")` && `can("finance.entries.read")` | `hidden` without permission or when `finance` is off |
+| Unpaid transactions `Row` | `modules.has("finance")` && `can("finance.entries.read")` | `hidden` without permission or when `finance` is off |
 | Out-of-stock / low-stock `Row`s | `modules.has("inventory")` && `can("inventory.balance.read")` | `hidden` without permission or when `inventory` is off |
 | Pending invitations `Row` | `can("users.staff.manage")` \|\| `can("iam.assignments.manage")` | `hidden` without permission |
 | `ModuleGrid` / `ModuleHomeGrid` tiles | Per-module entitlement + section `permission` | `hidden` when module off or permission missing; read-only subscription keeps links active |

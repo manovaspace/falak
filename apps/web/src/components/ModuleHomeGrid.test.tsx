@@ -195,9 +195,9 @@ describe("ModuleHomeGrid", () => {
     );
     assert.equal(
       screen
-        .getByRole("link", { name: messages.fa.expenses })
+        .getByRole("link", { name: messages.fa.financeTransactions })
         .getAttribute("href"),
-      "/finance/expenses",
+      "/finance/transactions",
     );
 
     cleanup();

@@ -63,7 +63,7 @@ export default function ActiveSiteSwitcher({
 
   if (sites.length <= 1) return null;
 
-  const currentLabel = activeSite?.name ?? t("expenseSiteWholeOrg");
+  const currentLabel = activeSite?.name ?? t("transactionSiteWholeOrg");
 
   function choose(siteId: string) {
     setActiveSiteId(siteId);
@@ -118,7 +118,7 @@ export default function ActiveSiteSwitcher({
               onClick={() => choose("")}
               className="w-full justify-between"
             >
-              <span className="truncate">{t("expenseSiteWholeOrg")}</span>
+              <span className="truncate">{t("transactionSiteWholeOrg")}</span>
               {activeSiteId === "" && (
                 <Icon name="check" className="size-4 shrink-0" />
               )}

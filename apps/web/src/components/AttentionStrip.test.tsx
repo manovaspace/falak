@@ -26,9 +26,9 @@ const entries: AttentionEntry[] = [
   },
   {
     key: "unpaid",
-    labelKey: "unpaidExpenses",
+    labelKey: "unpaidTransactions",
     count: 3,
-    href: "/finance/expenses?status=unpaid",
+    href: "/finance/transactions?status=unpaid",
   },
 ];
 
@@ -66,7 +66,7 @@ describe("AttentionStrip", () => {
     const links = within(region).getAllByRole("link");
     assert.deepEqual(
       links.map((link) => link.getAttribute("href")),
-      ["/inventory/items?filter=low", "/finance/expenses?status=unpaid"],
+      ["/inventory/items?filter=low", "/finance/transactions?status=unpaid"],
     );
     assert.equal(
       within(region).queryByRole("link", {
@@ -84,7 +84,9 @@ describe("AttentionStrip", () => {
       within(item).queryByRole("link", { name: messages.fa.lowStockItems }),
     );
     const unpaidItem = items.find((item) =>
-      within(item).queryByRole("link", { name: messages.fa.unpaidExpenses }),
+      within(item).queryByRole("link", {
+        name: messages.fa.unpaidTransactions,
+      }),
     );
     assert.ok(lowItem);
     assert.ok(unpaidItem);

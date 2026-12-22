@@ -1,8 +1,8 @@
 import type { Item as ApiItem, ListItemsData } from "@falak/core/api/generated";
 import {
   ALL_FILTER_VALUE,
+  type InventoryTransaction,
   type Item,
-  type Transaction,
 } from "../../../lib/store";
 import type { NameRefs } from "./lookups";
 import { itemToUi } from "./mappers";
@@ -71,7 +71,7 @@ export function withSelectedOption(
 
 /** Ids of every item and location a transaction's lines reference. */
 export function transactionNameRefs(
-  transactions: readonly Transaction[],
+  transactions: readonly InventoryTransaction[],
 ): NameRefs {
   const itemIds: (string | undefined)[] = [];
   const locationIds: (string | undefined)[] = [];

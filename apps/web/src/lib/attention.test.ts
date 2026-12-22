@@ -24,7 +24,7 @@ const ALL_ONE: Partial<Record<AttentionKind, number>> = {
   discrepancies: 1,
   unreconciledAccounts: 1,
   unclosedDayCloses: 1,
-  unpaidExpenses: 1,
+  unpaidTransactions: 1,
   outOfStock: 1,
   lowStock: 1,
   pendingInvites: 1,
@@ -83,7 +83,7 @@ describe("attention rows by permission and module on /", () => {
         "discrepancies",
         "unreconciledAccounts",
         "unclosedDayCloses",
-        "unpaidExpenses",
+        "unpaidTransactions",
       ],
     ],
     ["cashier", CASHIER, ["sales"], ["unclosedDayCloses"]],
@@ -143,7 +143,7 @@ describe("attention rows on module homes", () => {
     assert.deepEqual(rowKeys("finance", OWNER, ALL_MODULES), [
       "discrepancies",
       "unreconciledAccounts",
-      "unpaidExpenses",
+      "unpaidTransactions",
     ]);
   });
 
@@ -227,7 +227,7 @@ describe("attention links", () => {
       discrepancies: "/discrepancies?status=open",
       unreconciledAccounts: "/finance/accounts?staleDays=7",
       unclosedDayCloses: "/sales/day-closes?status=open",
-      unpaidExpenses: "/finance/expenses?status=unpaid",
+      unpaidTransactions: "/finance/transactions?status=unpaid",
       outOfStock: "/inventory/items?filter=out",
       lowStock: "/inventory/items?filter=low",
       pendingInvites: "/org/members",
@@ -287,7 +287,7 @@ describe("attention counts", () => {
 describe("attention load failures", () => {
   it("reports a failure only for a summary the caller is shown", () => {
     assert.equal(
-      attentionLoadFailed(["unpaidExpenses"], { discrepancies: true }),
+      attentionLoadFailed(["unpaidTransactions"], { discrepancies: true }),
       false,
     );
     assert.equal(
@@ -306,7 +306,7 @@ function allKinds(): AttentionKind[] {
     "discrepancies",
     "unreconciledAccounts",
     "unclosedDayCloses",
-    "unpaidExpenses",
+    "unpaidTransactions",
     "outOfStock",
     "lowStock",
     "pendingInvites",

@@ -1,5 +1,5 @@
 import type { Locale } from "./i18n";
-import type { ActionType, Transaction } from "./store";
+import type { ActionType, InventoryTransaction } from "./store";
 
 export type PeriodMode = "day" | "week" | "month";
 
@@ -138,7 +138,10 @@ export function subPeriods(period: Period, mode: PeriodMode): Period[] {
   return days;
 }
 
-export function transactionsIn(transactions: Transaction[], period: Period) {
+export function transactionsIn(
+  transactions: InventoryTransaction[],
+  period: Period,
+) {
   const from = period.start.getTime();
   const to = period.end.getTime();
   return transactions.filter((transaction) => {
@@ -152,7 +155,9 @@ function emptyCounts(): ActionCounts {
 }
 
 // `adjust` is a stock correction rather than a movement, so it is left out of the chart.
-export function countActions(transactions: Transaction[]): ActionCounts {
+export function countActions(
+  transactions: InventoryTransaction[],
+): ActionCounts {
   const counts = emptyCounts();
   for (const transaction of transactions) {
     if (transaction.type !== "adjust") counts[transaction.type] += 1;

@@ -20,7 +20,7 @@ import { ModulesSection } from "./ModulesSection";
 const METER_LABEL_KEY = {
   seats: "planMeterSeats",
   active_items: "planMeterActiveItems",
-  expenses_per_month: "planMeterExpenses",
+  expenses_per_month: "planMeterTransactions",
   storage_bytes: "planMeterStorage",
 } as const satisfies Record<PlanMeter["meter"], MessageKey>;
 

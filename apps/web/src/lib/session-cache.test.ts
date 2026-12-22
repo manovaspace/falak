@@ -5,8 +5,8 @@ import { clearSessionCache } from "./session-cache";
 
 describe("clearSessionCache", () => {
   it("drops cached query payloads of the previous session", () => {
-    const key = ["expenses", "list"];
-    queryClient.setQueryData(key, { items: ["previous user's expense"] });
+    const key = ["transactions", "list"];
+    queryClient.setQueryData(key, { items: ["previous user's transaction"] });
     assert.ok(queryClient.getQueryData(key));
 
     clearSessionCache();

@@ -201,7 +201,7 @@ export function LocationSearchSelect({
                       setQuery("");
                     }}
                   >
-                    <span className="truncate">
+                    <span className="flex min-h-11 items-center py-1.5 truncate">
                       {localized(location, locale)}
                     </span>
                   </Row>
@@ -258,7 +258,7 @@ export function ItemSelectCard({
         </div>
       }
     >
-      <div className="min-w-0 space-y-0.5">
+      <div className="min-h-11 min-w-0 space-y-0.5 py-1.5">
         <strong className="block truncate text-sm font-semibold">
           {localized(item, locale)}
         </strong>

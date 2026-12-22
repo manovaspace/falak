@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { OpsApiClient, OpsApiError } from "@falak/core/api/client";
 import { canOf } from "../../../lib/capabilities";
-import { expenseCategoryKeys } from "../api/keys";
+import { transactionCategoryKeys } from "../api/keys";
 import {
   CATEGORY_NATURES,
   CATEGORY_PERMISSIONS,
@@ -15,7 +15,6 @@ import {
   categoryName,
   categoryPatch,
   DEFAULT_CORE_FIELD_TOGGLES,
-  type ExpenseCategory,
   effectiveCreateNature,
   filterCategories,
   isCategoryConflict,
@@ -25,11 +24,12 @@ import {
   normalDirectionForNature,
   normalizeFieldToggles,
   orderCategoriesTree,
+  type TransactionCategory,
 } from "./categories";
 import { RESTAURANT_CATEGORY_TEMPLATE } from "./restaurant-template";
 import { STANDARD_CATEGORY_CODES } from "./standard-categories";
 
-const DEFAULT_TOGGLES: ExpenseCategory["field_toggles"] = {
+const DEFAULT_TOGGLES: TransactionCategory["field_toggles"] = {
   counterparty: "optional",
   person: "optional",
   site: "optional",
@@ -39,9 +39,9 @@ const DEFAULT_TOGGLES: ExpenseCategory["field_toggles"] = {
 };
 
 function makeCategory(
-  overrides: Partial<ExpenseCategory> &
-    Pick<ExpenseCategory, "id" | "name_fa" | "name_en">,
-): ExpenseCategory {
+  overrides: Partial<TransactionCategory> &
+    Pick<TransactionCategory, "id" | "name_fa" | "name_en">,
+): TransactionCategory {
   return {
     parent_id: null,
     depth: 1,
@@ -56,7 +56,7 @@ function makeCategory(
   };
 }
 
-describe("expense-categories permission gates", () => {
+describe("transaction-categories permission gates", () => {
   it("evaluates declarative can(permission) checks for create, edit, archive and entries read", () => {
     const empty = canOf([]);
     assert.equal(empty(CATEGORY_PERMISSIONS.manage), false);
@@ -96,7 +96,7 @@ describe("expense-categories permission gates", () => {
   });
 });
 
-describe("expense-categories closed natures and normal directions", () => {
+describe("transaction-categories closed natures and normal directions", () => {
   it("defines all 10 closed natures in canonical order", () => {
     assert.deepEqual(CATEGORY_NATURES, [
       "sales",
@@ -126,7 +126,7 @@ describe("expense-categories closed natures and normal directions", () => {
   });
 });
 
-describe("expense-categories 3-level hierarchy, inheritance, and toggles", () => {
+describe("transaction-categories 3-level hierarchy, inheritance, and toggles", () => {
   const root = makeCategory({
     id: "root-1",
     name_fa: "مواد اولیه",
@@ -237,7 +237,7 @@ describe("expense-categories 3-level hierarchy, inheritance, and toggles", () =>
   });
 });
 
-describe("expense-categories standard catalog and restaurant template", () => {
+describe("transaction-categories standard catalog and restaurant template", () => {
   it("covers all 10 closed natures within max depth 3 in the restaurant template", () => {
     const natures = new Set(RESTAURANT_CATEGORY_TEMPLATE.map((c) => c.nature));
     for (const nature of CATEGORY_NATURES) {
@@ -281,7 +281,7 @@ describe("expense-categories standard catalog and restaurant template", () => {
   });
 });
 
-describe("expense-categories validation, patch diffing, filtering, and error mapping", () => {
+describe("transaction-categories validation, patch diffing, filtering, and error mapping", () => {
   it("validates required names on create and requires a change on edit", () => {
     assert.equal(
       canSaveCategory({
@@ -420,17 +420,20 @@ describe("expense-categories validation, patch diffing, filtering, and error map
   });
 });
 
-describe("expense-categories data module", () => {
+describe("transaction-categories data module", () => {
   it("defines standard query key", () => {
-    assert.deepEqual(expenseCategoryKeys.all, ["expense-categories"]);
+    assert.deepEqual(transactionCategoryKeys.all, ["transaction-categories"]);
   });
 
   it("defines admin query key", () => {
-    assert.deepEqual(expenseCategoryKeys.admin, ["expense-categories", "all"]);
+    assert.deepEqual(transactionCategoryKeys.admin, [
+      "transaction-categories",
+      "all",
+    ]);
   });
 
   it("resolves category names localized or falls back to id", () => {
-    const categories: ExpenseCategory[] = [
+    const categories: TransactionCategory[] = [
       makeCategory({
         id: "c1",
         nature: "cost_of_sales",
@@ -458,7 +461,7 @@ describe("expense-categories data module", () => {
     assert.equal(categoryName(categories, "unknown", "en"), "unknown");
   });
 
-  it("treats only the expense_category_exists code as a category conflict", () => {
+  it("treats only the transaction_category_exists code as a category conflict", () => {
     assert.equal(
       isCategoryConflict(
         new OpsApiError("x", 409, undefined, "expense_category_exists"),
@@ -485,7 +488,9 @@ describe("expense-categories data module", () => {
       });
     });
 
-    const result = await api.listExpenseCategories({ include_inactive: true });
+    const result = await api.listTransactionCategories({
+      include_inactive: true,
+    });
 
     assert.deepEqual(result, []);
     assert.equal(calls.length, 1);

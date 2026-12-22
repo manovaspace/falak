@@ -1,13 +1,19 @@
 import type {
   Entry as ApiEntry,
   EntryPayment as ApiEntryPayment,
-  Expense as ApiExpense,
-  ExpensePayment as ApiExpensePayment,
-  ExpenseSummary as ApiPartySummary,
-  CreateExpenseData,
 } from "@falak/core/api/generated";
-import { tehranCalendarDay } from "../../../lib/expense-edit";
-import type { Expense, ExpenseDraft, ExpensePayment } from "../../../lib/store";
+import type {
+  TransactionSummary as ApiPartySummary,
+  Transaction as ApiTransaction,
+  TransactionPayment as ApiTransactionPayment,
+  CreateTransactionData,
+} from "../../../lib/api-types";
+import type {
+  Transaction,
+  TransactionDraft,
+  TransactionPayment,
+} from "../../../lib/store";
+import { tehranCalendarDay } from "../../../lib/transaction-edit";
 
 export function optionalNumber(
   value: string | null | undefined,
@@ -18,7 +24,9 @@ export function optionalNumber(
 }
 
 /** Maps one ledger row; voided rows stay in the list for audit. */
-export function paymentToUi(payment: ApiExpensePayment): ExpensePayment {
+export function paymentToUi(
+  payment: ApiTransactionPayment,
+): TransactionPayment {
   return {
     id: payment.id,
     amount: optionalNumber(payment.entered_amount) ?? 0,
@@ -34,7 +42,7 @@ export function paymentToUi(payment: ApiExpensePayment): ExpensePayment {
   };
 }
 
-function mapClosedPaymentMethod(method: string): ExpensePayment["method"] {
+function mapClosedPaymentMethod(method: string): TransactionPayment["method"] {
   switch (method) {
     case "cash":
     case "card":
@@ -54,7 +62,7 @@ function mapClosedPaymentMethod(method: string): ExpensePayment["method"] {
 }
 
 /** Maps an M1 EntryPayment row into the UI payment shape. */
-export function entryPaymentToUi(payment: ApiEntryPayment): ExpensePayment {
+export function entryPaymentToUi(payment: ApiEntryPayment): TransactionPayment {
   const allocatedMinor = optionalNumber(payment.allocated_minor_units);
   const amount =
     allocatedMinor !== undefined
@@ -76,19 +84,19 @@ export function entryPaymentToUi(payment: ApiEntryPayment): ExpensePayment {
   };
 }
 
-/** Totals of the expenses that name one finance account or provider, in Toman. */
+/** Totals of the transactions that name one finance account or provider, in Toman. */
 export type PartySummary = {
-  expenseCount: number;
+  transactionCount: number;
   total: number;
   paid: number;
   remaining: number;
   unpaidCount: number;
 };
 
-/** Maps the API summary with the same Toman converter the expense amounts use. */
+/** Maps the API summary with the same Toman converter the transaction amounts use. */
 export function partySummaryToUi(summary: ApiPartySummary): PartySummary {
   return {
-    expenseCount: summary.expense_count,
+    transactionCount: summary.expense_count,
     total: optionalNumber(summary.total_entered_amount) ?? 0,
     paid: optionalNumber(summary.paid_entered_amount) ?? 0,
     remaining: optionalNumber(summary.remaining_entered_amount) ?? 0,
@@ -96,39 +104,39 @@ export function partySummaryToUi(summary: ApiPartySummary): PartySummary {
   };
 }
 
-export function expenseToUi(expense: ApiExpense): Expense {
+export function transactionToUi(transaction: ApiTransaction): Transaction {
   return {
-    id: expense.id,
-    version: expense.version,
-    recordStatus: expense.record_status ?? undefined,
-    title: expense.title ?? undefined,
-    categoryId: expense.category_id,
-    categoryNameFA: expense.category_name_fa,
-    categoryNameEN: expense.category_name_en,
-    amount: optionalNumber(expense.entered_amount) ?? 0,
-    dueOn: expense.due_on ?? undefined,
+    id: transaction.id,
+    version: transaction.version,
+    recordStatus: transaction.record_status ?? undefined,
+    title: transaction.title ?? undefined,
+    categoryId: transaction.category_id,
+    categoryNameFA: transaction.category_name_fa,
+    categoryNameEN: transaction.category_name_en,
+    amount: optionalNumber(transaction.entered_amount) ?? 0,
+    dueOn: transaction.due_on ?? undefined,
     // Rows written before the payment ledger existed have no totals; default
     // rather than emit NaN.
-    paid: optionalNumber(expense.paid_entered_amount) ?? 0,
-    remaining: optionalNumber(expense.remaining_entered_amount) ?? 0,
-    status: expense.status ?? "unpaid",
-    isOverdue: expense.is_overdue ?? false,
-    payments: (expense.payments ?? []).map(paymentToUi),
-    quantity: optionalNumber(expense.quantity),
-    quantityUnit: expense.quantity_unit ?? undefined,
-    notes: expense.notes ?? undefined,
-    purchaseAt: expense.purchase_at,
-    uploaderSubject: expense.uploader_subject,
-    uploaderName: expense.uploader_name,
-    accountId: expense.account_id ?? undefined,
-    accountName: expense.account_name ?? undefined,
-    providerId: expense.provider_id ?? undefined,
-    providerName: expense.provider_name ?? undefined,
-    siteId: expense.site_id ?? undefined,
-    originalFilename: expense.original_filename ?? undefined,
-    mediaType: expense.media_type ?? undefined,
-    fileSize: expense.file_size ?? undefined,
-    createdAt: expense.created_at,
+    paid: optionalNumber(transaction.paid_entered_amount) ?? 0,
+    remaining: optionalNumber(transaction.remaining_entered_amount) ?? 0,
+    status: transaction.status ?? "unpaid",
+    isOverdue: transaction.is_overdue ?? false,
+    payments: (transaction.payments ?? []).map(paymentToUi),
+    quantity: optionalNumber(transaction.quantity),
+    quantityUnit: transaction.quantity_unit ?? undefined,
+    notes: transaction.notes ?? undefined,
+    purchaseAt: transaction.purchase_at,
+    uploaderSubject: transaction.uploader_subject,
+    uploaderName: transaction.uploader_name,
+    accountId: transaction.account_id ?? undefined,
+    accountName: transaction.account_name ?? undefined,
+    providerId: transaction.provider_id ?? undefined,
+    providerName: transaction.provider_name ?? undefined,
+    siteId: transaction.site_id ?? undefined,
+    originalFilename: transaction.original_filename ?? undefined,
+    mediaType: transaction.media_type ?? undefined,
+    fileSize: transaction.file_size ?? undefined,
+    createdAt: transaction.created_at,
   };
 }
 
@@ -141,7 +149,7 @@ function minorUnitsToToman(
 }
 
 /** Maps a unified M1 Entry (`in`, `out`, `transfer`, or system entry) to the UI shape. */
-export function entryToUi(entry: ApiEntry): Expense {
+export function entryToUi(entry: ApiEntry): Transaction {
   const amount = optionalNumber(entry.entered_amount) ?? 0;
   const paid = minorUnitsToToman(entry.amount_paid_units, 0);
   const remaining = minorUnitsToToman(
@@ -227,10 +235,10 @@ export function entryToUi(entry: ApiEntry): Expense {
   };
 }
 
-/** Multipart body for the expense upload; amounts travel as exact decimal strings. */
-export function expenseDraftToBody(
-  draft: ExpenseDraft,
-): CreateExpenseData["body"] {
+/** Multipart body for the transaction upload; amounts travel as exact decimal strings. */
+export function transactionDraftToBody(
+  draft: TransactionDraft,
+): CreateTransactionData["body"] {
   return {
     category_id: draft.categoryId,
     amount: String(draft.amount),

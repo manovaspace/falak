@@ -35,7 +35,6 @@ export function CalendarDayCard({ day, siteNames }: CalendarDayCardProps) {
       <Row
         key={cheque.id}
         asChild
-        chevron
         trailing={
           <div className="flex flex-col items-end gap-1">
             <span className="text-sm font-semibold">
@@ -48,7 +47,7 @@ export function CalendarDayCard({ day, siteNames }: CalendarDayCardProps) {
         }
       >
         <Link href={`/finance/cheques?open=${cheque.id}`}>
-          <div className="min-w-0">
+          <div className="min-h-11 min-w-0 py-1.5">
             <p className="text-sm font-semibold">
               {t(
                 cheque.direction === "issued"

@@ -96,7 +96,10 @@ describe("Finance accounts parallel & intercepting routes (#1441)", () => {
         router: { push: (href) => pushed.push(href) },
       },
     );
-    const rowBtn = await screen.findByRole("button", { name: /حساب اصلی/ });
+    const [rowBtn] = await screen.findAllByRole("button", {
+      name: /حساب اصلی/,
+    });
+    assert.ok(rowBtn);
     fireEvent.click(rowBtn);
     assert.deepEqual(pushed, ["/finance/accounts/acc-42"]);
   });

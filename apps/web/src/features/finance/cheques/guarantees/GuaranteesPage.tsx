@@ -15,6 +15,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableRowAction,
 } from "@manovaspace/ui";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -237,7 +238,7 @@ export default function GuaranteesPage() {
             </TableHeader>
           }
           mobile={
-            <RowList variant="inset">
+            <RowList variant="flush">
               {list.items.map((g) => {
                 const toman = Math.round(Number(g.amount_minor_units) / 10);
                 const partyLabel =
@@ -246,8 +247,8 @@ export default function GuaranteesPage() {
                   g.payee_party_name ??
                   "—";
                 return (
-                  <Row key={g.id} chevron onPress={() => setOpenId(g.id)}>
-                    <div className="flex w-full items-center justify-between gap-2">
+                  <Row key={g.id} onPress={() => setOpenId(g.id)}>
+                    <div className="flex min-h-11 w-full items-center justify-between gap-2 py-1.5">
                       <div className="min-w-0">
                         <p className="text-sm font-semibold">{partyLabel}</p>
                         <p className="text-xs text-muted-foreground">
@@ -283,9 +284,11 @@ export default function GuaranteesPage() {
             const partyLabel =
               g.party_name ?? g.drawer_party_name ?? g.payee_party_name ?? "—";
             return (
-              <TableRow key={g.id} onClick={() => setOpenId(g.id)}>
+              <TableRow key={g.id} interactive>
                 <TableCell className={entityTableCellClass}>
-                  {partyLabel}
+                  <TableRowAction onClick={() => setOpenId(g.id)}>
+                    {partyLabel}
+                  </TableRowAction>
                 </TableCell>
                 <TableCell className={entityTableCellClass}>
                   {t(guaranteeReasonLabelKey(g.reason))}

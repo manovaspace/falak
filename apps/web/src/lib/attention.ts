@@ -10,7 +10,7 @@ export type AttentionKind =
   | "discrepancies"
   | "unreconciledAccounts"
   | "unclosedDayCloses"
-  | "unpaidExpenses"
+  | "unpaidTransactions"
   | "outOfStock"
   | "lowStock"
   | "pendingInvites";
@@ -28,7 +28,7 @@ export type AttentionEntry = {
     | "openDiscrepancies"
     | "unreconciledAccounts"
     | "unclosedDayCloses"
-    | "unpaidExpenses"
+    | "unpaidTransactions"
     | "outOfStockItems"
     | "lowStockItems"
     | "pendingInvitesTitle";
@@ -57,7 +57,7 @@ export const ATTENTION_GATES: Readonly<Record<AttentionKind, AttentionGate>> = {
     anyOf: ["finance.accounts.read", "finance.accounts.reconcile"],
   },
   unclosedDayCloses: { module: "sales", anyOf: ["sales.day_close.read"] },
-  unpaidExpenses: { module: "finance", anyOf: ["finance.entries.read"] },
+  unpaidTransactions: { module: "finance", anyOf: ["finance.entries.read"] },
   outOfStock: { module: "inventory", anyOf: ["inventory.balance.read"] },
   lowStock: { module: "inventory", anyOf: ["inventory.balance.read"] },
   pendingInvites: {
@@ -74,12 +74,12 @@ export const ATTENTION_SCOPES: Partial<
     "discrepancies",
     "unreconciledAccounts",
     "unclosedDayCloses",
-    "unpaidExpenses",
+    "unpaidTransactions",
     "outOfStock",
     "lowStock",
     "pendingInvites",
   ],
-  finance: ["discrepancies", "unreconciledAccounts", "unpaidExpenses"],
+  finance: ["discrepancies", "unreconciledAccounts", "unpaidTransactions"],
   inventory: ["discrepancies", "outOfStock", "lowStock"],
   people: ["pendingInvites"],
   sales: ["discrepancies", "unclosedDayCloses"],
@@ -91,7 +91,7 @@ const LABEL_KEYS: Readonly<Record<AttentionKind, AttentionEntry["labelKey"]>> =
     discrepancies: "openDiscrepancies",
     unreconciledAccounts: "unreconciledAccounts",
     unclosedDayCloses: "unclosedDayCloses",
-    unpaidExpenses: "unpaidExpenses",
+    unpaidTransactions: "unpaidTransactions",
     outOfStock: "outOfStockItems",
     lowStock: "lowStockItems",
     pendingInvites: "pendingInvitesTitle",
@@ -110,8 +110,8 @@ function hrefFor(kind: AttentionKind, scope: AttentionScope): string {
       return `/finance/accounts?staleDays=${UNRECONCILED_DAYS}`;
     case "unclosedDayCloses":
       return "/sales/day-closes?status=open";
-    case "unpaidExpenses":
-      return "/finance/expenses?status=unpaid";
+    case "unpaidTransactions":
+      return "/finance/transactions?status=unpaid";
     case "outOfStock":
       return "/inventory/items?filter=out";
     case "lowStock":

@@ -51,9 +51,9 @@ describe("KitLocaleBridge", () => {
     }
 
     for (const file of [
-      "features/finance/expenses/ExpenseEditFields.tsx",
-      "features/finance/expenses/ExpenseWizardDateField.tsx",
-      "features/finance/expenses/PaymentSheet.tsx",
+      "features/finance/transactions/TransactionEditFields.tsx",
+      "features/finance/transactions/TransactionWizardDateField.tsx",
+      "features/finance/transactions/PaymentSheet.tsx",
     ]) {
       const source = read(file);
       assert.match(

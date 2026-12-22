@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { ListPageSkeleton } from "../../../../../components/loading/Skeletons";
-import ExpenseCategoryDetailPage from "../../../../../features/finance/expenses/ExpenseCategoryDetailPage";
+import TransactionCategoryDetailPage from "../../../../../features/finance/transactions/TransactionCategoryDetailPage";
 
 export default async function FinanceCategoryDetailRoute({
   params,
@@ -10,7 +10,7 @@ export default async function FinanceCategoryDetailRoute({
   const { id } = await params;
   return (
     <Suspense fallback={<ListPageSkeleton rows={4} />}>
-      <ExpenseCategoryDetailPage id={id} />
+      <TransactionCategoryDetailPage id={id} />
     </Suspense>
   );
 }

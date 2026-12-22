@@ -3,7 +3,7 @@ id: finance/cheque-payments-and-transitions
 module: finance
 personas: [owner, admin, site_manager, accountant, developer]
 devices: [phone, tablet, desktop]
-routes: [/finance/cheques, /finance/expenses]
+routes: [/finance/cheques, /finance/transactions]
 permissions: [finance.cheques.read, finance.cheques.write, finance.cheques.settle, finance.cheques.cancel, finance.payments.record, finance.accounts.read, parties.read, discrepancies.read, finance.entries.read]
 entitlement: finance
 status: "approved 2026-12-08"
@@ -17,7 +17,7 @@ status: "approved 2026-12-08"
 Pay or receive money by cheque from the payment sheet I already use, and move a cheque through its real-world steps (Sayad, delivery, deposit, clearing, bounce, return) with only the fields each step needs.
 
 ## Entry points
-- Payment sheet (`PaymentSheet`, opened from an expense or a bill) with method «چک» selected.
+- Payment sheet (`PaymentSheet`, opened from an transaction or a bill) with method «چک» selected.
 - Cheque sheet (see [finance/cheques-register](cheques-register.md)): footer action for the current status, and the «ثبت چک جایگزین» action.
 - Discrepancy link for a bounced cheque (`discrepancy_id`).
 
@@ -84,7 +84,7 @@ Pay or receive money by cheque from the payment sheet I already use, and move a 
 - **Copy.** Persian is default. Labels for statuses follow the register spec.
 
 ## API gaps
-- **The existing payment endpoint cannot link a cheque.** The payment sheet posts to `POST /api/v1/expenses/{id}/payments` (`RecordExpensePaymentInput`), which has no `cheque_id`. Cheque linkage needs `POST /api/v1/payments` (`FinancePaymentCreate`, which has `cheque_id` and `allocations`) or the entry payment with `cheque_id` (`ImmediateEntryPaymentInput`). The payment sheet's submit path changes for method «چک». Recommended API change: add optional `cheque_id` to `RecordExpensePaymentInput` so the sheet keeps one endpoint.
+- **The existing payment endpoint cannot link a cheque.** The payment sheet posts to `POST /api/v1/expenses/{id}/payments` (`RecordTransactionPaymentInput`), which has no `cheque_id`. Cheque linkage needs `POST /api/v1/payments` (`FinancePaymentCreate`, which has `cheque_id` and `allocations`) or the entry payment with `cheque_id` (`ImmediateEntryPaymentInput`). The payment sheet's submit path changes for method «چک». Recommended API change: add optional `cheque_id` to `RecordTransactionPaymentInput` so the sheet keeps one endpoint.
 - **Cheque picker cannot filter linked cheques.** `Cheque` has no link to its payment, so unlinked leaves are found only by status. Linked leaves appear and fail on submit.
 - **Owner-only action has no permission key.** `reverse-bounce` requires the organization `owner` role (`IsOrganizationOwner`); the UI cannot check it with `can(permission)`. Needs `allowed_actions` on `Cheque` or a dedicated key.
 - **No `allowed_actions` on `Cheque`.** The footer table above mirrors the state machine and can drift from the server. Recommended: add `allowed_actions` to the cheque payload as `FinancePayment` already has.

@@ -9,7 +9,7 @@ import {
   partyListStateFromSearch,
 } from "./party-list-url";
 
-/** Pause in typing before the search is sent to the server, as in the expenses list. */
+/** Pause in typing before the search is sent to the server, as in the transactions list. */
 const PARTY_SEARCH_DEBOUNCE_MS = 250;
 
 /**

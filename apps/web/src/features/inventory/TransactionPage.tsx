@@ -9,7 +9,7 @@ import { ItemAvatar } from "../../components/wizards";
 import { type Locale, useI18n } from "../../lib/i18n";
 import { localizedName } from "../../lib/localized-name";
 import { actionMeta } from "../../lib/operations";
-import type { Store, Transaction } from "../../lib/store";
+import type { InventoryTransaction, Store } from "../../lib/store";
 import { formatNumber } from "../../shared/format";
 import { formatDateTime } from "../../shared/format-date";
 import { useNames } from "./api/lookups";
@@ -20,7 +20,7 @@ import {
 import type { NameLookup } from "./model/lookups";
 
 export interface TransactionMovementSummaryProps {
-  transaction: Transaction;
+  transaction: InventoryTransaction;
   store: Store;
   names: NameLookup;
 }
@@ -79,7 +79,7 @@ export function TransactionMovementSummary({
 
 export interface TransactionPageProps {
   store: Store;
-  transaction: Transaction;
+  transaction: InventoryTransaction;
   /** Operator who made the transaction; from the ledger row, not the directory. */
   operatorName?: string;
   /** True when the caller lacks access to some locations in this transaction. */

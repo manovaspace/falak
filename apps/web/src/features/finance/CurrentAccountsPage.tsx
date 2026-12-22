@@ -174,14 +174,13 @@ export default function CurrentAccountsPage() {
           <Row
             key={row.party_id}
             data-row-id={row.party_id}
-            chevron
             onPress={() => setOpenId(row.party_id)}
             onPointerEnter={(event) => {
               if (event.pointerType === "mouse") prefetch(row.party_id);
             }}
             onPointerDown={() => prefetch(row.party_id)}
           >
-            <div className="flex w-full min-w-0 items-center justify-between gap-3 py-3 text-start">
+            <div className="flex min-h-11 w-full min-w-0 items-center justify-between gap-3 py-1.5 text-start">
               <div className="flex min-w-0 flex-col gap-1">
                 <span className="min-w-0 break-words text-sm font-semibold text-foreground">
                   {row.display_name}

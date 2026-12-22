@@ -3,7 +3,7 @@ import { afterEach, describe, it } from "node:test";
 import type { Entry, EntryInstallment } from "@falak/core/api/generated";
 import { waitFor } from "@testing-library/react";
 import { messages } from "../../lib/i18n";
-import type { Expense } from "../../lib/store";
+import type { Transaction } from "../../lib/store";
 import { opsApi } from "../../shared/api";
 import {
   cleanup,
@@ -16,14 +16,14 @@ import {
   within,
 } from "../../test/render";
 import {
-  expenseCategoryKeys,
   financeAccountKeys,
   moneyAccountKeys,
+  transactionCategoryKeys,
 } from "./api/keys";
 import { CreditAllocationSheet } from "./CreditAllocationSheet";
-import { ExpenseDetailView } from "./expenses/ExpenseDetailView";
+import { TransactionDetailView } from "./transactions/TransactionDetailView";
 
-const BASE_CREDIT_ENTRY: Expense = {
+const BASE_CREDIT_ENTRY: Transaction = {
   id: "credit-1",
   type: "in",
   version: 1,
@@ -88,7 +88,7 @@ const SAMPLE_INSTALLMENTS: EntryInstallment[] = [
 ];
 
 describe("Installment schedule display (D5) and Credit Allocation (D4)", () => {
-  const origListCats = opsApi.listExpenseCategories.bind(opsApi);
+  const origListCats = opsApi.listTransactionCategories.bind(opsApi);
   const origListAccs = opsApi.listAccounts.bind(opsApi);
   const origListMoney = opsApi.listMoneyAccounts.bind(opsApi);
   const origListAllocs = opsApi.listEntryCreditAllocations.bind(opsApi);
@@ -98,7 +98,7 @@ describe("Installment schedule display (D5) and Credit Allocation (D4)", () => {
   afterEach(() => {
     cleanup();
     resetTestSession();
-    opsApi.listExpenseCategories = origListCats;
+    opsApi.listTransactionCategories = origListCats;
     opsApi.listAccounts = origListAccs;
     opsApi.listMoneyAccounts = origListMoney;
     opsApi.listEntryCreditAllocations = origListAllocs;
@@ -108,10 +108,10 @@ describe("Installment schedule display (D5) and Credit Allocation (D4)", () => {
 
   function makeClient() {
     const queryClient = makeTestQueryClient();
-    queryClient.setQueryData(expenseCategoryKeys.all, []);
+    queryClient.setQueryData(transactionCategoryKeys.all, []);
     queryClient.setQueryData(financeAccountKeys.list("", true), []);
     queryClient.setQueryData(moneyAccountKeys.list("", true), []);
-    opsApi.listExpenseCategories = async () => [];
+    opsApi.listTransactionCategories = async () => [];
     opsApi.listAccounts = async () => [];
     opsApi.listMoneyAccounts = async () => [];
     opsApi.listEntryCreditAllocations = async () => ({ items: [] });
@@ -121,15 +121,15 @@ describe("Installment schedule display (D5) and Credit Allocation (D4)", () => {
   it("renders installment schedule rows with statuses when entry.installments is non-empty", () => {
     seedTestSession(["finance.entries.read"]);
     const queryClient = makeClient();
-    const expenseWithInstallments = {
+    const transactionWithInstallments = {
       ...BASE_CREDIT_ENTRY,
       type: "out" as const,
       installments: SAMPLE_INSTALLMENTS,
     };
 
     renderWithProviders(
-      <ExpenseDetailView
-        expense={expenseWithInstallments}
+      <TransactionDetailView
+        transaction={transactionWithInstallments}
         categoryName="مواد اولیه"
         uploaderName="علی"
         canRecord={false}
@@ -147,7 +147,7 @@ describe("Installment schedule display (D5) and Credit Allocation (D4)", () => {
     assert.ok(screen.getAllByText(messages.fa.statusPartial).length >= 1);
     assert.ok(screen.getAllByText(messages.fa.statusUnpaid).length >= 1);
     assert.ok(
-      screen.getAllByText(messages.fa.expenseStatusOverdue).length >= 1,
+      screen.getAllByText(messages.fa.transactionStatusOverdue).length >= 1,
     );
   });
 
@@ -167,8 +167,8 @@ describe("Installment schedule display (D5) and Credit Allocation (D4)", () => {
     });
 
     renderWithProviders(
-      <ExpenseDetailView
-        expense={BASE_CREDIT_ENTRY}
+      <TransactionDetailView
+        transaction={BASE_CREDIT_ENTRY}
         categoryName="مرجوعی"
         uploaderName="علی"
         canRecord={true}
@@ -191,8 +191,8 @@ describe("Installment schedule display (D5) and Credit Allocation (D4)", () => {
     cleanup();
     seedTestSession(["finance.entries.read"]);
     renderWithProviders(
-      <ExpenseDetailView
-        expense={BASE_CREDIT_ENTRY}
+      <TransactionDetailView
+        transaction={BASE_CREDIT_ENTRY}
         categoryName="مرجوعی"
         uploaderName="علی"
         canRecord={false}

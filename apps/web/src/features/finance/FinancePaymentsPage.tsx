@@ -17,10 +17,6 @@ import {
   AppListPage,
   type AppListPageFilters,
 } from "../../components/page/AppListPage";
-import {
-  formatExpenseDate,
-  paymentMethodLabelKeys,
-} from "../../lib/expense-payments";
 import { useI18n } from "../../lib/i18n";
 import { singleField } from "../../lib/list/filter-fields";
 import {
@@ -28,6 +24,10 @@ import {
   canRecordPayments,
   minorUnitsToToman,
 } from "../../lib/payment-rules";
+import {
+  formatTransactionDate,
+  paymentMethodLabelKeys,
+} from "../../lib/transaction-payments";
 import { useCan } from "../../shared/capabilities";
 import { usePrefetch } from "../../shared/use-prefetch";
 import {
@@ -301,7 +301,7 @@ export default function FinancePaymentsPage() {
                     </span>
                   }
                 >
-                  <div className="flex w-full min-w-0 flex-col gap-1 py-3 text-start">
+                  <div className="flex min-h-11 w-full min-w-0 flex-col gap-1 py-1.5 text-start">
                     <p className="m-0 truncate text-sm font-semibold text-foreground">
                       {payment.counterparty_name || t("paymentNoCounterparty")}
                     </p>
@@ -327,7 +327,9 @@ export default function FinancePaymentsPage() {
                       {payment.money_account_label && (
                         <span>{payment.money_account_label}</span>
                       )}
-                      <span>{formatExpenseDate(payment.paid_at, locale)}</span>
+                      <span>
+                        {formatTransactionDate(payment.paid_at, locale)}
+                      </span>
                     </div>
                   </div>
                 </Row>

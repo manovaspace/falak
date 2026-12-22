@@ -13,10 +13,10 @@ import { opsApi } from "../../../shared/api";
 import { useCan } from "../../../shared/capabilities";
 import { queryRoots } from "../../../shared/query-keys";
 import {
-  expenseKeys,
   financePaymentKeys,
   moneyAccountKeys,
   providerKeys,
+  transactionKeys,
 } from "./keys";
 import { partyBalanceKeys } from "./party-balances";
 
@@ -25,7 +25,7 @@ function invalidatePaymentDependents(
   payment: FinancePayment,
 ) {
   void client.invalidateQueries({ queryKey: financePaymentKeys.all });
-  void client.invalidateQueries({ queryKey: expenseKeys.all });
+  void client.invalidateQueries({ queryKey: transactionKeys.all });
   void client.invalidateQueries({ queryKey: moneyAccountKeys.all });
   void client.invalidateQueries({ queryKey: providerKeys.all });
   void client.invalidateQueries({ queryKey: partyBalanceKeys.all });

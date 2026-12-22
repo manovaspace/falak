@@ -116,7 +116,7 @@ export const auth = {
     oauthReadOnlyNotice:
       "این دسترسی فقط‌خواندنی است. دستیار می‌تواند بر اساس نقش شما گزارش‌ها، موجودی و طرف‌حساب‌ها را ببیند و هیچ تغییری ثبت نمی‌کند.",
     oauthReadWriteNotice:
-      "دستیار می‌تواند داده‌های مجاز را بخواند و پیش‌نویس هزینه بسازد؛ ثبت نهایی در دفتر کل همیشه نیازمند تأیید شما در فلک است.",
+      "دستیار می‌تواند داده‌های مجاز را بخواند و پیش‌نویس تراکنش بسازد؛ ثبت نهایی در دفتر کل همیشه نیازمند تأیید شما در فلک است.",
     oauthScopeMcpRead: "خواندن داده‌های مجاز سازمان (فقط‌خواندنی)",
     oauthScopeMcpWrite: "ایجاد پیش‌نویس (mcp:write)",
     oauthApprove: "تأیید و اتصال",
@@ -247,7 +247,7 @@ export const auth = {
     oauthReadOnlyNotice:
       "This access is read-only. The assistant sees reports, stock and contacts allowed by your role, and can never make changes.",
     oauthReadWriteNotice:
-      "The assistant can read permitted data and stage expense drafts; posting to the ledger always requires your confirmation in Falak.",
+      "The assistant can read permitted data and stage transaction drafts; posting to the ledger always requires your confirmation in Falak.",
     oauthScopeMcpRead: "Read allowed organization data (read-only)",
     oauthScopeMcpWrite: "Stage drafts (mcp:write)",
     oauthApprove: "Approve and connect",

@@ -53,7 +53,7 @@ export type Brand<T, B extends string> = T & { readonly __brand: B };
 
 export type ItemId = Brand<string, "ItemId">;
 export type LocationId = Brand<string, "LocationId">;
-export type ExpenseId = Brand<string, "ExpenseId">;
+export type TransactionId = Brand<string, "TransactionId">;
 export type SubjectId = Brand<string, "SubjectId">;
 
 /*
@@ -69,8 +69,8 @@ export function asLocationId(value: string): LocationId {
   return value as LocationId;
 }
 
-export function asExpenseId(value: string): ExpenseId {
-  return value as ExpenseId;
+export function asTransactionId(value: string): TransactionId {
+  return value as TransactionId;
 }
 
 export function asSubjectId(value: string): SubjectId {

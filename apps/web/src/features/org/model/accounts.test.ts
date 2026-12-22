@@ -87,7 +87,7 @@ describe("accountNameMutationOptions", () => {
     const memberPageKey = memberKeys.page({ page: 1, page_size: 100 });
     client.setQueryData(accountKeys.list, { items: [] });
     client.setQueryData(memberPageKey, { items: [], total: 0 });
-    client.setQueryData(["expenses", "list"], { items: [] });
+    client.setQueryData(["transactions", "list"], { items: [] });
     client.setQueryData(["inventory", "movements"], { items: [] });
     client.setQueryData(["inventory", "categories"], { items: [] });
 
@@ -97,7 +97,7 @@ describe("accountNameMutationOptions", () => {
     assert.equal(client.getQueryState(accountKeys.list)?.isInvalidated, true);
     assert.equal(client.getQueryState(memberPageKey)?.isInvalidated, true);
     assert.equal(
-      client.getQueryState(["expenses", "list"])?.isInvalidated,
+      client.getQueryState(["transactions", "list"])?.isInvalidated,
       true,
     );
     assert.equal(

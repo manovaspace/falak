@@ -296,8 +296,7 @@ export function PayrollPage() {
               return (
                 <Row
                   key={payslip.id}
-                  chevron
-                  onClick={() => setSelectedId(payslip.id)}
+                  onPress={() => setSelectedId(payslip.id)}
                   leading={
                     <ToneBadge tone={payslipStatusTone(payslip.status)}>
                       {t(payslipStatusLabelKey(payslip.status))}
@@ -310,7 +309,7 @@ export function PayrollPage() {
                     />
                   }
                 >
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <div className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5 py-1.5">
                     <span className="truncate font-medium">{name}</span>
                     <span className="inline-flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                       <span>

@@ -36,11 +36,11 @@ import {
   useSpreadFinancePayment,
 } from "./api/payments";
 import { useProviders } from "./api/providers";
-import { defaultPaymentMethodForAccountKind } from "./model/expense-wizard-form";
 import {
   buildCounterpartyOptions,
   type RecordFinancePaymentInitial,
 } from "./model/record-finance-payment-helpers";
+import { defaultPaymentMethodForAccountKind } from "./model/transaction-wizard-form";
 
 export type { RecordFinancePaymentInitial };
 

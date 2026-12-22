@@ -16,12 +16,15 @@ import {
   useCreateProvider,
   useProviders,
 } from "./api/providers";
-import { PartyFormFooter, ProviderForm } from "./expenses/ExpensePartyForms";
 import type { ProviderInput } from "./model/providers";
 import { PartyRowsSkeleton } from "./PartyRows";
 import { usePartyListControls } from "./PartyToolbar";
 import { ProviderDetailSheet } from "./ProviderDetailSheet";
 import { filterPartyRowsByStatus } from "./party-list-url";
+import {
+  PartyFormFooter,
+  ProviderForm,
+} from "./transactions/TransactionPartyForms";
 import { usePartyListState } from "./use-party-list-state";
 
 const CREATE_FORM_ID = "provider-create-form";
@@ -135,14 +138,13 @@ export default function ProvidersPage() {
           <Row
             key={row.id}
             data-row-id={row.id}
-            chevron
             onPress={() => setOpenId(row.id)}
             onPointerEnter={(event) => {
               if (event.pointerType === "mouse") prefetch(row.id);
             }}
             onPointerDown={() => prefetch(row.id)}
           >
-            <div className="flex w-full min-w-0 flex-col gap-1 py-3 text-start">
+            <div className="flex min-h-11 w-full min-w-0 flex-col gap-1 py-1.5 text-start">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="min-w-0 break-words text-sm font-semibold text-foreground">
                   {row.name}

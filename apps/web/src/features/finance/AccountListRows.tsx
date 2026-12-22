@@ -7,6 +7,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableRowAction,
 } from "@manovaspace/ui";
 import { ToneBadge } from "../../components/ui";
 import { useI18n } from "../../lib/i18n";
@@ -68,14 +69,13 @@ export function AccountCardRow({
   return (
     <Row
       data-row-id={account.id}
-      chevron
       onPress={onOpen}
       onPointerEnter={(event) => {
         if (event.pointerType === "mouse") onPrefetch();
       }}
       onPointerDown={onPrefetch}
     >
-      <div className="flex w-full min-w-0 flex-col gap-1 py-3 text-start">
+      <div className="flex min-h-11 w-full min-w-0 flex-col gap-1 py-1.5 text-start">
         <div className="flex min-w-0 items-start justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <span className="min-w-0 break-words text-sm font-semibold text-foreground">
@@ -151,21 +151,21 @@ export function AccountTableRow({
 }) {
   const { t } = useI18n();
   return (
-    <TableRow
-      data-row-id={account.id}
-      onClick={onOpen}
-      onPointerEnter={onPrefetch}
-    >
+    <TableRow data-row-id={account.id} interactive onPointerEnter={onPrefetch}>
       <TableCell>
-        <span className="inline-flex flex-wrap items-center gap-1.5">
-          <span className="font-semibold text-foreground">{account.label}</span>
-          <Badge variant="outline">
-            {t(MONEY_ACCOUNT_KIND_LABEL_KEYS[account.kind])}
-          </Badge>
-          {account.isTipBox && (
-            <Badge variant="secondary">{t("accountTipBox")}</Badge>
-          )}
-        </span>
+        <TableRowAction onClick={onOpen}>
+          <span className="inline-flex flex-wrap items-center gap-1.5">
+            <span className="font-semibold text-foreground">
+              {account.label}
+            </span>
+            <Badge variant="outline">
+              {t(MONEY_ACCOUNT_KIND_LABEL_KEYS[account.kind])}
+            </Badge>
+            {account.isTipBox && (
+              <Badge variant="secondary">{t("accountTipBox")}</Badge>
+            )}
+          </span>
+        </TableRowAction>
       </TableCell>
       <TableCell>{siteName}</TableCell>
       <TableCell>

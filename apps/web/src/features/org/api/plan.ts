@@ -8,6 +8,6 @@ export function usePlanStatus() {
   return useQuery({
     queryKey: planKeys.status,
     queryFn: () => opsApi.getPlanStatus(),
-    staleTime: 60 * 1000, // one minute: usage moves with every expense and item
+    staleTime: 60 * 1000, // one minute: usage moves with every transaction and item
   });
 }

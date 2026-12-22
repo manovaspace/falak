@@ -111,7 +111,7 @@ export function DiscrepancyCard({
       onPress={() => onOpen(record.id)}
       trailing={<DueDate record={record} today={today} />}
     >
-      <div className="flex w-full min-w-0 flex-col gap-1.5 py-3 text-start">
+      <div className="flex min-h-11 w-full min-w-0 flex-col gap-1.5 py-1.5 text-start">
         <div className="flex flex-wrap items-center gap-1.5">
           <KindBadge kind={record.kind} />
           <StatusBadge status={record.status} />

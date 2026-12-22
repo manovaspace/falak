@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { Transaction } from "../store";
+import type { InventoryTransaction } from "../store";
 import { transactionToBatch } from "./batch";
 
-const transaction = (patch: Partial<Transaction>): Transaction => ({
+const transaction = (
+  patch: Partial<InventoryTransaction>,
+): InventoryTransaction => ({
   id: "request-1",
   type: "transfer",
   userId: "user-1",

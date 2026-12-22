@@ -39,7 +39,6 @@ export default function AttentionStrip({
             <Row
               key={entry.key}
               asChild
-              chevron
               trailing={
                 <Badge variant="secondary">
                   {localizeDigits(String(entry.count))}
@@ -47,7 +46,7 @@ export default function AttentionStrip({
               }
             >
               <Link href={entry.href}>
-                <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                <span className="flex min-h-11 min-w-0 flex-1 items-center py-1.5 truncate text-sm font-medium text-foreground">
                   {t(entry.labelKey)}
                 </span>
               </Link>

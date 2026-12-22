@@ -49,8 +49,13 @@ export function DiscrepancyRefs({
           }
           if (summary.accessible && summary.path) {
             return (
-              <Row key={refKey(ref)} asChild chevron>
-                <Link href={summary.path}>{summary.label}</Link>
+              <Row key={refKey(ref)} asChild>
+                <Link
+                  href={summary.path}
+                  className="flex min-h-11 items-center py-1.5"
+                >
+                  {summary.label}
+                </Link>
               </Row>
             );
           }

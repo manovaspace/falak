@@ -195,7 +195,7 @@ export function DiscrepancyDetailSheet({
         />
         {record.status === "open" && isMissingConversion(record) ? (
           <RowList variant="inset">
-            <Row asChild chevron>
+            <Row asChild>
               <Link href="/inventory/catalog/items">
                 {t("discrepancyAddUnitConversion")}
               </Link>

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Item as ApiItem } from "@falak/core/api/generated";
-import type { Transaction } from "../../../lib/store";
+import type { InventoryTransaction } from "../../../lib/store";
 import {
   itemPickerQuery,
   NAME_PLACEHOLDER_CLASS,
@@ -27,7 +27,7 @@ function apiItem(id: string, name = id): ApiItem {
   } as unknown as ApiItem;
 }
 
-const transactions: Transaction[] = [
+const transactions: InventoryTransaction[] = [
   {
     id: "batch-1",
     type: "transfer",

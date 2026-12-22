@@ -176,40 +176,40 @@ export const KIT_LOOK_OVERRIDE = {
       "pre-ADR-078 look classes on kit components (falak-skeleton, h-24, rounded-xl, min-h-24)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/finance/expenses/ExpenseFile.tsx": {
+  "features/finance/transactions/TransactionFile.tsx": {
     count: 2,
     reason:
       "pre-ADR-078 look classes on kit components (falak-skeleton, size-full, rounded-none)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/finance/expenses/ExpenseLightbox.tsx": {
+  "features/finance/transactions/TransactionLightbox.tsx": {
     count: 4,
     reason:
       "transparent lightbox DialogContent needs border-0, bg-transparent, shadow-none, and motion-reduce:data-[state=open]:[--tw-enter-scale:1]",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/finance/expenses/ExpensePaymentProgress.tsx": {
+  "features/finance/transactions/TransactionPaymentProgress.tsx": {
     count: 2,
     reason:
       "default variant uses h-2.5 and bg-muted track (kit Progress default size is h-2 and bg-primary/20)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/finance/expenses/ExpensePaymentsTimeline.tsx": {
+  "features/finance/transactions/TransactionPaymentsTimeline.tsx": {
     count: 2,
     reason:
-      "retry Button and void Button keep min-h-11 for expense-touch-targets.test.tsx classList check (Button size=touch sets h-11, not min-h-11)",
+      "retry Button and void Button keep min-h-11 for transaction-touch-targets.test.tsx classList check (Button size=touch sets h-11, not min-h-11)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/finance/expenses/ExpenseRevisionView.tsx": {
+  "features/finance/transactions/TransactionRevisionView.tsx": {
     count: 1,
     reason:
-      "min-h-11 touch target on restore Button asserted by expense-touch-targets.test.tsx",
+      "min-h-11 touch target on restore Button asserted by transaction-touch-targets.test.tsx",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
-  "features/finance/expenses/StatusPill.tsx": {
+  "features/finance/transactions/StatusPill.tsx": {
     count: 2,
     reason:
-      "Badge sizing/typography classes moved from ExpenseRow and ExpenseDetailView (h-5.5, font-semibold)",
+      "Badge sizing/typography classes moved from TransactionRow and TransactionDetailView (h-5.5, font-semibold)",
     issue: "https://github.com/manovaspace/falak/issues/438",
   },
   "features/inventory/ActivityPage.tsx": {
@@ -351,7 +351,7 @@ export const KIT_LOOK_OVERRIDE = {
   },
 };
 export const RAW_ELEMENT = {
-  "features/finance/expenses/ExpenseFile.tsx": {
+  "features/finance/transactions/TransactionFile.tsx": {
     count: 1,
     reason: "receipt image tile that opens the lightbox; kit has no image tile",
     issue: "https://github.com/manovaspace/design-system/issues/142",

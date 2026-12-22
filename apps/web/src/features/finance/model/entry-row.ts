@@ -1,4 +1,4 @@
-import type { Expense } from "../../../lib/store";
+import type { Transaction } from "../../../lib/store";
 
 export type EntryRowStatus = "paid" | "partial" | "unpaid" | "overdue" | "void";
 
@@ -8,7 +8,7 @@ export type EntryRowSlot =
   | { kind: "text"; text: string }
   | { kind: "route"; from: string; to: string };
 
-const NO_PAYMENT_STATUS_TYPES = new Set<NonNullable<Expense["type"]>>([
+const NO_PAYMENT_STATUS_TYPES = new Set<NonNullable<Transaction["type"]>>([
   "transfer",
   "opening",
   "adjustment",
@@ -17,27 +17,31 @@ const NO_PAYMENT_STATUS_TYPES = new Set<NonNullable<Expense["type"]>>([
 
 /** Derives the single status pill for a list row, or `null` when no pill applies. */
 export function entryRowStatus(
-  expense: Pick<Expense, "recordStatus" | "type" | "isOverdue" | "status">,
+  transaction: Pick<
+    Transaction,
+    "recordStatus" | "type" | "isOverdue" | "status"
+  >,
 ): EntryRowStatus | null {
-  if (expense.recordStatus === "void") return "void";
-  if (expense.type && NO_PAYMENT_STATUS_TYPES.has(expense.type)) return null;
-  if (expense.isOverdue) return "overdue";
-  if (expense.status === "paid") return "paid";
-  if (expense.status === "partial") return "partial";
+  if (transaction.recordStatus === "void") return "void";
+  if (transaction.type && NO_PAYMENT_STATUS_TYPES.has(transaction.type))
+    return null;
+  if (transaction.isOverdue) return "overdue";
+  if (transaction.status === "paid") return "paid";
+  if (transaction.status === "partial") return "partial";
   return "unpaid";
 }
 
 /** Returns the display sign (`"+"`, U+2212 `"−"`, or `""`) for an entry amount. */
 export function entryAmountSign(
-  expense: Pick<Expense, "type" | "adjustmentDirection">,
+  transaction: Pick<Transaction, "type" | "adjustmentDirection">,
 ): EntryAmountSign {
-  switch (expense.type ?? "out") {
+  switch (transaction.type ?? "out") {
     case "out":
       return "−";
     case "in":
       return "+";
     case "adjustment":
-      return expense.adjustmentDirection === "out" ? "−" : "+";
+      return transaction.adjustmentDirection === "out" ? "−" : "+";
     case "transfer":
     case "opening":
     case "reversal":
@@ -102,9 +106,9 @@ export function shortenTransferRoute(
   return { from: f, to: t };
 }
 
-/** Resolves the primary row title without falling back to a generic expense label. */
+/** Resolves the primary row title without falling back to a generic transaction label. */
 export function entryRowTitle(params: {
-  type?: Expense["type"];
+  type?: Transaction["type"];
   title?: string;
   categoryLabel?: string;
   typeLabel: string;
@@ -120,7 +124,7 @@ export function entryRowTitle(params: {
 
 /** Resolves the secondary slot after the title, never duplicating the title. */
 export function entryRowSlot(params: {
-  type?: Expense["type"];
+  type?: Transaction["type"];
   title?: string;
   categoryLabel?: string;
   typeLabel: string;

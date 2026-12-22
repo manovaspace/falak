@@ -8,7 +8,11 @@ import { ToneBadge } from "../../../components/ui";
 import { useI18n } from "../../../lib/i18n";
 import { localizedName } from "../../../lib/localized-name";
 import { actionMeta } from "../../../lib/operations";
-import type { ActionType, Store, Transaction } from "../../../lib/store";
+import type {
+  ActionType,
+  InventoryTransaction,
+  Store,
+} from "../../../lib/store";
 import { formatNumber } from "../../../shared/format";
 import { formatDateTime } from "../../../shared/format-date";
 import { NAME_PLACEHOLDER_CLASS } from "../model/activity-lookups";
@@ -30,7 +34,7 @@ export function TransactionMovementSummary({
   store,
   names,
 }: {
-  transaction: Transaction;
+  transaction: InventoryTransaction;
   store: Store;
   names: NameLookup;
 }) {
@@ -85,7 +89,7 @@ export function ActivityItemSummary({
   transaction,
   names,
 }: {
-  transaction: Transaction;
+  transaction: InventoryTransaction;
   names: NameLookup;
 }) {
   const { locale, t } = useI18n();
@@ -134,7 +138,7 @@ export function ActivityRow({
   onOpen,
   detailed = false,
 }: {
-  transaction: Transaction;
+  transaction: InventoryTransaction;
   names: NameLookup;
   operatorName: string | undefined;
   onOpen: () => void;
@@ -144,7 +148,6 @@ export function ActivityRow({
   const meta = actionMeta[transaction.type];
   return (
     <Row
-      chevron
       onPress={onOpen}
       leading={
         <ToneIcon tone={meta.tone}>
@@ -157,7 +160,7 @@ export function ActivityRow({
         ) : undefined
       }
     >
-      <div className="min-w-0 space-y-0.5">
+      <div className="min-h-11 min-w-0 space-y-0.5 py-1.5">
         <strong className="block text-sm font-semibold">
           {t(transaction.type)}
         </strong>
@@ -185,7 +188,7 @@ export function ActivityCard({
   onOpen,
   href,
 }: {
-  transaction: Transaction;
+  transaction: InventoryTransaction;
   names: NameLookup;
   store: Store;
   operatorName: string | undefined;
@@ -195,7 +198,7 @@ export function ActivityCard({
   const { locale, t } = useI18n();
   const meta = actionMeta[transaction.type];
   const content = (
-    <div className="min-w-0 space-y-1">
+    <div className="min-h-11 min-w-0 space-y-1 py-1.5">
       <div className="flex flex-wrap items-center gap-1.5">
         <ToneBadge tone={actionToneMap[transaction.type]}>
           {t(transaction.type)}
@@ -222,7 +225,6 @@ export function ActivityCard({
     return (
       <Row
         asChild
-        chevron
         leading={
           <ToneIcon tone={meta.tone}>
             <Icon name={meta.icon} />
@@ -243,7 +245,6 @@ export function ActivityCard({
 
   return (
     <Row
-      chevron
       onPress={onOpen}
       leading={
         <ToneIcon tone={meta.tone}>

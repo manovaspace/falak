@@ -24,9 +24,9 @@ const finance: ModuleManifest = {
       pinned: 1,
     },
     {
-      key: "expenses",
-      path: "/finance/expenses",
-      labelKey: "expenses",
+      key: "transactions",
+      path: "/finance/transactions",
+      labelKey: "financeTransactions",
       permission: "finance.entries.read",
       extraPermissions: ["finance.entries.read.own"],
       icon: "receipt",
@@ -50,7 +50,7 @@ const finance: ModuleManifest = {
     {
       key: "categories",
       path: "/finance/categories",
-      labelKey: "expenseCategories",
+      labelKey: "transactionCategories",
       permission: "finance.categories.manage",
       icon: "list",
     },

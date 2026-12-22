@@ -4,7 +4,7 @@ import { OpsApiError } from "@falak/core";
 import { DialogProvider } from "../../../components/Dialog";
 import { messages } from "../../../lib/i18n";
 import { operationTitles } from "../../../lib/operations";
-import type { Store, Transaction, User } from "../../../lib/store";
+import type { InventoryTransaction, Store, User } from "../../../lib/store";
 import { opsApi } from "../../../shared/api";
 import {
   cleanup,
@@ -158,7 +158,7 @@ describe("MovementWizard", () => {
   it("requires explicit Continue on source and items, pages multi-item details, keeps drafts on back, and offers changeDestination on storage mismatch", async () => {
     mockServer();
     let failWithMismatch = true;
-    const submitted: Transaction[] = [];
+    const submitted: InventoryTransaction[] = [];
 
     renderWithProviders(
       <DialogProvider>

@@ -9,10 +9,10 @@ entitlement: finance
 status: current
 ---
 
-# Expense categories (دسته‌بندی‌های مالی)
+# Transaction categories (دسته‌بندی‌های مالی)
 
 ## Job
-Keep the expense categories that the expense wizard and the expense filters offer, each with a Persian and an English name.
+Keep the transaction categories that the transaction wizard and the transaction filters offer, each with a Persian and an English name.
 
 ## Entry points
 - «دسته‌بندی‌های مالی» tile on `/finance` (needs `finance.categories.manage`), or the finance navigation item.
@@ -27,7 +27,7 @@ Keep the expense categories that the expense wizard and the expense filters offe
 5. Tap a row. `/finance/categories/<id>` shows the name, the badge and the other name in the header. The first section «ویرایش دسته‌بندی» (Edit category) has both name fields and «تنظیم فیلدهای ثبت» (Field toggles) for the 6 core fields («طرف حساب», «شخص», «مرکز», «ردیف اقلام», «پیوست و تصویر», «بازه زمانی»), each set to «اجباری» (`required`), «اختیاری» (`optional`), or «مخفی» (`hidden`).
 6. Edit a name or any field toggle, then tap «ذخیره» (Save). «ذخیره شد» (Saved) shows under the form.
 7. Tap «غیرفعال‌سازی» (Deactivate) or «فعال‌سازی» (Activate). Deactivating asks first. Activating does not.
-8. Section «خریدهای این دسته» (Expenses in this category), with the count in the heading. It shows 20 rows per page with numbered pages. Only with `finance.entries.read`. Tapping a row opens `/finance/expenses?expense=<id>`.
+8. Section «خریدهای این دسته» (Transactions in this category), with the count in the heading. It shows 20 rows per page with numbered pages. Only with `finance.entries.read`. Tapping a row opens `/finance/transactions?transaction=<id>`.
 
 ## States
 - **List loading:** a row skeleton, held for a minimum time.
@@ -38,13 +38,13 @@ Keep the expense categories that the expense wizard and the expense filters offe
 - **Detail not found:** the id is not in the list: «این مورد پیدا ونشد؛ شاید پاک شده.»
 - **Name conflict:** «دسته‌بندی با این نام از قبل وجود دارد.» (A category with this name already exists.). The sheet or form stays open.
 - **Save or toggle failed:** «خطایی رخ داد؛ دوباره تلاش کنید.»
-- **Expenses section:** loading text, error with retry, or «هنوز چیزی اینجا نیست.» when the category has none.
-- **No permission:** the route needs `finance.categories.manage`. The shell shows «به این بخش دسترسی ندارید». Without `finance.entries.read` the detail still shows the edit form and hides the expenses section.
+- **Transactions section:** loading text, error with retry, or «هنوز چیزی اینجا نیست.» when the category has none.
+- **No permission:** the route needs `finance.categories.manage`. The shell shows «به این بخش دسترسی ندارید». Without `finance.entries.read` the detail still shows the edit form and hides the transactions section.
 - **Module off:** the shell shows «این بخش برای سازمان شما فعال نیست».
 
 ## Rules
-- Both names are required on create and on edit. Values are trimmed. Save is enabled only when a field changed and both names are filled (`apps/web/src/features/finance/expenses/ExpenseCategoryDetailPage.tsx`).
-- Every category carries one closed `nature` (`sales`, `cost_of_sales`, `staff`, `operating`, `other_income`, `tax`, `assets`, `owner`, `financing`, `held_for_others`), an optional parent (up to 3 levels; child inherits parent's nature unless overridden at creation), and 6 core-field toggles (`counterparty`, `person`, `site`, `item_lines`, `attachment`, `period`, each `required | optional | hidden`). Once any entry uses a category, its `nature` is locked (`409 expense_category_nature_locked`). The `slug` is not shown. Expense filters use the slug in the URL.
+- Both names are required on create and on edit. Values are trimmed. Save is enabled only when a field changed and both names are filled (`apps/web/src/features/finance/transactions/TransactionCategoryDetailPage.tsx`).
+- Every category carries one closed `nature` (`sales`, `cost_of_sales`, `staff`, `operating`, `other_income`, `tax`, `assets`, `owner`, `financing`, `held_for_others`), an optional parent (up to 3 levels; child inherits parent's nature unless overridden at creation), and 6 core-field toggles (`counterparty`, `person`, `site`, `item_lines`, `attachment`, `period`, each `required | optional | hidden`). Once any entry uses a category, its `nature` is locked (`409 expense_category_nature_locked`). The `slug` is not shown. Transaction filters use the slug in the URL.
 - Create is a POST; edit and activate are a PATCH of `is_active` or the names (`apps/web/src/features/finance/api/categories.ts`).
 - A name conflict comes back as `expense_category_exists`.
 - Inactive categories leave the wizard and filter pickers. A category already chosen in a filter stays in its picker.
@@ -59,7 +59,7 @@ Keep the expense categories that the expense wizard and the expense filters offe
 - Given a category detail at 390, when the owner changes the Persian name, then «ذخیره» enables; after saving, «ذخیره شد» shows.
 - Given an active category at 390, when the owner taps «غیرفعال‌سازی» and confirms, then the badge reads «غیرفعال» and «فعال‌سازی» shows on the button.
 - Given an account without `finance.entries.read` at 390, when it opens a category, then the edit form shows and «خریدهای این دسته» does not.
-- Given a category with 25 expenses at 768, then the section shows 20 rows and a pager. Tapping a row opens `/finance/expenses?expense=<id>` with the detail sheet.
+- Given a category with 25 transactions at 768, then the section shows 20 rows and a pager. Tapping a row opens `/finance/transactions?transaction=<id>` with the detail sheet.
 
 ## Screens
 - `/finance/categories` at 390, 768, 1440 (list; filter sheet; add sheet)
@@ -71,3 +71,9 @@ Keep the expense categories that the expense wizard and the expense filters offe
 - Renaming a category preserves its `slug` (`UpdateExpenseCategory` in `apps/api/internal/modules/expenses/queries/expenses.sql`), so filter URLs remain stable.
 - Category order stays `ORDER BY sort_order, slug`; category detail route alignment awaits `#1441` (URL routing RFC).
 - Category transactions standardize on infinite scroll to match the expenses list.
+
+## Open questions
+- The deactivate confirm on the category page uses generic copy: «غیرفعال‌سازی مورد» (Deactivate entry) and «...از ثبت عملیات‌های جدید مخفی خواهد شد.». Write category-specific copy?
+- The category page lists transactions 20 per page with numbered pages. The transactions list scrolls. One pattern or two?
+- Renaming a category: does its `slug` change? The slug is in transaction URLs. The server was not read.
+- Category order in the list is the server's order (inferred). Sort by name?

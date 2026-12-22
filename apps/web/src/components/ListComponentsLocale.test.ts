@@ -16,11 +16,11 @@ describe("List components locale and direction consistency", () => {
   );
   const homePageSource = fs.readFileSync(homePagePath, "utf-8");
 
-  it("mirrors forward-pointing adjust-strip chevron arrows in RTL mode", () => {
-    assert.ok(
-      homePageSource.includes("rtl:-scale-x-100") ||
-        homePageSource.includes("rtl:rotate-180"),
-      "HomePage.tsx must mirror the adjust chevron in RTL",
+  it("does not use a chevron arrow on the adjust action", () => {
+    assert.equal(
+      homePageSource.includes('name="chevron"'),
+      false,
+      "HomePage.tsx must not use a chevron arrow on the adjust action",
     );
   });
 });

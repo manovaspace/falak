@@ -79,19 +79,18 @@ export function MobileRowsSkeleton({ rows = 5 }: { rows?: number }) {
   );
 }
 
-/** One home-screen activity row with the same wrapper, icon and chevron as ActivityRow. */
+/** One home-screen activity row with the same wrapper and icon as ActivityRow. */
 export function ActivityRowSkeleton() {
   return (
     <Row
       aria-hidden="true"
-      chevron
       leading={
         <ToneIcon tone="neutral">
           <SkeletonBox className="size-full overflow-hidden rounded-xl" />
         </ToneIcon>
       }
     >
-      <div className="min-w-0 space-y-1">
+      <div className="min-h-11 min-w-0 space-y-1 py-1.5">
         <SkeletonBox className="h-4 w-2/5" />
         <SkeletonBox className="h-3 w-3/5" />
       </div>

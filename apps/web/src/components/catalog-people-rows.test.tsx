@@ -52,7 +52,7 @@ describe("catalog and people row rendering", () => {
     opsApi.getPeopleDocument = originalGetPeopleDocument;
   });
 
-  it("renders CatalogMobileList inside a flush RowList with chevron link rows", () => {
+  it("renders CatalogMobileList inside a flush RowList with link rows and no chevron", () => {
     const pushedDetail = { current: false };
     renderWithProviders(
       <CatalogMobileList
@@ -67,7 +67,7 @@ describe("catalog and people row rendering", () => {
     assert.equal(list.getAttribute("data-variant"), "flush");
 
     const row = within(list).getByRole("listitem");
-    assert.ok(row.querySelector('[data-slot="row-chevron"]'));
+    assert.equal(row.querySelector('[data-slot="row-chevron"]'), null);
 
     const link = within(list).getByRole("link", { name: /پنیر پیتزا/ });
     assert.equal(
@@ -78,7 +78,7 @@ describe("catalog and people row rendering", () => {
     assert.equal(pushedDetail.current, true);
   });
 
-  it("renders StaffPage mobile rows in a flush RowList with link Rows", async () => {
+  it("renders StaffPage mobile rows in a flush RowList with link Rows and no chevron", async () => {
     const peopleState = makePeopleState();
     const employee = peopleState.employees[0]!;
     seedTestSession(["people.manage", "people.payroll.read"]);
@@ -97,7 +97,7 @@ describe("catalog and people row rendering", () => {
     assert.equal(list.getAttribute("data-variant"), "flush");
 
     const row = within(list).getByRole("listitem");
-    assert.ok(row.querySelector('[data-slot="row-chevron"]'));
+    assert.equal(row.querySelector('[data-slot="row-chevron"]'), null);
 
     const link = within(list).getByRole("link", { name: /علی محمدی/ });
     assert.equal(link.getAttribute("href"), `/people/staff/${employee.id}`);

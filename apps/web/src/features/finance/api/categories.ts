@@ -6,33 +6,33 @@ import type {
   CategoryFormValues,
   CategoryNature,
   CoreFieldTogglesPatch,
-  ExpenseCategory,
-  ExpenseCategoryPatch,
+  TransactionCategory,
+  TransactionCategoryPatch,
 } from "../model/categories";
-import { expenseCategoryKeys } from "./keys";
+import { transactionCategoryKeys } from "./keys";
 
-export function useExpenseCategories() {
+export function useTransactionCategories() {
   return useQuery({
-    queryKey: expenseCategoryKeys.all,
-    queryFn: () => opsApi.listExpenseCategories(),
+    queryKey: transactionCategoryKeys.all,
+    queryFn: () => opsApi.listTransactionCategories(),
     staleTime: 5 * 60 * 1000,
   });
 }
 
-export function useExpenseCategoriesAdmin(enabled = true) {
+export function useTransactionCategoriesAdmin(enabled = true) {
   return useQuery({
-    queryKey: expenseCategoryKeys.admin,
-    queryFn: () => opsApi.listExpenseCategories({ include_inactive: true }),
+    queryKey: transactionCategoryKeys.admin,
+    queryFn: () => opsApi.listTransactionCategories({ include_inactive: true }),
     staleTime: 5 * 60 * 1000,
     enabled,
   });
 }
 
-export function useCreateExpenseCategory() {
+export function useCreateTransactionCategory() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (input: CategoryFormValues) =>
-      opsApi.createExpenseCategory({
+      opsApi.createTransactionCategory({
         name_fa: input.name_fa.trim(),
         name_en: input.name_en.trim(),
         nature: input.nature,
@@ -42,30 +42,30 @@ export function useCreateExpenseCategory() {
         field_toggles: input.field_toggles,
       }),
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: expenseCategoryKeys.all });
+      void client.invalidateQueries({ queryKey: transactionCategoryKeys.all });
       void client.invalidateQueries({
-        queryKey: expenseCategoryKeys.admin,
+        queryKey: transactionCategoryKeys.admin,
       });
     },
   });
 }
 
-export function useUpdateExpenseCategory() {
+export function useUpdateTransactionCategory() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: { id: string; patch: ExpenseCategoryPatch }) =>
-      opsApi.updateExpenseCategory(input.id, input.patch),
+    mutationFn: (input: { id: string; patch: TransactionCategoryPatch }) =>
+      opsApi.updateTransactionCategory(input.id, input.patch),
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: expenseCategoryKeys.all });
+      void client.invalidateQueries({ queryKey: transactionCategoryKeys.all });
       void client.invalidateQueries({
-        queryKey: expenseCategoryKeys.admin,
+        queryKey: transactionCategoryKeys.admin,
       });
     },
   });
 }
 
 /** Creates a category when `id` is absent, otherwise patches the existing one. */
-export function saveExpenseCategory(input: {
+export function saveTransactionCategory(input: {
   id?: string;
   name_fa: string;
   name_en: string;
@@ -73,7 +73,7 @@ export function saveExpenseCategory(input: {
   parent_id?: string | null;
   standard_category_code?: string | null;
   field_toggles?: CoreFieldTogglesPatch;
-}): Promise<ExpenseCategory> {
+}): Promise<TransactionCategory> {
   const body = {
     name_fa: input.name_fa,
     name_en: input.name_en,
@@ -87,13 +87,13 @@ export function saveExpenseCategory(input: {
       : {}),
   };
   return input.id
-    ? opsApi.updateExpenseCategory(input.id, body)
-    : opsApi.createExpenseCategory(body);
+    ? opsApi.updateTransactionCategory(input.id, body)
+    : opsApi.createTransactionCategory(body);
 }
 
-export function setExpenseCategoryActive(
+export function setTransactionCategoryActive(
   id: string,
   is_active: boolean,
-): Promise<ExpenseCategory> {
-  return opsApi.updateExpenseCategory(id, { is_active });
+): Promise<TransactionCategory> {
+  return opsApi.updateTransactionCategory(id, { is_active });
 }

@@ -18,7 +18,7 @@ Agents add an entry the same day the owner decides something; the open questions
 ### 2026-10-28 · Empty states and operation notices: playful Persian, Mazandarani on fa
 - **Decision:** Empty states are playful and warm; they say what this is and give the next step. The empty location line is Mazandarani «هیچی ونه دله دنیه». On `fa` pages, error and success notices of operation flows use playful Mazandarani lines, for example «کارش جور ونشد. یه دفه دیگه امتحان کنین.» (generic failure) and «کالاها رسیدن و سر جاشون نشستن!» (receive success). Other empty states use playful standard Persian. English stays plain.
 - **Why:** Owner voice for the product. Empty states must tell the user the next step.
-- **Where applied:** `apps/web/src/lib/i18n.tsx` (`noStockInLocation`, `actionFailedFallback`, `receiveSuccess`, `noItemsYet`); `features/inventory/EmptyStates.tsx`; `features/finance/expenses/ExpenseListEmpty.tsx`.
+- **Where applied:** `apps/web/src/lib/i18n.tsx` (`noStockInLocation`, `actionFailedFallback`, `receiveSuccess`, `noItemsYet`); `features/inventory/EmptyStates.tsx`; `features/finance/transactions/TransactionListEmpty.tsx`.
 - **Source:** owner, Fryto Ops era, carried into Falak.
 
 ### 2026-11-09 · Workspace of modules chosen from three options
@@ -82,7 +82,7 @@ Agents add an entry the same day the owner decides something; the open questions
   - D2: edits send the version they started from; a stale edit gets `409 expense_version_conflict`.
   - D3: append-only history with restore. Restore appends a revision; no redo or branch browser.
 - **Why:** Owner review of `/finance/expenses` and the expense detail.
-- **Where applied:** `apps/web/src/features/finance/expenses/ExpenseDetailDialog.tsx`, `ExpenseHistoryView.tsx`, `ExpenseRevisionView.tsx`, `features/finance/expenses/ExpenseRow.tsx`; `docs/archive/2026-11-15-expense-edit-and-history.md`.
+- **Where applied:** `apps/web/src/features/finance/transactions/TransactionDetailDialog.tsx`, `ExpenseHistoryView.tsx`, `ExpenseRevisionView.tsx`, `features/finance/transactions/TransactionRow.tsx`; `docs/archive/2026-11-15-expense-edit-and-history.md`.
 - **Source:** owner request; `docs/archive/2026-11-15-expense-edit-and-history.md` (Decisions table).
 
 ### 2026-11-15 · Timestamps print in Asia/Tehran
@@ -113,7 +113,7 @@ Agents add an entry the same day the owner decides something; the open questions
 ### 2026-11-20 · Expense detail, edit and history: one sheet; shared picker; footer order
 - **Decision:** Expense detail, edit, history and revision are one full sheet with in-sheet navigation; closing resets to detail. Payer, receiver and category pickers share one bottom-sheet picker, not a page. Cancel is secondary, one primary action (destructive for void). Expense and payment dates use the wheel picker.
 - **Why:** Stacked sheets lost scroll and focus.
-- **Where applied:** `apps/web/src/features/finance/expenses/ExpenseDetailDialog.tsx`; `components/wizards/EntityPicker.tsx`; `features/finance/expenses/PaymentSheet.tsx`, `VoidPaymentSheet.tsx`; manovaspace/falak#317.
+- **Where applied:** `apps/web/src/features/finance/transactions/TransactionDetailDialog.tsx`; `components/wizards/EntityPicker.tsx`; `features/finance/transactions/PaymentSheet.tsx`, `VoidPaymentSheet.tsx`; manovaspace/falak#317.
 - **Source:** owner; manovaspace/falak#317.
 
 ### 2026-11-20 · Dates use the wheel picker
@@ -154,7 +154,7 @@ Agents add an entry the same day the owner decides something; the open questions
   - The version-history skeleton is neutral, not the red brand accent.
   - The edit pen shows from the first frame of the expense sheet.
 - **Why:** Owner feedback on #336 and the expense sheet.
-- **Where applied:** `apps/web/src/components/ListToolbar.tsx`; `components/loading/min-skeleton.ts`; `features/finance/expenses/ExpenseDetailDialog.tsx`; manovaspace/falak#347.
+- **Where applied:** `apps/web/src/components/ListToolbar.tsx`; `components/loading/min-skeleton.ts`; `features/finance/transactions/TransactionDetailDialog.tsx`; manovaspace/falak#347.
 - **Source:** owner; manovaspace/falak#347.
 
 ### 2026-11-22 · Sign-in is a plain form; Google sign-in shown
@@ -204,7 +204,7 @@ Agents add an entry the same day the owner decides something; the open questions
 ### 2026-11-24 · Long filter option lists are searchable and paged
 - **Decision:** A filter field whose options can run past one page has a search box and pages of 20 with previous and next. The expenses provider filter is the first. Its search and paging run on the provider list the page already holds, so the server contract stays an unpaged array.
 - **Why:** The provider list is longer than one screen, and the owner asked for search and pages in the filter.
-- **Where applied:** `apps/web/src/features/finance/expenses/ExpensesToolbar.tsx`, `expense-provider-filter.ts`; `apps/web/src/components/PickerPagination.tsx`; `docs/flows/finance/expenses-list.md`.
+- **Where applied:** `apps/web/src/features/finance/transactions/TransactionsToolbar.tsx`, `transaction-provider-filter.ts`; `apps/web/src/components/PickerPagination.tsx`; `docs/flows/finance/transactions-list.md`.
 - **Source:** owner request in chat, 2026-11-24.
 
 ### 2026-11-28 · Money, IAM and assets designs accepted
@@ -243,7 +243,7 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Decision:** The owner approved the M1 money screens on 2026-12-02 (superseding the pending status in item 4 of 2026-12-01): entries (`in`, `out`, `transfer`, attachments, valuation snapshots), payments and supplier spreading (allocations and prepayments), money accounts (closed kinds and derived balances), categories with natures (closed natures, hierarchy, core-field toggles), and parties and current accounts (party directory, payment details masking, member linking, current account balances).
 - **Why:** Completes the M1 UI design gate (`manovaspace/falak#489`) so per-screen UI build slices can start under `#453`.
 - **Where applied:**
-  - Flow specs covered: `docs/flows/finance/home.md`, `docs/flows/finance/expenses-list.md`, `docs/flows/finance/expense-create.md`, `docs/flows/finance/expense-edit-and-history.md`, `docs/flows/finance/expense-pay.md`, `docs/flows/finance/accounts-and-providers.md`, `docs/flows/finance/categories.md`, and `docs/flows/org/members-and-invite.md` (`docs/flows/finance/account-reconcile.md` remains an M2 draft under `#532`).
+  - Flow specs covered: `docs/flows/finance/home.md`, `docs/flows/finance/transactions-list.md`, `docs/flows/finance/transaction-create.md`, `docs/flows/finance/transaction-edit-and-history.md`, `docs/flows/finance/transaction-pay.md`, `docs/flows/finance/accounts-and-providers.md`, `docs/flows/finance/categories.md`, and `docs/flows/org/members-and-invite.md` (`docs/flows/finance/account-reconcile.md` remains an M2 draft under `#532`).
   - Tracking: `manovaspace/falak#489`, `manovaspace/falak#453`.
 - **Source:** owner, 2026-12-02.
 
@@ -440,7 +440,7 @@ Agents add an entry the same day the owner decides something; the open questions
 
 ### 2026-12-10 · M7 purchases linking flow spec approved
 - **Decision:** The owner approved `docs/flows/finance/purchases-linking.md` (#459) for UI implementation.
-- **Where applied:** `docs/flows/finance/purchases-linking.md`, `apps/web/src/features/finance/expenses/`, `packages/core/src/api/client.ts`.
+- **Where applied:** `docs/flows/finance/purchases-linking.md`, `apps/web/src/features/finance/transactions/`, `packages/core/src/api/client.ts`.
 - **Source:** owner, 2026-12-10.
 
 ### 2026-12-10 · M5 assets flow spec approved
@@ -458,63 +458,63 @@ Agents add an entry the same day the owner decides something; the open questions
 ### 2026-12-10 · Expenses row: one hierarchy for six entry types
 - **Decision:** The expenses row has a leading entry-type marker, title plus category on one line, date plus a paperclip with count, and a money column (signed total, remaining, status pill). System entries (opening, adjustment, reversal) and transfers show no payment status; a voided entry shows only a void pill. The row has no receipt chip; the has-receipt toolbar filter stays. Transfers show a short route; the detail sheet shows full account names.
 - **Why:** One hierarchy across all types, minimal noise, colour-independent meaning.
-- **Where applied:** `apps/web/src/features/finance/expenses/ExpenseRow.tsx`, `docs/flows/finance/expenses-list.md`, `apps/api/internal/modules/expenses/entries.go`.
+- **Where applied:** `apps/web/src/features/finance/transactions/TransactionRow.tsx`, `docs/flows/finance/transactions-list.md`, `apps/api/internal/modules/expenses/entries.go`.
 - **Source:** owner, 2026-12-10; manovaspace/falak#1249.
 
 ### 2026-12-10 · Money domain gaps (D1–D8, manovaspace/falak#1255)
 - **Decision (owner-delegated):**
-  - **D1 (Wizard payment method):** Add «روش پرداخت» selector (`cash`, `bank_transfer`, `card_on_pos`, `other`) in `ExpenseWizard` when `paid > 0`, defaulting from the selected money account kind (`cash` → `cash`, `bank` → `bank_transfer`, `card` → `card_on_pos`, else `other`); cheque payments remain in `PaymentSheet` («ثبت پرداخت»).
-  - **D2 (Wizard payment date):** Add optional «تاریخ پرداخت» (`WheelDateTimePicker`, `Asia/Tehran`) in `ExpenseWizard` when `paid > 0`, defaulting to the purchase date.
+  - **D1 (Wizard payment method):** Add «روش پرداخت» selector (`cash`, `bank_transfer`, `card_on_pos`, `other`) in `TransactionWizard` when `paid > 0`, defaulting from the selected money account kind (`cash` → `cash`, `bank` → `bank_transfer`, `card` → `card_on_pos`, else `other`); cheque payments remain in `PaymentSheet` («ثبت پرداخت»).
+  - **D2 (Wizard payment date):** Add optional «تاریخ پرداخت» (`WheelDateTimePicker`, `Asia/Tehran`) in `TransactionWizard` when `paid > 0`, defaulting to the purchase date.
   - **D3 (Party balances & aging):** Add a party balances & aging tab in `/finance/reports` plus a summary in `ProviderDetailSheet`. Payables and receivables are shown separately (never netted), with aging buckets (`current`, `1–30`, `31–60`, `61–90`, `90+`) and #642 salary visibility respected.
   - **D4 (Credit-note / refund allocation):** Allow linking an `in` credit/refund entry to open `out` bill(s) of the same counterparty (`expenses.credit_allocations`).
   - **D5 (Installment schedule):** Support an optional installment schedule (`expenses.entry_installments`, sum = entry total, FIFO paid status) on bills and financing entries; no separate loan-interest entity.
   - **D6 (Entry `reference_no`):** Add first-class `reference_no` on entries, unique per `(org_id, counterparty_party_id)` for non-void entries (`409 duplicate_reference_no`).
   - **D7 (Party lookup migration):** Migrate web pickers to `GET /api/v1/parties/lookup` (`parties.names.read || parties.read`); keep `/api/v1/providers` mirror for one-release compatibility.
   - **D8 (Wizard notes label):** Standardize the wizard notes field label as «توضیحات» (distinct from «اقلام فاکتور و تحویل انبار»).
-- **Where applied:** `docs/product/open-decisions.md`, `docs/flows/finance/expense-create.md`, `apps/api/internal/modules/expenses/`, `apps/web/src/features/finance/`.
+- **Where applied:** `docs/product/open-decisions.md`, `docs/flows/finance/transaction-create.md`, `apps/api/internal/modules/expenses/`, `apps/web/src/features/finance/`.
 - **Source:** owner-delegated, 2026-12-10 (manovaspace/falak#1255).
 
 ### 2026-12-11 · Transaction detail account and provider cards open stacked sheets
 - **Decision:** Tapping an account card («حساب», «از حساب», or «به حساب») or the provider card («تامین‌کننده») inside «جزئیات تراکنش» opens `FinanceAccountDetailSheet` or `ProviderDetailSheet` on top of the transaction detail sheet instead of navigating away to `/finance/accounts?open=<id>` or `/finance/providers?open=<id>`. Closing the stacked sheet returns to the same transaction detail, still open.
 - **Why:** Keeps users in context on one `full` sheet (`docs/ui/rules.md`), matching payment sheets and avoiding lost transaction detail state on route change.
-- **Where applied:** `apps/web/src/features/finance/expenses/ExpenseDetailMeta.tsx`, `apps/web/src/features/finance/expenses/ExpenseDetailView.tsx`, `docs/flows/finance/expense-edit-and-history.md` (manovaspace/falak#1283).
+- **Where applied:** `apps/web/src/features/finance/transactions/TransactionDetailMeta.tsx`, `apps/web/src/features/finance/transactions/TransactionDetailView.tsx`, `docs/flows/finance/transaction-edit-and-history.md` (manovaspace/falak#1283).
 - **Source:** owner, 2026-12-11 (manovaspace/falak#1283 Option A).
 
 ### 2026-12-11 · Expenses row: line-1 title, RTL sign, 44 px row, current-year date
 - **Decision:** Update the expenses list row from `2026-12-10` as follows:
   1. **Title-only line 1:** Line 1 holds only the marker, title, and category/route across the full width; the end-aligned money column starts on line 2 (the date line).
   2. **Sign placement & color:** In `MoneyAmount`, wrap sign + digits together in `dir="ltr"` with a small gap (`mr-0.5`) so `−` / `+` always sits directly to the left of the digits in both RTL and LTR (`−۱۰٬۰۰۰٬۰۰۰ تومان`). Color `+` with `text-success-ink` and `−` with `text-destructive` (voided entries stay `line-through text-muted-foreground`).
-  3. **Tighter density:** Use `py-1.5` (6 px top/bottom) and `min-h-11` (44 px minimum touch target) on `ExpenseRow` and `ExpenseRowsSkeleton`.
+  3. **Tighter density:** Use `py-1.5` (6 px top/bottom) and `min-h-11` (44 px minimum touch target) on `TransactionRow` and `TransactionRowsSkeleton`.
   4. **Current-year date omission:** `formatExpenseDate` omits the current year in `Asia/Tehran` (Jalali for `fa`, Gregorian for `en`) by default across all callers, with an `omitCurrentYear` option to override.
 - **Why:** Prevents narrow mobile title truncation, fixes RTL bidi sign placement, increases list density while preserving the 44 px touch target, and reduces date noise for current-year entries.
-- **Where applied:** `apps/web/src/features/finance/expenses/ExpenseRow.tsx`, `apps/web/src/features/finance/expenses/MoneyAmount.tsx`, `apps/web/src/features/finance/expenses/ExpenseRowsSkeleton.tsx`, `apps/web/src/lib/expense-payments.ts`, `docs/flows/finance/expenses-list.md`.
+- **Where applied:** `apps/web/src/features/finance/transactions/TransactionRow.tsx`, `apps/web/src/features/finance/transactions/MoneyAmount.tsx`, `apps/web/src/features/finance/transactions/TransactionRowsSkeleton.tsx`, `apps/web/src/lib/transaction-payments.ts`, `docs/flows/finance/transactions-list.md`.
 - **Source:** owner, 2026-12-11; manovaspace/falak#1282.
 
 ### 2026-12-12 · Transaction detail metadata fields render as full-width rows without truncation
-- **Decision:** In «جزئیات تراکنش» (`ExpenseDetailMeta` and the transfer summary in `ExpenseDetailSummary`), render every metadata field and transfer account («از حساب» / «به حساب») as its own full-width row (`grid-cols-1`) and wrap long values (`break-words`, `h-auto min-h-11 whitespace-normal p-2.5` on `MetaCardButton`) instead of a two-column grid with `truncate`. Keep the non-transfer paid/remaining summary two-column and keep stacked-sheet navigation (`#1283`) unchanged.
+- **Decision:** In «جزئیات تراکنش» (`TransactionDetailMeta` and the transfer summary in `ExpenseDetailSummary`), render every metadata field and transfer account («از حساب» / «به حساب») as its own full-width row (`grid-cols-1`) and wrap long values (`break-words`, `h-auto min-h-11 whitespace-normal p-2.5` on `MetaCardButton`) instead of a two-column grid with `truncate`. Keep the non-transfer paid/remaining summary two-column and keep stacked-sheet navigation (`#1283`) unchanged.
 - **Why:** Half-width cards and `truncate` cut off long account, provider, site, person, and reference values—especially on transfers with two long account names—and created uneven half-row gaps when optional fields were absent.
-- **Where applied:** `apps/web/src/features/finance/expenses/ExpenseDetailMeta.tsx`, `apps/web/src/features/finance/expenses/ExpenseDetailSummary.tsx`, `docs/flows/finance/expense-edit-and-history.md`.
+- **Where applied:** `apps/web/src/features/finance/transactions/TransactionDetailMeta.tsx`, `apps/web/src/features/finance/transactions/ExpenseDetailSummary.tsx`, `docs/flows/finance/transaction-edit-and-history.md`.
 - **Source:** owner, 2026-12-12; manovaspace/falak#1306.
 
 ### 2026-12-12 · Expenses row: move entry-type marker into Row's leading slot
-- **Decision:** Pass `EntryTypeMarker` (and `ExpenseRowsSkeleton`'s marker placeholder) through the `@manovaspace/ui` `Row` `leading` prop instead of rendering it inside the row's content flex. Keep `min-h-11` and `py-1.5` on the inner content, and accept the kit's standard `data-has-leading` divider inset (starting after the leading slot).
+- **Decision:** Pass `EntryTypeMarker` (and `TransactionRowsSkeleton`'s marker placeholder) through the `@manovaspace/ui` `Row` `leading` prop instead of rendering it inside the row's content flex. Keep `min-h-11` and `py-1.5` on the inner content, and accept the kit's standard `data-has-leading` divider inset (starting after the leading slot).
 - **Why:** Rows without `leading` receive `padding-block: 0.75rem` (12 px) from both `@manovaspace/ui` (`.ui-row:not([data-has-leading])`) and `globals.css` (`.ui-row[data-interactive]:not([data-has-leading]) > .ui-row__action`), adding 24 px of unintended vertical padding per side on top of `py-1.5`. Using `leading` removes both outer padding layers so only the 6 px inner padding remains, while keeping the kit's 56 px minimum row height and leaving text-only lists untouched.
-- **Where applied:** `apps/web/src/features/finance/expenses/ExpenseRow.tsx`, `apps/web/src/features/finance/expenses/ExpenseRowsSkeleton.tsx`, `docs/flows/finance/expenses-list.md` (manovaspace/falak#1305).
+- **Where applied:** `apps/web/src/features/finance/transactions/TransactionRow.tsx`, `apps/web/src/features/finance/transactions/TransactionRowsSkeleton.tsx`, `docs/flows/finance/transactions-list.md` (manovaspace/falak#1305).
 - **Source:** owner, 2026-12-12 (manovaspace/falak#1305).
 
 ### 2026-12-12 · 3-step expense wizard, multi-file compressed attachments, and disabled-vs-hidden rule
 - **Decision:**
-  1. Split `ExpenseWizard` into three steps: Step 1 «فاکتور» (optional multi-file upload & camera capture, including for transfers), Step 2 «نوع تراکنش» (focused single-page picker with only the 3 transaction types), and Step 3 «جزئیات تراکنش» (details).
+  1. Split `TransactionWizard` into three steps: Step 1 «فاکتور» (optional multi-file upload & camera capture, including for transfers), Step 2 «نوع تراکنش» (focused single-page picker with only the 3 transaction types), and Step 3 «جزئیات تراکنش» (details).
   2. Compress JPEG/PNG receipt images client-side (`createImageBitmap` + `<canvas>`, max `1920px` longest edge, JPEG quality `0.8`, skipping PNGs `< 1 MiB` and keeping original if larger) and leave PDFs untouched.
   3. **Disabled vs hidden:** Show all 3 transaction types on Step 2 even when a role lacks permission for one, rendering disallowed options muted/disabled with a brief reason instead of hiding them or skipping Step 2; hide optional features/modules/sensitive fields when unpermitted.
 - **Why:** Keeps type selection focused, shrinks mobile camera photos before upload, lets transfers carry attachments, and establishes a consistent rule for fixed choice sets vs unpermitted features.
-- **Where applied:** `apps/web/src/features/finance/expenses/ExpenseWizard.tsx`, `ExpenseWizardImageStep.tsx`, `ExpenseWizardTypeStep.tsx`, `EntryExtraAttachmentsPanel.tsx`, `use-expense-wizard-receipt.ts`, `use-expense-wizard-submit.ts`, `apps/web/src/features/finance/model/image-compression.ts`, `docs/ui/rules.md`, `docs/flows/finance/expense-create.md` (manovaspace/falak#1312).
+- **Where applied:** `apps/web/src/features/finance/transactions/TransactionWizard.tsx`, `TransactionWizardImageStep.tsx`, `TransactionWizardTypeStep.tsx`, `EntryExtraAttachmentsPanel.tsx`, `use-transaction-wizard-receipt.ts`, `use-transaction-wizard-submit.ts`, `apps/web/src/features/finance/model/image-compression.ts`, `docs/ui/rules.md`, `docs/flows/finance/transaction-create.md` (manovaspace/falak#1312).
 - **Source:** owner, 2026-12-12 (manovaspace/falak#1312).
 
 ### 2026-12-12 · Unified attachment state, multi-file draft sync, and retry-safe submission
-- **Decision:** Replace split primary/extra attachment state in `ExpenseWizard` with a single `WizardAttachment[]` model (`kindOverride`/`captionOverride` inheritance, `URL.createObjectURL` previews, PDF badge/open-document card, 500-char caption validation, required-attachment Step 1/Step 3 warning, transfer attachment visibility, multi-file server draft sync via `useDraftAttachmentActions`, and entry-ID tracking across upload retries), and remove the dead `EntryExtraAttachmentsPanel.tsx`.
+- **Decision:** Replace split primary/extra attachment state in `TransactionWizard` with a single `WizardAttachment[]` model (`kindOverride`/`captionOverride` inheritance, `URL.createObjectURL` previews, PDF badge/open-document card, 500-char caption validation, required-attachment Step 1/Step 3 warning, transfer attachment visibility, multi-file server draft sync via `useDraftAttachmentActions`, and entry-ID tracking across upload retries), and remove the dead `EntryExtraAttachmentsPanel.tsx`.
 - **Why:** Prevents PDFs from disappearing, preserves attachment kinds/captions across autosave and reload, avoids duplicate financial entries when retrying failed attachment uploads, and keeps defaults/overrides predictable.
-- **Where applied:** `apps/web/src/features/finance/model/expense-attachments.ts`, `apps/web/src/features/finance/expenses/use-expense-wizard-receipt.ts`, `use-expense-wizard-draft.ts`, `use-expense-wizard-submit.ts`, `ExpenseWizardAttachmentCard.tsx`, `ExpenseWizardImageStep.tsx`, `ExpenseWizardFieldsStep.tsx`, `ExpenseWizard.tsx`, `apps/web/src/lib/entry-rules.ts` (manovaspace/falak#1317).
+- **Where applied:** `apps/web/src/features/finance/model/transaction-attachments.ts`, `apps/web/src/features/finance/transactions/use-transaction-wizard-receipt.ts`, `use-transaction-wizard-draft.ts`, `use-transaction-wizard-submit.ts`, `TransactionWizardAttachmentCard.tsx`, `TransactionWizardImageStep.tsx`, `TransactionWizardFieldsStep.tsx`, `TransactionWizard.tsx`, `apps/web/src/lib/entry-rules.ts` (manovaspace/falak#1317).
 - **Source:** owner, 2026-12-12 (manovaspace/falak#1317).
 
 ### 2026-12-12 · Durable transaction drafts and attachment posting
@@ -528,31 +528,31 @@ Agents add an entry the same day the owner decides something; the open questions
   7. Preserve explicit blank descriptions and independent overrides after reload. Repair queued selections, removal during upload, preview retry, URL cleanup, and authenticated PDF opening.
   8. Distinguish preview state from saved state. Show translated save errors and per-file retry actions. Confirm dirty discard and prevent discard while posting remains uncertain.
 - **Why:** In-memory entry-ID tracking cannot resolve lost creation or upload responses. Partial snapshots and hidden save failures can lose work or post mismatched attachments.
-- **Where applied:** `docs/flows/finance/expense-create.md`, the expense wizard state and draft hooks, attachment components, typed API contracts, and expense draft/attachment stores under `apps/api/internal/modules/expenses/`.
+- **Where applied:** `docs/flows/finance/transaction-create.md`, the expense wizard state and draft hooks, attachment components, typed API contracts, and expense draft/attachment stores under `apps/api/internal/modules/expenses/`.
 - **Source:** owner-approved attachment reliability plan, 2026-12-12, manovaspace/falak#1320. These decisions supersede the in-memory retry mechanism in the preceding 2026-12-12 entry for #1317. The owner did not provide separate answers for each implementation detail.
 
 ### 2026-12-14 · App-wide active «مرکز» selector and transaction form default
-- **Decision:** Add a shell-wide active site selector (`ActiveSiteSwitcher`) in the desktop header and mobile drawer (`AppDrawer`), backed by per-device `localStorage` (`falak-active-site:${orgId}:${subject}`), and wire it to `ExpenseWizard`:
+- **Decision:** Add a shell-wide active site selector (`ActiveSiteSwitcher`) in the desktop header and mobile drawer (`AppDrawer`), backed by per-device `localStorage` (`falak-active-site:${orgId}:${subject}`), and wire it to `TransactionWizard`:
   1. **Storage:** Per device in browser `localStorage`, scoped by organization and user subject.
-  2. **Scope:** Transaction creation (`ExpenseWizard`) only; other modules (inventory, sales day close, assets, people) keep their existing local/URL filters for now.
-  3. **Create vs edit:** Applies to new transactions in `ExpenseWizard` only; «ویرایش» (`ExpenseEditView`) preserves the entry's saved site.
+  2. **Scope:** Transaction creation (`TransactionWizard`) only; other modules (inventory, sales day close, assets, people) keep their existing local/URL filters for now.
+  3. **Create vs edit:** Applies to new transactions in `TransactionWizard` only; «ویرایش» (`TransactionEditView`) preserves the entry's saved site.
   4. **Lists and reports:** Does not pre-filter lists or reports.
   5. **Initial default:** None («کل کسب‌وکار» / `""`) on first use until the user picks a site.
   6. **Transfers and hidden-site categories:** Transfers and categories with `field_toggles.site = "hidden"` (such as «برداشت مدیر» and «آورده شرکا») never auto-fill `siteId` and clear any existing `siteId`.
-  7. **Permissions and drafts:** Single-site tenants and users whose grants cover at most one active site see no selector. `ExpenseWizard` never auto-fills a site the user may not write to (`finance.entries.write` or `finance.entries.write.own`), and draft restore preserves the draft's saved `siteId`.
-  8. **Override warning:** When the user overrides `siteId` in `ExpenseWizard` to differ from the active site, `ExpenseSiteField` shows an inline `role="status"` warning («ثبت برای {chosen}، در حالی که مرکز فعال شما {active} است.»).
+  7. **Permissions and drafts:** Single-site tenants and users whose grants cover at most one active site see no selector. `TransactionWizard` never auto-fills a site the user may not write to (`finance.entries.write` or `finance.entries.write.own`), and draft restore preserves the draft's saved `siteId`.
+  8. **Override warning:** When the user overrides `siteId` in `TransactionWizard` to differ from the active site, `TransactionSiteField` shows an inline `role="status"` warning («ثبت برای {chosen}، در حالی که مرکز فعال شما {active} است.»).
 - **Why:** Eliminates repetitive branch selection in multi-site tenants while preserving server-side draft state, site-scoped permissions, and hidden-site category invariants.
-- **Where applied:** `apps/web/src/lib/active-site.tsx`, `apps/web/src/shell/ActiveSiteSwitcher.tsx`, `apps/web/src/shell/OpsFrame.tsx`, `apps/web/src/shell/AppShell.tsx`, `apps/web/src/shell/AppDrawer.tsx`, `apps/web/src/features/finance/expenses/ExpenseWizard.tsx`, `ExpenseSiteField.tsx`, `docs/flows/workspace/active-site-selector.md`, `docs/flows/finance/expense-create.md`.
+- **Where applied:** `apps/web/src/lib/active-site.tsx`, `apps/web/src/shell/ActiveSiteSwitcher.tsx`, `apps/web/src/shell/OpsFrame.tsx`, `apps/web/src/shell/AppShell.tsx`, `apps/web/src/shell/AppDrawer.tsx`, `apps/web/src/features/finance/transactions/TransactionWizard.tsx`, `TransactionSiteField.tsx`, `docs/flows/workspace/active-site-selector.md`, `docs/flows/finance/transaction-create.md`.
 - **Source:** manovaspace/falak#1354 (2026-12-14).
 
 ### 2026-12-15 · Full-width list row separators and uniform finance row layout
 - **Decision:** Redesign list rows across Falak list pages:
   1. **Full-width separators:** Remove the leading-slot inset on `.ui-row[data-has-leading]::after` (`inset-inline-start: 0`) and bleed flush `RowList`s inside `.list-page-frame` (`AppListPage`) across `--list-page-gutter` (while aligning `--ui-row-gutter` to `--list-page-gutter`), so row dividers fill the full width.
-  2. **Same-line remaining and status:** Place `RemainingLine` next to `StatusPill` on the same horizontal row (`min-h-5.5`), keeping every `ExpenseRow` the same height even when `StatusPill` is absent (e.g. transfers).
+  2. **Same-line remaining and status:** Place `RemainingLine` next to `StatusPill` on the same horizontal row (`min-h-5.5`), keeping every `TransactionRow` the same height even when `StatusPill` is absent (e.g. transfers).
   3. **Minimal transfer category:** Show the minimal type label (`جابه‌جایی` / `Transfer`) in `entryRowSlot` for transfers instead of the long account route; full transfer account details remain in the transaction detail sheet.
   4. **Unpaid remaining omitted:** Do not emit `RemainingLine` when unpaid (`paid === 0`, remaining equals total).
 - **Why:** Full-width dividers scan cleanly across list pages, keeping `RemainingLine` + `StatusPill` on one fixed-height row makes all items uniform in height, and removing the route from transfer rows prevents title truncation.
-- **Where applied:** `apps/web/src/app/globals.css`, `apps/web/src/features/finance/model/entry-row.ts`, `apps/web/src/features/finance/expenses/ExpenseRow.tsx`, `apps/web/src/features/finance/expenses/RemainingLine.tsx`.
+- **Where applied:** `apps/web/src/app/globals.css`, `apps/web/src/features/finance/model/entry-row.ts`, `apps/web/src/features/finance/transactions/TransactionRow.tsx`, `apps/web/src/features/finance/transactions/RemainingLine.tsx`.
 - **Source:** owner, 2026-12-15.
 
 ### 2026-12-15 · A list page has one list; secondary sections share the list gutter
@@ -732,6 +732,14 @@ Agents add an entry the same day the owner decides something; the open questions
 - **Why:** Unblocks end-to-end issued cheque-book payments (leaves start at `amount_minor_units = 0` and `validateAndLockChequeForPaymentTx` requires `amount > 0`), exposes already-shipped `#1231`/`#1240` backend features in the UI, and keeps OpenAPI types aligned with the server.
 - **Where applied:** `apps/api/internal/modules/expenses/{cheques,store,store_cheques,handler,handler_cheques}.go`, `apps/api/internal/modules/expenses/queries/{cheque_reads,cheque_writes}.sql`, `apps/api/openapi/openapi.yaml`, `packages/core/src/api/client.ts`, `apps/web/src/features/finance/cheques/{ChequeEditDialog,ChequeDetailSheet,ChequeDetailSections,ChequeFilters,ChequesRegisterPage,api/cheques,model/register-query}.tsx`, `apps/web/src/features/finance/expenses/PaymentChequePicker.tsx`, `apps/web/src/lib/i18n/copy/cheques.ts`, `docs/flows/finance/{cheques-register,cheque-calendar-and-reminders}.md`.
 - **Source:** owner delegation to pick best option, 2026-12-21; manovaspace/falak#1446.
+
+### 2026-12-15 · Expense renamed to transaction; one row convention
+- **Decision:**
+  1. **Name:** Retire "expense" in the web product vocabulary. The route is `/finance/transactions`; `/finance/expenses`, `/receipts`, and `/finance/receipts` redirect there. Components, files, hooks, copy keys, and tests use `Transaction*` / `transaction*`. The API contract keeps its legacy `/api/v1/expenses` paths and `expense_*` codes for compatibility.
+  2. **Rows:** List rows have no chevron arrow. A clickable row is one whole-row press target (`Row` with `onPress` or `asChild`). Interactive rows use the same `min-h-11 py-1.5` density and control their own block padding; the app CSS removes the kit's outer block padding for interactive rows without a leading slot. Clickable desktop table rows use `TableRow interactive` + `TableRowAction`.
+- **Why:** One name and one row shape across finance and the rest of the app remove a dead arrow affordance and stop rows from drifting in padding, keyboard access, and press behavior.
+- **Where applied:** `apps/web/src/app/(ops)/finance/transactions/page.tsx`, `apps/web/src/features/finance/transactions/`, `apps/web/src/app/globals.css`, `apps/web/src/features/**` row components, `apps/web/src/components/**` row components, `apps/web/src/lib/i18n/copy/finance-transactions.ts`, `apps/web/next.config.ts`, `docs/flows/finance/transaction-*.md`, `docs/ui/rules.md`.
+- **Source:** owner, 2026-12-15.
 
 ## Open questions for the owner
 

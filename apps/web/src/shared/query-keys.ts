@@ -22,8 +22,8 @@ export const queryRoots = {
   inventory: ["inventory"],
   // finance
   currentAccounts: ["current-accounts"],
-  expenseCategories: ["expense-categories"],
-  expenses: ["expenses"],
+  transactionCategories: ["transaction-categories"],
+  transactions: ["transactions"],
   financeAccounts: ["finance-accounts"],
   financePayments: ["finance-payments"],
   financeReports: ["finance-reports"],

@@ -3,7 +3,7 @@
 import { cn } from "@manovaspace/ui";
 import type { ReactNode } from "react";
 
-/** One labelled fact in a party detail sheet, in the same cell style as the expense facts. */
+/** One labelled fact in a party detail sheet, in the same cell style as the transaction facts. */
 export function PartyFact({
   label,
   children,

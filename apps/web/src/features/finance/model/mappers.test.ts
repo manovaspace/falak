@@ -2,15 +2,15 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   entryToUi,
-  expenseDraftToBody,
-  expenseToUi,
   partySummaryToUi,
   paymentToUi,
+  transactionDraftToBody,
+  transactionToUi,
 } from "./mappers";
 
-describe("expenses", () => {
-  it("maps an API expense to the UI model", () => {
-    const expense = expenseToUi({
+describe("transactions", () => {
+  it("maps an API transaction to the UI model", () => {
+    const transaction = transactionToUi({
       id: "r1",
       title: null,
       category_id: "c1",
@@ -28,13 +28,13 @@ describe("expenses", () => {
       file_size: 1200,
       created_at: "2026-10-24T12:00:00Z",
     } as never);
-    assert.equal(expense.amount, 4500000);
-    assert.equal(expense.quantity, 2.5);
-    assert.equal(expense.title, undefined);
-    assert.equal(expense.notes, undefined);
-    assert.equal(expense.quantityUnit, "kg");
-    assert.equal(expense.categoryNameFA, "اجاره");
-    assert.equal(expense.categoryNameEN, "Rent");
+    assert.equal(transaction.amount, 4500000);
+    assert.equal(transaction.quantity, 2.5);
+    assert.equal(transaction.title, undefined);
+    assert.equal(transaction.notes, undefined);
+    assert.equal(transaction.quantityUnit, "kg");
+    assert.equal(transaction.categoryNameFA, "اجاره");
+    assert.equal(transaction.categoryNameEN, "Rent");
   });
 
   it("maps the account and provider, leaving them absent when unset", () => {
@@ -47,7 +47,7 @@ describe("expenses", () => {
       uploader_name: "Sara",
       created_at: "2026-10-24T12:00:00Z",
     };
-    const withParties = expenseToUi({
+    const withParties = transactionToUi({
       ...base,
       account_id: "acc-1",
       account_name: "Ali Rezaei",
@@ -61,7 +61,7 @@ describe("expenses", () => {
     assert.equal(withParties.providerName, "Warehouse");
     assert.equal(withParties.siteId, "site-1");
 
-    const bare = expenseToUi({
+    const bare = transactionToUi({
       ...base,
       account_id: null,
       account_name: null,
@@ -80,13 +80,13 @@ describe("expenses", () => {
       amount: 1000,
       purchaseAt: "2026-10-24T12:00:00.000Z",
     };
-    const unpaid = expenseDraftToBody({ ...base, paidAmount: 0 });
+    const unpaid = transactionDraftToBody({ ...base, paidAmount: 0 });
     assert.equal("paid_amount" in unpaid, false);
     assert.equal("account_id" in unpaid, false);
     assert.equal("provider_id" in unpaid, false);
     assert.equal("site_id" in unpaid, false);
 
-    const paid = expenseDraftToBody({
+    const paid = transactionDraftToBody({
       ...base,
       paidAmount: 400,
       accountId: "acc-1",
@@ -99,9 +99,9 @@ describe("expenses", () => {
     assert.equal(paid.site_id, "site-1");
   });
 
-  it("defaults payment totals on a expense without the new columns", () => {
+  it("defaults payment totals on a transaction without the new columns", () => {
     // Rows generated before the payment ledger existed have no paid/remaining.
-    const expense = expenseToUi({
+    const transaction = transactionToUi({
       id: "r1",
       category_id: "c1",
       entered_amount: "4500000",
@@ -116,16 +116,16 @@ describe("expenses", () => {
       file_size: null,
       created_at: "2026-10-24T12:00:00Z",
     } as never);
-    assert.equal(expense.paid, 0);
-    assert.equal(expense.remaining, 0);
-    assert.equal(expense.status, "unpaid");
-    assert.equal(expense.isOverdue, false);
-    assert.equal(expense.dueOn, undefined);
-    assert.deepEqual(expense.payments, []);
+    assert.equal(transaction.paid, 0);
+    assert.equal(transaction.remaining, 0);
+    assert.equal(transaction.status, "unpaid");
+    assert.equal(transaction.isOverdue, false);
+    assert.equal(transaction.dueOn, undefined);
+    assert.deepEqual(transaction.payments, []);
   });
 
   it("maps paid, remaining, status, due date and the payment ledger", () => {
-    const expense = expenseToUi({
+    const transaction = transactionToUi({
       id: "r1",
       title: "Rent",
       category_id: "c1",
@@ -165,13 +165,13 @@ describe("expenses", () => {
         },
       ],
     } as never);
-    assert.equal(expense.dueOn, "2026-11-05");
-    assert.equal(expense.paid, 2000000);
-    assert.equal(expense.remaining, 8000000);
-    assert.equal(expense.status, "partial");
-    assert.equal(expense.isOverdue, false);
-    assert.equal(expense.payments.length, 1);
-    assert.deepEqual(expense.payments[0], {
+    assert.equal(transaction.dueOn, "2026-11-05");
+    assert.equal(transaction.paid, 2000000);
+    assert.equal(transaction.remaining, 8000000);
+    assert.equal(transaction.status, "partial");
+    assert.equal(transaction.isOverdue, false);
+    assert.equal(transaction.payments.length, 1);
+    assert.deepEqual(transaction.payments[0], {
       id: "p1",
       amount: 2000000,
       paidAt: "2026-10-25T08:00:00Z",
@@ -187,7 +187,7 @@ describe("expenses", () => {
   });
 
   it("keeps the payment ledger oldest first", () => {
-    const expense = expenseToUi({
+    const transaction = transactionToUi({
       id: "r3",
       category_id: "c1",
       entered_amount: "3000000",
@@ -239,17 +239,17 @@ describe("expenses", () => {
     } as never);
     // The API sends ledger rows oldest first; the mapper must not reorder them.
     assert.deepEqual(
-      expense.payments.map((payment) => payment.id),
+      transaction.payments.map((payment) => payment.id),
       ["p1", "p2"],
     );
     assert.deepEqual(
-      expense.payments.map((payment) => payment.paidAt),
+      transaction.payments.map((payment) => payment.paidAt),
       ["2026-10-01T08:00:00Z", "2026-10-15T08:00:00Z"],
     );
-    assert.equal(expense.paid, 1500000);
+    assert.equal(transaction.paid, 1500000);
   });
 
-  it("maps an overdue expense and a voided payment", () => {
+  it("maps an overdue transaction and a voided payment", () => {
     const payment = paymentToUi({
       id: "p2",
       expense_id: "r2",
@@ -270,7 +270,7 @@ describe("expenses", () => {
     assert.equal(payment.reference, undefined);
     assert.equal(payment.amount, 500000);
 
-    const overdue = expenseToUi({
+    const overdue = transactionToUi({
       id: "r2",
       category_id: "c1",
       entered_amount: "1000000",
@@ -294,7 +294,7 @@ describe("expenses", () => {
 
   it("builds a multipart body with only the provided optional fields", () => {
     const file = new File(["x"], "r.png", { type: "image/png" });
-    const body = expenseDraftToBody({
+    const body = transactionDraftToBody({
       categoryId: "c1",
       amount: 850000,
       purchaseAt: "2026-10-24T12:00:00.000Z",
@@ -308,7 +308,7 @@ describe("expenses", () => {
     ]);
     assert.equal(body.amount, "850000");
     assert.equal(body.file, file);
-    const full = expenseDraftToBody({
+    const full = transactionDraftToBody({
       categoryId: "c1",
       amount: 1,
       purchaseAt: "2026-10-24T12:00:00.000Z",
@@ -324,7 +324,7 @@ describe("expenses", () => {
   });
 
   it("omits the due date and first payment when the draft has neither", () => {
-    const body = expenseDraftToBody({
+    const body = transactionDraftToBody({
       categoryId: "c1",
       amount: 850000,
       purchaseAt: "2026-10-24T12:00:00.000Z",
@@ -336,7 +336,7 @@ describe("expenses", () => {
   });
 
   it("treats an empty due date and a zero first payment as absent", () => {
-    const body = expenseDraftToBody({
+    const body = transactionDraftToBody({
       categoryId: "c1",
       amount: 850000,
       purchaseAt: "2026-10-24T12:00:00.000Z",
@@ -352,7 +352,7 @@ describe("expenses", () => {
   });
 
   it("sends the due date only when the draft sets one", () => {
-    const body = expenseDraftToBody({
+    const body = transactionDraftToBody({
       categoryId: "c1",
       amount: 850000,
       purchaseAt: "2026-10-24T12:00:00.000Z",
@@ -363,7 +363,7 @@ describe("expenses", () => {
   });
 
   it("sends the first payment only when the draft records one", () => {
-    const body = expenseDraftToBody({
+    const body = transactionDraftToBody({
       categoryId: "c1",
       amount: 850000,
       purchaseAt: "2026-10-24T12:00:00.000Z",
@@ -375,7 +375,7 @@ describe("expenses", () => {
     assert.equal(body.payment_method, "card");
     assert.equal(body.paid_at, "2026-10-23T09:30:00.000Z");
 
-    const cash = expenseDraftToBody({
+    const cash = transactionDraftToBody({
       categoryId: "c1",
       amount: 850000,
       purchaseAt: "2026-10-24T12:00:00.000Z",
@@ -401,7 +401,7 @@ describe("partySummaryToUi", () => {
         unpaid_count: 2,
       }),
       {
-        expenseCount: 3,
+        transactionCount: 3,
         total: 1500000,
         paid: 400000,
         remaining: 1100000,

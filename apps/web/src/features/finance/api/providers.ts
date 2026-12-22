@@ -38,7 +38,7 @@ export function useProviders(
   });
 }
 
-/** Query options of one provider with its expense summary; shared by the hook and prefetch. */
+/** Query options of one provider with its transaction summary; shared by the hook and prefetch. */
 export function providerDetailQueryOptions(id: string) {
   return {
     queryKey: providerKeys.detail(id),
@@ -46,7 +46,7 @@ export function providerDetailQueryOptions(id: string) {
   };
 }
 
-/** One provider with its expense summary; inactive providers are included. */
+/** One provider with its transaction summary; inactive providers are included. */
 export function useProviderDetail(id: string, enabled = true) {
   return useQuery({
     ...providerDetailQueryOptions(id),
@@ -81,7 +81,7 @@ export function useCreateProvider() {
   });
 }
 
-/** Edits a provider or toggles `isActive`; refreshes its lists, detail, expenses, and party lookups. */
+/** Edits a provider or toggles `isActive`; refreshes its lists, detail, transactions, and party lookups. */
 export function useUpdateProvider() {
   const client = useQueryClient();
   return useMutation({
@@ -103,7 +103,7 @@ export function useUpdateProvider() {
     },
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: providerKeys.all });
-      void client.invalidateQueries({ queryKey: queryRoots.expenses });
+      void client.invalidateQueries({ queryKey: queryRoots.transactions });
       void client.invalidateQueries({ queryKey: queryRoots.parties });
     },
   });

@@ -14,12 +14,12 @@ import { errors } from "./copy/errors";
 import { finance } from "./copy/finance";
 import { financeAccounts } from "./copy/finance-accounts";
 import { financeCategories } from "./copy/finance-categories";
-import { financeExpenses } from "./copy/finance-expenses";
 import { financeImports } from "./copy/finance-imports";
 import { financeParties } from "./copy/finance-parties";
 import { financePayments } from "./copy/finance-payments";
 import { financeReconcile } from "./copy/finance-reconcile";
 import { financeReports } from "./copy/finance-reports";
+import { financeTransactions } from "./copy/finance-transactions";
 import { guarantees } from "./copy/guarantees";
 import { inventory } from "./copy/inventory";
 import { me } from "./copy/me";
@@ -46,7 +46,7 @@ export const copyAreas = {
   discrepancies,
   inventory,
   finance,
-  financeExpenses,
+  financeTransactions,
   financeImports,
   financeCategories,
   financePayments,
@@ -86,7 +86,7 @@ export const messages = {
     ...discrepancies.fa,
     ...inventory.fa,
     ...finance.fa,
-    ...financeExpenses.fa,
+    ...financeTransactions.fa,
     ...financeImports.fa,
     ...financeCategories.fa,
     ...financePayments.fa,
@@ -124,7 +124,7 @@ export const messages = {
     ...discrepancies.en,
     ...inventory.en,
     ...finance.en,
-    ...financeExpenses.en,
+    ...financeTransactions.en,
     ...financeImports.en,
     ...financeCategories.en,
     ...financePayments.en,

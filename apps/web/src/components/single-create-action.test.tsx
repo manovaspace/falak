@@ -122,7 +122,7 @@ describe("Single create action and ListToolbar order", () => {
       fs.readFileSync(path.resolve(__dirname, relPath), "utf-8");
 
     const addActionPages = [
-      "../features/finance/expenses/ExpensesPage.tsx",
+      "../features/finance/transactions/TransactionsPage.tsx",
       "../features/inventory/InventoryPage.tsx",
       "../features/org/members/MembersPage.tsx",
       "../features/org/settings/RolesPage.tsx",

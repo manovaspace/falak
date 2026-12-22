@@ -84,10 +84,6 @@ export default function HomePage({
                   {t("adjustHint")}
                 </small>
               </span>
-              <Icon
-                name="chevron"
-                className="size-4.5 shrink-0 text-muted-foreground rtl:-scale-x-100"
-              />
             </button>
           )}
         </section>

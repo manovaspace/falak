@@ -143,9 +143,9 @@ const ROUTE_MATRIX: readonly RouteExpectation[] = [
   { path: "/inventory/catalog/locations", allowed: [true, true, false, false] },
   { path: "/inventory/reports", allowed: [true, true, false, false] },
   { path: "/finance", allowed: [true, true, false, false] },
-  // Expenses need finance.entries.read on the route as well as in navigation; the
-  // access page is the shell's, not the expenses page's own copy.
-  { path: "/finance/expenses", allowed: [true, true, false, false] },
+  // Transactions need finance.entries.read on the route as well as in navigation; the
+  // access page is the shell's, not the transactions page's own copy.
+  { path: "/finance/transactions", allowed: [true, true, false, false] },
   { path: "/finance/categories", allowed: [true, true, false, false] },
   { path: "/people", allowed: [true, true, false, false] },
   { path: "/people/staff", allowed: [true, true, false, false] },
@@ -299,7 +299,7 @@ describe("access manifest navigation", () => {
           "finance",
           [
             "overview",
-            "expenses",
+            "transactions",
             "accounts",
             "providers",
             "categories",
@@ -324,7 +324,7 @@ describe("access manifest navigation", () => {
     });
   });
 
-  it("hides expenses from roles the expenses page denies", () => {
+  it("hides transactions from roles the transactions page denies", () => {
     for (const role of ["supervisor", "staff"] as const) {
       const finance = navigationFor(
         permissionsFor(role),
@@ -338,9 +338,9 @@ describe("access manifest navigation", () => {
         ALL_MODULES,
       ).modules.find((group) => group.manifest.key === "finance");
       assert.equal(
-        finance?.sections.some((section) => section.key === "expenses"),
+        finance?.sections.some((section) => section.key === "transactions"),
         true,
-        `${role} must see the expenses section`,
+        `${role} must see the transactions section`,
       );
     }
   });
@@ -415,7 +415,7 @@ describe("module-gated routes", () => {
     assert.equal(routeModuleFor("/inventory"), "inventory");
     assert.equal(routeModuleFor("/inventory/locations"), "inventory");
     assert.equal(routeModuleFor("/inventory/catalog/items"), "inventory");
-    assert.equal(routeModuleFor("/finance/expenses"), "finance");
+    assert.equal(routeModuleFor("/finance/transactions"), "finance");
     assert.equal(routeModuleFor("/people"), "people");
     assert.equal(routeModuleFor("/people/staff/abc"), "people");
   });
@@ -472,23 +472,26 @@ describe("module-gated routes", () => {
   it("refuses a route when its module is disabled", () => {
     assert.equal(canUseModule("/inventory/items", new Set(["finance"])), false);
     assert.equal(
-      canUseModule("/finance/expenses", new Set(["inventory"])),
+      canUseModule("/finance/transactions", new Set(["inventory"])),
       false,
     );
-    assert.equal(canUseModule("/finance/expenses", new Set(["finance"])), true);
+    assert.equal(
+      canUseModule("/finance/transactions", new Set(["finance"])),
+      true,
+    );
     assert.equal(
       canUseModule("/inventory/items", new Set(["inventory"])),
       true,
     );
   });
 
-  it("allows cashier finance.entries.read.own on /finance and /finance/expenses and parties.read on /finance/providers", () => {
+  it("allows cashier finance.entries.read.own on /finance and /finance/transactions and parties.read on /finance/providers", () => {
     const cashier = canOf([
       "finance.entries.read.own",
       "finance.entries.write.own",
     ]);
     assert.equal(canAccess("/finance", cashier), true);
-    assert.equal(canAccess("/finance/expenses", cashier), true);
+    assert.equal(canAccess("/finance/transactions", cashier), true);
     assert.equal(canAccess("/finance/categories", cashier), false);
 
     const finance = navigationFor(cashier, ALL_MODULES).modules.find(
@@ -496,7 +499,7 @@ describe("module-gated routes", () => {
     );
     assert.deepEqual(
       finance?.sections.map((section) => section.key),
-      ["overview", "expenses"],
+      ["overview", "transactions"],
     );
 
     const partiesOnly = canOf(["parties.read"]);

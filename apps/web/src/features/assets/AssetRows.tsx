@@ -127,14 +127,13 @@ export function AssetRows({
                 key={asset.id}
                 data-row-id={asset.id}
                 onPress={() => onOpen(asset.id)}
-                chevron
                 trailing={
                   <ToneBadge tone={assetStatusTone(asset.status)}>
                     {t(assetStatusLabelKey(asset.status))}
                   </ToneBadge>
                 }
               >
-                <div className="flex w-full min-w-0 flex-col gap-1 py-2 text-start">
+                <div className="flex min-h-11 w-full min-w-0 flex-col justify-center gap-1 py-1.5 text-start">
                   <div className="flex flex-wrap items-center gap-2">
                     <code
                       dir="ltr"

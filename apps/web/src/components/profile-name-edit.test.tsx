@@ -22,7 +22,7 @@ const BASE_USER: User = {
 describe("ProfilePage name edit sheet", () => {
   afterEach(() => cleanup());
 
-  it("renders a Name row button with accessible name, 44px height and mirrored chevron", () => {
+  it("renders a Name row button with accessible name, 44px height and no chevron", () => {
     renderWithProviders(
       <ProfilePage
         user={BASE_USER}
@@ -36,12 +36,7 @@ describe("ProfilePage name edit sheet", () => {
     });
     assert.ok(trigger.classList.contains("min-h-11"));
 
-    const chevron = trigger.querySelector('[data-icon="chevron"]');
-    assert.ok(chevron);
-    assert.ok(
-      chevron.classList.contains("rtl:-scale-x-100") ||
-        chevron.classList.contains("rtl:rotate-180"),
-    );
+    assert.equal(trigger.querySelector('[data-icon="chevron"]'), null);
   });
 
   it("opens EditFieldSheet on click instead of inline editing and saves via onSaveName", async () => {

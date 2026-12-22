@@ -136,7 +136,7 @@ export function useChangeAssetStatus(id: string) {
     mutationFn: (body: AssetStatusInput) => opsApi.changeAssetStatus(id, body),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: queryRoots.assets });
-      void client.invalidateQueries({ queryKey: queryRoots.expenses });
+      void client.invalidateQueries({ queryKey: queryRoots.transactions });
     },
   });
 }

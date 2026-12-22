@@ -4,7 +4,7 @@ import {
   CORE_FIELD_TOGGLE_KEYS,
   canSaveCategory,
   DEFAULT_CORE_FIELD_TOGGLES,
-  type ExpenseCategory,
+  type TransactionCategory,
 } from "./categories";
 import {
   type CategoryFormFields,
@@ -23,7 +23,7 @@ const base: CategoryFormFields = {
   field_toggles: { ...DEFAULT_CORE_FIELD_TOGGLES },
 };
 
-const stored: ExpenseCategory = {
+const stored: TransactionCategory = {
   id: "c1",
   parent_id: null,
   depth: 1,

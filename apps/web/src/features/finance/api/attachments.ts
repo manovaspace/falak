@@ -1,24 +1,26 @@
 "use client";
 
 import type {
-  ExpenseDraft as ApiExpenseDraft,
   AttachmentMultipartInput,
   AttachmentUpdateInput,
-  ExpenseDraftInput,
-  ExpenseDraftMultipartInput,
-  ExpenseDraftPostInput,
 } from "@falak/core/api/generated";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import type {
+  TransactionDraft as ApiTransactionDraft,
+  TransactionDraftInput,
+  TransactionDraftMultipartInput,
+  TransactionDraftPostInput,
+} from "../../../lib/api-types";
 import { opsApi } from "../../../shared/api";
 import { queryRoots } from "../../../shared/query-keys";
-import type { WizardDraftTransport } from "../expenses/wizard-draft-coordinator";
-import { expenseToUi } from "../model/mappers";
+import { transactionToUi } from "../model/mappers";
 import type { WizardDraftState } from "../model/wizard-draft-state";
-import { invalidateExpenseRecord } from "./expenses";
-import { expenseKeys } from "./keys";
+import type { WizardDraftTransport } from "../transactions/wizard-draft-coordinator";
+import { transactionKeys } from "./keys";
+import { invalidateTransactionRecord } from "./transactions";
 
-export type WizardApiDraft = ApiExpenseDraft & {
+export type WizardApiDraft = ApiTransactionDraft & {
   wizard_state?: WizardDraftState | null;
   draft_revision: number;
 };
@@ -34,7 +36,8 @@ export function useEntryAttachmentActions() {
       entryId: string;
       body: AttachmentMultipartInput;
     }) => opsApi.addEntryAttachment(entryId, body),
-    onSuccess: (_att, { entryId }) => invalidateExpenseRecord(client, entryId),
+    onSuccess: (_att, { entryId }) =>
+      invalidateTransactionRecord(client, entryId),
   });
   const update = useMutation({
     mutationFn: ({
@@ -46,7 +49,8 @@ export function useEntryAttachmentActions() {
       attachmentId: string;
       body: AttachmentUpdateInput;
     }) => opsApi.updateEntryAttachment(entryId, attachmentId, body),
-    onSuccess: (_att, { entryId }) => invalidateExpenseRecord(client, entryId),
+    onSuccess: (_att, { entryId }) =>
+      invalidateTransactionRecord(client, entryId),
   });
   const remove = useMutation({
     mutationFn: ({
@@ -56,7 +60,8 @@ export function useEntryAttachmentActions() {
       entryId: string;
       attachmentId: string;
     }) => opsApi.deleteEntryAttachment(entryId, attachmentId),
-    onSuccess: (_res, { entryId }) => invalidateExpenseRecord(client, entryId),
+    onSuccess: (_res, { entryId }) =>
+      invalidateTransactionRecord(client, entryId),
   });
   return {
     addAttachment: (entryId: string, body: AttachmentMultipartInput) =>
@@ -72,7 +77,7 @@ export function useEntryAttachmentActions() {
   };
 }
 
-/** Multi-file captioned attachment mutations on an open expense draft. */
+/** Multi-file captioned attachment mutations on an open transaction draft. */
 export function useDraftAttachmentActions() {
   const client = useQueryClient();
   const add = useMutation({
@@ -82,9 +87,9 @@ export function useDraftAttachmentActions() {
     }: {
       draftId: string;
       body: AttachmentMultipartInput;
-    }) => opsApi.addExpenseDraftAttachment(draftId, body),
+    }) => opsApi.addTransactionDraftAttachment(draftId, body),
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: expenseKeys.drafts });
+      void client.invalidateQueries({ queryKey: transactionKeys.drafts });
       void client.invalidateQueries({ queryKey: queryRoots.planStatus });
     },
   });
@@ -97,9 +102,9 @@ export function useDraftAttachmentActions() {
       draftId: string;
       attachmentId: string;
       body: AttachmentUpdateInput;
-    }) => opsApi.updateExpenseDraftAttachment(draftId, attachmentId, body),
+    }) => opsApi.updateTransactionDraftAttachment(draftId, attachmentId, body),
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: expenseKeys.drafts });
+      void client.invalidateQueries({ queryKey: transactionKeys.drafts });
       void client.invalidateQueries({ queryKey: queryRoots.planStatus });
     },
   });
@@ -110,9 +115,9 @@ export function useDraftAttachmentActions() {
     }: {
       draftId: string;
       attachmentId: string;
-    }) => opsApi.deleteExpenseDraftAttachment(draftId, attachmentId),
+    }) => opsApi.deleteTransactionDraftAttachment(draftId, attachmentId),
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: expenseKeys.drafts });
+      void client.invalidateQueries({ queryKey: transactionKeys.drafts });
       void client.invalidateQueries({ queryKey: queryRoots.planStatus });
     },
   });
@@ -136,7 +141,7 @@ export function useEntryAttachmentFile(
   enabled = true,
 ) {
   const query = useQuery({
-    queryKey: expenseKeys.attachmentFile(entryId, attachmentId),
+    queryKey: transactionKeys.attachmentFile(entryId, attachmentId),
     queryFn: () => opsApi.downloadEntryAttachmentFile(entryId, attachmentId),
     staleTime: Number.POSITIVE_INFINITY,
     enabled: Boolean(entryId && attachmentId) && enabled,
@@ -159,11 +164,11 @@ export function useEntryAttachmentFile(
   };
 }
 
-/** Object URL for a stored expense file, fetched with the bearer token and cached. */
-export function useExpenseFile(id: string, enabled = true) {
+/** Object URL for a stored transaction file, fetched with the bearer token and cached. */
+export function useTransactionFile(id: string, enabled = true) {
   const query = useQuery({
-    queryKey: expenseKeys.file(id),
-    queryFn: () => opsApi.downloadExpenseFile(id),
+    queryKey: transactionKeys.file(id),
+    queryFn: () => opsApi.downloadTransactionFile(id),
     staleTime: Number.POSITIVE_INFINITY,
     enabled,
   });
@@ -184,17 +189,20 @@ export function useExpenseFile(id: string, enabled = true) {
 }
 
 /** Author's latest open server draft (or a specific draft when draftId is given), fetched fresh each time the wizard opens. */
-export function useLatestExpenseDraft(enabled = true, draftId?: string | null) {
+export function useLatestTransactionDraft(
+  enabled = true,
+  draftId?: string | null,
+) {
   const trimmedDraftId = draftId?.trim() || "";
-  return useQuery<ApiExpenseDraft | null>({
+  return useQuery<ApiTransactionDraft | null>({
     queryKey: trimmedDraftId
-      ? [...expenseKeys.latestDraft, trimmedDraftId]
-      : expenseKeys.latestDraft,
+      ? [...transactionKeys.latestDraft, trimmedDraftId]
+      : transactionKeys.latestDraft,
     queryFn: async () => {
       if (trimmedDraftId) {
-        return await opsApi.getExpenseDraft(trimmedDraftId);
+        return await opsApi.getTransactionDraft(trimmedDraftId);
       }
-      const page = await opsApi.listExpenseDrafts({
+      const page = await opsApi.listTransactionDrafts({
         wizard: true,
         mine: true,
         page: 1,
@@ -214,9 +222,9 @@ export function useLatestExpenseDraft(enabled = true, draftId?: string | null) {
 export function useWizardDraftActions() {
   const client = useQueryClient();
   const invalidate = () => {
-    void client.invalidateQueries({ queryKey: expenseKeys.drafts });
+    void client.invalidateQueries({ queryKey: transactionKeys.drafts });
   };
-  const draftRecord = (value: ApiExpenseDraft): WizardApiDraft => ({
+  const draftRecord = (value: ApiTransactionDraft): WizardApiDraft => ({
     ...value,
     draft_revision: value.draft_revision ?? 0,
     wizard_state: value.wizard_state as WizardDraftState | undefined,
@@ -232,52 +240,56 @@ export function useWizardDraftActions() {
     load: (id: string) => Promise<WizardApiDraft>;
   } = {
     create: async (body) => {
-      const value = draftRecord(await opsApi.createExpenseDraft(body));
+      const value = draftRecord(await opsApi.createTransactionDraft(body));
       invalidate();
       return value;
     },
     update: async (id, body) => {
-      const value = draftRecord(await opsApi.updateExpenseDraft(id, body));
+      const value = draftRecord(await opsApi.updateTransactionDraft(id, body));
       invalidate();
       return value;
     },
     upload: async (id, body) => {
       const value = attachmentRecord(
-        await opsApi.addExpenseDraftAttachment(id, body),
+        await opsApi.addTransactionDraftAttachment(id, body),
       );
       invalidate();
       return value;
     },
     patch: async (id, attachmentId, body) => {
       const value = attachmentRecord(
-        await opsApi.updateExpenseDraftAttachment(id, attachmentId, body),
+        await opsApi.updateTransactionDraftAttachment(id, attachmentId, body),
       );
       invalidate();
       return value;
     },
     remove: async (id, attachmentId, operation) => {
-      await opsApi.deleteExpenseDraftAttachment(id, attachmentId, operation);
+      await opsApi.deleteTransactionDraftAttachment(
+        id,
+        attachmentId,
+        operation,
+      );
       invalidate();
     },
     post: async (id, body) => {
-      const value = await opsApi.postExpenseDraft(id, body);
-      await client.invalidateQueries({ queryKey: expenseKeys.all });
+      const value = await opsApi.postTransactionDraft(id, body);
+      await client.invalidateQueries({ queryKey: transactionKeys.all });
       return value;
     },
     discard: async (id, operation) => {
-      await opsApi.deleteExpenseDraft(id, operation);
+      await opsApi.deleteTransactionDraft(id, operation);
       invalidate();
     },
-    load: async (id) => draftRecord(await opsApi.getExpenseDraft(id)),
+    load: async (id) => draftRecord(await opsApi.getTransactionDraft(id)),
   };
   return transport;
 }
 
 /** Object URL for a stored draft attachment, fetched with the bearer token. */
-export function useExpenseDraftFile(id: string | null, enabled = true) {
+export function useTransactionDraftFile(id: string | null, enabled = true) {
   const query = useQuery({
-    queryKey: expenseKeys.draftFile(id ?? ""),
-    queryFn: () => opsApi.downloadExpenseDraftFile(id ?? ""),
+    queryKey: transactionKeys.draftFile(id ?? ""),
+    queryFn: () => opsApi.downloadTransactionDraftFile(id ?? ""),
     staleTime: Number.POSITIVE_INFINITY,
     enabled: Boolean(id) && enabled,
     retry: false,
@@ -295,14 +307,15 @@ export function useExpenseDraftFile(id: string | null, enabled = true) {
   return url;
 }
 
-/** Server-side expense draft mutations: save, update, post, and delete. */
-export function useExpenseDraftActions() {
+/** Server-side transaction draft mutations: save, update, post, and delete. */
+export function useTransactionDraftActions() {
   const client = useQueryClient();
   const createDraft = useMutation({
-    mutationFn: (body: ExpenseDraftInput | ExpenseDraftMultipartInput) =>
-      opsApi.createExpenseDraft(body),
+    mutationFn: (
+      body: TransactionDraftInput | TransactionDraftMultipartInput,
+    ) => opsApi.createTransactionDraft(body),
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: expenseKeys.drafts });
+      void client.invalidateQueries({ queryKey: transactionKeys.drafts });
       void client.invalidateQueries({ queryKey: queryRoots.planStatus });
     },
   });
@@ -312,41 +325,48 @@ export function useExpenseDraftActions() {
       body,
     }: {
       id: string;
-      body: ExpenseDraftInput | ExpenseDraftMultipartInput;
-    }) => opsApi.updateExpenseDraft(id, body),
+      body: TransactionDraftInput | TransactionDraftMultipartInput;
+    }) => opsApi.updateTransactionDraft(id, body),
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: expenseKeys.drafts });
+      void client.invalidateQueries({ queryKey: transactionKeys.drafts });
       void client.invalidateQueries({ queryKey: queryRoots.planStatus });
     },
   });
   const postDraft = useMutation({
-    mutationFn: ({ id, body }: { id: string; body?: ExpenseDraftPostInput }) =>
-      opsApi.postExpenseDraft(id, body),
-    onSuccess: () => client.invalidateQueries({ queryKey: expenseKeys.all }),
+    mutationFn: ({
+      id,
+      body,
+    }: {
+      id: string;
+      body?: TransactionDraftPostInput;
+    }) => opsApi.postTransactionDraft(id, body),
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: transactionKeys.all }),
   });
   const deleteDraft = useMutation({
-    mutationFn: (id: string) => opsApi.deleteExpenseDraft(id),
+    mutationFn: (id: string) => opsApi.deleteTransactionDraft(id),
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: expenseKeys.drafts });
+      void client.invalidateQueries({ queryKey: transactionKeys.drafts });
       void client.invalidateQueries({ queryKey: queryRoots.planStatus });
     },
   });
   return {
-    createDraft: (body: ExpenseDraftInput | ExpenseDraftMultipartInput) =>
-      createDraft.mutateAsync(body),
+    createDraft: (
+      body: TransactionDraftInput | TransactionDraftMultipartInput,
+    ) => createDraft.mutateAsync(body),
     updateDraft: (
       id: string,
-      body: ExpenseDraftInput | ExpenseDraftMultipartInput,
+      body: TransactionDraftInput | TransactionDraftMultipartInput,
     ) => updateDraft.mutateAsync({ id, body }),
-    postDraft: (id: string, body?: ExpenseDraftPostInput) =>
+    postDraft: (id: string, body?: TransactionDraftPostInput) =>
       postDraft.mutateAsync({ id, body }).then((posted) => {
         // The bill wizard only posts bill drafts; an asset sale answers an Entry.
         if ("type" in posted) {
           throw new Error("an asset-sale draft cannot be posted as a bill");
         }
-        return expenseToUi(posted);
+        return transactionToUi(posted);
       }),
     deleteDraft: (id: string) => deleteDraft.mutateAsync(id),
-    downloadFile: (id: string) => opsApi.downloadExpenseDraftFile(id),
+    downloadFile: (id: string) => opsApi.downloadTransactionDraftFile(id),
   };
 }

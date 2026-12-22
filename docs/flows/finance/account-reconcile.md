@@ -80,7 +80,7 @@ Field visibility uses the IAM design states: `hidden`, `half-hidden`, `read-only
 | Field | Copy key | Required | Permission / site scope rule | Field state by condition |
 | --- | --- | --- | --- | --- |
 | Account name, kind, site, currency | `accounts.name`, `.kind`, `.site`, `.currency` | System/account | `finance.accounts.read` scoped to `AllowedScopes` (org-level `site_id = NULL` accounts `hidden` to site-scoped users) | `read-only` in detail and reconcile views (`tip_box` accounts show read-only Day Close reconciliation note; `reconcile.startAction` `hidden`) |
-| Card number / IBAN | `accounts.cardOrIban` | Optional on account | `parties.sensitive.read` unmasks (#531 / expenses.md) | `half-hidden` (last 4 characters only) without `parties.sensitive.read`; `read-only` (full value) with `parties.sensitive.read` |
+| Card number / IBAN | `accounts.cardOrIban` | Optional on account | `parties.sensitive.read` unmasks (#531 / transactions.md) | `half-hidden` (last 4 characters only) without `parties.sensitive.read`; `read-only` (full value) with `parties.sensitive.read` |
 | System balance (`balance_minor_units`) | `reconcile.systemBalance` | Derived | `finance.accounts.read` within site scope | `read-only` |
 | Last reconciled at / last difference | `reconcile.lastReconciledAt`, `.lastDiff` | Derived | `finance.accounts.read` within site scope | `read-only` (`reconcile.neverReconciled` when null) |
 | Counted balance | `reconcile.countedBalance` | Required | `finance.accounts.reconcile` within account's site scope (non-tip-box only) | `hidden` without `finance.accounts.reconcile` or on `tip_box` accounts; `editable` inside reconcile form for permitted users |

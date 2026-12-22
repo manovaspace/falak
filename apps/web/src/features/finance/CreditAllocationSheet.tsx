@@ -17,11 +17,11 @@ import Icon from "../../components/Icon";
 import { InlineLoadError } from "../../components/InlineLoadError";
 import { PriceValue } from "../../components/PriceValue";
 import ResponsiveSheet from "../../components/Sheet";
-import { formatExpenseDueDate } from "../../lib/expense-payments";
 import { type MessageKey, useI18n } from "../../lib/i18n";
 import { minorUnitsToToman } from "../../lib/payment-rules";
 import { formatPrice } from "../../lib/price-format";
-import type { Expense } from "../../lib/store";
+import type { Transaction } from "../../lib/store";
+import { formatTransactionDueDate } from "../../lib/transaction-payments";
 import { apiErrorMessageKey } from "../../shared/errors";
 import { formatDateTime } from "../../shared/format-date";
 import {
@@ -32,7 +32,7 @@ import {
 export type CreditAllocationSheetProps = {
   open: boolean;
   onClose: () => void;
-  creditEntry: Expense;
+  creditEntry: Transaction;
 };
 
 function billTitle(entry: Entry, locale: "fa" | "en"): string {
@@ -214,7 +214,7 @@ export function CreditAllocationSheet({
                       </span>
                     }
                   >
-                    <div className="min-w-0 space-y-0.5">
+                    <div className="min-h-11 min-w-0 space-y-0.5 py-1.5">
                       <p className="m-0 truncate text-xs font-semibold text-foreground">
                         {billTitle(bill, locale)}
                       </p>
@@ -276,7 +276,7 @@ const INSTALLMENT_STATUS_META: Record<
   paid: { variant: "default", labelKey: "statusPaid" },
   partial: { variant: "secondary", labelKey: "statusPartial" },
   unpaid: { variant: "outline", labelKey: "statusUnpaid" },
-  overdue: { variant: "destructive", labelKey: "expenseStatusOverdue" },
+  overdue: { variant: "destructive", labelKey: "transactionStatusOverdue" },
 };
 
 /** Renders an entry's installment schedule (`RowList`) when non-empty. */
@@ -328,7 +328,7 @@ export function EntryInstallmentsSection({
                       dir="auto"
                       locale={locale === "fa" ? "fa-IR" : "en-US"}
                     >
-                      {formatExpenseDueDate(inst.due_on, locale)}
+                      {formatTransactionDueDate(inst.due_on, locale)}
                     </DataValue>
                   </span>
                   <Badge variant={statusMeta.variant}>

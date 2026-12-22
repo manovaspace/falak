@@ -10,7 +10,7 @@ import type { PartySummary } from "./model/mappers";
 import { partySummaryView } from "./party-summary";
 
 /**
- * The figures of a party's expenses: the total with the expense count under it,
+ * The figures of a party's transactions: the total with the transaction count under it,
  * and the unpaid remainder with the open count under it. The two cards stack
  * below `sm`, so a large Toman amount always has the full width. While
  * loading, two cards of the same size are the only content; a failed summary gets its own retry, and the
@@ -67,9 +67,9 @@ export function PartySummaryCards({
         className="min-h-24"
         label={t("partyTotalSpent")}
         value={toman(view.total)}
-        description={t("partyExpenseCount").replace(
+        description={t("partyTransactionCount").replace(
           "{n}",
-          localizeDigits(String(view.expenseCount)),
+          localizeDigits(String(view.transactionCount)),
         )}
       />
       <Stat
@@ -78,7 +78,7 @@ export function PartySummaryCards({
         value={toman(view.remaining)}
         description={
           view.showUnpaidNote
-            ? t("partyOpenExpenses").replace(
+            ? t("partyOpenTransactions").replace(
                 "{n}",
                 localizeDigits(String(view.unpaidCount)),
               )

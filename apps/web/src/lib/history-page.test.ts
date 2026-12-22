@@ -6,10 +6,10 @@ import {
   updateDateRangeFrom,
   updateDateRangeTo,
 } from "./date-filter";
-import type { Transaction } from "./store";
+import type { InventoryTransaction } from "./store";
 
 describe("History page operations, sorting, and pagination integration", () => {
-  const mockTransactions: Transaction[] = [
+  const mockTransactions: InventoryTransaction[] = [
     {
       id: "tx-1",
       type: "receive",
