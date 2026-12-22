@@ -36,8 +36,9 @@ func TestLatestVersionIncludesCurrentModuleMigrations(t *testing.T) {
 	// 00122 backfills deprecated expenses.provider_id from counterparty_party_id (#1442).
 	// 00123 extends expenses.attachments to allow owner_type = 'payment' (#1440).
 	// 00124 backfills the restaurant inventory.categories template for orgs with 0 rows (#1487).
-	if version != 124 {
-		t.Fatalf("latestVersion() = %d, want 124", version)
+	// 00125 adds is_petty_cash flag and holder check constraint on expenses.accounts.
+	if version != 125 {
+		t.Fatalf("latestVersion() = %d, want 125", version)
 	}
 }
 

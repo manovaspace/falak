@@ -682,6 +682,7 @@ type MoneyAccount struct {
 	IBAN                             *string                     `json:"iban"`
 	CardNumber                       *string                     `json:"card_number"`
 	IsTipBox                         bool                        `json:"is_tip_box"`
+	IsPettyCash                      bool                        `json:"is_petty_cash"`
 	LastReconciledAt                 *time.Time                  `json:"last_reconciled_at"`
 	LastReconciledDiffMinor          *int64                      `json:"last_reconciled_diff_minor"`
 	BalanceMinorUnits                int64                       `json:"balance_minor_units"`
@@ -705,6 +706,7 @@ type MoneyAccountListFilter struct {
 	Kind              *MoneyAccountKind
 	SiteID            *uuid.UUID
 	IsTipBox          *bool
+	IsPettyCash       *bool
 	NotReconciledDays *int
 	AsOf              *time.Time
 	Sort              string
@@ -755,6 +757,7 @@ type MoneyAccountInput struct {
 	IBAN          *string
 	CardNumber    *string
 	IsTipBox      bool
+	IsPettyCash   bool
 	ActorSubject  string
 }
 
@@ -775,6 +778,7 @@ type MoneyAccountPatch struct {
 	IBAN             *string
 	CardNumber       *string
 	IsTipBox         *bool
+	IsPettyCash      *bool
 	IsActive         *bool
 	ActorSubject     string
 }

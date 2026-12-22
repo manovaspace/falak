@@ -2794,7 +2794,7 @@ func (s *PostgresStore) InsertAccount(ctx context.Context, input AccountInput) (
 	afterJSON, err := json.Marshal(moneyAccountFromColumns(
 		createdMA.ID, createdMA.Kind, createdMA.Label, createdMA.Notes, createdMA.SiteID,
 		createdMA.HolderPartyID, createdMA.Currency, createdMA.BankCode, createdMA.BankName,
-		createdMA.AccountNumber, createdMA.Iban, createdMA.CardNumber, createdMA.IsTipBox,
+		createdMA.AccountNumber, createdMA.Iban, createdMA.CardNumber, createdMA.IsTipBox, false,
 		createdMA.LastReconciledAt, createdMA.LastReconciledDiffMinor, createdMA.IsActive,
 		createdMA.CreatedAt, createdMA.UpdatedAt,
 	))
@@ -2837,7 +2837,7 @@ func (s *PostgresStore) UpdateAccount(ctx context.Context, id uuid.UUID, patch A
 	beforeSnap := moneyAccountFromColumns(
 		current.ID, current.Kind, current.Label, current.Notes, current.SiteID,
 		current.HolderPartyID, current.Currency, current.BankCode, current.BankName,
-		current.AccountNumber, current.Iban, current.CardNumber, current.IsTipBox,
+		current.AccountNumber, current.Iban, current.CardNumber, current.IsTipBox, false,
 		current.LastReconciledAt, current.LastReconciledDiffMinor, current.IsActive,
 		current.CreatedAt, current.UpdatedAt,
 	)
@@ -2904,7 +2904,7 @@ func (s *PostgresStore) UpdateAccount(ctx context.Context, id uuid.UUID, patch A
 	afterSnap := moneyAccountFromColumns(
 		updatedMA.ID, updatedMA.Kind, updatedMA.Label, updatedMA.Notes, updatedMA.SiteID,
 		updatedMA.HolderPartyID, updatedMA.Currency, updatedMA.BankCode, updatedMA.BankName,
-		updatedMA.AccountNumber, updatedMA.Iban, updatedMA.CardNumber, updatedMA.IsTipBox,
+		updatedMA.AccountNumber, updatedMA.Iban, updatedMA.CardNumber, updatedMA.IsTipBox, false,
 		updatedMA.LastReconciledAt, updatedMA.LastReconciledDiffMinor, updatedMA.IsActive,
 		updatedMA.CreatedAt, updatedMA.UpdatedAt,
 	)
@@ -2970,7 +2970,7 @@ func moneyAccountFromColumns(
 	siteID, holderPartyID uuid.NullUUID,
 	currency string,
 	bankCode, bankName, accountNumber, iban, cardNumber sql.NullString,
-	isTipBox bool,
+	isTipBox, isPettyCash bool,
 	lastReconciledAt sql.NullTime,
 	lastReconciledDiffMinor sql.NullInt64,
 	isActive bool,
@@ -2990,6 +2990,7 @@ func moneyAccountFromColumns(
 		IBAN:                    optionalStringPointer(iban),
 		CardNumber:              optionalStringPointer(cardNumber),
 		IsTipBox:                isTipBox,
+		IsPettyCash:             isPettyCash,
 		LastReconciledAt:        optionalTimePointer(lastReconciledAt),
 		LastReconciledDiffMinor: optionalInt64Pointer(lastReconciledDiffMinor),
 		IsActive:                isActive,
@@ -3003,12 +3004,15 @@ func isTipBoxUniqueViolation(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "accounts_org_site_tip_box_uq"
 }
 
-func moneyAccountListQueryArgs(filter MoneyAccountListFilter) (kind sql.NullString, isTipBox sql.NullBool, notReconciledDays sql.NullInt32, asOf sql.NullTime, restrict bool, csv string) {
+func moneyAccountListQueryArgs(filter MoneyAccountListFilter) (kind sql.NullString, isTipBox, isPettyCash sql.NullBool, notReconciledDays sql.NullInt32, asOf sql.NullTime, restrict bool, csv string) {
 	if filter.Kind != nil {
 		kind = sql.NullString{String: string(*filter.Kind), Valid: true}
 	}
 	if filter.IsTipBox != nil {
 		isTipBox = sql.NullBool{Bool: *filter.IsTipBox, Valid: true}
+	}
+	if filter.IsPettyCash != nil {
+		isPettyCash = sql.NullBool{Bool: *filter.IsPettyCash, Valid: true}
 	}
 	if filter.NotReconciledDays != nil {
 		notReconciledDays = sql.NullInt32{Int32: int32(*filter.NotReconciledDays), Valid: true}
@@ -3017,11 +3021,11 @@ func moneyAccountListQueryArgs(filter MoneyAccountListFilter) (kind sql.NullStri
 		asOf = sql.NullTime{Time: filter.AsOf.UTC(), Valid: true}
 	}
 	restrict, csv = siteScopeQueryArgs(filter.SiteScope)
-	return kind, isTipBox, notReconciledDays, asOf, restrict, csv
+	return kind, isTipBox, isPettyCash, notReconciledDays, asOf, restrict, csv
 }
 
 func (s *PostgresStore) MoneyAccounts(ctx context.Context, filter MoneyAccountListFilter) ([]MoneyAccount, error) {
-	kind, isTipBox, notReconciledDays, asOf, restrict, csv := moneyAccountListQueryArgs(filter)
+	kind, isTipBox, isPettyCash, notReconciledDays, asOf, restrict, csv := moneyAccountListQueryArgs(filter)
 	sortOldestReconciled := filter.Sort == "oldest_reconciled" || filter.Sort == "last_reconciled_at"
 	rows, err := s.queries.ListMoneyAccounts(ctx, sqlcgen.ListMoneyAccountsParams{
 		OrgID:                tenancy.MustOrg(ctx),
@@ -3029,6 +3033,7 @@ func (s *PostgresStore) MoneyAccounts(ctx context.Context, filter MoneyAccountLi
 		Kind:                 kind,
 		SiteID:               nullUUIDFromPtr(filter.SiteID),
 		IsTipBox:             isTipBox,
+		IsPettyCash:          isPettyCash,
 		NotReconciledDays:    notReconciledDays,
 		AsOf:                 asOf,
 		RestrictSites:        restrict,
@@ -3056,7 +3061,7 @@ func (s *PostgresStore) MoneyAccounts(ctx context.Context, filter MoneyAccountLi
 	for _, r := range rows {
 		acc := moneyAccountFromColumns(
 			r.ID, r.Kind, r.Label, r.Notes, r.SiteID, r.HolderPartyID, r.Currency,
-			r.BankCode, r.BankName, r.AccountNumber, r.Iban, r.CardNumber, r.IsTipBox,
+			r.BankCode, r.BankName, r.AccountNumber, r.Iban, r.CardNumber, r.IsTipBox, r.IsPettyCash,
 			r.LastReconciledAt, r.LastReconciledDiffMinor, r.IsActive, r.CreatedAt, r.UpdatedAt,
 		)
 		acc.BalanceMinorUnits = DeriveBalance(0, movementsByAccount[r.ID])
@@ -3069,13 +3074,14 @@ func (s *PostgresStore) MoneyAccounts(ctx context.Context, filter MoneyAccountLi
 // CountMoneyAccounts returns the count of money accounts matching filter
 // without loading derived movement balances.
 func (s *PostgresStore) CountMoneyAccounts(ctx context.Context, filter MoneyAccountListFilter) (int, error) {
-	kind, isTipBox, notReconciledDays, asOf, restrict, csv := moneyAccountListQueryArgs(filter)
+	kind, isTipBox, isPettyCash, notReconciledDays, asOf, restrict, csv := moneyAccountListQueryArgs(filter)
 	total, err := s.queries.CountMoneyAccounts(ctx, sqlcgen.CountMoneyAccountsParams{
 		OrgID:             tenancy.MustOrg(ctx),
 		IncludeInactive:   filter.IncludeInactive,
 		Kind:              kind,
 		SiteID:            nullUUIDFromPtr(filter.SiteID),
 		IsTipBox:          isTipBox,
+		IsPettyCash:       isPettyCash,
 		NotReconciledDays: notReconciledDays,
 		AsOf:              asOf,
 		RestrictSites:     restrict,
@@ -3110,7 +3116,7 @@ func (s *PostgresStore) MoneyAccount(ctx context.Context, id uuid.UUID) (MoneyAc
 	}
 	return moneyAccountFromColumns(
 		r.ID, r.Kind, r.Label, r.Notes, r.SiteID, r.HolderPartyID, r.Currency,
-		r.BankCode, r.BankName, r.AccountNumber, r.Iban, r.CardNumber, r.IsTipBox,
+		r.BankCode, r.BankName, r.AccountNumber, r.Iban, r.CardNumber, r.IsTipBox, r.IsPettyCash,
 		r.LastReconciledAt, r.LastReconciledDiffMinor, r.IsActive, r.CreatedAt, r.UpdatedAt,
 	), nil
 }
@@ -3142,7 +3148,8 @@ func (s *PostgresStore) MoneyAccountExpenseSummary(ctx context.Context, id uuid.
 }
 
 func (s *PostgresStore) InsertMoneyAccount(ctx context.Context, input MoneyAccountInput) (MoneyAccount, error) {
-	if err := validateMoneyAccountInvariants(input.Kind, input.IsTipBox, input.SiteID, input.HolderPartyID); err != nil {
+	isPettyCash := input.IsPettyCash || input.Kind == KindPettyCash
+	if err := validateMoneyAccountInvariants(input.Kind, input.IsTipBox, isPettyCash, input.SiteID, input.HolderPartyID); err != nil {
 		return MoneyAccount{}, err
 	}
 	currency := strings.ToUpper(strings.TrimSpace(input.Currency))
@@ -3180,6 +3187,7 @@ func (s *PostgresStore) InsertMoneyAccount(ctx context.Context, input MoneyAccou
 		Iban:          nullableText(input.IBAN),
 		CardNumber:    nullableText(input.CardNumber),
 		IsTipBox:      input.IsTipBox,
+		IsPettyCash:   isPettyCash,
 		IsActive:      true,
 	})
 	if err != nil {
@@ -3190,7 +3198,7 @@ func (s *PostgresStore) InsertMoneyAccount(ctx context.Context, input MoneyAccou
 	}
 	created := moneyAccountFromColumns(
 		r.ID, r.Kind, r.Label, r.Notes, r.SiteID, r.HolderPartyID, r.Currency,
-		r.BankCode, r.BankName, r.AccountNumber, r.Iban, r.CardNumber, r.IsTipBox,
+		r.BankCode, r.BankName, r.AccountNumber, r.Iban, r.CardNumber, r.IsTipBox, r.IsPettyCash,
 		r.LastReconciledAt, r.LastReconciledDiffMinor, r.IsActive, r.CreatedAt, r.UpdatedAt,
 	)
 	afterJSON, err := json.Marshal(created)
@@ -3232,7 +3240,7 @@ func (s *PostgresStore) UpdateMoneyAccount(ctx context.Context, id uuid.UUID, pa
 	before := moneyAccountFromColumns(
 		current.ID, current.Kind, current.Label, current.Notes, current.SiteID,
 		current.HolderPartyID, current.Currency, current.BankCode, current.BankName,
-		current.AccountNumber, current.Iban, current.CardNumber, current.IsTipBox,
+		current.AccountNumber, current.Iban, current.CardNumber, current.IsTipBox, current.IsPettyCash,
 		current.LastReconciledAt, current.LastReconciledDiffMinor, current.IsActive,
 		current.CreatedAt, current.UpdatedAt,
 	)
@@ -3300,6 +3308,10 @@ func (s *PostgresStore) UpdateMoneyAccount(ctx context.Context, id uuid.UUID, pa
 	if patch.IsTipBox != nil {
 		isTipBox = *patch.IsTipBox
 	}
+	isPettyCash := current.IsPettyCash || kind == KindPettyCash
+	if patch.IsPettyCash != nil {
+		isPettyCash = *patch.IsPettyCash || kind == KindPettyCash
+	}
 	isActive := current.IsActive
 	if patch.IsActive != nil {
 		isActive = *patch.IsActive
@@ -3314,7 +3326,7 @@ func (s *PostgresStore) UpdateMoneyAccount(ctx context.Context, id uuid.UUID, pa
 		v := holderPartyID.UUID
 		effHolder = &v
 	}
-	if err := validateMoneyAccountInvariants(kind, isTipBox, effSite, effHolder); err != nil {
+	if err := validateMoneyAccountInvariants(kind, isTipBox, isPettyCash, effSite, effHolder); err != nil {
 		return MoneyAccount{}, err
 	}
 	if !ValidCurrency(currency) {
@@ -3336,6 +3348,7 @@ func (s *PostgresStore) UpdateMoneyAccount(ctx context.Context, id uuid.UUID, pa
 		Iban:          iban,
 		CardNumber:    cardNumber,
 		IsTipBox:      isTipBox,
+		IsPettyCash:   isPettyCash,
 		IsActive:      isActive,
 	})
 	if err != nil {
@@ -3346,7 +3359,7 @@ func (s *PostgresStore) UpdateMoneyAccount(ctx context.Context, id uuid.UUID, pa
 	}
 	after := moneyAccountFromColumns(
 		r.ID, r.Kind, r.Label, r.Notes, r.SiteID, r.HolderPartyID, r.Currency,
-		r.BankCode, r.BankName, r.AccountNumber, r.Iban, r.CardNumber, r.IsTipBox,
+		r.BankCode, r.BankName, r.AccountNumber, r.Iban, r.CardNumber, r.IsTipBox, r.IsPettyCash,
 		r.LastReconciledAt, r.LastReconciledDiffMinor, r.IsActive, r.CreatedAt, r.UpdatedAt,
 	)
 	beforeJSON, err := json.Marshal(before)

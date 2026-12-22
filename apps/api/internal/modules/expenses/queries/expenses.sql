@@ -215,13 +215,14 @@ RETURNING id,
   is_active,created_at,updated_at;
 
 -- name: ListMoneyAccounts :many
-SELECT id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at
+SELECT id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,is_petty_cash,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at
 FROM expenses.accounts
 WHERE org_id=$1
   AND (sqlc.arg(include_inactive)::boolean OR is_active)
   AND (sqlc.narg(kind)::text IS NULL OR kind = sqlc.narg(kind)::text)
   AND (sqlc.narg(site_id)::uuid IS NULL OR site_id = sqlc.narg(site_id)::uuid)
   AND (sqlc.narg(is_tip_box)::boolean IS NULL OR is_tip_box = sqlc.narg(is_tip_box)::boolean)
+  AND (sqlc.narg(is_petty_cash)::boolean IS NULL OR is_petty_cash = sqlc.narg(is_petty_cash)::boolean)
   AND (sqlc.narg(not_reconciled_days)::int IS NULL
        OR last_reconciled_at IS NULL
        OR ((COALESCE(sqlc.narg(as_of)::timestamptz, now()) AT TIME ZONE 'Asia/Tehran')::date
@@ -246,6 +247,7 @@ WHERE org_id=$1
   AND (sqlc.narg(kind)::text IS NULL OR kind = sqlc.narg(kind)::text)
   AND (sqlc.narg(site_id)::uuid IS NULL OR site_id = sqlc.narg(site_id)::uuid)
   AND (sqlc.narg(is_tip_box)::boolean IS NULL OR is_tip_box = sqlc.narg(is_tip_box)::boolean)
+  AND (sqlc.narg(is_petty_cash)::boolean IS NULL OR is_petty_cash = sqlc.narg(is_petty_cash)::boolean)
   AND (sqlc.narg(not_reconciled_days)::int IS NULL
        OR last_reconciled_at IS NULL
        OR ((COALESCE(sqlc.narg(as_of)::timestamptz, now()) AT TIME ZONE 'Asia/Tehran')::date
@@ -262,23 +264,23 @@ WHERE org_id=$1
        OR search_norm(COALESCE(card_number, '')) LIKE '%' || search_norm(sqlc.arg(search)::text) || '%');
 
 -- name: GetMoneyAccount :one
-SELECT id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at
+SELECT id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,is_petty_cash,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at
 FROM expenses.accounts WHERE org_id=$1 AND id=$2;
 
 -- name: GetMoneyAccountForUpdate :one
-SELECT id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,holder_name,holder_subject,account_ref,account_number,iban,card_number,is_tip_box,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at
+SELECT id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,holder_name,holder_subject,account_ref,account_number,iban,card_number,is_tip_box,is_petty_cash,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at
 FROM expenses.accounts WHERE org_id=$1 AND id=$2 FOR UPDATE;
 
 -- name: InsertMoneyAccount :one
-INSERT INTO expenses.accounts(id,org_id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,is_active)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
-RETURNING id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at;
+INSERT INTO expenses.accounts(id,org_id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,is_petty_cash,is_active)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+RETURNING id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,is_petty_cash,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at;
 
 -- name: UpdateMoneyAccount :one
 UPDATE expenses.accounts
-SET kind=$3,label=$4,notes=$5,site_id=$6,holder_party_id=$7,currency=$8,bank_code=$9,bank_name=$10,account_number=$11,iban=$12,card_number=$13,is_tip_box=$14,is_active=$15,updated_at=now()
+SET kind=$3,label=$4,notes=$5,site_id=$6,holder_party_id=$7,currency=$8,bank_code=$9,bank_name=$10,account_number=$11,iban=$12,card_number=$13,is_tip_box=$14,is_petty_cash=$15,is_active=$16,updated_at=now()
 WHERE org_id=$1 AND id=$2
-RETURNING id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at;
+RETURNING id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,is_petty_cash,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at;
 
 -- name: InsertMoneyAccountAudit :exec
 INSERT INTO expenses.expense_audit (org_id, actor_subject, action, target_type, target_id, before, after)

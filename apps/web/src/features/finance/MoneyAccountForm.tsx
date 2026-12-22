@@ -32,7 +32,7 @@ import {
   toMoneyAccountInput,
 } from "./model/money-account-form";
 import {
-  MONEY_ACCOUNT_KINDS,
+  CREATABLE_MONEY_ACCOUNT_KINDS,
   type MoneyAccountInput,
   type MoneyAccountKind,
   requiresHolderBinding,
@@ -94,13 +94,23 @@ export function MoneyAccountForm({
   });
   const values = useWatch({ control: form.control }) as MoneyAccountFields;
   const message = useFormRootMessage(form.control);
-  const { kind, siteId, holderPartyId, isTipBox } = values;
+  const { kind, siteId, holderPartyId, isTipBox, isPettyCash } = values;
 
   const siteRequired = requiresSiteBinding(
     kind,
     kind === "cash_box" && isTipBox,
   );
-  const holderRequired = requiresHolderBinding(kind);
+  const holderRequired = requiresHolderBinding(
+    kind,
+    (kind === "bank_account" || kind === "cash_box") && isPettyCash,
+  );
+  const kindOptions = useMemo(() => {
+    const base: MoneyAccountKind[] = [...CREATABLE_MONEY_ACCOUNT_KINDS];
+    if (initial?.kind && !base.includes(initial.kind)) {
+      base.unshift(initial.kind);
+    }
+    return base;
+  }, [initial?.kind]);
   const showBankFields =
     BANK_DETAIL_KINDS.has(kind) ||
     Boolean(
@@ -179,13 +189,16 @@ export function MoneyAccountForm({
         required
         onValueChange={(next) => {
           if (next !== "cash_box") form.setValue("isTipBox", false);
+          if (next !== "bank_account" && next !== "cash_box") {
+            form.setValue("isPettyCash", next === "petty_cash");
+          }
         }}
       >
         <SelectTrigger id={`${idPrefix}-kind`} size="touch" className="w-full">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          {MONEY_ACCOUNT_KINDS.map((k) => (
+          {kindOptions.map((k) => (
             <SelectItem key={k} value={k}>
               {t(MONEY_ACCOUNT_KIND_LABEL_KEYS[k])}
             </SelectItem>
@@ -230,6 +243,27 @@ export function MoneyAccountForm({
             </span>
             <span className="text-xs text-muted-foreground">
               {t("accountTipBoxHint")}
+            </span>
+          </label>
+        </div>
+      )}
+
+      {(kind === "bank_account" || kind === "cash_box") && (
+        <div className="flex items-start gap-3 rounded-lg border border-border p-3">
+          <FormCheckbox
+            control={form.control}
+            name="isPettyCash"
+            id={`${idPrefix}-petty-cash`}
+          />
+          <label
+            htmlFor={`${idPrefix}-petty-cash`}
+            className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 text-start"
+          >
+            <span className="text-sm font-medium text-foreground">
+              {t("accountPettyCash")}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {t("accountPettyCashHint")}
             </span>
           </label>
         </div>

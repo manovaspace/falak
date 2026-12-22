@@ -139,20 +139,21 @@ WHERE org_id=$1
   AND ($3::text IS NULL OR kind = $3::text)
   AND ($4::uuid IS NULL OR site_id = $4::uuid)
   AND ($5::boolean IS NULL OR is_tip_box = $5::boolean)
-  AND ($6::int IS NULL
+  AND ($6::boolean IS NULL OR is_petty_cash = $6::boolean)
+  AND ($7::int IS NULL
        OR last_reconciled_at IS NULL
-       OR ((COALESCE($7::timestamptz, now()) AT TIME ZONE 'Asia/Tehran')::date
-           - (last_reconciled_at AT TIME ZONE 'Asia/Tehran')::date) >= $6::int)
-  AND (NOT $8::boolean OR site_id = ANY(string_to_array(NULLIF($9::text, ''), ',')::uuid[]))
-  AND ($10::text = ''
-       OR search_norm(label) LIKE '%' || search_norm($10::text) || '%'
-       OR search_norm(COALESCE(notes, '')) LIKE '%' || search_norm($10::text) || '%'
-       OR search_norm(COALESCE(holder_name, '')) LIKE '%' || search_norm($10::text) || '%'
-       OR search_norm(COALESCE(bank_name, '')) LIKE '%' || search_norm($10::text) || '%'
-       OR search_norm(COALESCE(bank_code, '')) LIKE '%' || search_norm($10::text) || '%'
-       OR search_norm(COALESCE(account_number, '')) LIKE '%' || search_norm($10::text) || '%'
-       OR search_norm(COALESCE(iban, '')) LIKE '%' || search_norm($10::text) || '%'
-       OR search_norm(COALESCE(card_number, '')) LIKE '%' || search_norm($10::text) || '%')
+       OR ((COALESCE($8::timestamptz, now()) AT TIME ZONE 'Asia/Tehran')::date
+           - (last_reconciled_at AT TIME ZONE 'Asia/Tehran')::date) >= $7::int)
+  AND (NOT $9::boolean OR site_id = ANY(string_to_array(NULLIF($10::text, ''), ',')::uuid[]))
+  AND ($11::text = ''
+       OR search_norm(label) LIKE '%' || search_norm($11::text) || '%'
+       OR search_norm(COALESCE(notes, '')) LIKE '%' || search_norm($11::text) || '%'
+       OR search_norm(COALESCE(holder_name, '')) LIKE '%' || search_norm($11::text) || '%'
+       OR search_norm(COALESCE(bank_name, '')) LIKE '%' || search_norm($11::text) || '%'
+       OR search_norm(COALESCE(bank_code, '')) LIKE '%' || search_norm($11::text) || '%'
+       OR search_norm(COALESCE(account_number, '')) LIKE '%' || search_norm($11::text) || '%'
+       OR search_norm(COALESCE(iban, '')) LIKE '%' || search_norm($11::text) || '%'
+       OR search_norm(COALESCE(card_number, '')) LIKE '%' || search_norm($11::text) || '%')
 `
 
 type CountMoneyAccountsParams struct {
@@ -161,6 +162,7 @@ type CountMoneyAccountsParams struct {
 	Kind              sql.NullString
 	SiteID            uuid.NullUUID
 	IsTipBox          sql.NullBool
+	IsPettyCash       sql.NullBool
 	NotReconciledDays sql.NullInt32
 	AsOf              sql.NullTime
 	RestrictSites     bool
@@ -175,6 +177,7 @@ func (q *Queries) CountMoneyAccounts(ctx context.Context, arg CountMoneyAccounts
 		arg.Kind,
 		arg.SiteID,
 		arg.IsTipBox,
+		arg.IsPettyCash,
 		arg.NotReconciledDays,
 		arg.AsOf,
 		arg.RestrictSites,
@@ -501,7 +504,7 @@ func (q *Queries) GetExpenseCategoryForUpdate(ctx context.Context, arg GetExpens
 }
 
 const getMoneyAccount = `-- name: GetMoneyAccount :one
-SELECT id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at
+SELECT id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,is_petty_cash,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at
 FROM expenses.accounts WHERE org_id=$1 AND id=$2
 `
 
@@ -524,6 +527,7 @@ type GetMoneyAccountRow struct {
 	Iban                    sql.NullString
 	CardNumber              sql.NullString
 	IsTipBox                bool
+	IsPettyCash             bool
 	LastReconciledAt        sql.NullTime
 	LastReconciledDiffMinor sql.NullInt64
 	IsActive                bool
@@ -548,6 +552,7 @@ func (q *Queries) GetMoneyAccount(ctx context.Context, arg GetMoneyAccountParams
 		&i.Iban,
 		&i.CardNumber,
 		&i.IsTipBox,
+		&i.IsPettyCash,
 		&i.LastReconciledAt,
 		&i.LastReconciledDiffMinor,
 		&i.IsActive,
@@ -558,7 +563,7 @@ func (q *Queries) GetMoneyAccount(ctx context.Context, arg GetMoneyAccountParams
 }
 
 const getMoneyAccountForUpdate = `-- name: GetMoneyAccountForUpdate :one
-SELECT id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,holder_name,holder_subject,account_ref,account_number,iban,card_number,is_tip_box,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at
+SELECT id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,holder_name,holder_subject,account_ref,account_number,iban,card_number,is_tip_box,is_petty_cash,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at
 FROM expenses.accounts WHERE org_id=$1 AND id=$2 FOR UPDATE
 `
 
@@ -584,6 +589,7 @@ type GetMoneyAccountForUpdateRow struct {
 	Iban                    sql.NullString
 	CardNumber              sql.NullString
 	IsTipBox                bool
+	IsPettyCash             bool
 	LastReconciledAt        sql.NullTime
 	LastReconciledDiffMinor sql.NullInt64
 	IsActive                bool
@@ -611,6 +617,7 @@ func (q *Queries) GetMoneyAccountForUpdate(ctx context.Context, arg GetMoneyAcco
 		&i.Iban,
 		&i.CardNumber,
 		&i.IsTipBox,
+		&i.IsPettyCash,
 		&i.LastReconciledAt,
 		&i.LastReconciledDiffMinor,
 		&i.IsActive,
@@ -990,9 +997,9 @@ func (q *Queries) InsertExpenseCategory(ctx context.Context, arg InsertExpenseCa
 }
 
 const insertMoneyAccount = `-- name: InsertMoneyAccount :one
-INSERT INTO expenses.accounts(id,org_id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,is_active)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
-RETURNING id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at
+INSERT INTO expenses.accounts(id,org_id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,is_petty_cash,is_active)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+RETURNING id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,is_petty_cash,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at
 `
 
 type InsertMoneyAccountParams struct {
@@ -1010,6 +1017,7 @@ type InsertMoneyAccountParams struct {
 	Iban          sql.NullString
 	CardNumber    sql.NullString
 	IsTipBox      bool
+	IsPettyCash   bool
 	IsActive      bool
 }
 
@@ -1027,6 +1035,7 @@ type InsertMoneyAccountRow struct {
 	Iban                    sql.NullString
 	CardNumber              sql.NullString
 	IsTipBox                bool
+	IsPettyCash             bool
 	LastReconciledAt        sql.NullTime
 	LastReconciledDiffMinor sql.NullInt64
 	IsActive                bool
@@ -1050,6 +1059,7 @@ func (q *Queries) InsertMoneyAccount(ctx context.Context, arg InsertMoneyAccount
 		arg.Iban,
 		arg.CardNumber,
 		arg.IsTipBox,
+		arg.IsPettyCash,
 		arg.IsActive,
 	)
 	var i InsertMoneyAccountRow
@@ -1067,6 +1077,7 @@ func (q *Queries) InsertMoneyAccount(ctx context.Context, arg InsertMoneyAccount
 		&i.Iban,
 		&i.CardNumber,
 		&i.IsTipBox,
+		&i.IsPettyCash,
 		&i.LastReconciledAt,
 		&i.LastReconciledDiffMinor,
 		&i.IsActive,
@@ -1882,28 +1893,29 @@ func (q *Queries) ListIssuedDeliveredChequesForAccounts(ctx context.Context, arg
 }
 
 const listMoneyAccounts = `-- name: ListMoneyAccounts :many
-SELECT id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at
+SELECT id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,is_petty_cash,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at
 FROM expenses.accounts
 WHERE org_id=$1
   AND ($2::boolean OR is_active)
   AND ($3::text IS NULL OR kind = $3::text)
   AND ($4::uuid IS NULL OR site_id = $4::uuid)
   AND ($5::boolean IS NULL OR is_tip_box = $5::boolean)
-  AND ($6::int IS NULL
+  AND ($6::boolean IS NULL OR is_petty_cash = $6::boolean)
+  AND ($7::int IS NULL
        OR last_reconciled_at IS NULL
-       OR ((COALESCE($7::timestamptz, now()) AT TIME ZONE 'Asia/Tehran')::date
-           - (last_reconciled_at AT TIME ZONE 'Asia/Tehran')::date) >= $6::int)
-  AND (NOT $8::boolean OR site_id = ANY(string_to_array(NULLIF($9::text, ''), ',')::uuid[]))
-  AND ($10::text = ''
-       OR search_norm(label) LIKE '%' || search_norm($10::text) || '%'
-       OR search_norm(COALESCE(notes, '')) LIKE '%' || search_norm($10::text) || '%'
-       OR search_norm(COALESCE(holder_name, '')) LIKE '%' || search_norm($10::text) || '%'
-       OR search_norm(COALESCE(bank_name, '')) LIKE '%' || search_norm($10::text) || '%'
-       OR search_norm(COALESCE(bank_code, '')) LIKE '%' || search_norm($10::text) || '%'
-       OR search_norm(COALESCE(account_number, '')) LIKE '%' || search_norm($10::text) || '%'
-       OR search_norm(COALESCE(iban, '')) LIKE '%' || search_norm($10::text) || '%'
-       OR search_norm(COALESCE(card_number, '')) LIKE '%' || search_norm($10::text) || '%')
-ORDER BY CASE WHEN $11::boolean THEN last_reconciled_at END ASC NULLS FIRST, label ASC, id ASC
+       OR ((COALESCE($8::timestamptz, now()) AT TIME ZONE 'Asia/Tehran')::date
+           - (last_reconciled_at AT TIME ZONE 'Asia/Tehran')::date) >= $7::int)
+  AND (NOT $9::boolean OR site_id = ANY(string_to_array(NULLIF($10::text, ''), ',')::uuid[]))
+  AND ($11::text = ''
+       OR search_norm(label) LIKE '%' || search_norm($11::text) || '%'
+       OR search_norm(COALESCE(notes, '')) LIKE '%' || search_norm($11::text) || '%'
+       OR search_norm(COALESCE(holder_name, '')) LIKE '%' || search_norm($11::text) || '%'
+       OR search_norm(COALESCE(bank_name, '')) LIKE '%' || search_norm($11::text) || '%'
+       OR search_norm(COALESCE(bank_code, '')) LIKE '%' || search_norm($11::text) || '%'
+       OR search_norm(COALESCE(account_number, '')) LIKE '%' || search_norm($11::text) || '%'
+       OR search_norm(COALESCE(iban, '')) LIKE '%' || search_norm($11::text) || '%'
+       OR search_norm(COALESCE(card_number, '')) LIKE '%' || search_norm($11::text) || '%')
+ORDER BY CASE WHEN $12::boolean THEN last_reconciled_at END ASC NULLS FIRST, label ASC, id ASC
 `
 
 type ListMoneyAccountsParams struct {
@@ -1912,6 +1924,7 @@ type ListMoneyAccountsParams struct {
 	Kind                 sql.NullString
 	SiteID               uuid.NullUUID
 	IsTipBox             sql.NullBool
+	IsPettyCash          sql.NullBool
 	NotReconciledDays    sql.NullInt32
 	AsOf                 sql.NullTime
 	RestrictSites        bool
@@ -1934,6 +1947,7 @@ type ListMoneyAccountsRow struct {
 	Iban                    sql.NullString
 	CardNumber              sql.NullString
 	IsTipBox                bool
+	IsPettyCash             bool
 	LastReconciledAt        sql.NullTime
 	LastReconciledDiffMinor sql.NullInt64
 	IsActive                bool
@@ -1948,6 +1962,7 @@ func (q *Queries) ListMoneyAccounts(ctx context.Context, arg ListMoneyAccountsPa
 		arg.Kind,
 		arg.SiteID,
 		arg.IsTipBox,
+		arg.IsPettyCash,
 		arg.NotReconciledDays,
 		arg.AsOf,
 		arg.RestrictSites,
@@ -1976,6 +1991,7 @@ func (q *Queries) ListMoneyAccounts(ctx context.Context, arg ListMoneyAccountsPa
 			&i.Iban,
 			&i.CardNumber,
 			&i.IsTipBox,
+			&i.IsPettyCash,
 			&i.LastReconciledAt,
 			&i.LastReconciledDiffMinor,
 			&i.IsActive,
@@ -2867,9 +2883,9 @@ func (q *Queries) UpdateExpenseFields(ctx context.Context, arg UpdateExpenseFiel
 
 const updateMoneyAccount = `-- name: UpdateMoneyAccount :one
 UPDATE expenses.accounts
-SET kind=$3,label=$4,notes=$5,site_id=$6,holder_party_id=$7,currency=$8,bank_code=$9,bank_name=$10,account_number=$11,iban=$12,card_number=$13,is_tip_box=$14,is_active=$15,updated_at=now()
+SET kind=$3,label=$4,notes=$5,site_id=$6,holder_party_id=$7,currency=$8,bank_code=$9,bank_name=$10,account_number=$11,iban=$12,card_number=$13,is_tip_box=$14,is_petty_cash=$15,is_active=$16,updated_at=now()
 WHERE org_id=$1 AND id=$2
-RETURNING id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at
+RETURNING id,kind,label,notes,site_id,holder_party_id,currency,bank_code,bank_name,account_number,iban,card_number,is_tip_box,is_petty_cash,last_reconciled_at,last_reconciled_diff_minor,is_active,created_at,updated_at
 `
 
 type UpdateMoneyAccountParams struct {
@@ -2887,6 +2903,7 @@ type UpdateMoneyAccountParams struct {
 	Iban          sql.NullString
 	CardNumber    sql.NullString
 	IsTipBox      bool
+	IsPettyCash   bool
 	IsActive      bool
 }
 
@@ -2904,6 +2921,7 @@ type UpdateMoneyAccountRow struct {
 	Iban                    sql.NullString
 	CardNumber              sql.NullString
 	IsTipBox                bool
+	IsPettyCash             bool
 	LastReconciledAt        sql.NullTime
 	LastReconciledDiffMinor sql.NullInt64
 	IsActive                bool
@@ -2927,6 +2945,7 @@ func (q *Queries) UpdateMoneyAccount(ctx context.Context, arg UpdateMoneyAccount
 		arg.Iban,
 		arg.CardNumber,
 		arg.IsTipBox,
+		arg.IsPettyCash,
 		arg.IsActive,
 	)
 	var i UpdateMoneyAccountRow
@@ -2944,6 +2963,7 @@ func (q *Queries) UpdateMoneyAccount(ctx context.Context, arg UpdateMoneyAccount
 		&i.Iban,
 		&i.CardNumber,
 		&i.IsTipBox,
+		&i.IsPettyCash,
 		&i.LastReconciledAt,
 		&i.LastReconciledDiffMinor,
 		&i.IsActive,

@@ -108,7 +108,7 @@ func (s *PostgresStore) HandoverPettyCashAccount(ctx context.Context, accountID,
 	if err != nil {
 		return fmt.Errorf("lock petty cash account: %w", err)
 	}
-	if !row.IsActive || row.Kind != string(KindPettyCash) || !row.HolderPartyID.Valid || row.HolderPartyID.UUID != fromPartyID {
+	if !row.IsActive || (row.Kind != string(KindPettyCash) && !row.IsPettyCash) || !row.HolderPartyID.Valid || row.HolderPartyID.UUID != fromPartyID {
 		return ErrOffboardingItemNotFound
 	}
 

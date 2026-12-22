@@ -21,6 +21,15 @@ export const MONEY_ACCOUNT_KINDS = [
 
 export type MoneyAccountKindFilter = "all" | MoneyAccountKind;
 
+/** Canonical kinds offered when creating a new account (expand-first simplification). */
+export const CREATABLE_MONEY_ACCOUNT_KINDS = [
+  "bank_account",
+  "cash_box",
+  "pos_terminal",
+  "marketplace",
+  "personal",
+] as const satisfies readonly MoneyAccountKind[];
+
 /** UI representation of a typed money account. */
 export type MoneyAccount = {
   id: string;
@@ -36,6 +45,7 @@ export type MoneyAccount = {
   iban?: string;
   cardNumber?: string;
   isTipBox: boolean;
+  isPettyCash?: boolean;
   lastReconciledAt?: string;
   lastReconciledDiffMinor?: number;
   balanceMinorUnits: number;
@@ -58,6 +68,7 @@ export type MoneyAccountInput = {
   iban?: string;
   cardNumber?: string;
   isTipBox?: boolean;
+  isPettyCash?: boolean;
 };
 
 export type MoneyAccountPatchInput = {
@@ -73,6 +84,7 @@ export type MoneyAccountPatchInput = {
   iban?: string | null;
   cardNumber?: string | null;
   isTipBox?: boolean;
+  isPettyCash?: boolean;
   isActive?: boolean;
 };
 
@@ -92,6 +104,11 @@ export function moneyAccountFromApi(account: ApiMoneyAccount): MoneyAccount {
     iban: account.iban ?? undefined,
     cardNumber: account.card_number ?? undefined,
     isTipBox: account.is_tip_box,
+    isPettyCash:
+      Boolean(
+        (account as ApiMoneyAccount & { is_petty_cash?: boolean })
+          .is_petty_cash,
+      ) || account.kind === "petty_cash",
     lastReconciledAt: account.last_reconciled_at ?? undefined,
     lastReconciledDiffMinor: account.last_reconciled_diff_minor ?? undefined,
     balanceMinorUnits: account.balance_minor_units,
@@ -160,20 +177,23 @@ export function requiresSiteBinding(
   return kind === "cash_box" || kind === "pos_terminal" || isTipBox;
 }
 
-/** Whether `holderPartyId` is required for this kind. */
-export function requiresHolderBinding(kind: MoneyAccountKind): boolean {
-  return kind === "petty_cash" || kind === "personal";
+/** Whether `holderPartyId` is required for this kind or petty-cash flag. */
+export function requiresHolderBinding(
+  kind: MoneyAccountKind,
+  isPettyCash = false,
+): boolean {
+  return isPettyCash || kind === "petty_cash" || kind === "personal";
 }
 
 /**
  * The first rule the account form breaks, or null when the form is valid: a
  * label, a site when the kind or tip box needs one, and a holder when the kind
- * needs one.
+ * or petty-cash flag needs one.
  */
 export function moneyAccountProblem(
   input: Pick<
     MoneyAccountInput,
-    "kind" | "label" | "siteId" | "holderPartyId" | "isTipBox"
+    "kind" | "label" | "siteId" | "holderPartyId" | "isTipBox" | "isPettyCash"
   >,
 ): { field: "label" | "siteId" | "holderPartyId"; message: MessageKey } | null {
   // The label has no copy of its own: the form keeps the submit button disabled
@@ -183,7 +203,14 @@ export function moneyAccountProblem(
   if (requiresSiteBinding(input.kind, isTipBox) && !input.siteId?.trim()) {
     return { field: "siteId", message: "accountSiteRequired" };
   }
-  if (requiresHolderBinding(input.kind) && !input.holderPartyId?.trim()) {
+  const isPetty =
+    input.kind === "petty_cash" ||
+    ((input.kind === "bank_account" || input.kind === "cash_box") &&
+      Boolean(input.isPettyCash));
+  if (
+    requiresHolderBinding(input.kind, isPetty) &&
+    !input.holderPartyId?.trim()
+  ) {
     return { field: "holderPartyId", message: "accountHolderPartyRequired" };
   }
   return null;
@@ -255,6 +282,12 @@ export function moneyAccountPatch(
   const bankName = normalizedOpt(input.bankName);
   const bankCode = normalizedOpt(input.bankCode);
   const isTipBox = input.kind === "cash_box" ? Boolean(input.isTipBox) : false;
+  const isPettyCash =
+    input.kind === "petty_cash"
+      ? true
+      : input.kind === "bank_account" || input.kind === "cash_box"
+        ? Boolean(input.isPettyCash)
+        : false;
 
   if (input.kind !== current.kind) patch.kind = input.kind;
   if (label !== current.label) patch.label = label;
@@ -266,6 +299,9 @@ export function moneyAccountPatch(
   if (bankName !== (current.bankName ?? "")) patch.bankName = bankName;
   if (bankCode !== (current.bankCode ?? "")) patch.bankCode = bankCode;
   if (isTipBox !== current.isTipBox) patch.isTipBox = isTipBox;
+  if (isPettyCash !== Boolean(current.isPettyCash)) {
+    patch.isPettyCash = isPettyCash;
+  }
 
   if (input.accountNumber !== undefined) {
     const accountNumber = normalizedOpt(input.accountNumber);

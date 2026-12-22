@@ -33,6 +33,7 @@ export const moneyAccountFormSchema = z
     cardNumber: z.string(),
     iban: z.string(),
     isTipBox: z.boolean(),
+    isPettyCash: z.boolean(),
   })
   .superRefine((values, ctx) => {
     const problem = moneyAccountProblem(values);
@@ -62,6 +63,8 @@ export function moneyAccountFormDefaults(
     siteId: initial?.siteId ?? "",
     holderPartyId: initial?.holderPartyId ?? "",
     isTipBox: Boolean(initial?.isTipBox),
+    isPettyCash:
+      Boolean(initial?.isPettyCash) || initial?.kind === "petty_cash",
     bankName: initial?.bankName ?? "",
     bankCode: initial?.bankCode ?? "",
     accountNumber: canReadSensitive ? (initial?.accountNumber ?? "") : "",
@@ -86,5 +89,11 @@ export function toMoneyAccountInput(
     cardNumber: fields.cardNumber,
     iban: fields.iban,
     isTipBox: fields.kind === "cash_box" ? fields.isTipBox : false,
+    isPettyCash:
+      fields.kind === "petty_cash"
+        ? true
+        : fields.kind === "bank_account" || fields.kind === "cash_box"
+          ? fields.isPettyCash
+          : false,
   };
 }

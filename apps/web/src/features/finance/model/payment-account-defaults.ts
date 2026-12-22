@@ -91,14 +91,23 @@ const ACCOUNT_KIND_ORDER: Record<MoneyAccountKind, number> = {
  * within the 5 scoped methods used by general payment forms.
  */
 export function defaultPaymentMethodForAccount(
-  kind?: MoneyAccountKind,
+  kindOrAccount?: MoneyAccountKind | Pick<MoneyAccount, "kind" | "cardNumber">,
+  cardNumber?: string,
 ): ClosedPaymentMethod {
+  const kind =
+    typeof kindOrAccount === "object" && kindOrAccount !== null
+      ? kindOrAccount.kind
+      : kindOrAccount;
+  const card =
+    typeof kindOrAccount === "object" && kindOrAccount !== null
+      ? kindOrAccount.cardNumber
+      : cardNumber;
   switch (kind) {
     case "bank_card":
     case "personal":
       return "card_to_card";
     case "bank_account":
-      return "bank_transfer";
+      return card?.trim() ? "card_to_card" : "bank_transfer";
     case "pos_terminal":
     case "marketplace":
       return "other";
