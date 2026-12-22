@@ -359,7 +359,7 @@ describe("AppShell rendered behaviour", () => {
     );
   });
 
-  it("shows the bell to every signed-in member and opens the notifications sheet", () => {
+  it("shows the bell to every signed-in member and opens the notifications sheet", async () => {
     seedTestSession(["movements.read.own"]);
     renderAppShell({ store: { ...TEST_STORE, balancesVisible: false } });
 
@@ -370,7 +370,9 @@ describe("AppShell rendered behaviour", () => {
 
     fireEvent.click(firstOf(bells));
     assert.ok(
-      screen.getByRole("dialog", { name: messages.fa.notificationTitle }),
+      await screen.findByRole("dialog", {
+        name: messages.fa.notificationTitle,
+      }),
       "clicking bell opens the notifications sheet",
     );
   });
