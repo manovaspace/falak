@@ -9,6 +9,7 @@ import {
   Field,
   Row,
   RowList,
+  SegmentedControl,
   Select,
   SelectContent,
   SelectItem,
@@ -27,6 +28,7 @@ import { useI18n } from "../../../lib/i18n";
 import { minorUnitsToToman } from "../../../lib/payment-rules";
 import { useCan } from "../../../shared/capabilities";
 import { useCreateTipPayout, useTipBalances } from "../api/tips";
+import { TipsHistoryView } from "./TipsHistoryView";
 import { TipsSharedView } from "./TipsSharedView";
 import { tipsErrorMessageKey } from "./tips-helpers";
 
@@ -34,6 +36,7 @@ type TipBalancePerson = TipBalances["persons"][number];
 type SiteOption = { id: string; name: string };
 type SheetView =
   | { kind: "balances" }
+  | { kind: "history" }
   | { kind: "shared" }
   | { kind: "confirm"; person: TipBalancePerson }
   | { kind: "result"; payout: TipPayout; names: Map<string, string> };
@@ -98,7 +101,9 @@ function TipsSheetBody({
     idempotencyRef.current = null;
     setCashError(null);
     setSiteChoice(next);
-    setView({ kind: "balances" });
+    setView((prev) =>
+      prev.kind === "history" ? { kind: "history" } : { kind: "balances" },
+    );
   };
 
   const handleConfirmCash = async (person: TipBalancePerson) => {
@@ -137,13 +142,13 @@ function TipsSheetBody({
           ? t("tipsResultTitle")
           : t("tipsTitle");
 
-  const onBack =
-    view.kind === "balances"
-      ? undefined
-      : () => {
-          setCashError(null);
-          setView({ kind: "balances" });
-        };
+  const isTopTab = view.kind === "balances" || view.kind === "history";
+  const onBack = isTopTab
+    ? undefined
+    : () => {
+        setCashError(null);
+        setView({ kind: "balances" });
+      };
 
   return (
     <ResponsiveSheet
@@ -252,7 +257,7 @@ function TipsSheetBody({
         </div>
       )}
 
-      {view.kind === "balances" && (
+      {isTopTab && (
         <div className="flex flex-col gap-4">
           {sites.length > 1 && (
             <Field label={t("tipsSite")} htmlFor="tips-site-select">
@@ -271,7 +276,26 @@ function TipsSheetBody({
             </Field>
           )}
 
-          {showSkeleton ? (
+          {canPay && (
+            <SegmentedControl
+              aria-label={t("tipsTitle")}
+              value={view.kind}
+              onChange={(v) => {
+                setCashError(null);
+                setView(
+                  v === "history" ? { kind: "history" } : { kind: "balances" },
+                );
+              }}
+              options={[
+                { value: "balances", label: t("tipsTabBalances") },
+                { value: "history", label: t("tipsTabHistory") },
+              ]}
+            />
+          )}
+
+          {view.kind === "history" ? (
+            <TipsHistoryView siteId={siteId} enabled={canPay} />
+          ) : showSkeleton ? (
             <div className="flex flex-col gap-3">
               <Skeleton className="w-full" />
               <Skeleton className="w-full" />
