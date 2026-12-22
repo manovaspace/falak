@@ -501,6 +501,7 @@ import {
   listSalesPaymentMethods,
   listSitePaymentMethodAccounts,
   listStructureSites,
+  listTipPayouts,
   listUnbilledReceipts,
   lookupParties,
   markAllMyNotificationsRead,
@@ -2681,6 +2682,22 @@ export class OpsApiClient {
   getTipBalances(siteId: string): Promise<TipBalances> {
     return this.read(
       getTipBalances({ client: this.sdkClient, query: { site_id: siteId } }),
+    );
+  }
+
+  /** List recorded tip payouts, newest first, optionally filtered by site (sales.tips.payout). */
+  listTipPayouts(query?: {
+    siteId?: string;
+    limit?: number;
+  }): Promise<TipPayout[]> {
+    return this.read(
+      listTipPayouts({
+        client: this.sdkClient,
+        query: {
+          site_id: query?.siteId,
+          limit: query?.limit,
+        },
+      }),
     );
   }
 

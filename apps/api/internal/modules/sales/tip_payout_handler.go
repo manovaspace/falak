@@ -3,6 +3,7 @@ package sales
 import (
 	"encoding/json"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -61,6 +62,74 @@ type tipSplitPreviewLine struct {
 
 // maxTipIdempotencyKeyLen matches the database check on sales.tip_payouts.idempotency_key.
 const maxTipIdempotencyKeyLen = 64
+
+const (
+	defaultTipPayoutLimit = 50
+	maxTipPayoutLimit     = 200
+)
+
+// listTipPayouts returns recorded tip payouts, newest first, optionally filtered to one site.
+func (h Handler) listTipPayouts(c fiber.Ctx) error {
+	if h.TipPayouts == nil {
+		return apierr.New(fiber.StatusServiceUnavailable, apierr.ServiceUnavailable, "sales tip service unavailable")
+	}
+	var siteID *uuid.UUID
+	if raw := strings.TrimSpace(c.Query("site_id")); raw != "" {
+		parsed, err := uuid.Parse(raw)
+		if err != nil || parsed == uuid.Nil {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidID, "invalid site_id")
+		}
+		if err := requireSiteAnyPermission(c.Context(), parsed, identity.PermSalesTipsPayout); err != nil {
+			return err
+		}
+		siteID = &parsed
+	}
+	scope, err := siteScopeFor(c.Context(), identity.PermSalesTipsPayout)
+	if err != nil {
+		return err
+	}
+	if scope.Restrict && len(scope.SiteIDs) == 0 {
+		return c.JSON([]TipPayout{})
+	}
+	if siteID == nil && scope.Restrict && len(scope.SiteIDs) == 1 {
+		only := scope.SiteIDs[0]
+		siteID = &only
+	}
+
+	limit := defaultTipPayoutLimit
+	if raw := strings.TrimSpace(c.Query("limit")); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed <= 0 {
+			return apierr.New(fiber.StatusBadRequest, apierr.InvalidQuery, "limit must be a positive integer")
+		}
+		if parsed > maxTipPayoutLimit {
+			parsed = maxTipPayoutLimit
+		}
+		limit = parsed
+	}
+
+	payouts, err := h.TipPayouts.ListTipPayouts(c.Context(), siteID, limit)
+	if err != nil {
+		return salesError(err)
+	}
+	if payouts == nil {
+		payouts = []TipPayout{}
+	}
+	if scope.Restrict && siteID == nil {
+		allowed := make(map[uuid.UUID]struct{}, len(scope.SiteIDs))
+		for _, id := range scope.SiteIDs {
+			allowed[id] = struct{}{}
+		}
+		filtered := make([]TipPayout, 0, len(payouts))
+		for _, p := range payouts {
+			if _, ok := allowed[p.SiteID]; ok {
+				filtered = append(filtered, p)
+			}
+		}
+		payouts = filtered
+	}
+	return c.JSON(payouts)
+}
 
 // getTipBalances answers the shared pool and each person's tip balance at one site.
 func (h Handler) getTipBalances(c fiber.Ctx) error {

@@ -7468,6 +7468,23 @@ paths:
         "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
         "503": { $ref: "#/components/responses/ApiError", description: Tip balance or tip hours service unavailable }
   /api/v1/sales/tips/payouts:
+    get:
+      operationId: listTipPayouts
+      summary: List recorded tip payouts, newest first, optionally filtered by site (requires sales.tips.payout)
+      parameters:
+        - { name: site_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        default: { $ref: "#/components/responses/ApiError" }
+        "200":
+          description: Recorded tip payouts ordered newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/TipPayout" }
+        "400": { $ref: "#/components/responses/ApiError", description: Invalid site_id or limit }
+        "403": { $ref: "#/components/responses/ApiError", description: Insufficient permission or site scope }
     post:
       operationId: createTipPayout
       summary: Pay held tips out of the tip box, to one person (cash, or food at menu value) or from the shared pool split equally or by hours (requires sales.tips.payout in the site)

@@ -59,6 +59,10 @@ func (h Handler) RegisterRoutes(api fiber.Router) {
 		h.Auth.MiddlewareAnyScopedAcrossSites(siteQueryScopes, identity.PermSalesDayCloseRead),
 		h.getTipBalances,
 	)
+	g.Get("/tips/payouts",
+		h.Auth.MiddlewareAnyScopedAcrossSites(siteQueryScopes, identity.PermSalesTipsPayout),
+		h.listTipPayouts,
+	)
 	g.Post("/tips/split-preview",
 		h.Auth.MiddlewareAnyScopedAcrossSites(nil, identity.PermSalesTipsPayout),
 		h.previewTipSplit,

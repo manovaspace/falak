@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
@@ -18,15 +19,24 @@ import (
 )
 
 type stubTipPayoutStore struct {
-	balances TipBalancesView
-	err      error
+	balances  TipBalancesView
+	payouts   []TipPayout
+	gotSiteID *uuid.UUID
+	gotLimit  int
+	err       error
 }
 
-func (s stubTipPayoutStore) TipBalances(_ context.Context, _ uuid.UUID) (TipBalancesView, error) {
+func (s *stubTipPayoutStore) TipBalances(_ context.Context, _ uuid.UUID) (TipBalancesView, error) {
 	return s.balances, s.err
 }
 
-func (s stubTipPayoutStore) PayTips(_ context.Context, _ TipPayoutRequest, _ TipPayoutFinance) (TipPayout, bool, error) {
+func (s *stubTipPayoutStore) ListTipPayouts(_ context.Context, siteID *uuid.UUID, limit int) ([]TipPayout, error) {
+	s.gotSiteID = siteID
+	s.gotLimit = limit
+	return s.payouts, s.err
+}
+
+func (s *stubTipPayoutStore) PayTips(_ context.Context, _ TipPayoutRequest, _ TipPayoutFinance) (TipPayout, bool, error) {
 	return TipPayout{}, false, s.err
 }
 
@@ -86,6 +96,7 @@ func newTipSplitPreviewTestApp(t *testing.T, h Handler, siteID uuid.UUID, subjec
 		c.SetContext(identity.WithAuthorization(c.Context(), authz, authorization.Principal{Subject: subject, OrgID: orgID}))
 		return c.Next()
 	})
+	app.Get("/api/v1/sales/tips/payouts", h.listTipPayouts)
 	app.Post("/api/v1/sales/tips/split-preview", h.previewTipSplit)
 	return app
 }
@@ -130,7 +141,7 @@ func TestGetTipBalancesOmitsZeroBalancePersons(t *testing.T) {
 	settledID := uuid.New()
 
 	h := Handler{
-		TipPayouts: stubTipPayoutStore{
+		TipPayouts: &stubTipPayoutStore{
 			balances: TipBalancesView{
 				SharedMinor: 5000,
 				Persons: map[uuid.UUID]int64{
@@ -174,7 +185,7 @@ func TestGetTipBalancesOmitsZeroBalancePersons(t *testing.T) {
 func TestPreviewTipSplitEqualUsesSplitSharedTipWithoutFinance(t *testing.T) {
 	siteID := uuid.New()
 	h := Handler{
-		TipPayouts: stubTipPayoutStore{balances: TipBalancesView{SharedMinor: 100}},
+		TipPayouts: &stubTipPayoutStore{balances: TipBalancesView{SharedMinor: 100}},
 		TipFinance: panicTipFinance{},
 		Parties: stubTipPartyReader{
 			names: map[uuid.UUID]string{
@@ -290,7 +301,7 @@ func TestPreviewTipSplitHoursWithExplicitTotal(t *testing.T) {
 func TestPreviewTipSplitErrorsAndPermissions(t *testing.T) {
 	siteID := uuid.New()
 	h := Handler{
-		TipPayouts: stubTipPayoutStore{balances: TipBalancesView{SharedMinor: 15}},
+		TipPayouts: &stubTipPayoutStore{balances: TipBalancesView{SharedMinor: 15}},
 		TipFinance: panicTipFinance{},
 		Parties:    stubTipPartyReader{names: map[uuid.UUID]string{tipPartyA: "Ali", tipPartyB: "Bina"}},
 	}
@@ -369,6 +380,137 @@ func TestPreviewTipSplitErrorsAndPermissions(t *testing.T) {
 		defer func() { _ = res.Body.Close() }()
 		if res.StatusCode != http.StatusForbidden {
 			t.Fatalf("status = %d, want 403", res.StatusCode)
+		}
+	})
+}
+
+func TestListTipPayouts(t *testing.T) {
+	siteA := uuid.New()
+	siteB := uuid.New()
+	payoutID := uuid.New()
+	recipientID := uuid.New()
+	now := time.Now().UTC().Truncate(time.Second)
+
+	t.Run("forbidden without site sales.tips.payout", func(t *testing.T) {
+		store := &stubTipPayoutStore{}
+		h := Handler{TipPayouts: store}
+		app := newTipSplitPreviewTestApp(t, h, siteA, "no-perm", false)
+
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/sales/tips/payouts?site_id="+siteA.String(), nil)
+		res, err := app.Test(req)
+		if err != nil {
+			t.Fatalf("app.Test: %v", err)
+		}
+		defer func() { _ = res.Body.Close() }()
+		if res.StatusCode != http.StatusForbidden {
+			t.Fatalf("status = %d, want 403", res.StatusCode)
+		}
+	})
+
+	t.Run("forbidden for other site without permission", func(t *testing.T) {
+		store := &stubTipPayoutStore{}
+		h := Handler{TipPayouts: store}
+		app := newTipSplitPreviewTestApp(t, h, siteA, "mgr", true)
+
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/sales/tips/payouts?site_id="+siteB.String(), nil)
+		res, err := app.Test(req)
+		if err != nil {
+			t.Fatalf("app.Test: %v", err)
+		}
+		defer func() { _ = res.Body.Close() }()
+		if res.StatusCode != http.StatusForbidden {
+			t.Fatalf("status = %d, want 403", res.StatusCode)
+		}
+	})
+
+	t.Run("empty list returns empty JSON array", func(t *testing.T) {
+		store := &stubTipPayoutStore{payouts: nil}
+		h := Handler{TipPayouts: store}
+		app := newTipSplitPreviewTestApp(t, h, siteA, "mgr", true)
+
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/sales/tips/payouts", nil)
+		res, err := app.Test(req)
+		if err != nil {
+			t.Fatalf("app.Test: %v", err)
+		}
+		defer func() { _ = res.Body.Close() }()
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("status = %d, want 200", res.StatusCode)
+		}
+		var got []TipPayout
+		if err := json.NewDecoder(res.Body).Decode(&got); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		if got == nil || len(got) != 0 {
+			t.Fatalf("got = %#v, want empty non-nil slice", got)
+		}
+		if store.gotSiteID == nil || *store.gotSiteID != siteA {
+			t.Fatalf("gotSiteID = %v, want %s (scoped single site)", store.gotSiteID, siteA)
+		}
+		if store.gotLimit != defaultTipPayoutLimit {
+			t.Fatalf("gotLimit = %d, want %d", store.gotLimit, defaultTipPayoutLimit)
+		}
+	})
+
+	t.Run("populated list with explicit site_id and clamped limit", func(t *testing.T) {
+		store := &stubTipPayoutStore{
+			payouts: []TipPayout{
+				{
+					ID:             payoutID,
+					SiteID:         siteA,
+					Pool:           TipPoolShared,
+					Kind:           TipPayoutKindCash,
+					SplitMode:      TipSplitEqual,
+					TotalMinor:     50000,
+					IdempotencyKey: "k-1",
+					ActorSubject:   "mgr",
+					CreatedAt:      now,
+					Lines: []TipPayoutLine{
+						{RecipientPartyID: recipientID, AmountMinor: 50000},
+					},
+				},
+			},
+		}
+		h := Handler{TipPayouts: store}
+		app := newTipSplitPreviewTestApp(t, h, siteA, "mgr", true)
+
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/sales/tips/payouts?site_id="+siteA.String()+"&limit=999", nil)
+		res, err := app.Test(req)
+		if err != nil {
+			t.Fatalf("app.Test: %v", err)
+		}
+		defer func() { _ = res.Body.Close() }()
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("status = %d, want 200", res.StatusCode)
+		}
+		var got []TipPayout
+		if err := json.NewDecoder(res.Body).Decode(&got); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		if len(got) != 1 || got[0].ID != payoutID || got[0].TotalMinor != 50000 || len(got[0].Lines) != 1 {
+			t.Fatalf("got = %+v, want 1 payout with id %s", got, payoutID)
+		}
+		if store.gotSiteID == nil || *store.gotSiteID != siteA {
+			t.Fatalf("gotSiteID = %v, want %s", store.gotSiteID, siteA)
+		}
+		if store.gotLimit != maxTipPayoutLimit {
+			t.Fatalf("gotLimit = %d, want %d", store.gotLimit, maxTipPayoutLimit)
+		}
+	})
+
+	t.Run("invalid limit returns 400", func(t *testing.T) {
+		store := &stubTipPayoutStore{}
+		h := Handler{TipPayouts: store}
+		app := newTipSplitPreviewTestApp(t, h, siteA, "mgr", true)
+
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/sales/tips/payouts?limit=0", nil)
+		res, err := app.Test(req)
+		if err != nil {
+			t.Fatalf("app.Test: %v", err)
+		}
+		defer func() { _ = res.Body.Close() }()
+		if res.StatusCode != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400", res.StatusCode)
 		}
 	})
 }
