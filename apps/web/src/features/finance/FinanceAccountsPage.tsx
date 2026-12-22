@@ -37,7 +37,6 @@ import {
   useMoneyAccounts,
 } from "./api/money-accounts";
 import { usePartyOptions } from "./api/parties";
-import { FinanceAccountDetailSheet } from "./FinanceAccountDetailSheet";
 import { MoneyAccountForm } from "./MoneyAccountForm";
 import { accountSortToApi } from "./model/money-account-reconcile";
 import {
@@ -71,13 +70,6 @@ export default function FinanceAccountsPage() {
   const [kindFilter, setKindFilter] = useState<MoneyAccountKindFilter>(() =>
     moneyAccountKindFromParam(searchParams.get("kind")),
   );
-
-  // Backward-compatible redirect from legacy `?open=<id>` links to `/[id]` (decision #1441: 3A).
-  const legacyOpenId = searchParams.get("open");
-  useEffect(() => {
-    if (!legacyOpenId) return;
-    router.replace(`/finance/accounts/${encodeURIComponent(legacyOpenId)}`);
-  }, [legacyOpenId, router]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);

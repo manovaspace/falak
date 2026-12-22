@@ -350,7 +350,7 @@ func (s *PostgresStore) DescribeMany(ctx context.Context, targetRefs []refs.Ref)
 				Accessible: true,
 				Label:      fmt.Sprintf("تطبیق حساب %s", rec.label),
 				Status:     status,
-				Path:       "/finance/accounts?open=" + rec.accountID.String(),
+				Path:       "/finance/accounts/" + rec.accountID.String(),
 				Amount:     &refs.Money{AmountMinorUnits: fmt.Sprintf("%d", absDiff), Currency: rec.currency},
 			})
 			continue
