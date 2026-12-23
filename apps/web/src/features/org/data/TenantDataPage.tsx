@@ -17,6 +17,7 @@ import {
   Spinner,
 } from "@manovaspace/ui";
 import { useState } from "react";
+import { InlineLoadError } from "../../../components/InlineLoadError";
 import { usePermissions } from "../../../lib/auth";
 import { useI18n } from "../../../lib/i18n";
 import { useShellTitle } from "../../../lib/shell-title";
@@ -40,7 +41,12 @@ export default function TenantDataPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const canManage = permissions.has("system.tenant_data.manage");
-  const { data: status, isLoading } = useTenantDataStatus(canManage);
+  const {
+    data: status,
+    isLoading,
+    isError,
+    refetch,
+  } = useTenantDataStatus(canManage);
 
   const runMutation = useTenantDataAction(
     (res) => {
@@ -84,7 +90,18 @@ export default function TenantDataPage() {
     );
   }
 
-  const allowed = status?.allowed_in_env ?? false;
+  if (isError || !status) {
+    return (
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 sm:p-6">
+        <InlineLoadError
+          message={t("catalogLoadFailed")}
+          onRetry={() => void refetch()}
+        />
+      </div>
+    );
+  }
+
+  const allowed = status.allowed_in_env;
   const canConfirmReset = confirm.trim() === "RESET";
 
   return (
