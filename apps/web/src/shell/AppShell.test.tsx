@@ -376,4 +376,21 @@ describe("AppShell rendered behaviour", () => {
       "clicking bell opens the notifications sheet",
     );
   });
+
+  it("shows a Home link next to the menu bar off the root route and hides it on /", () => {
+    renderAppShell({}, { pathname: "/" });
+    assert.equal(
+      screen.queryAllByRole("link", { name: messages.fa.home }).length,
+      0,
+    );
+
+    cleanup();
+
+    renderAppShell({}, { pathname: "/finance/transactions" });
+    const homeLinks = screen.getAllByRole("link", { name: messages.fa.home });
+    assert.equal(homeLinks.length, 2);
+    for (const link of homeLinks) {
+      assert.equal(link.getAttribute("href"), "/");
+    }
+  });
 });

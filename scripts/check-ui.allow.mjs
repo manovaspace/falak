@@ -327,7 +327,7 @@ export const KIT_LOOK_OVERRIDE = {
       "logout outline Button destructive tone (text-destructive hover:bg-destructive/10 hover:text-destructive; no outline-destructive variant)",
     issue: "https://github.com/manovaspace/falak/issues/1035",
   },
-  "shell/AppShell.tsx": {
+  "shell/ShellUserMenu.tsx": {
     count: 8,
     reason:
       "Avatar trigger rounded-full (no circular icon-button shape), Avatar size-9 (no 36px size step), AvatarFallback primary tint (bg-primary/10 font-semibold text-primary; no primary-tint variant), and logout ghost Button destructive tone (text-destructive hover:bg-destructive/10 hover:text-destructive; no ghost-destructive variant)",

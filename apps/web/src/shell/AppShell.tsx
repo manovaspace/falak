@@ -1,18 +1,9 @@
 "use client";
 
-import {
-  Avatar,
-  AvatarFallback,
-  Breadcrumb,
-  Button,
-  cn,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  ShellHeader,
-} from "@manovaspace/ui";
+import { Breadcrumb, Button, cn, ShellHeader } from "@manovaspace/ui";
 import { MobileTopBar } from "@manovaspace/ui/experimental";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useState } from "react";
 import Icon from "../components/Icon";
@@ -25,16 +16,10 @@ import {
   normalizePath,
   visibleSections,
 } from "../lib/access";
-import {
-  useSessionBranding,
-  useSessionPlan,
-  useSessionRoles,
-} from "../lib/auth";
+import { useSessionBranding, useSessionPlan } from "../lib/auth";
 import { tenantDisplayName } from "../lib/branding/document";
 import { useTenantDocumentIdentity } from "../lib/branding/use-tenant-document";
-import { hasDisplayName } from "../lib/display-name";
 import { useI18n } from "../lib/i18n";
-import { sessionRoleLabels } from "../lib/members/access";
 import { allModulesSet } from "../lib/modules";
 import { breadcrumbsFor, locatePage, pageLabelKey } from "../lib/navigation";
 import type { Org } from "../lib/orgs";
@@ -50,6 +35,7 @@ import ModuleLauncher from "./ModuleLauncher";
 import ModuleNavbar from "./ModuleNavbar";
 import NotificationBell from "./NotificationBell";
 import OrgWorkspaceSwitcher from "./org-workspace-switcher";
+import ShellUserMenu from "./ShellUserMenu";
 import { SubscriptionNotice } from "./SubscriptionNotice";
 
 const NotificationsSheet = dynamic(() => import("./NotificationsSheet"), {
@@ -93,7 +79,6 @@ export default function AppShell({
   const { locale, t } = useI18n();
   const pageOverride = useShellTitleOverride();
   const can = useCan();
-  const sessionRoles = useSessionRoles();
   const branding = useSessionBranding();
   const plan = useSessionPlan();
   const brandingImages = useBrandingImages(branding, org?.id ?? null);
@@ -134,8 +119,6 @@ export default function AppShell({
     moduleOn &&
     sectionTabs.filter((s) => s.pinned !== undefined).length >= 3;
   const crumbs = moduleOn ? breadcrumbsFor(path) : null;
-  const initial = user.name[locale].trim().charAt(0);
-  const named = hasDisplayName(user.name);
   const bellButton = (
     <NotificationBell
       count={badgeCount}
@@ -190,6 +173,18 @@ export default function AppShell({
             openMenuLabel={t("openMenu")}
             headerActions={
               <div className="flex items-center gap-1.5 sm:gap-2">
+                {!onWorkspaceRoot && (
+                  <Button
+                    asChild
+                    variant="ghost"
+                    size="icon-touch"
+                    aria-label={t("home")}
+                  >
+                    <Link href="/">
+                      <Icon name="home" className="size-5" />
+                    </Link>
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant="ghost"
@@ -207,69 +202,7 @@ export default function AppShell({
                 />
                 <ActiveSiteSwitcher />
                 {bellButton}
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-touch"
-                      aria-label={t("me")}
-                      className="rounded-full"
-                    >
-                      <Avatar className="size-9">
-                        <AvatarFallback className="bg-primary/10 font-semibold text-primary">
-                          {named ? (
-                            initial
-                          ) : (
-                            <Icon name="user" className="size-4" />
-                          )}
-                        </AvatarFallback>
-                      </Avatar>
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent align="end" className="w-56">
-                    <div className="-m-2.5">
-                      <div className="px-3 py-2 border-b border-border mb-1">
-                        <div className="font-semibold text-sm truncate text-foreground">
-                          {user.name[locale]}
-                        </div>
-                        <div className="text-xs text-muted-foreground capitalize truncate">
-                          {sessionRoleLabels(
-                            sessionRoles,
-                            t,
-                            undefined,
-                            user.role,
-                          )}
-                        </div>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="default"
-                        onClick={() => router.push("/me")}
-                        className="w-full justify-start gap-2.5"
-                      >
-                        <Icon
-                          name="user"
-                          className="size-4 text-muted-foreground"
-                        />
-                        <span>{t("me")}</span>
-                      </Button>
-                      {onLogout && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="default"
-                          onClick={onLogout}
-                          className="w-full justify-start gap-2.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        >
-                          <Icon name="logout" className="size-4" />
-                          <span>{t("logout")}</span>
-                        </Button>
-                      )}
-                    </div>
-                  </PopoverContent>
-                </Popover>
+                <ShellUserMenu user={user} onLogout={onLogout} />
               </div>
             }
           />
@@ -313,7 +246,7 @@ export default function AppShell({
         className="lg:hidden"
         contentClassName="h-15"
         start={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
             <Button
               type="button"
               variant="ghost"
@@ -323,6 +256,18 @@ export default function AppShell({
             >
               <Icon name="menu" className="size-5" />
             </Button>
+            {!onWorkspaceRoot && (
+              <Button
+                asChild
+                variant="ghost"
+                size="icon-touch"
+                aria-label={t("home")}
+              >
+                <Link href="/">
+                  <Icon name="home" className="size-5" />
+                </Link>
+              </Button>
+            )}
             {location.module ? (
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <Icon name={location.module.icon} className="size-4" />
