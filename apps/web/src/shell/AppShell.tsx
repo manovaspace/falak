@@ -268,11 +268,7 @@ export default function AppShell({
                 </Link>
               </Button>
             )}
-            {location.module ? (
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Icon name={location.module.icon} className="size-4" />
-              </span>
-            ) : brandingImages.logo ? (
+            {!location.module && brandingImages.logo ? (
               <TenantLogo
                 logoUrl={brandingImages.logo}
                 displayName={branding?.display_name}
@@ -285,7 +281,7 @@ export default function AppShell({
           onWorkspaceRoot ? (
             tenantTitle
           ) : (
-            <span className="block truncate text-base font-semibold text-foreground">
+            <span className="block px-11 text-sm font-semibold leading-tight text-foreground sm:px-0 sm:text-base">
               {pageTitle}
             </span>
           )

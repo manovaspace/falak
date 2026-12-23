@@ -197,7 +197,7 @@ describe("AppShell rendered behaviour", () => {
     );
   });
 
-  it("shows tenant title on workspace root and truncated page title on sub-routes in phone top bar", () => {
+  it("shows tenant title on workspace root and compact wrapping page title on sub-routes in phone top bar", () => {
     seedTestSession(["inventory.items.read"], { branding: TEST_BRANDING });
     renderAppShell({}, { pathname: "/" });
     const rootTopBar = screen
@@ -214,7 +214,10 @@ describe("AppShell rendered behaviour", () => {
       .closest("header");
     assert.ok(subTopBar);
     const titleSpan = within(subTopBar).getByText(messages.fa.items);
-    assert.ok(titleSpan.classList.contains("truncate"));
+    assert.equal(titleSpan.classList.contains("truncate"), false);
+    assert.ok(titleSpan.classList.contains("text-sm"));
+    assert.ok(titleSpan.classList.contains("leading-tight"));
+    assert.ok(titleSpan.classList.contains("px-11"));
     assert.equal(within(subTopBar).queryByText("فرایتو"), null);
   });
 
