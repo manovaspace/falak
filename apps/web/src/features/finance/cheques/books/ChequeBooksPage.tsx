@@ -20,7 +20,6 @@ import {
   TableRowAction,
 } from "@manovaspace/ui";
 import type { ListPageFilterChip } from "@manovaspace/ui/experimental";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import AdaptiveEntityTable from "../../../../components/AdaptiveEntityTable";
 import Icon from "../../../../components/Icon";
@@ -28,6 +27,7 @@ import NotAllowed from "../../../../components/NotAllowed";
 import { AppListPage } from "../../../../components/page/AppListPage";
 import { ToneBadge } from "../../../../components/ui";
 import { useI18n } from "../../../../lib/i18n";
+import { useSheetUrlParam } from "../../../../lib/list";
 import { useCan } from "../../../../shared/capabilities";
 import { useMoneyAccounts } from "../../api/money-accounts";
 import { useChequeBooks } from "../api/books";
@@ -47,10 +47,7 @@ export function ChequeBooksPage() {
 function ChequeBooksContent() {
   const { t, localizeDigits } = useI18n();
   const can = useCan();
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const openBookId = searchParams.get("open");
+  const [openBookId, setOpenBook] = useSheetUrlParam("open");
 
   const canManage = can("finance.cheque_books.manage");
   const canReadAccounts = can("finance.accounts.read");
@@ -66,14 +63,6 @@ function ChequeBooksContent() {
     () => new Map((accountsQuery.data ?? []).map((a) => [a.id, a.label])),
     [accountsQuery.data],
   );
-
-  function setOpenBook(id: string | null) {
-    const params = new URLSearchParams(searchParams.toString());
-    if (id) params.set("open", id);
-    else params.delete("open");
-    const qs = params.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-  }
 
   const clearAll = () => {
     setAccountId("");

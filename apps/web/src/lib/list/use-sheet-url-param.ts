@@ -52,17 +52,20 @@ export function useSheetUrlParam(
   const paramValue = readParam(searchParams, paramName);
   const [value, setValueState] = useState<string | null>(paramValue);
   const valueRef = useRef<string | null>(value);
+  const prevParamRef = useRef<string | null>(paramValue);
   valueRef.current = value;
 
-  // Keep state in sync with soft Next.js link navigations to the same route.
+  // Keep state in sync when a soft Next.js navigation actually changes this
+  // query parameter (including clearing it back to null).
   useEffect(() => {
-    if (paramValue) {
-      setValueState(paramValue);
-      if (readWindowParam(paramName) !== paramValue) {
-        const params = new URLSearchParams(window.location.search);
-        params.set(paramName, paramValue);
-        replaceListSearch(params);
-      }
+    if (prevParamRef.current === paramValue) return;
+    prevParamRef.current = paramValue;
+    setValueState(paramValue);
+    if (readWindowParam(paramName) !== paramValue) {
+      const params = new URLSearchParams(window.location.search);
+      if (paramValue) params.set(paramName, paramValue);
+      else params.delete(paramName);
+      replaceListSearch(params);
     }
   }, [paramName, paramValue]);
 

@@ -162,4 +162,34 @@ describe("useSheetUrlParam", () => {
     });
     assert.equal(screen.getByTestId("value").textContent, "item-1");
   });
+
+  it("closes the sheet when a soft Next.js navigation clears the query param", () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/finance/transactions?transaction=item-1",
+    );
+
+    const { rerender } = render(
+      <SearchParamsContext.Provider
+        value={new URLSearchParams("transaction=item-1")}
+      >
+        <Harness paramName="transaction" />
+      </SearchParamsContext.Provider>,
+    );
+
+    assert.equal(screen.getByTestId("value").textContent, "item-1");
+
+    rerender(
+      <SearchParamsContext.Provider value={new URLSearchParams()}>
+        <Harness paramName="transaction" />
+      </SearchParamsContext.Provider>,
+    );
+
+    assert.equal(screen.getByTestId("value").textContent, "none");
+    assert.equal(
+      new URLSearchParams(window.location.search).get("transaction"),
+      null,
+    );
+  });
 });
