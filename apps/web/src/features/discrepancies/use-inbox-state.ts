@@ -1,6 +1,6 @@
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { replaceListSearch } from "../../lib/list";
+import { useCallback, useEffect, useState } from "react";
+import { replaceListSearch, useSheetUrlParam } from "../../lib/list";
 import {
   buildInboxSearchParams,
   defaultInboxState,
@@ -21,26 +21,31 @@ const INBOX_PARAM_KEYS = [
   "assignee",
   "due",
   "q",
-  "open",
 ] as const;
 
 /**
  * The inbox filter state, mirrored to the URL, plus the paging count. Any
- * filter change starts again from one page.
+ * filter change starts again from one page. The open sheet uses
+ * `useSheetUrlParam` so browser Back/Forward closes and reopens it cleanly.
  */
 export function useInboxState() {
   const searchParams = useSearchParams();
   const paramsKey = searchParams.toString();
-  const [state, setState] = useState<InboxState>(() =>
-    parseInboxState(searchParams),
-  );
+  const [openId, setOpenId] = useSheetUrlParam("open");
+  const [state, setState] = useState<InboxState>(() => ({
+    ...parseInboxState(searchParams),
+    open: null,
+  }));
   const [pageCount, setPageCount] = useState(1);
   const [searchDraft, setSearchDraft] = useState(state.q);
   const [assigneeDraft, setAssigneeDraft] = useState(state.assignee ?? "");
 
   // Re-sync state when in-page navigation (e.g. NotificationsSheet) changes query params.
   useEffect(() => {
-    const next = parseInboxState(new URLSearchParams(paramsKey));
+    const next = {
+      ...parseInboxState(new URLSearchParams(paramsKey)),
+      open: null,
+    };
     setState((prev) => {
       const prevKey = buildInboxSearchParams(prev).toString();
       const nextKey = buildInboxSearchParams(next).toString();
@@ -53,7 +58,10 @@ export function useInboxState() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     for (const key of INBOX_PARAM_KEYS) params.delete(key);
-    for (const [key, value] of buildInboxSearchParams(state)) {
+    for (const [key, value] of buildInboxSearchParams({
+      ...state,
+      open: null,
+    })) {
       params.set(key, value);
     }
     replaceListSearch(params);
@@ -81,22 +89,30 @@ export function useInboxState() {
     return () => clearTimeout(timer);
   }, [assigneeDraft]);
 
-  const openRecord = (id: string) =>
-    setState((prev) => ({ ...prev, open: id }));
-  const update = (patch: Partial<InboxState>) => {
-    setState((prev) => ({ ...prev, ...patch }));
-    if (Object.keys(patch).some((key) => key !== "open")) setPageCount(1);
-  };
+  const openRecord = useCallback((id: string) => setOpenId(id), [setOpenId]);
+  const update = useCallback(
+    (patch: Partial<InboxState>) => {
+      if ("open" in patch) {
+        setOpenId(patch.open ?? null);
+      }
+      const { open: _ignored, ...rest } = patch;
+      if (Object.keys(rest).length > 0) {
+        setState((prev) => ({ ...prev, ...rest }));
+        setPageCount(1);
+      }
+    },
+    [setOpenId],
+  );
   const resetAll = () => {
     setSearchDraft("");
     setAssigneeDraft("");
-    setState({ ...defaultInboxState, open: state.open });
+    setState({ ...defaultInboxState, open: null });
     setPageCount(1);
   };
   const showMore = () => setPageCount((count) => count + 1);
 
   return {
-    state,
+    state: { ...state, open: openId },
     pageCount,
     showMore,
     searchDraft,

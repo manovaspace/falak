@@ -2,7 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { replaceListSearch } from "../../lib/list";
+import { replaceListSearch, useSheetUrlParam } from "../../lib/list";
 import {
   type PartyStatusFilter,
   partyListSearch,
@@ -13,9 +13,9 @@ import {
 const PARTY_SEARCH_DEBOUNCE_MS = 250;
 
 /**
- * URL-backed state of a party list: search, status and the open detail. Every
- * change replaces the query string (never pushes), so back does not replay
- * keystrokes.
+ * URL-backed state of a party list: search, status and the open detail. Search
+ * and status replace the query string (never push), so back does not replay
+ * keystrokes; the open sheet uses `useSheetUrlParam` for Back/Forward support.
  */
 export function usePartyListState() {
   const searchParams = useSearchParams();
@@ -25,7 +25,7 @@ export function usePartyListState() {
   const [searchInput, setSearchInput] = useState(initial.q);
   const [q, setQ] = useState(initial.q);
   const [status, setStatus] = useState<PartyStatusFilter>(initial.status);
-  const [openId, setOpenId] = useState<string | null>(initial.open);
+  const [openId, setOpenId] = useSheetUrlParam("open");
 
   useEffect(() => {
     const next = searchInput.trim();
@@ -34,13 +34,12 @@ export function usePartyListState() {
   }, [searchInput]);
 
   useEffect(() => {
+    const current = new URLSearchParams(window.location.search);
+    const currentOpen = current.get("open")?.trim() || null;
     replaceListSearch(
-      partyListSearch(
-        { q, status, open: openId },
-        new URLSearchParams(window.location.search),
-      ),
+      partyListSearch({ q, status, open: currentOpen }, current),
     );
-  }, [q, status, openId]);
+  }, [q, status]);
 
   const clearFilters = useCallback(() => {
     setSearchInput("");
