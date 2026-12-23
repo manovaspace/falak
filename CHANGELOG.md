@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.56.0](https://github.com/manovaspace/falak/compare/v0.55.0...v0.56.0) (2026-12-23)
+
+
+### Features
+
+* **finance,db:** add is_petty_cash flag and simplify money account creation model ([#1495](https://github.com/manovaspace/falak/issues/1495)) ([27ee9a1](https://github.com/manovaspace/falak/commit/27ee9a117a630a86d007467794c39ad7fe57b3a9))
+* **finance:** keep ?transaction=&lt;id&gt; in URL while sheet is open ([#1497](https://github.com/manovaspace/falak/issues/1497)) ([467c319](https://github.com/manovaspace/falak/commit/467c3194d16d00a07067eee46457778ab02df5b3))
+
+
+### Bug Fixes
+
+* **db:** lift FORCE RLS in 00125_money_account_petty_flag migration ([#1496](https://github.com/manovaspace/falak/issues/1496)) ([b9fd8d7](https://github.com/manovaspace/falak/commit/b9fd8d7fa4f7c3ccee522ca1b764ed7f0b32c4f6))
+* **finance,api:** improve payment 409 errors, error_code logging, MRU sorting, and account defaults ([#1493](https://github.com/manovaspace/falak/issues/1493)) ([be509bb](https://github.com/manovaspace/falak/commit/be509bb45dd9774d0340212d2f65e8cedec8f63f))
+
+
+### Code Refactoring
+
+* **web:** rename expenses to transactions and unify row convention ([#1494](https://github.com/manovaspace/falak/issues/1494)) ([d169b55](https://github.com/manovaspace/falak/commit/d169b55275ae571292b52926d731e695a1cdff35))
+
 ## [0.55.0](https://github.com/manovaspace/falak/compare/v0.54.0...v0.55.0) (2026-12-21)
 
 
