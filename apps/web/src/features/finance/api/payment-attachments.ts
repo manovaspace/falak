@@ -119,3 +119,15 @@ export async function uploadPendingPaymentAttachments(
   }
   return failed;
 }
+
+/** Uploads queued receipt attachments and invalidates caches when at least one succeeds. */
+export function useUploadPendingPaymentAttachments() {
+  const client = useQueryClient();
+  return async (paymentId: string, files: readonly File[]): Promise<File[]> => {
+    const failed = await uploadPendingPaymentAttachments(paymentId, files);
+    if (failed.length < files.length) {
+      invalidatePaymentAttachments(client);
+    }
+    return failed;
+  };
+}

@@ -15,7 +15,11 @@ import {
   seedTestSession,
   within,
 } from "../../../test/render";
-import { moneyAccountKeys } from "../api/keys";
+import {
+  financePaymentKeys,
+  moneyAccountKeys,
+  transactionKeys,
+} from "../api/keys";
 import { PaymentSheet } from "./PaymentSheet";
 
 const SAMPLE_TRANSACTION = {
@@ -36,11 +40,13 @@ const SAMPLE_TRANSACTION = {
 describe("PaymentSheet refusal copy and controls", () => {
   const origListMoney = opsApi.listMoneyAccounts.bind(opsApi);
   const origListCheques = opsApi.listCheques.bind(opsApi);
+  const origAddPaymentAttachment = opsApi.addPaymentAttachment.bind(opsApi);
 
   afterEach(() => {
     cleanup();
     opsApi.listMoneyAccounts = origListMoney;
     opsApi.listCheques = origListCheques;
+    opsApi.addPaymentAttachment = origAddPaymentAttachment;
   });
 
   function makeClient() {
@@ -352,5 +358,170 @@ describe("PaymentSheet refusal copy and controls", () => {
       });
       unmount();
     }
+  });
+
+  it("uploads queued attachments with the returned payment id and invalidates caches", async () => {
+    const queryClient = makeClient();
+    const invalidated: unknown[] = [];
+    const origInvalidate = queryClient.invalidateQueries.bind(queryClient);
+    queryClient.invalidateQueries = ((filters) => {
+      invalidated.push(filters?.queryKey);
+      return origInvalidate(filters);
+    }) as typeof queryClient.invalidateQueries;
+
+    const uploaded: Array<{ paymentId: string; kind?: string; file: Blob }> =
+      [];
+    opsApi.addPaymentAttachment = async (paymentId, body) => {
+      uploaded.push({ paymentId, kind: body.kind, file: body.file });
+      return {
+        id: "att-1",
+        owner_type: "payment",
+        owner_id: paymentId,
+        kind: "receipt",
+        caption: null,
+        original_filename: body.file instanceof File ? body.file.name : "file",
+        media_type: body.file.type,
+        size_bytes: body.file.size,
+        sha256: "abc",
+        position: body.position ?? 0,
+        created_by_subject: "u1",
+        created_at: "2026-12-23T00:00:00Z",
+      };
+    };
+
+    let closed = false;
+    renderWithProviders(
+      <PaymentSheet
+        transaction={SAMPLE_TRANSACTION}
+        open={true}
+        onOpenChange={(next) => {
+          if (!next) closed = true;
+        }}
+        onSubmit={async () => ({ id: "pay-42" })}
+      />,
+      { queryClient },
+    );
+
+    const dialog = screen.getByRole("dialog");
+    const fileInput = dialog.querySelector('input[type="file"]');
+    assert.ok(fileInput);
+    const pdf = new File(["%PDF-1.4\n%test\n"], "receipt.pdf", {
+      type: "application/pdf",
+    });
+    fireEvent.change(fileInput, { target: { files: [pdf] } });
+
+    await waitFor(() => {
+      assert.ok(within(dialog).getByText("receipt.pdf"));
+    });
+
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: new RegExp(messages.fa.submitPayment),
+      }),
+    );
+
+    await waitFor(() => {
+      assert.equal(uploaded.length, 1);
+      assert.equal(closed, true);
+      assert.ok(
+        invalidated.some(
+          (key) =>
+            JSON.stringify(key) === JSON.stringify(financePaymentKeys.all),
+        ),
+      );
+      assert.ok(
+        invalidated.some(
+          (key) => JSON.stringify(key) === JSON.stringify(transactionKeys.all),
+        ),
+      );
+    });
+    assert.equal(uploaded[0]?.paymentId, "pay-42");
+    assert.equal(uploaded[0]?.kind, "receipt");
+  });
+
+  it("invalidates caches and keeps only failed files when a queued upload partially fails", async () => {
+    const queryClient = makeClient();
+    const invalidated: unknown[] = [];
+    const origInvalidate = queryClient.invalidateQueries.bind(queryClient);
+    queryClient.invalidateQueries = ((filters) => {
+      invalidated.push(filters?.queryKey);
+      return origInvalidate(filters);
+    }) as typeof queryClient.invalidateQueries;
+
+    let calls = 0;
+    opsApi.addPaymentAttachment = async (paymentId, body) => {
+      calls += 1;
+      if (calls === 2) {
+        throw new Error("upload failed");
+      }
+      return {
+        id: `att-${calls}`,
+        owner_type: "payment",
+        owner_id: paymentId,
+        kind: "receipt",
+        caption: null,
+        original_filename: body.file instanceof File ? body.file.name : "file",
+        media_type: body.file.type,
+        size_bytes: body.file.size,
+        sha256: "abc",
+        position: body.position ?? 0,
+        created_by_subject: "u1",
+        created_at: "2026-12-23T00:00:00Z",
+      };
+    };
+
+    let closed = false;
+    renderWithProviders(
+      <PaymentSheet
+        transaction={SAMPLE_TRANSACTION}
+        open={true}
+        onOpenChange={(next) => {
+          if (!next) closed = true;
+        }}
+        onSubmit={async () => ({ id: "pay-43" })}
+      />,
+      { queryClient },
+    );
+
+    const dialog = screen.getByRole("dialog");
+    const fileInput = dialog.querySelector('input[type="file"]');
+    assert.ok(fileInput);
+    const pdf1 = new File(["%PDF-1.4\n%one\n"], "first.pdf", {
+      type: "application/pdf",
+    });
+    const pdf2 = new File(["%PDF-1.4\n%two\n"], "second.pdf", {
+      type: "application/pdf",
+    });
+    fireEvent.change(fileInput, { target: { files: [pdf1, pdf2] } });
+
+    await waitFor(() => {
+      assert.ok(within(dialog).getByText("first.pdf"));
+      assert.ok(within(dialog).getByText("second.pdf"));
+    });
+
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: new RegExp(messages.fa.submitPayment),
+      }),
+    );
+
+    await waitFor(() => {
+      assert.equal(calls, 2);
+      assert.ok(within(dialog).getByText(messages.fa.paymentSavedAttachFailed));
+      assert.ok(
+        invalidated.some(
+          (key) =>
+            JSON.stringify(key) === JSON.stringify(financePaymentKeys.all),
+        ),
+      );
+      assert.ok(
+        invalidated.some(
+          (key) => JSON.stringify(key) === JSON.stringify(transactionKeys.all),
+        ),
+      );
+    });
+    assert.equal(within(dialog).queryByText("first.pdf"), null);
+    assert.ok(within(dialog).getByText("second.pdf"));
+    assert.equal(closed, false);
   });
 });

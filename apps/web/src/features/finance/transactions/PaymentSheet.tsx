@@ -30,7 +30,7 @@ import {
 } from "../../../lib/submit-phase";
 import { apiErrorKind } from "../../../shared/errors";
 import { useMoneyAccounts } from "../api/money-accounts";
-import { uploadPendingPaymentAttachments } from "../api/payment-attachments";
+import { useUploadPendingPaymentAttachments } from "../api/payment-attachments";
 import type { PaymentInput } from "../model/entry-input";
 import {
   buildPaymentInput,
@@ -67,6 +67,7 @@ export function PaymentSheet({
   onSubmit,
 }: PaymentSheetProps) {
   const { locale, t } = useI18n();
+  const uploadPendingAttachments = useUploadPendingPaymentAttachments();
   const moneyAccountsQuery = useMoneyAccounts({
     includeInactive: false,
     enabled: open,
@@ -176,10 +177,7 @@ export function PaymentSheet({
   }
 
   async function uploadQueuedFiles(paymentId: string) {
-    const failed = await uploadPendingPaymentAttachments(
-      paymentId,
-      pendingFiles,
-    );
+    const failed = await uploadPendingAttachments(paymentId, pendingFiles);
     if (failed.length > 0) {
       setPendingFiles(failed);
       send({ type: "failed", error: t("paymentSavedAttachFailed") });

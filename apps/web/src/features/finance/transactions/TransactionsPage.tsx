@@ -210,9 +210,7 @@ export default function TransactionsPage({
           transaction={selectedTransaction}
           open={paymentOpen}
           onOpenChange={setPaymentOpen}
-          onSubmit={async (input) => {
-            await recordPayment(selectedTransaction.id, input);
-          }}
+          onSubmit={(input) => recordPayment(selectedTransaction.id, input)}
         />
       )}
 

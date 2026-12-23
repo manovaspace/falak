@@ -29,7 +29,7 @@ import { useCan } from "../../shared/capabilities";
 import { apiErrorMessageKey } from "../../shared/errors";
 import { useMoneyAccounts } from "./api/money-accounts";
 import { usePartyLookup } from "./api/parties";
-import { uploadPendingPaymentAttachments } from "./api/payment-attachments";
+import { useUploadPendingPaymentAttachments } from "./api/payment-attachments";
 import {
   usePartyPaymentDetails,
   useRecordFinancePayment,
@@ -58,6 +58,7 @@ export function useRecordFinancePaymentSheet({
   initial?: RecordFinancePaymentInitial;
 }) {
   const { locale, t, localizeDigits } = useI18n();
+  const uploadPendingAttachments = useUploadPendingPaymentAttachments();
   const kitLocale = locale === "fa" ? "fa-IR" : "en-US";
   const can = useCan();
   const canReadParties = can("parties.names.read") || can("parties.read");
@@ -257,10 +258,7 @@ export function useRecordFinancePaymentSheet({
   }
 
   async function uploadQueuedFiles(paymentId: string) {
-    const failed = await uploadPendingPaymentAttachments(
-      paymentId,
-      pendingFiles,
-    );
+    const failed = await uploadPendingAttachments(paymentId, pendingFiles);
     if (failed.length > 0) {
       setPendingFiles(failed);
       send({ type: "failed", error: t("paymentSavedAttachFailed") });
