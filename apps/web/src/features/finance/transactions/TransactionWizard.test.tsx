@@ -515,10 +515,12 @@ describe("TransactionWizard behaviour and composition", () => {
     fireEvent.click(accountTrigger);
     fireEvent.click(await screen.findByText("حساب بانکی ملت"));
 
-    const bankTransferBtn = await screen.findByRole("button", {
-      name: messages.fa.paymentMethodBankTransfer,
+    const methodSelect = await screen.findByRole("combobox", {
+      name: messages.fa.paymentMethod,
     });
-    assert.equal(bankTransferBtn.getAttribute("aria-pressed"), "true");
+    assert.ok(
+      methodSelect.textContent?.includes(messages.fa.paymentMethodBankTransfer),
+    );
 
     const submitBtn = screen.getByRole("button", {
       name: messages.fa.submit,
@@ -586,8 +588,8 @@ describe("TransactionWizard behaviour and composition", () => {
 
     // Payment method & payment date are hidden when paid = 0
     assert.equal(
-      screen.queryByRole("button", {
-        name: messages.fa.paymentMethodBankTransfer,
+      screen.queryByRole("combobox", {
+        name: messages.fa.paymentMethod,
       }),
       null,
     );
