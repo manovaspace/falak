@@ -186,56 +186,62 @@ export function ProviderDetailSheet({
               onRetry={() => void partyBalances.refetch()}
             />
           ) : partyBalance ? (
-            <div className="space-y-2 rounded-xl border border-border bg-card p-3 text-xs">
-              <div className="grid grid-cols-3 gap-2">
-                <div>
+            <div className="space-y-4 rounded-xl border border-border bg-card p-4 text-xs">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3">
+                <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start sm:gap-1">
                   <div className="text-muted-foreground">
                     {t("reportsPayableColumn")}
                   </div>
-                  <div className="font-medium">
+                  <div className="text-sm font-semibold tabular-nums">
                     <PriceValue
                       amount={minorUnitsToToman(
                         partyBalance.payable_minor_units,
                       )}
                       locale={locale}
                     />{" "}
-                    <span className="text-muted-foreground">{t("toman")}</span>
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {t("toman")}
+                    </span>
                   </div>
                 </div>
-                <div>
+                <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start sm:gap-1">
                   <div className="text-muted-foreground">
                     {t("reportsReceivableColumn")}
                   </div>
-                  <div className="font-medium">
+                  <div className="text-sm font-semibold tabular-nums">
                     <PriceValue
                       amount={minorUnitsToToman(
                         partyBalance.receivable_minor_units,
                       )}
                       locale={locale}
                     />{" "}
-                    <span className="text-muted-foreground">{t("toman")}</span>
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {t("toman")}
+                    </span>
                   </div>
                 </div>
-                <div>
+                <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start sm:gap-1">
                   <div className="text-muted-foreground">
                     {t("reportsUnappliedCreditColumn")}
                   </div>
-                  <div className="font-medium">
+                  <div className="text-sm font-semibold tabular-nums">
                     <PriceValue
                       amount={minorUnitsToToman(
                         partyBalance.unapplied_credit_minor_units,
                       )}
                       locale={locale}
                     />{" "}
-                    <span className="text-muted-foreground">{t("toman")}</span>
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {t("toman")}
+                    </span>
                   </div>
                 </div>
               </div>
-              <div className="border-t border-border/60 pt-2">
-                <div className="mb-1.5 font-medium text-muted-foreground">
+              <div className="border-t border-border/60 pt-3">
+                <div className="mb-2 font-medium text-muted-foreground">
                   {t("reportsAgingSectionTitle")}
                 </div>
-                <div className="grid grid-cols-5 gap-1.5 text-xs">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                   {(
                     [
                       ["reportsAgingCurrent", partyBalance.current_minor_units],
@@ -256,15 +262,22 @@ export function ProviderDetailSheet({
                   ).map(([labelKey, minor]) => {
                     const amount = minorUnitsToToman(minor);
                     return (
-                      <div key={labelKey}>
+                      <div
+                        key={labelKey}
+                        className="rounded-lg bg-muted/40 px-2.5 py-2"
+                      >
                         <div className="text-muted-foreground">
                           {t(labelKey)}
                         </div>
-                        {amount === 0 ? (
-                          <span className="text-muted-foreground">—</span>
-                        ) : (
-                          <PriceValue amount={amount} locale={locale} />
-                        )}
+                        <div className="mt-0.5 font-semibold tabular-nums text-foreground">
+                          {amount === 0 ? (
+                            <span className="font-normal text-muted-foreground">
+                              —
+                            </span>
+                          ) : (
+                            <PriceValue amount={amount} locale={locale} />
+                          )}
+                        </div>
                       </div>
                     );
                   })}
@@ -310,10 +323,10 @@ export function ProviderDetailSheet({
                     variant="ghost"
                     size="touch"
                     onClick={() => setStatusSheetOpen(true)}
-                    className="w-full justify-between gap-2"
+                    className="w-full justify-start gap-2"
                   >
                     <span className="min-w-0 text-start">
-                      <span className="text-muted-foreground block text-xs font-normal">
+                      <span className="block text-xs font-normal text-muted-foreground">
                         {t("status")}
                       </span>
                       <span className="mt-1 inline-flex">
@@ -324,10 +337,6 @@ export function ProviderDetailSheet({
                         </ToneBadge>
                       </span>
                     </span>
-                    <Icon
-                      name="chevron"
-                      className="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100"
-                    />
                   </Button>
                 </div>
               ) : (
