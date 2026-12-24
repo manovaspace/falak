@@ -24,7 +24,7 @@ export interface TenantDataActionInput {
 }
 
 export async function fetchTenantDataStatus(): Promise<TenantDataStatus> {
-  const res = await authenticatedRequest("/api/v1/tenant-data/status", {
+  const res = await authenticatedRequest("/tenant-data/status", {
     method: "GET",
   });
   if (!res.ok) {
@@ -37,7 +37,7 @@ export async function postTenantDataAction({
   kind,
   ...body
 }: TenantDataActionInput): Promise<TenantDataResult> {
-  const res = await authenticatedRequest(`/api/v1/tenant-data/${kind}`, {
+  const res = await authenticatedRequest(`/tenant-data/${kind}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
