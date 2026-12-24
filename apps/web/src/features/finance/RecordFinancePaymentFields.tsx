@@ -1,6 +1,5 @@
 import {
   AmountInput,
-  Button,
   Field,
   FieldMessage,
   Input,
@@ -12,9 +11,8 @@ import {
   WheelDateTimePicker,
 } from "@manovaspace/ui/experimental";
 import Icon from "../../components/Icon";
-import { GENERAL_PAYMENT_METHODS } from "../../lib/payment-rules";
-import { paymentMethodLabelKeys } from "../../lib/transaction-payments";
 import { paymentDetailLabel } from "./model/payment-picker-options";
+import { PaymentMethodSelect } from "./payments/PaymentMethodSelect";
 import { PaymentChequePicker } from "./transactions/PaymentChequePicker";
 import type { RecordFinancePaymentState } from "./use-record-finance-payment-sheet";
 
@@ -202,25 +200,11 @@ export function RecordPaymentDetailMethodFields({
         </Field>
       )}
 
-      <fieldset className="flex flex-col gap-1.5 border-0 p-0 m-0">
-        <legend className="mb-1.5 p-0 text-xs font-semibold text-foreground">
-          {t("paymentMethod")}
-        </legend>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {GENERAL_PAYMENT_METHODS.map((option) => (
-            <Button
-              key={option}
-              type="button"
-              variant={method === option ? "default" : "secondary"}
-              size="touch"
-              aria-pressed={method === option}
-              onClick={() => setMethod(option)}
-            >
-              {t(paymentMethodLabelKeys[option])}
-            </Button>
-          ))}
-        </div>
-      </fieldset>
+      <PaymentMethodSelect
+        id="standalone-payment-method"
+        value={method}
+        onChange={setMethod}
+      />
       {method === "cheque" && (
         <PaymentChequePicker
           selectedCheque={selectedCheque}
