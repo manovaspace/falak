@@ -73,7 +73,7 @@ describe("ProviderStatusSheet & ProviderDetailSheet status field (#1438)", () =>
     );
   });
 
-  it("renders interactive status card button with min-h-11 wrapper and chevron when writable", () => {
+  it("renders interactive status card button with min-h-11 wrapper and no chevron when writable", () => {
     seedTestSession(["finance.entries.write"]);
     opsApi.getProvider = () => new Promise(() => {});
     opsApi.listPartyBalances = async () => ({ as_of: "2026-12-20", items: [] });
@@ -94,7 +94,7 @@ describe("ProviderStatusSheet & ProviderDetailSheet status field (#1438)", () =>
       name: new RegExp(messages.fa.status),
     });
     assert.ok(statusBtn.parentElement?.className.includes("min-h-11"));
-    assert.ok(statusBtn.querySelector("svg"));
+    assert.equal(statusBtn.querySelector("svg"), null);
     assert.equal(
       within(dialog).queryByRole("button", {
         name: messages.fa.deactivateProvider,
