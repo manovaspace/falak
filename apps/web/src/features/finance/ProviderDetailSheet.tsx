@@ -323,7 +323,7 @@ export function ProviderDetailSheet({
                     variant="ghost"
                     size="touch"
                     onClick={() => setStatusSheetOpen(true)}
-                    className="w-full justify-start gap-2"
+                    className="w-full justify-between gap-2"
                   >
                     <span className="min-w-0 text-start">
                       <span className="block text-xs font-normal text-muted-foreground">
@@ -337,6 +337,10 @@ export function ProviderDetailSheet({
                         </ToneBadge>
                       </span>
                     </span>
+                    <Icon
+                      name="chevron"
+                      className="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100"
+                    />
                   </Button>
                 </div>
               ) : (
