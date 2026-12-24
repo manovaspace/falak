@@ -1,4 +1,4 @@
-import { AmountInput, Button, Checkbox, Input } from "@manovaspace/ui";
+import { AmountInput, Checkbox, Input } from "@manovaspace/ui";
 import {
   FormField,
   PickerTrigger,
@@ -12,12 +12,12 @@ import Icon from "../../../components/Icon";
 import { OptionalWheelDatePicker } from "../../../components/OptionalWheelDatePicker";
 import type { entryFieldVisibility } from "../../../lib/entry-rules";
 import { useI18n } from "../../../lib/i18n";
-import { closedPaymentMethodLabelKeys } from "../../../lib/payment-rules";
 import type { TransactionCategory } from "../model/categories";
 import {
   type TransactionWizardFieldErrors,
   WIZARD_PAYMENT_METHODS,
 } from "../model/transaction-wizard-form";
+import { PaymentMethodSelect } from "../payments/PaymentMethodSelect";
 import { EntryWizardCoreFields } from "./EntryWizardSections";
 import { TransactionSiteField } from "./TransactionSiteField";
 import {
@@ -173,28 +173,15 @@ export function TransactionWizardDetailFields({
       {/* Payment method and payment date only when paid > 0 */}
       {parsedPaid > 0 && (
         <>
-          <fieldset className="flex flex-col gap-1.5 border-0 p-0 m-0">
-            <legend className="mb-1.5 p-0 text-xs font-semibold text-foreground">
-              {t("paymentMethod")}
-            </legend>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {WIZARD_PAYMENT_METHODS.map((option) => (
-                <Button
-                  key={option}
-                  type="button"
-                  variant={paymentMethod === option ? "default" : "secondary"}
-                  size="touch"
-                  aria-pressed={paymentMethod === option}
-                  onClick={() => {
-                    markDirty();
-                    fields.selectPaymentMethod(option);
-                  }}
-                >
-                  {t(closedPaymentMethodLabelKeys[option])}
-                </Button>
-              ))}
-            </div>
-          </fieldset>
+          <PaymentMethodSelect
+            id="wizard-payment-method"
+            value={paymentMethod}
+            options={WIZARD_PAYMENT_METHODS}
+            onChange={(option) => {
+              markDirty();
+              fields.selectPaymentMethod(option);
+            }}
+          />
 
           <FormControlField
             control={form.control}

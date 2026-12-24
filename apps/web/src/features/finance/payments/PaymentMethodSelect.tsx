@@ -13,28 +13,31 @@ import { useI18n } from "../../../lib/i18n";
 import { GENERAL_PAYMENT_METHODS } from "../../../lib/payment-rules";
 import { paymentMethodLabelKeys } from "../../../lib/transaction-payments";
 
-/** Shared payment-method dropdown used by both transaction and standalone payment sheets. */
-export function PaymentMethodSelect({
+/** Shared payment-method dropdown used by transaction, wizard, and standalone payment sheets. */
+export function PaymentMethodSelect<
+  T extends ClosedPaymentMethod = ClosedPaymentMethod,
+>({
   id,
   value,
+  options,
   onChange,
 }: {
   id: string;
-  value: ClosedPaymentMethod;
-  onChange: (next: ClosedPaymentMethod) => void;
+  value: T;
+  options?: readonly T[];
+  onChange: (next: T) => void;
 }) {
   const { t } = useI18n();
+  const list: readonly ClosedPaymentMethod[] =
+    options ?? GENERAL_PAYMENT_METHODS;
   return (
     <Field label={t("paymentMethod")} htmlFor={id}>
-      <Select
-        value={value}
-        onValueChange={(next) => onChange(next as ClosedPaymentMethod)}
-      >
+      <Select value={value} onValueChange={(next) => onChange(next as T)}>
         <SelectTrigger id={id} className="w-full">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          {GENERAL_PAYMENT_METHODS.map((option) => (
+          {list.map((option) => (
             <SelectItem key={option} value={option}>
               {t(paymentMethodLabelKeys[option])}
             </SelectItem>
