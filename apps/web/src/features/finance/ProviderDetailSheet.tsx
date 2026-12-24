@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, buttonVariants, cn } from "@manovaspace/ui";
+import { buttonVariants, cn } from "@manovaspace/ui";
 import { useDelayedLoading } from "@manovaspace/ui/loading";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -9,7 +9,7 @@ import { InlineLoadError } from "../../components/InlineLoadError";
 import { SKELETON_DELAY_MS } from "../../components/loading/min-skeleton";
 import { PriceValue } from "../../components/PriceValue";
 import ResponsiveSheet from "../../components/Sheet";
-import { IconButton, ToneBadge } from "../../components/ui";
+import { IconButton } from "../../components/ui";
 import { useI18n } from "../../lib/i18n";
 import { minorUnitsToToman } from "../../lib/payment-rules";
 import { isNotFound } from "../../shared/errors";
@@ -17,6 +17,7 @@ import { useSavedNotice } from "../../shared/saved-notice";
 import { findPartyBalance, usePartyBalances } from "./api/party-balances";
 import { useProviderDetail, useUpdateProvider } from "./api/providers";
 import { CounterpartyChequeLinks } from "./CounterpartyChequeLinks";
+import { EntityStatusField } from "./EntityStatusSheet";
 import type { Provider, ProviderInput } from "./model/providers";
 import { PartyFact } from "./PartyFact";
 import { PartyFactsSkeleton } from "./PartyFactsSkeleton";
@@ -315,39 +316,13 @@ export function ProviderDetailSheet({
               >
                 {provider.description || "—"}
               </PartyFact>
-              {canWrite ? (
-                <div className="col-span-2 rounded-lg bg-muted/40 [&>button]:h-auto [&>button]:min-h-11 [&>button]:whitespace-normal [&>button]:p-2.5">
-                  <Button
-                    ref={statusTriggerRef}
-                    type="button"
-                    variant="ghost"
-                    size="touch"
-                    onClick={() => setStatusSheetOpen(true)}
-                    className="w-full justify-between gap-2"
-                  >
-                    <span className="min-w-0 text-start">
-                      <span className="block text-xs font-normal text-muted-foreground">
-                        {t("status")}
-                      </span>
-                      <span className="mt-1 inline-flex">
-                        <ToneBadge
-                          tone={provider.isActive ? "success" : "neutral"}
-                        >
-                          {provider.isActive ? t("active") : t("inactive")}
-                        </ToneBadge>
-                      </span>
-                    </span>
-                    <Icon
-                      name="chevron"
-                      className="size-4 shrink-0 text-muted-foreground rtl:-scale-x-100"
-                    />
-                  </Button>
-                </div>
-              ) : (
-                <PartyFact label={t("status")} className="col-span-2">
-                  {provider.isActive ? t("active") : t("inactive")}
-                </PartyFact>
-              )}
+              <EntityStatusField
+                isActive={provider.isActive}
+                editable={canWrite}
+                triggerRef={statusTriggerRef}
+                onOpen={() => setStatusSheetOpen(true)}
+                className="col-span-2"
+              />
             </div>
           ) : (
             detail.isError && (
