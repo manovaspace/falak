@@ -118,17 +118,13 @@ describe("PaymentSheet refusal copy and controls", () => {
       assert.equal(btn.getAttribute("data-size"), "touch");
     }
 
-    const methodGroup = within(dialog).getByRole("group", {
+    const methodTrigger = within(dialog).getByRole("combobox", {
       name: messages.fa.paymentMethod,
     });
-    const methodButtons = within(methodGroup).getAllByRole("button");
-    assert.equal(methodButtons.length, GENERAL_PAYMENT_METHODS.length);
-    for (const btn of methodButtons) {
-      assert.ok(
-        btn.classList.contains("h-11") || btn.classList.contains("min-h-11"),
-      );
-      assert.equal(btn.getAttribute("data-size"), "touch");
-    }
+    assert.ok(methodTrigger);
+    fireEvent.click(methodTrigger);
+    const options = screen.getAllByRole("option");
+    assert.equal(options.length, GENERAL_PAYMENT_METHODS.length);
   });
 
   it("picks a drafted leaf for method cheque, locks amount/account, and sends chequeId", async () => {
@@ -180,7 +176,12 @@ describe("PaymentSheet refusal copy and controls", () => {
 
     const dialog = screen.getByRole("dialog");
     fireEvent.click(
-      within(dialog).getByRole("button", {
+      within(dialog).getByRole("combobox", {
+        name: messages.fa.paymentMethod,
+      }),
+    );
+    fireEvent.click(
+      await screen.findByRole("option", {
         name: messages.fa.paymentMethodCheque,
       }),
     );
@@ -266,7 +267,12 @@ describe("PaymentSheet refusal copy and controls", () => {
 
     const dialog = screen.getByRole("dialog");
     fireEvent.click(
-      within(dialog).getByRole("button", {
+      within(dialog).getByRole("combobox", {
+        name: messages.fa.paymentMethod,
+      }),
+    );
+    fireEvent.click(
+      await screen.findByRole("option", {
         name: messages.fa.paymentMethodCheque,
       }),
     );

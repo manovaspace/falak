@@ -284,13 +284,16 @@ describe("finance payments page and sheets", () => {
     );
 
     const dialog = screen.getByRole("dialog");
-    const methodGroup = within(dialog).getByRole("group", {
+    const methodTrigger = within(dialog).getByRole("combobox", {
       name: messages.fa.paymentMethod,
     });
+    assert.ok(methodTrigger);
+    fireEvent.click(methodTrigger);
     assert.equal(
-      within(methodGroup).getAllByRole("button").length,
+      screen.getAllByRole("option").length,
       GENERAL_PAYMENT_METHODS.length,
     );
+    fireEvent.keyDown(methodTrigger, { key: "Escape" });
 
     const submitBtn = within(dialog).getByRole("button", {
       name: messages.fa.recordStandalonePayment,
