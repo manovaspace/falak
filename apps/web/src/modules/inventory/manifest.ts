@@ -65,6 +65,13 @@ const inventory: ModuleManifest = {
       icon: "chart",
       pinned: 4,
     },
+    {
+      key: "discrepancies",
+      path: "/inventory/discrepancies",
+      labelKey: "discrepancyNavTitle",
+      permission: "discrepancies.read",
+      icon: "warning",
+    },
   ],
 };
 

@@ -98,7 +98,7 @@ export function AccountReconciliationHistory({
           )}
           {row.discrepancyId && canReadDiscrepancies && (
             <Link
-              href={`/discrepancies?open=${row.discrepancyId}`}
+              href={`/finance/discrepancies?open=${row.discrepancyId}`}
               className="text-sm font-medium text-primary underline-offset-4 hover:underline"
             >
               {t("reconcileViewDiscrepancy")}

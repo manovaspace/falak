@@ -141,4 +141,36 @@ describe("AppDrawer", () => {
     fireEvent.click(logoutButton);
     assert.equal(loggedOut, true);
   });
+
+  it("lists permitted modules without a switch chevron on the workspace root", () => {
+    renderWithProviders(
+      <AppDrawer
+        open={true}
+        onOpenChange={() => {}}
+        user={TEST_USER}
+        currentModule={null}
+        sections={[]}
+        modules={[{ manifest: TEST_MODULE, sections: TEST_SECTIONS }]}
+        tenant={{ name: messages.fa.appName }}
+        onOpenLauncher={() => {}}
+      />,
+    );
+
+    const dialog = screen.getByRole("dialog");
+    assert.equal(
+      within(dialog).queryByRole("button", {
+        name: new RegExp(messages.fa.switchModule),
+      }),
+      null,
+    );
+    assert.ok(within(dialog).getByText(messages.fa.appName));
+    assert.equal(within(dialog).queryByText("Falak"), null);
+    const nav = within(dialog).getByRole("navigation", {
+      name: messages.fa.menu,
+    });
+    const link = within(nav).getByRole("link", {
+      name: messages.fa.inventory,
+    });
+    assert.equal(link.getAttribute("href"), "/inventory/items");
+  });
 });

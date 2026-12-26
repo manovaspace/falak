@@ -41,6 +41,11 @@ import { SubscriptionNotice } from "./SubscriptionNotice";
 const NotificationsSheet = dynamic(() => import("./NotificationsSheet"), {
   ssr: false,
 });
+const DiscrepancyDetailSheet = dynamic(
+  () =>
+    import("../features/discrepancies").then((m) => m.DiscrepancyDetailSheet),
+  { ssr: false },
+);
 
 export type AppShellProps = {
   /** Overrides the route-derived page title, e.g. when access is denied. */
@@ -86,6 +91,9 @@ export default function AppShell({
   const planLabel = planName(plan, locale);
   const online = useOnline();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [openDiscrepancyId, setOpenDiscrepancyId] = useState<string | null>(
+    null,
+  );
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [launcherOpen, setLauncherOpen] = useState(false);
   const closeNotifications = useCallback(() => setNotificationsOpen(false), []);
@@ -296,16 +304,19 @@ export default function AppShell({
         user={user}
         currentModule={location.module}
         sections={sectionTabs}
+        modules={navigation.modules}
+        organization={navigation.organization}
         onOpenLauncher={() => setLauncherOpen(true)}
         tenant={{
           name: tenantName,
-          logo: (
-            <TenantLogo
-              logoUrl={brandingImages.logo}
-              displayName={branding?.display_name}
-              className="size-7"
-            />
-          ),
+          logo:
+            brandingImages.logo || branding?.display_name?.trim() ? (
+              <TenantLogo
+                logoUrl={brandingImages.logo}
+                displayName={branding?.display_name}
+                className="size-7"
+              />
+            ) : undefined,
         }}
         onLogout={onLogout}
       />
@@ -332,8 +343,18 @@ export default function AppShell({
               router.push(`/inventory/items?filter=${filter}`);
             }
           }}
+          onOpenDiscrepancy={(id) => setOpenDiscrepancyId(id)}
           onNavigate={(href) => router.push(href)}
           onClose={closeNotifications}
+        />
+      )}
+
+      {openDiscrepancyId !== null && (
+        <DiscrepancyDetailSheet
+          id={openDiscrepancyId}
+          queueIds={[openDiscrepancyId]}
+          onOpen={(id) => setOpenDiscrepancyId(id)}
+          onClose={() => setOpenDiscrepancyId(null)}
         />
       )}
     </div>

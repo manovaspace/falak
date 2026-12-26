@@ -38,16 +38,23 @@ export function kindMessageKey(kind: string): MessageKey | null {
 }
 
 /**
- * The route an item opens, or null when it has none. Access requests go to
- * the members page; discrepancies open their detail sheet on the inbox.
+ * The route an item opens, or null when it has none or opens a sheet directly.
+ * Access requests go to the members page.
  */
 export function notificationHref(
   item: Pick<Notification, "kind" | "link">,
 ): string | null {
   if (item.kind === "access_request") return "/org/members";
+  return null;
+}
+
+/** The discrepancy id to open in a detail sheet when tapping a discrepancy notification. */
+export function notificationDiscrepancyId(
+  item: Pick<Notification, "link">,
+): string | null {
   const link = item.link;
   if (link && link.module === "discrepancies" && link.type === "discrepancy") {
-    return `/discrepancies?open=${encodeURIComponent(link.id)}`;
+    return link.id;
   }
   return null;
 }

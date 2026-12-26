@@ -19,6 +19,7 @@ import ResponsiveSheet from "../components/Sheet";
 import { useStockAlertItems } from "../features/inventory";
 import {
   kindMessageKey,
+  notificationDiscrepancyId,
   notificationHref,
   titleMessageKey,
   useMarkAllNotificationsRead,
@@ -38,6 +39,7 @@ type NotificationsSheetProps = {
   stockEnabled: boolean;
   onClose: () => void;
   onOpenInventory: (filter: InventoryFilter) => void;
+  onOpenDiscrepancy?: (id: string) => void;
   onNavigate: (href: string) => void;
 };
 
@@ -51,6 +53,7 @@ export default function NotificationsSheet({
   stockEnabled,
   onClose,
   onOpenInventory,
+  onOpenDiscrepancy,
   onNavigate,
 }: NotificationsSheetProps) {
   const { t } = useI18n();
@@ -82,6 +85,12 @@ export default function NotificationsSheet({
         setMarkFailed(true);
         return;
       }
+    }
+    const discrepancyId = notificationDiscrepancyId(item);
+    if (discrepancyId !== null && onOpenDiscrepancy) {
+      onClose();
+      onOpenDiscrepancy(discrepancyId);
+      return;
     }
     const href = notificationHref(item);
     if (href === null) return;
@@ -196,7 +205,8 @@ function NotificationRow({
   const { t, locale, localizeDigits } = useI18n();
   const unread = item.read_at === null;
   const kindKey = kindMessageKey(item.kind);
-  const linked = notificationHref(item) !== null;
+  const linked =
+    notificationHref(item) !== null || notificationDiscrepancyId(item) !== null;
   return (
     <Row
       chevron={linked}

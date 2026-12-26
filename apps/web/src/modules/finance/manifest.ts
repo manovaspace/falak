@@ -121,6 +121,13 @@ const finance: ModuleManifest = {
       extraPermissions: ["imports.review"],
       icon: "arrowIn",
     },
+    {
+      key: "discrepancies",
+      path: "/finance/discrepancies",
+      labelKey: "discrepancyNavTitle",
+      permission: "discrepancies.read",
+      icon: "warning",
+    },
   ],
 };
 

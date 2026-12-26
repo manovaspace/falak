@@ -508,13 +508,17 @@ describe("module-gated routes", () => {
   });
 });
 
-describe("discrepancies route", () => {
-  it("needs discrepancies.read", () => {
-    assert.equal(canAccess("/discrepancies", canOf([])), false);
-    assert.equal(
-      canAccess("/discrepancies", canOf(["discrepancies.read"])),
-      true,
-    );
+describe("discrepancies routes", () => {
+  it("needs discrepancies.read on every module discrepancies route", () => {
+    for (const path of [
+      "/finance/discrepancies",
+      "/inventory/discrepancies",
+      "/sales/discrepancies",
+      "/assets/discrepancies",
+    ]) {
+      assert.equal(canAccess(path, canOf([])), false, path);
+      assert.equal(canAccess(path, canOf(["discrepancies.read"])), true, path);
+    }
   });
 });
 

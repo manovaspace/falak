@@ -66,12 +66,11 @@ export const ATTENTION_GATES: Readonly<Record<AttentionKind, AttentionGate>> = {
   },
 };
 
-/** Rows of each scope, in display order (discrepancies first). */
+/** Rows of each scope, in display order (discrepancies first inside module homes). */
 export const ATTENTION_SCOPES: Partial<
   Readonly<Record<AttentionScope, readonly AttentionKind[]>>
 > = {
   workspace: [
-    "discrepancies",
     "unreconciledAccounts",
     "unclosedDayCloses",
     "unpaidTransactions",
@@ -103,9 +102,7 @@ export const UNRECONCILED_DAYS = 7;
 function hrefFor(kind: AttentionKind, scope: AttentionScope): string {
   switch (kind) {
     case "discrepancies":
-      return scope === "workspace"
-        ? "/discrepancies?status=open"
-        : `/discrepancies?status=open&module=${scope}`;
+      return `/${scope}/discrepancies?status=open`;
     case "unreconciledAccounts":
       return `/finance/accounts?staleDays=${UNRECONCILED_DAYS}`;
     case "unclosedDayCloses":

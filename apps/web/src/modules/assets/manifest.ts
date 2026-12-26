@@ -22,6 +22,13 @@ const assets: ModuleManifest = {
       permission: "assets.read",
       icon: "list",
     },
+    {
+      key: "discrepancies",
+      path: "/assets/discrepancies",
+      labelKey: "discrepancyNavTitle",
+      permission: "discrepancies.read",
+      icon: "warning",
+    },
   ],
 };
 

@@ -50,6 +50,7 @@ export type InboxFilterInput = {
   assigneeDraft: string;
   setAssigneeDraft: (value: string) => void;
   update: (patch: Partial<InboxState>) => void;
+  lockedModule?: string;
 };
 
 /** The filter sheet fields and the active filter chips for the inbox. */
@@ -68,6 +69,7 @@ export function buildInboxFilters(input: InboxFilterInput): {
     assigneeDraft,
     setAssigneeDraft,
     update,
+    lockedModule,
   } = input;
 
   const siteLabel = (id: string): string => {
@@ -132,14 +134,18 @@ export function buildInboxFilters(input: InboxFilterInput): {
       allValue: "",
       onChange: (kind) => update({ kind: kind === "" ? null : kind }),
     }),
-    singleField<string>({
-      id: "module",
-      label: t("discrepancyFilterModule"),
-      options: moduleOptions,
-      value: state.module ?? "",
-      allValue: "",
-      onChange: (module) => update({ module: module || null }),
-    }),
+    ...(lockedModule
+      ? []
+      : [
+          singleField<string>({
+            id: "module",
+            label: t("discrepancyFilterModule"),
+            options: moduleOptions,
+            value: state.module ?? "",
+            allValue: "",
+            onChange: (module) => update({ module: module || null }),
+          }),
+        ]),
     ...(multiSite
       ? [
           singleField<string>({
@@ -192,7 +198,7 @@ export function buildInboxFilters(input: InboxFilterInput): {
       onRemove: () => update({ kind: null }),
     });
   }
-  if (state.module) {
+  if (!lockedModule && state.module) {
     chips.push({
       id: "module",
       label: moduleLabel(state.module),

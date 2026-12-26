@@ -159,7 +159,7 @@ describe("NotificationsSheet", () => {
     );
   });
 
-  it("marks a row read on tap, clears its unread dot, then opens the inbox target", async () => {
+  it("marks a row read on tap, clears its unread dot, then opens the discrepancy sheet", async () => {
     const client = makeClient();
     seedFeed(client, [note("n1")]);
     const posted: string[] = [];
@@ -167,7 +167,7 @@ describe("NotificationsSheet", () => {
       posted.push(id);
       return note(id, READ_AT);
     };
-    const navigated: string[] = [];
+    const opened: string[] = [];
     let closed = false;
     renderWithProviders(
       <NotificationsSheet
@@ -178,7 +178,8 @@ describe("NotificationsSheet", () => {
           closed = true;
         }}
         onOpenInventory={() => {}}
-        onNavigate={(href) => navigated.push(href)}
+        onOpenDiscrepancy={(id) => opened.push(id)}
+        onNavigate={() => {}}
       />,
       { queryClient: client },
     );
@@ -190,9 +191,9 @@ describe("NotificationsSheet", () => {
       screen.getByText(messages.fa.notificationDiscrepancyAssigned),
     );
 
-    await until(() => navigated.length === 1);
+    await until(() => opened.length === 1);
     assert.deepEqual(posted, ["n1"]);
-    assert.equal(navigated[0], `/discrepancies?open=${DISCREPANCY_ID}`);
+    assert.deepEqual(opened, [DISCREPANCY_ID]);
     assert.ok(closed);
     assert.equal(
       screen.queryByRole("img", { name: messages.fa.notificationUnreadLabel }),

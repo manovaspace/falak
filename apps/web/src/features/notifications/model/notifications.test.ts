@@ -12,6 +12,7 @@ import {
   markAllItemsRead,
   markItemRead,
   nextNotificationPage,
+  notificationDiscrepancyId,
   notificationHref,
   titleMessageKey,
 } from "./notifications";
@@ -125,16 +126,15 @@ describe("paging and routing", () => {
     assert.equal(nextNotificationPage({ ...first, page: 3 }), undefined);
   });
 
-  it("routes discrepancies to the inbox detail and access requests to members", () => {
-    assert.equal(
-      notificationHref(note("a")),
-      `/discrepancies?open=${DISCREPANCY_ID}`,
-    );
+  it("exposes discrepancy ids for in-place detail sheets and routes access requests to members", () => {
+    assert.equal(notificationHref(note("a")), null);
+    assert.equal(notificationDiscrepancyId(note("a")), DISCREPANCY_ID);
     assert.equal(
       notificationHref({ kind: "access_request", link: null }),
       "/org/members",
     );
     assert.equal(notificationHref({ kind: "other", link: null }), null);
+    assert.equal(notificationDiscrepancyId({ link: null }), null);
   });
 
   it("maps known keys to copy and falls back for unknown ones", () => {

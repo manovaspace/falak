@@ -31,7 +31,7 @@ export function ReconcileSavedNotice({
           : t("reconcileSavedWithDiff")}
         {saved.discrepancyId && canReadDiscrepancies && (
           <Link
-            href={`/discrepancies?open=${saved.discrepancyId}`}
+            href={`/finance/discrepancies?open=${saved.discrepancyId}`}
             className="font-medium text-primary underline-offset-4 hover:underline"
           >
             {t("reconcileViewDiscrepancy")}

@@ -8,6 +8,7 @@ import {
   type InboxState,
   parseInboxState,
 } from "./model/inbox-query";
+import type { DiscrepancyModule } from "./model/kinds";
 
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -27,23 +28,27 @@ const INBOX_PARAM_KEYS = [
  * The inbox filter state, mirrored to the URL, plus the paging count. Any
  * filter change starts again from one page. The open sheet uses
  * `useSheetUrlParam` so browser Back/Forward closes and reopens it cleanly.
+ * When `lockedModule` is set, the query is pinned to that module and the
+ * `module` URL param is neither read nor written.
  */
-export function useInboxState() {
+export function useInboxState(lockedModule?: DiscrepancyModule) {
   const searchParams = useSearchParams();
   const paramsKey = searchParams.toString();
   const [openId, setOpenId] = useSheetUrlParam("open");
   const [state, setState] = useState<InboxState>(() => ({
     ...parseInboxState(searchParams),
+    ...(lockedModule ? { module: lockedModule } : {}),
     open: null,
   }));
   const [pageCount, setPageCount] = useState(1);
   const [searchDraft, setSearchDraft] = useState(state.q);
   const [assigneeDraft, setAssigneeDraft] = useState(state.assignee ?? "");
 
-  // Re-sync state when in-page navigation (e.g. NotificationsSheet) changes query params.
+  // Re-sync state when in-page navigation (e.g. attention links) changes query params.
   useEffect(() => {
     const next = {
       ...parseInboxState(new URLSearchParams(paramsKey)),
+      ...(lockedModule ? { module: lockedModule } : {}),
       open: null,
     };
     setState((prev) => {
@@ -52,7 +57,7 @@ export function useInboxState() {
       if (prevKey === nextKey) return prev;
       return next;
     });
-  }, [paramsKey]);
+  }, [lockedModule, paramsKey]);
 
   // Writes the filter state to the URL with replace, so back does not replay keystrokes.
   useEffect(() => {
@@ -60,12 +65,13 @@ export function useInboxState() {
     for (const key of INBOX_PARAM_KEYS) params.delete(key);
     for (const [key, value] of buildInboxSearchParams({
       ...state,
+      ...(lockedModule ? { module: null } : {}),
       open: null,
     })) {
       params.set(key, value);
     }
     replaceListSearch(params);
-  }, [state]);
+  }, [lockedModule, state]);
 
   // The URL `q` follows the typed search after a short pause.
   useEffect(() => {
@@ -96,17 +102,22 @@ export function useInboxState() {
         setOpenId(patch.open ?? null);
       }
       const { open: _ignored, ...rest } = patch;
+      if (lockedModule) delete rest.module;
       if (Object.keys(rest).length > 0) {
         setState((prev) => ({ ...prev, ...rest }));
         setPageCount(1);
       }
     },
-    [setOpenId],
+    [lockedModule, setOpenId],
   );
   const resetAll = () => {
     setSearchDraft("");
     setAssigneeDraft("");
-    setState({ ...defaultInboxState, open: null });
+    setState({
+      ...defaultInboxState,
+      module: lockedModule ?? null,
+      open: null,
+    });
     setPageCount(1);
   };
   const showMore = () => setPageCount((count) => count + 1);

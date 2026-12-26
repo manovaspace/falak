@@ -86,7 +86,7 @@ export default function DayCloseClosedArtifacts({
             {record.discrepancy_id && (
               <Link
                 className="text-sm font-semibold text-primary underline min-h-11 inline-flex items-center"
-                href={`/discrepancies?open=${record.discrepancy_id}`}
+                href={`/sales/discrepancies?open=${record.discrepancy_id}`}
               >
                 {t("dayCloseCashDiscrepancy")}
               </Link>
@@ -94,7 +94,7 @@ export default function DayCloseClosedArtifacts({
             {record.tip_box_discrepancy_id && (
               <Link
                 className="text-sm font-semibold text-primary underline min-h-11 inline-flex items-center"
-                href={`/discrepancies?open=${record.tip_box_discrepancy_id}`}
+                href={`/sales/discrepancies?open=${record.tip_box_discrepancy_id}`}
               >
                 {t("dayCloseTipDiscrepancy")}
               </Link>

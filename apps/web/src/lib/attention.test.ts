@@ -74,25 +74,27 @@ describe("attention rows by permission and module on /", () => {
     readonly string[],
     AttentionKind[],
   ][] = [
-    ["owner", OWNER, ALL_MODULES, allKinds()],
+    [
+      "owner",
+      OWNER,
+      ALL_MODULES,
+      [
+        "unreconciledAccounts",
+        "unclosedDayCloses",
+        "unpaidTransactions",
+        "outOfStock",
+        "lowStock",
+        "pendingInvites",
+      ],
+    ],
     [
       "accountant",
       ACCOUNTANT,
       ALL_MODULES,
-      [
-        "discrepancies",
-        "unreconciledAccounts",
-        "unclosedDayCloses",
-        "unpaidTransactions",
-      ],
+      ["unreconciledAccounts", "unclosedDayCloses", "unpaidTransactions"],
     ],
     ["cashier", CASHIER, ["sales"], ["unclosedDayCloses"]],
-    [
-      "supervisor",
-      SUPERVISOR,
-      ALL_MODULES,
-      ["discrepancies", "outOfStock", "lowStock"],
-    ],
+    ["supervisor", SUPERVISOR, ALL_MODULES, ["outOfStock", "lowStock"]],
     ["staff", STAFF, ALL_MODULES, []],
   ];
   for (const [name, permissions, modules, expected] of cases) {
@@ -104,13 +106,7 @@ describe("attention rows by permission and module on /", () => {
   it("hides a finance row when the finance module is off", () => {
     assert.deepEqual(
       rowKeys("workspace", OWNER, ["inventory", "sales", "people"]),
-      [
-        "discrepancies",
-        "unclosedDayCloses",
-        "outOfStock",
-        "lowStock",
-        "pendingInvites",
-      ],
+      ["unclosedDayCloses", "outOfStock", "lowStock", "pendingInvites"],
     );
   });
 
@@ -121,7 +117,7 @@ describe("attention rows by permission and module on /", () => {
   it("hides the inventory rows when the inventory module is off", () => {
     assert.deepEqual(
       rowKeys("workspace", SUPERVISOR, ["finance", "sales", "people"]),
-      ["discrepancies"],
+      [],
     );
   });
 
@@ -189,29 +185,24 @@ describe("attention rows on module homes", () => {
 });
 
 describe("attention links", () => {
-  it("links the combined discrepancies row to the open list on /", () => {
-    const [row] = buildAttentionEntries({
+  it("omits unified discrepancies from / workspace attention", () => {
+    const rows = buildAttentionEntries({
       scope: "workspace",
       can: () => true,
       modules: new Set(["finance"]),
       counts: { discrepancies: 4 },
     }).filter((entry) => entry.key === "discrepancies");
-    assert.deepEqual(row, {
-      key: "discrepancies",
-      labelKey: "openDiscrepancies",
-      count: 4,
-      href: "/discrepancies?status=open",
-    });
+    assert.deepEqual(rows, []);
   });
 
-  it("filters the discrepancies row by module on a module home", () => {
+  it("links the discrepancies row to the module-scoped route on a module home", () => {
     const [row] = buildAttentionEntries({
       scope: "finance",
       can: () => true,
       modules: new Set(["finance"]),
       counts: { discrepancies: 2 },
     }).filter((entry) => entry.key === "discrepancies");
-    assert.equal(row?.href, "/discrepancies?status=open&module=finance");
+    assert.equal(row?.href, "/finance/discrepancies?status=open");
   });
 
   it("links each row to the list it counts", () => {
@@ -224,7 +215,6 @@ describe("attention links", () => {
       }).map((entry) => [entry.key, entry.href]),
     );
     assert.deepEqual(hrefs, {
-      discrepancies: "/discrepancies?status=open",
       unreconciledAccounts: "/finance/accounts?staleDays=7",
       unclosedDayCloses: "/sales/day-closes?status=open",
       unpaidTransactions: "/finance/transactions?status=unpaid",
@@ -300,15 +290,3 @@ describe("attention load failures", () => {
     assert.equal(attentionLoadFailed(["discrepancies"], {}), false);
   });
 });
-
-function allKinds(): AttentionKind[] {
-  return [
-    "discrepancies",
-    "unreconciledAccounts",
-    "unclosedDayCloses",
-    "unpaidTransactions",
-    "outOfStock",
-    "lowStock",
-    "pendingInvites",
-  ];
-}

@@ -1,4 +1,4 @@
-import DiscrepanciesRoute from "@falak/web/app/(ops)/discrepancies/page";
+import DiscrepanciesRoute from "@falak/web/app/(ops)/finance/discrepancies/page";
 import OpsLayout from "@falak/web/app/(ops)/layout";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
@@ -38,7 +38,7 @@ export default meta;
 
 export const Inbox: StoryObj = {
   parameters: {
-    falakRouter: { pathname: "/discrepancies" },
+    falakRouter: { pathname: "/finance/discrepancies" },
     falakMock: { permissions: WRITE_PERMISSIONS },
   },
   render: renderDiscrepancies,
@@ -46,7 +46,7 @@ export const Inbox: StoryObj = {
 
 export const InboxAll: StoryObj = {
   parameters: {
-    falakRouter: { pathname: "/discrepancies", search: "?status=all" },
+    falakRouter: { pathname: "/finance/discrepancies", search: "?status=all" },
     falakMock: { permissions: WRITE_PERMISSIONS },
   },
   render: renderDiscrepancies,
@@ -54,7 +54,7 @@ export const InboxAll: StoryObj = {
 
 export const InboxEmpty: StoryObj = {
   parameters: {
-    falakRouter: { pathname: "/discrepancies" },
+    falakRouter: { pathname: "/finance/discrepancies" },
     falakMock: { mode: "empty", permissions: WRITE_PERMISSIONS },
   },
   render: renderDiscrepancies,
@@ -62,7 +62,10 @@ export const InboxEmpty: StoryObj = {
 
 export const InboxNoMatch: StoryObj = {
   parameters: {
-    falakRouter: { pathname: "/discrepancies", search: "?q=zz-no-match" },
+    falakRouter: {
+      pathname: "/finance/discrepancies",
+      search: "?q=zz-no-match",
+    },
     falakMock: { permissions: WRITE_PERMISSIONS },
   },
   render: renderDiscrepancies,
@@ -70,7 +73,7 @@ export const InboxNoMatch: StoryObj = {
 
 export const InboxReadOnly: StoryObj = {
   parameters: {
-    falakRouter: { pathname: "/discrepancies", search: "?status=all" },
+    falakRouter: { pathname: "/finance/discrepancies", search: "?status=all" },
     falakMock: { permissions: READ_ONLY_PERMISSIONS },
   },
   render: renderDiscrepancies,
@@ -79,7 +82,7 @@ export const InboxReadOnly: StoryObj = {
 export const DetailVariance: StoryObj = {
   parameters: {
     falakRouter: {
-      pathname: "/discrepancies",
+      pathname: "/finance/discrepancies",
       search: detailSearch(DISCREPANCY_OVERDUE_ID),
     },
     falakMock: { permissions: WRITE_PERMISSIONS },
@@ -90,7 +93,7 @@ export const DetailVariance: StoryObj = {
 export const DetailDueToday: StoryObj = {
   parameters: {
     falakRouter: {
-      pathname: "/discrepancies",
+      pathname: "/finance/discrepancies",
       search: detailSearch(DISCREPANCY_DUE_TODAY_ID),
     },
     falakMock: { permissions: WRITE_PERMISSIONS },
@@ -101,7 +104,7 @@ export const DetailDueToday: StoryObj = {
 export const DetailCash: StoryObj = {
   parameters: {
     falakRouter: {
-      pathname: "/discrepancies",
+      pathname: "/finance/discrepancies",
       search: detailSearch(DISCREPANCY_CASH_ID),
     },
     falakMock: { permissions: WRITE_PERMISSIONS },
@@ -112,7 +115,7 @@ export const DetailCash: StoryObj = {
 export const DetailResolved: StoryObj = {
   parameters: {
     falakRouter: {
-      pathname: "/discrepancies",
+      pathname: "/finance/discrepancies",
       search: detailSearch(DISCREPANCY_RESOLVED_ID),
     },
     falakMock: { permissions: WRITE_PERMISSIONS },
@@ -123,7 +126,7 @@ export const DetailResolved: StoryObj = {
 export const DetailDismissed: StoryObj = {
   parameters: {
     falakRouter: {
-      pathname: "/discrepancies",
+      pathname: "/finance/discrepancies",
       search: detailSearch(DISCREPANCY_DISMISSED_ID),
     },
     falakMock: { permissions: WRITE_PERMISSIONS },
@@ -134,7 +137,7 @@ export const DetailDismissed: StoryObj = {
 export const DetailSelfClosed: StoryObj = {
   parameters: {
     falakRouter: {
-      pathname: "/discrepancies",
+      pathname: "/finance/discrepancies",
       search: detailSearch(DISCREPANCY_SELF_CLOSED_ID),
     },
     falakMock: { permissions: WRITE_PERMISSIONS },
@@ -145,7 +148,7 @@ export const DetailSelfClosed: StoryObj = {
 export const DetailReadOnly: StoryObj = {
   parameters: {
     falakRouter: {
-      pathname: "/discrepancies",
+      pathname: "/finance/discrepancies",
       search: detailSearch(DISCREPANCY_OVERDUE_ID),
     },
     falakMock: { permissions: READ_ONLY_PERMISSIONS },

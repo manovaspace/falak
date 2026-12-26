@@ -22,7 +22,7 @@ const DISCREPANCIES: AttentionEntry = {
   key: "discrepancies",
   labelKey: "openDiscrepancies",
   count: 3,
-  href: "/discrepancies?status=open",
+  href: "/finance/discrepancies?status=open",
 };
 
 const STALE_ACCOUNTS: AttentionEntry = {
