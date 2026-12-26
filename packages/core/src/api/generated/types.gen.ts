@@ -10047,6 +10047,10 @@ export type ListChequesData = {
          */
         q?: string;
         sort?: 'due_asc' | 'due_desc' | 'amount_desc' | 'amount_asc' | 'newest' | 'oldest';
+        /**
+         * When true, excludes unused cheque-book leaves (drafted, zero amount, and no payee). Defaults to false.
+         */
+        exclude_blank?: boolean;
     };
     url: '/api/v1/cheques';
 };

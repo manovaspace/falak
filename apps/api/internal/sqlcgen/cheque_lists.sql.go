@@ -23,32 +23,34 @@ WHERE ch.org_id = $1
   AND ch.purpose = 'payment'
   AND ($2::text IS NULL OR ch.direction = $2::text)
   AND ($3::text IS NULL OR ch.status = ANY(string_to_array($3::text, ',')))
-  AND ($4::uuid IS NULL OR ch.cheque_book_id = $4::uuid)
-  AND ($5::uuid IS NULL OR ch.money_account_id = $5::uuid)
-  AND ($6::uuid IS NULL OR COALESCE(ch.site_id, ma.site_id) = $6::uuid)
-  AND ($7::text IS NULL OR ch.due_date >= $7::text::date)
-  AND ($8::text IS NULL OR ch.due_date <= $8::text::date)
-  AND ($9::text IS NULL OR (
-    search_norm(ch.serial) LIKE '%' || search_norm($9::text) || '%'
-    OR search_norm(COALESCE(ch.sayad_id, '')) LIKE '%' || search_norm($9::text) || '%'
-    OR search_norm(ch.bank_code) LIKE '%' || search_norm($9::text) || '%'
-    OR search_norm(COALESCE(ch.branch, '')) LIKE '%' || search_norm($9::text) || '%'
-    OR search_norm(COALESCE(ch.note, '')) LIKE '%' || search_norm($9::text) || '%'
-    OR search_norm(COALESCE(ch.bounce_reason, '')) LIKE '%' || search_norm($9::text) || '%'
-    OR search_norm(COALESCE(ch.follow_up_note, '')) LIKE '%' || search_norm($9::text) || '%'
-    OR search_norm(COALESCE(ma.label, '')) LIKE '%' || search_norm($9::text) || '%'
-    OR search_norm(COALESCE(ma.holder_name, '')) LIKE '%' || search_norm($9::text) || '%'
-    OR search_norm(COALESCE(ma.bank_name, '')) LIKE '%' || search_norm($9::text) || '%'
-    OR ch.drawer_party_id = ANY(COALESCE(string_to_array(NULLIF($10::text, ''), ',')::uuid[], '{}'::uuid[]))
-    OR ch.payee_party_id = ANY(COALESCE(string_to_array(NULLIF($10::text, ''), ',')::uuid[], '{}'::uuid[]))
+  AND (NOT $4::boolean OR NOT (ch.status = 'drafted' AND ch.amount_minor_units = 0 AND ch.payee_party_id IS NULL))
+  AND ($5::uuid IS NULL OR ch.cheque_book_id = $5::uuid)
+  AND ($6::uuid IS NULL OR ch.money_account_id = $6::uuid)
+  AND ($7::uuid IS NULL OR COALESCE(ch.site_id, ma.site_id) = $7::uuid)
+  AND ($8::text IS NULL OR ch.due_date >= $8::text::date)
+  AND ($9::text IS NULL OR ch.due_date <= $9::text::date)
+  AND ($10::text IS NULL OR (
+    search_norm(ch.serial) LIKE '%' || search_norm($10::text) || '%'
+    OR search_norm(COALESCE(ch.sayad_id, '')) LIKE '%' || search_norm($10::text) || '%'
+    OR search_norm(ch.bank_code) LIKE '%' || search_norm($10::text) || '%'
+    OR search_norm(COALESCE(ch.branch, '')) LIKE '%' || search_norm($10::text) || '%'
+    OR search_norm(COALESCE(ch.note, '')) LIKE '%' || search_norm($10::text) || '%'
+    OR search_norm(COALESCE(ch.bounce_reason, '')) LIKE '%' || search_norm($10::text) || '%'
+    OR search_norm(COALESCE(ch.follow_up_note, '')) LIKE '%' || search_norm($10::text) || '%'
+    OR search_norm(COALESCE(ma.label, '')) LIKE '%' || search_norm($10::text) || '%'
+    OR search_norm(COALESCE(ma.holder_name, '')) LIKE '%' || search_norm($10::text) || '%'
+    OR search_norm(COALESCE(ma.bank_name, '')) LIKE '%' || search_norm($10::text) || '%'
+    OR ch.drawer_party_id = ANY(COALESCE(string_to_array(NULLIF($11::text, ''), ',')::uuid[], '{}'::uuid[]))
+    OR ch.payee_party_id = ANY(COALESCE(string_to_array(NULLIF($11::text, ''), ',')::uuid[], '{}'::uuid[]))
   ))
-  AND (NOT $11::boolean OR COALESCE(ch.site_id, ma.site_id) = ANY(string_to_array(NULLIF($12::text, ''), ',')::uuid[]))
+  AND (NOT $12::boolean OR COALESCE(ch.site_id, ma.site_id) = ANY(string_to_array(NULLIF($13::text, ''), ',')::uuid[]))
 `
 
 type CountPaymentChequesParams struct {
 	OrgID               uuid.UUID
 	Direction           sql.NullString
 	StatusesCsv         sql.NullString
+	ExcludeBlank        bool
 	ChequeBookID        uuid.NullUUID
 	MoneyAccountID      uuid.NullUUID
 	SiteID              uuid.NullUUID
@@ -71,6 +73,7 @@ func (q *Queries) CountPaymentCheques(ctx context.Context, arg CountPaymentChequ
 		arg.OrgID,
 		arg.Direction,
 		arg.StatusesCsv,
+		arg.ExcludeBlank,
 		arg.ChequeBookID,
 		arg.MoneyAccountID,
 		arg.SiteID,
@@ -129,51 +132,53 @@ WHERE ch.org_id = $1
   AND ch.purpose = 'payment'
   AND ($2::text IS NULL OR ch.direction = $2::text)
   AND ($3::text IS NULL OR ch.status = ANY(string_to_array($3::text, ',')))
-  AND ($4::uuid IS NULL OR ch.cheque_book_id = $4::uuid)
-  AND ($5::uuid IS NULL OR ch.money_account_id = $5::uuid)
-  AND ($6::uuid IS NULL OR COALESCE(ch.site_id, ma.site_id) = $6::uuid)
-  AND ($7::text IS NULL OR ch.due_date >= $7::text::date)
-  AND ($8::text IS NULL OR ch.due_date <= $8::text::date)
-  AND ($9::text IS NULL OR (
-    search_norm(ch.serial) LIKE '%' || search_norm($9::text) || '%'
-    OR search_norm(COALESCE(ch.sayad_id, '')) LIKE '%' || search_norm($9::text) || '%'
-    OR search_norm(ch.bank_code) LIKE '%' || search_norm($9::text) || '%'
-    OR search_norm(COALESCE(ch.branch, '')) LIKE '%' || search_norm($9::text) || '%'
-    OR search_norm(COALESCE(ch.note, '')) LIKE '%' || search_norm($9::text) || '%'
-    OR search_norm(COALESCE(ch.bounce_reason, '')) LIKE '%' || search_norm($9::text) || '%'
-    OR search_norm(COALESCE(ch.follow_up_note, '')) LIKE '%' || search_norm($9::text) || '%'
-    OR search_norm(COALESCE(ma.label, '')) LIKE '%' || search_norm($9::text) || '%'
-    OR search_norm(COALESCE(ma.holder_name, '')) LIKE '%' || search_norm($9::text) || '%'
-    OR search_norm(COALESCE(ma.bank_name, '')) LIKE '%' || search_norm($9::text) || '%'
-    OR ch.drawer_party_id = ANY(COALESCE(string_to_array(NULLIF($10::text, ''), ',')::uuid[], '{}'::uuid[]))
-    OR ch.payee_party_id = ANY(COALESCE(string_to_array(NULLIF($10::text, ''), ',')::uuid[], '{}'::uuid[]))
+  AND (NOT $4::boolean OR NOT (ch.status = 'drafted' AND ch.amount_minor_units = 0 AND ch.payee_party_id IS NULL))
+  AND ($5::uuid IS NULL OR ch.cheque_book_id = $5::uuid)
+  AND ($6::uuid IS NULL OR ch.money_account_id = $6::uuid)
+  AND ($7::uuid IS NULL OR COALESCE(ch.site_id, ma.site_id) = $7::uuid)
+  AND ($8::text IS NULL OR ch.due_date >= $8::text::date)
+  AND ($9::text IS NULL OR ch.due_date <= $9::text::date)
+  AND ($10::text IS NULL OR (
+    search_norm(ch.serial) LIKE '%' || search_norm($10::text) || '%'
+    OR search_norm(COALESCE(ch.sayad_id, '')) LIKE '%' || search_norm($10::text) || '%'
+    OR search_norm(ch.bank_code) LIKE '%' || search_norm($10::text) || '%'
+    OR search_norm(COALESCE(ch.branch, '')) LIKE '%' || search_norm($10::text) || '%'
+    OR search_norm(COALESCE(ch.note, '')) LIKE '%' || search_norm($10::text) || '%'
+    OR search_norm(COALESCE(ch.bounce_reason, '')) LIKE '%' || search_norm($10::text) || '%'
+    OR search_norm(COALESCE(ch.follow_up_note, '')) LIKE '%' || search_norm($10::text) || '%'
+    OR search_norm(COALESCE(ma.label, '')) LIKE '%' || search_norm($10::text) || '%'
+    OR search_norm(COALESCE(ma.holder_name, '')) LIKE '%' || search_norm($10::text) || '%'
+    OR search_norm(COALESCE(ma.bank_name, '')) LIKE '%' || search_norm($10::text) || '%'
+    OR ch.drawer_party_id = ANY(COALESCE(string_to_array(NULLIF($11::text, ''), ',')::uuid[], '{}'::uuid[]))
+    OR ch.payee_party_id = ANY(COALESCE(string_to_array(NULLIF($11::text, ''), ',')::uuid[], '{}'::uuid[]))
   ))
-  AND (NOT $11::boolean OR COALESCE(ch.site_id, ma.site_id) = ANY(string_to_array(NULLIF($12::text, ''), ',')::uuid[]))
+  AND (NOT $12::boolean OR COALESCE(ch.site_id, ma.site_id) = ANY(string_to_array(NULLIF($13::text, ''), ',')::uuid[]))
 ORDER BY
-  CASE WHEN $13::boolean THEN
-    CASE WHEN search_norm(ch.serial) LIKE search_norm($9::text) || '%'
-      OR search_norm(COALESCE(ch.sayad_id, '')) LIKE search_norm($9::text) || '%'
+  CASE WHEN $14::boolean THEN
+    CASE WHEN search_norm(ch.serial) LIKE search_norm($10::text) || '%'
+      OR search_norm(COALESCE(ch.sayad_id, '')) LIKE search_norm($10::text) || '%'
       THEN 0
       ELSE 1
     END
   ELSE 0 END ASC,
-  CASE WHEN $14::text = 'due_asc' THEN ch.due_date END ASC,
-  CASE WHEN $14::text = 'due_asc' THEN ch.created_at END ASC,
-  CASE WHEN $14::text = 'due_desc' THEN ch.due_date END DESC,
-  CASE WHEN $14::text = 'due_desc' THEN ch.created_at END DESC,
-  CASE WHEN $14::text = 'amount_desc' THEN ch.amount_minor_units END DESC,
-  CASE WHEN $14::text = 'amount_asc' THEN ch.amount_minor_units END ASC,
-  CASE WHEN $14::text = 'newest' THEN ch.created_at END DESC,
-  CASE WHEN $14::text = 'oldest' THEN ch.created_at END ASC,
-  CASE WHEN $14::text IN ('due_desc', 'amount_desc', 'newest') THEN ch.id END DESC,
-  CASE WHEN $14::text IN ('due_asc', 'amount_asc', 'oldest') THEN ch.id END ASC
-LIMIT $16::bigint OFFSET $15::bigint
+  CASE WHEN $15::text = 'due_asc' THEN ch.due_date END ASC,
+  CASE WHEN $15::text = 'due_asc' THEN ch.created_at END ASC,
+  CASE WHEN $15::text = 'due_desc' THEN ch.due_date END DESC,
+  CASE WHEN $15::text = 'due_desc' THEN ch.created_at END DESC,
+  CASE WHEN $15::text = 'amount_desc' THEN ch.amount_minor_units END DESC,
+  CASE WHEN $15::text = 'amount_asc' THEN ch.amount_minor_units END ASC,
+  CASE WHEN $15::text = 'newest' THEN ch.created_at END DESC,
+  CASE WHEN $15::text = 'oldest' THEN ch.created_at END ASC,
+  CASE WHEN $15::text IN ('due_desc', 'amount_desc', 'newest') THEN ch.id END DESC,
+  CASE WHEN $15::text IN ('due_asc', 'amount_asc', 'oldest') THEN ch.id END ASC
+LIMIT $17::bigint OFFSET $16::bigint
 `
 
 type ListPaymentChequesParams struct {
 	OrgID               uuid.UUID
 	Direction           sql.NullString
 	StatusesCsv         sql.NullString
+	ExcludeBlank        bool
 	ChequeBookID        uuid.NullUUID
 	MoneyAccountID      uuid.NullUUID
 	SiteID              uuid.NullUUID
@@ -232,6 +237,7 @@ func (q *Queries) ListPaymentCheques(ctx context.Context, arg ListPaymentCheques
 		arg.OrgID,
 		arg.Direction,
 		arg.StatusesCsv,
+		arg.ExcludeBlank,
 		arg.ChequeBookID,
 		arg.MoneyAccountID,
 		arg.SiteID,

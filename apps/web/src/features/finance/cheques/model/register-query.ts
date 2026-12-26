@@ -57,6 +57,8 @@ export type RegisterFilters = {
   bookId: string | null;
   search: string;
   sort: NonNullable<ChequeSort>;
+  /** When false (default), unused blank cheque-book leaves are hidden from the issued list. */
+  showBlankLeaves: boolean;
 };
 
 export const DEFAULT_FILTERS: RegisterFilters = {
@@ -68,7 +70,19 @@ export const DEFAULT_FILTERS: RegisterFilters = {
   bookId: null,
   search: "",
   sort: DEFAULT_CHEQUE_SORT,
+  showBlankLeaves: false,
 };
+
+/** Whether the blank-leaf visibility toggle applies to the current register view. */
+export function blankLeavesToggleApplies(
+  filters: Pick<RegisterFilters, "direction" | "status" | "bookId">,
+): boolean {
+  return (
+    filters.direction === "issued" &&
+    filters.status !== "drafted" &&
+    filters.bookId === null
+  );
+}
 
 /** The statuses the filter offers for one direction. */
 export function statusesFor(
@@ -119,6 +133,9 @@ export function listQuery(
     ...(filters.dueTo ? { due_to: filters.dueTo } : {}),
     ...(trimmedSearch ? { q: trimmedSearch } : {}),
     ...(filters.sort !== DEFAULT_CHEQUE_SORT ? { sort: filters.sort } : {}),
+    ...(blankLeavesToggleApplies(filters) && !filters.showBlankLeaves
+      ? { exclude_blank: true }
+      : {}),
   };
 }
 
@@ -133,6 +150,7 @@ export function clearFilters(filters: RegisterFilters): RegisterFilters {
     bookId: null,
     search: "",
     sort: DEFAULT_CHEQUE_SORT,
+    showBlankLeaves: false,
   };
 }
 
@@ -146,6 +164,7 @@ export function activeFilterCount(filters: RegisterFilters): number {
     filters.bookId !== null,
     filters.search.trim().length > 0,
     filters.sort !== DEFAULT_CHEQUE_SORT,
+    blankLeavesToggleApplies(filters) && filters.showBlankLeaves,
   ].filter(Boolean).length;
 }
 
@@ -181,6 +200,9 @@ export function registerFiltersFromSearch(search: string): RegisterFilters {
     ? (rawSort as NonNullable<ChequeSort>)
     : DEFAULT_CHEQUE_SORT;
 
+  const rawShowBlank = params.get("show_blank")?.trim().toLowerCase() ?? "";
+  const showBlankLeaves = rawShowBlank === "1" || rawShowBlank === "true";
+
   return {
     direction,
     status,
@@ -190,6 +212,7 @@ export function registerFiltersFromSearch(search: string): RegisterFilters {
     bookId: params.get("book")?.trim() || null,
     search: (params.get("q") ?? "").trim(),
     sort,
+    showBlankLeaves,
   };
 }
 
@@ -226,6 +249,9 @@ export function registerFiltersToSearch(
   }
   if (filters.sort !== DEFAULT_CHEQUE_SORT) {
     params.set("sort", filters.sort);
+  }
+  if (filters.showBlankLeaves && blankLeavesToggleApplies(filters)) {
+    params.set("show_blank", "1");
   }
   const trimmedOpen = openId?.trim();
   if (trimmedOpen) {

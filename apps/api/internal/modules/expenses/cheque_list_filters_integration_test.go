@@ -156,6 +156,35 @@ func TestParseChequeListFilterHTTP(t *testing.T) {
 		_, res201, _ := runParse("/?q=" + url.QueryEscape(tooLong))
 		requireAPIError(t, res201, http.StatusBadRequest, apierr.InvalidQuery)
 	})
+
+	t.Run("exclude_blank flag", func(t *testing.T) {
+		fDefault, resDefault, err := runParse("/")
+		_ = resDefault.Body.Close()
+		if err != nil || fDefault.ExcludeBlank {
+			t.Fatalf("default exclude_blank = (%v, %v)", fDefault.ExcludeBlank, err)
+		}
+
+		fTrue, resTrue, err := runParse("/?exclude_blank=true")
+		_ = resTrue.Body.Close()
+		if err != nil || !fTrue.ExcludeBlank {
+			t.Fatalf("exclude_blank=true = (%v, %v)", fTrue.ExcludeBlank, err)
+		}
+
+		fOne, resOne, err := runParse("/?exclude_blank=1")
+		_ = resOne.Body.Close()
+		if err != nil || !fOne.ExcludeBlank {
+			t.Fatalf("exclude_blank=1 = (%v, %v)", fOne.ExcludeBlank, err)
+		}
+
+		fFalse, resFalse, err := runParse("/?exclude_blank=false")
+		_ = resFalse.Body.Close()
+		if err != nil || fFalse.ExcludeBlank {
+			t.Fatalf("exclude_blank=false = (%v, %v)", fFalse.ExcludeBlank, err)
+		}
+
+		_, resBad, _ := runParse("/?exclude_blank=bogus")
+		requireAPIError(t, resBad, http.StatusBadRequest, apierr.InvalidFilter)
+	})
 }
 
 func TestChequeListFilterStoreHelpers(t *testing.T) {
@@ -470,4 +499,27 @@ func TestChequeListSearch(t *testing.T) {
 
 	// 9. q > 200 characters returns 400 invalid_query.
 	requireAPIError(t, h.req(t, "chq-admin", http.MethodGet, "/api/v1/cheques?q="+strings.Repeat("a", 201), ""), http.StatusBadRequest, apierr.InvalidQuery)
+
+	// 10. exclude_blank=true hides blank drafted cheque-book leaves while keeping filled drafted cheques.
+	book := decodeChequeJSON[ChequeBook](t, h.req(t, "chq-admin", http.MethodPost, "/api/v1/cheque-books", fmt.Sprintf(
+		`{"money_account_id":%q,"bank_code":"MELLI","series":"EXB","first_serial":70001,"leaf_count":2,"received_on":"2026-12-01"}`,
+		h.siteABankID,
+	)), http.StatusCreated)
+	if len(book.Leaves) != 2 {
+		t.Fatalf("expected 2 blank leaves, got %d", len(book.Leaves))
+	}
+	withBlanks := search("chq-admin", "direction=issued&status=drafted")
+	if !slices.Contains(idsOf(withBlanks.Items), book.Leaves[0].ID) || !slices.Contains(idsOf(withBlanks.Items), cSub.ID) {
+		t.Fatalf("without exclude_blank missing expected drafted rows: %v", idsOf(withBlanks.Items))
+	}
+	noBlanks := search("chq-admin", "direction=issued&status=drafted&exclude_blank=true")
+	if slices.Contains(idsOf(noBlanks.Items), book.Leaves[0].ID) || slices.Contains(idsOf(noBlanks.Items), book.Leaves[1].ID) {
+		t.Fatalf("exclude_blank=true leaked blank leaves: %v", idsOf(noBlanks.Items))
+	}
+	if !slices.Contains(idsOf(noBlanks.Items), cSub.ID) || !slices.Contains(idsOf(noBlanks.Items), cPref.ID) {
+		t.Fatalf("exclude_blank=true dropped filled drafted cheques: %v", idsOf(noBlanks.Items))
+	}
+	if noBlanks.Total != withBlanks.Total-2 {
+		t.Fatalf("exclude_blank=true total = %d, want %d", noBlanks.Total, withBlanks.Total-2)
+	}
 }

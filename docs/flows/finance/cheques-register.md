@@ -24,7 +24,7 @@ See every payment cheque I issued or received, find the one I need by its due da
 
 ## Steps
 1. **Browse (`/finance/cheques`).** A switch at the top chooses **پرداختنی** (`direction=issued`) or **دریافتنی** (`direction=received`). Default: issued. The list is `AppListPage` with `AdaptiveEntityTable` and calls `GET /api/v1/cheques`.
-2. **Filter.** `FilterSheet` holds: status (one value from the status list for the chosen direction), money account (`money_account_id`, permitted accounts only), due date range (`due_from`, `due_to`, Jalali `OptionalWheelDatePicker`). Active filters show as removable chips.
+2. **Filter.** `FilterSheet` holds: status (one value from the status list for the chosen direction), money account (`money_account_id`, permitted accounts only), sort, due date range (`due_from`, `due_to`, Jalali `OptionalWheelDatePicker`), and «نمایش برگ‌های خام» (`?show_blank=1`, issued view only when `status` is not `drafted` and no `?book=` filter is active). Active filters show as removable chips. Tab and filter state stay synced with the URL (`?direction=received` pushes history; other filters replace history).
 3. **Row.** Counterparty (`payee_party_name` for issued, `drawer_party_name` for received; `—` when empty), amount with currency, Jalali due date (`due_date`), status `ToneBadge`. Sorting is not offered (see API gaps).
 4. **Open the cheque sheet.** A `full` `ResponsiveSheet` loads `GET /api/v1/cheques/{id}` and `GET /api/v1/cheques/{id}/events`. Sections, top to bottom:
    - **Header:** serial, counterparty, status badge, due date.
