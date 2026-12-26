@@ -148,3 +148,88 @@ export function activeFilterCount(filters: RegisterFilters): number {
     filters.sort !== DEFAULT_CHEQUE_SORT,
   ].filter(Boolean).length;
 }
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseIsoDateParam(value: string | null): string | null {
+  const trimmed = value?.trim() ?? "";
+  return ISO_DATE_RE.test(trimmed) ? trimmed : null;
+}
+
+/**
+ * Reads register tab and filters from a URL query string. Unknown or
+ * direction-mismatched values fall back to the defaults.
+ */
+export function registerFiltersFromSearch(search: string): RegisterFilters {
+  const params = new URLSearchParams(search);
+  const rawDirection = params.get("direction")?.trim().toLowerCase();
+  const direction: ChequeDirection =
+    rawDirection === "received" ? "received" : DEFAULT_DIRECTION;
+
+  const rawStatus = params.get("status")?.trim().toLowerCase() ?? "";
+  const allowedStatuses = statusesFor(direction);
+  const status: StatusFilter = allowedStatuses.includes(
+    rawStatus as ChequeStatus,
+  )
+    ? (rawStatus as ChequeStatus)
+    : ALL_STATUSES;
+
+  const rawSort = params.get("sort")?.trim().toLowerCase() ?? "";
+  const sort: NonNullable<ChequeSort> = CHEQUE_SORT_OPTIONS.includes(
+    rawSort as NonNullable<ChequeSort>,
+  )
+    ? (rawSort as NonNullable<ChequeSort>)
+    : DEFAULT_CHEQUE_SORT;
+
+  return {
+    direction,
+    status,
+    moneyAccountId: params.get("account")?.trim() || null,
+    dueFrom: parseIsoDateParam(params.get("due_from")),
+    dueTo: parseIsoDateParam(params.get("due_to")),
+    bookId: params.get("book")?.trim() || null,
+    search: (params.get("q") ?? "").trim(),
+    sort,
+  };
+}
+
+/**
+ * Encodes register tab and filters as URL query params, omitting defaults so
+ * the base route stays clean. Preserves `?open=` when supplied.
+ */
+export function registerFiltersToSearch(
+  filters: RegisterFilters,
+  openId?: string | null,
+): URLSearchParams {
+  const params = new URLSearchParams();
+  if (filters.direction !== DEFAULT_DIRECTION) {
+    params.set("direction", filters.direction);
+  }
+  if (filters.status !== ALL_STATUSES) {
+    params.set("status", filters.status);
+  }
+  if (filters.moneyAccountId) {
+    params.set("account", filters.moneyAccountId);
+  }
+  if (filters.bookId) {
+    params.set("book", filters.bookId);
+  }
+  if (filters.dueFrom) {
+    params.set("due_from", filters.dueFrom);
+  }
+  if (filters.dueTo) {
+    params.set("due_to", filters.dueTo);
+  }
+  const trimmedSearch = filters.search.trim();
+  if (trimmedSearch) {
+    params.set("q", trimmedSearch);
+  }
+  if (filters.sort !== DEFAULT_CHEQUE_SORT) {
+    params.set("sort", filters.sort);
+  }
+  const trimmedOpen = openId?.trim();
+  if (trimmedOpen) {
+    params.set("open", trimmedOpen);
+  }
+  return params;
+}

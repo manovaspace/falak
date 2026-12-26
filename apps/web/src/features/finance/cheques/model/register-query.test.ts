@@ -5,6 +5,8 @@ import {
   activeFilterCount,
   DEFAULT_FILTERS,
   listQuery,
+  registerFiltersFromSearch,
+  registerFiltersToSearch,
   statusesFor,
   switchDirection,
 } from "./register-query";
@@ -105,5 +107,62 @@ describe("list query and filter count", () => {
       sort: "newest" as const,
     };
     assert.equal(activeFilterCount(filters), 4);
+  });
+});
+
+describe("URL serialization", () => {
+  it("omits defaults and preserves open sheet id when serializing", () => {
+    assert.equal(registerFiltersToSearch(DEFAULT_FILTERS).toString(), "");
+    assert.equal(
+      registerFiltersToSearch(DEFAULT_FILTERS, "ch-9").toString(),
+      "open=ch-9",
+    );
+    assert.equal(
+      registerFiltersToSearch(
+        {
+          direction: "received",
+          status: "confirmed",
+          moneyAccountId: "acc-1",
+          dueFrom: "2026-12-01",
+          dueTo: "2026-12-31",
+          bookId: "book-1",
+          search: " 123 ",
+          sort: "amount_desc",
+        },
+        "ch-9",
+      ).toString(),
+      "direction=received&status=confirmed&account=acc-1&book=book-1&due_from=2026-12-01&due_to=2026-12-31&q=123&sort=amount_desc&open=ch-9",
+    );
+  });
+
+  it("parses valid params and drops invalid or direction-mismatched values", () => {
+    assert.deepEqual(
+      registerFiltersFromSearch(
+        "direction=received&status=confirmed&account=acc-1&book=book-1&due_from=2026-12-01&due_to=bad&q=ali&sort=oldest",
+      ),
+      {
+        direction: "received",
+        status: "confirmed",
+        moneyAccountId: "acc-1",
+        dueFrom: "2026-12-01",
+        dueTo: null,
+        bookId: "book-1",
+        search: "ali",
+        sort: "oldest",
+      },
+    );
+    assert.deepEqual(
+      registerFiltersFromSearch(
+        "direction=received&status=drafted&sort=unknown",
+      ),
+      {
+        ...DEFAULT_FILTERS,
+        direction: "received",
+      },
+    );
+    assert.deepEqual(
+      registerFiltersFromSearch("direction=bogus"),
+      DEFAULT_FILTERS,
+    );
   });
 });

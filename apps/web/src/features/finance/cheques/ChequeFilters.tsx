@@ -35,9 +35,10 @@ export type ChequeFilterInput = {
   filters: RegisterFilters;
   setFilters: (next: RegisterFilters) => void;
   accounts: MoneyAccount[];
+  showAccountFilter?: boolean;
   t: Translate;
   locale: Locale;
-  resultCount: number;
+  resultCount?: number;
 };
 
 /**
@@ -48,6 +49,7 @@ export function buildChequeFilters({
   filters,
   setFilters,
   accounts,
+  showAccountFilter = true,
   t,
   locale,
   resultCount,
@@ -115,16 +117,23 @@ export function buildChequeFilters({
           allValue: ALL_STATUSES,
           onChange: (status) => setFilters({ ...filters, status }),
         }),
-        {
-          kind: "single",
-          id: "account",
-          label: t("chequesAccountFilter"),
-          options: accounts.map((row) => ({ value: row.id, label: row.label })),
-          value: filters.moneyAccountId,
-          allLabel: t("chequesAllAccounts"),
-          onValueChange: (next) =>
-            setFilters({ ...filters, moneyAccountId: next }),
-        },
+        ...(showAccountFilter
+          ? [
+              {
+                kind: "single" as const,
+                id: "account",
+                label: t("chequesAccountFilter"),
+                options: accounts.map((row) => ({
+                  value: row.id,
+                  label: row.label,
+                })),
+                value: filters.moneyAccountId,
+                allLabel: t("chequesAllAccounts"),
+                onValueChange: (next: string | null) =>
+                  setFilters({ ...filters, moneyAccountId: next }),
+              },
+            ]
+          : []),
         singleField<NonNullable<ChequeSort>>({
           id: "sort",
           label: t("chequesSortLabel"),

@@ -245,10 +245,13 @@
   }
 }
 
-/* Lead row above the kit ListPage (AppListPage `lead`), inside the same gutter. */
+/* Lead row above the kit ListPage (AppListPage `lead`), aligned with main and
+   EntityBrowser (max-w-6xl). The bottom padding offsets ListPage's -mt gutter
+   while keeping a 12px visual gap above the sticky toolbar at every width. */
 .list-page-lead {
-  padding-inline: var(--list-page-gutter);
-  padding-top: 0.75rem;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-bottom: calc(var(--list-page-gutter) - 0.25rem);
 }
 
 /* The kit ListPage always draws its search field; a list without search hides the field

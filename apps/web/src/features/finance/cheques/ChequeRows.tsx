@@ -2,14 +2,16 @@
 
 import type { Cheque } from "@falak/core/api/generated";
 import {
-  Button,
   entityTableCellClass,
+  entityTableEndEdgeCellClass,
+  entityTableStartEdgeCellClass,
   Row,
   RowList,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
+  TableRowAction,
 } from "@manovaspace/ui";
 import type { ReactNode } from "react";
 import AdaptiveEntityTable from "../../../components/AdaptiveEntityTable";
@@ -31,6 +33,24 @@ export function counterpartyName(
   return name && name.trim() !== "" ? name : null;
 }
 
+/** True for an unused leaf pre-created from a cheque book before amount/payee are filled in. */
+export function isBlankChequeLeaf(
+  cheque: Pick<
+    Cheque,
+    | "status"
+    | "amount_minor_units"
+    | "direction"
+    | "payee_party_name"
+    | "drawer_party_name"
+  >,
+): boolean {
+  return (
+    cheque.status === "drafted" &&
+    cheque.amount_minor_units === 0 &&
+    counterpartyName(cheque) === null
+  );
+}
+
 type RowsProps = {
   items: Cheque[];
   selectedId: string | null;
@@ -48,17 +68,30 @@ type RowsProps = {
 };
 
 /**
- * The register rows: cards below `lg`, a table from `lg`. The empty, loading
- * and error states come from the list state the page passes in.
+ * The register rows: full-width 2-line cards below `lg`, a table from `lg`.
+ * The empty, loading and error states come from the list state the page passes in.
  */
 export function ChequeRows({ items, selectedId, onOpen, state }: RowsProps) {
   const { t, locale, localizeDigits } = useI18n();
-  const amount = (cheque: Cheque) => (
-    <PriceValue
-      amount={minorUnitsToToman(cheque.amount_minor_units)}
-      locale={locale}
-    />
-  );
+  const rowTitle = (cheque: Cheque) =>
+    counterpartyName(cheque) ??
+    (isBlankChequeLeaf(cheque)
+      ? t("chequesBlankLeaf")
+      : t("chequesNoCounterparty"));
+  const amount = (cheque: Cheque) =>
+    cheque.amount_minor_units > 0 ? (
+      <>
+        <PriceValue
+          amount={minorUnitsToToman(cheque.amount_minor_units)}
+          locale={locale}
+        />{" "}
+        <span className="text-xs font-normal text-muted-foreground">
+          {t("toman")}
+        </span>
+      </>
+    ) : (
+      <span className="font-normal text-muted-foreground">—</span>
+    );
   return (
     <AdaptiveEntityTable
       colSpan={7}
@@ -66,62 +99,100 @@ export function ChequeRows({ items, selectedId, onOpen, state }: RowsProps) {
       header={
         <TableHeader>
           <TableRow>
-            <TableHead>{t("chequesColCounterparty")}</TableHead>
-            <TableHead>{t("chequesColAmount")}</TableHead>
-            <TableHead>{t("chequesColDue")}</TableHead>
-            <TableHead>{t("chequesColStatus")}</TableHead>
-            <TableHead>{t("chequesColSerial")}</TableHead>
-            <TableHead>{t("chequesColBank")}</TableHead>
-            <TableHead>{t("chequesColAccount")}</TableHead>
+            <TableHead className={entityTableStartEdgeCellClass}>
+              {t("chequesColCounterparty")}
+            </TableHead>
+            <TableHead className={entityTableCellClass}>
+              {t("chequesColAmount")}
+            </TableHead>
+            <TableHead className={entityTableCellClass}>
+              {t("chequesColDue")}
+            </TableHead>
+            <TableHead className={entityTableCellClass}>
+              {t("chequesColStatus")}
+            </TableHead>
+            <TableHead className={entityTableCellClass}>
+              {t("chequesColSerial")}
+            </TableHead>
+            <TableHead className={entityTableCellClass}>
+              {t("chequesColBank")}
+            </TableHead>
+            <TableHead className={entityTableEndEdgeCellClass}>
+              {t("chequesColAccount")}
+            </TableHead>
           </TableRow>
         </TableHeader>
       }
       mobile={
         <RowList variant="flush">
-          {items.map((cheque) => (
-            <Row
-              key={cheque.id}
-              data-row-id={cheque.id}
-              onPress={() => onOpen(cheque.id)}
-              trailing={
-                <span className="shrink-0 text-sm font-bold tabular-nums text-foreground">
-                  {amount(cheque)}
-                </span>
-              }
-            >
-              <div className="flex min-h-11 w-full min-w-0 flex-col gap-1.5 py-1.5 text-start">
-                <p className="m-0 truncate text-sm font-semibold text-foreground">
-                  {counterpartyName(cheque) ?? t("chequesNoCounterparty")}
-                </p>
-                <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
-                  <span>{formatChequeDate(cheque.due_date, locale)}</span>
-                  <ChequeStatusBadge cheque={cheque} />
+          {items.map((cheque) => {
+            const metaParts = [
+              {
+                key: "serial",
+                node: (
+                  <span dir="ltr" className="tabular-nums">
+                    {localizeDigits(cheque.serial)}
+                  </span>
+                ),
+              },
+              {
+                key: "source",
+                node: cheque.money_account_label ?? cheque.bank_code,
+              },
+              {
+                key: "due",
+                node: (
+                  <span className="tabular-nums">
+                    {formatChequeDate(cheque.due_date, locale)}
+                  </span>
+                ),
+              },
+            ];
+            return (
+              <Row
+                key={cheque.id}
+                data-row-id={cheque.id}
+                onPress={() => onOpen(cheque.id)}
+              >
+                <div className="flex min-h-11 w-full min-w-0 flex-col gap-1.5 py-1.5 text-start">
+                  <div className="flex min-w-0 items-baseline justify-between gap-2">
+                    <span className="min-w-0 truncate text-sm font-semibold text-foreground">
+                      {rowTitle(cheque)}
+                    </span>
+                    <span className="shrink-0 text-sm font-bold tabular-nums text-foreground">
+                      {amount(cheque)}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                    {metaParts.map((part, idx) => (
+                      <span
+                        key={part.key}
+                        className="inline-flex min-w-0 items-center gap-2"
+                      >
+                        {idx > 0 && <span aria-hidden="true">·</span>}
+                        <span className="truncate">{part.node}</span>
+                      </span>
+                    ))}
+                    <ChequeStatusBadge cheque={cheque} />
+                  </div>
                 </div>
-              </div>
-            </Row>
-          ))}
+              </Row>
+            );
+          })}
         </RowList>
       }
     >
       {items.map((cheque) => (
         <TableRow
           key={cheque.id}
+          interactive
           data-row-id={cheque.id}
           data-selected={selectedId === cheque.id ? "true" : undefined}
-          onClick={() => onOpen(cheque.id)}
         >
-          <TableCell className={entityTableCellClass}>
-            <Button
-              type="button"
-              variant="ghost"
-              className="justify-start"
-              onClick={(event) => {
-                event.stopPropagation();
-                onOpen(cheque.id);
-              }}
-            >
-              {counterpartyName(cheque) ?? t("chequesNoCounterparty")}
-            </Button>
+          <TableCell className={entityTableStartEdgeCellClass}>
+            <TableRowAction onClick={() => onOpen(cheque.id)}>
+              {rowTitle(cheque)}
+            </TableRowAction>
           </TableCell>
           <TableCell className={entityTableCellClass}>
             {amount(cheque)}
@@ -133,12 +204,14 @@ export function ChequeRows({ items, selectedId, onOpen, state }: RowsProps) {
             <ChequeStatusBadge cheque={cheque} />
           </TableCell>
           <TableCell className={entityTableCellClass}>
-            <span dir="ltr">{localizeDigits(cheque.serial)}</span>
+            <span dir="ltr" className="tabular-nums">
+              {localizeDigits(cheque.serial)}
+            </span>
           </TableCell>
           <TableCell className={entityTableCellClass}>
             {cheque.bank_code}
           </TableCell>
-          <TableCell className={entityTableCellClass}>
+          <TableCell className={entityTableEndEdgeCellClass}>
             {cheque.money_account_label ?? "—"}
           </TableCell>
         </TableRow>

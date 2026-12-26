@@ -100,7 +100,8 @@ export function FactsSection({ cheque }: ChequeSectionProps) {
           <PriceValue
             amount={minorUnitsToToman(cheque.amount_minor_units)}
             locale={locale}
-          />
+          />{" "}
+          {t("toman")}
         </Fact>
         <Fact label="chequesFieldIssueDate">
           {formatChequeDate(cheque.issue_date, locale)}
