@@ -23,6 +23,7 @@ import {
   type InboxState,
   inboxSorts,
 } from "./model/inbox-query";
+import type { DiscrepancyModule } from "./model/kinds";
 import { pageQueries, uniqueById } from "./model/paging";
 import { useInboxState } from "./use-inbox-state";
 
@@ -33,8 +34,12 @@ const sortLabelKeys = {
   difference_desc: "discrepancySortDifferenceDesc",
 } as const;
 
-/** The discrepancy inbox at `/discrepancies`: list, filters, search and the detail sheet. */
-export default function DiscrepanciesPage() {
+/** The discrepancy inbox: list, filters, search and the detail sheet. */
+export default function DiscrepanciesPage({
+  lockedModule,
+}: {
+  lockedModule?: DiscrepancyModule;
+} = {}) {
   const { t, localizeDigits } = useI18n();
   const can = useCan();
   const {
@@ -48,7 +53,7 @@ export default function DiscrepanciesPage() {
     openRecord,
     update,
     resetAll,
-  } = useInboxState();
+  } = useInboxState(lockedModule);
   const sitesQuery = useSiteOptions(can("structure.sites.read"));
   const summary = useDiscrepancySummary();
   // One query per loaded page. Invalidation after a write refetches all of them.
@@ -75,7 +80,11 @@ export default function DiscrepanciesPage() {
   const empty =
     !loading && !failed && firstData !== undefined && rows.length === 0;
   const filtered =
-    buildInboxSearchParams({ ...state, open: null }).toString() !== "";
+    buildInboxSearchParams({
+      ...state,
+      ...(lockedModule ? { module: null } : {}),
+      open: null,
+    }).toString() !== "";
 
   const sites = sitesQuery.sites;
   const openSiteIds = (summary.data?.by_site ?? []).flatMap((row) =>
@@ -110,6 +119,7 @@ export default function DiscrepanciesPage() {
     assigneeDraft,
     setAssigneeDraft,
     update,
+    lockedModule,
   });
 
   const today = businessToday();

@@ -213,7 +213,7 @@ function CountDetailBody({
                             {line.discrepancy_id && canReadDiscrepancies && (
                               <Button asChild variant="outline" size="touch">
                                 <Link
-                                  href={`/discrepancies?open=${line.discrepancy_id}`}
+                                  href={`/assets/discrepancies?open=${line.discrepancy_id}`}
                                 >
                                   {t("assetsCountsOpenDiscrepancy")}
                                 </Link>

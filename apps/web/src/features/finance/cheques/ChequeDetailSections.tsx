@@ -193,7 +193,7 @@ function BounceDiscrepancyLink({ id }: { id: string }) {
   if (!can("discrepancies.read")) return null;
   return (
     <Button asChild variant="ghost" size="touch" className="justify-start">
-      <Link href={`/discrepancies?open=${id}`}>
+      <Link href={`/finance/discrepancies?open=${id}`}>
         {t("chequesDiscrepancyLink")}
       </Link>
     </Button>

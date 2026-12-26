@@ -84,10 +84,13 @@ describe("discrepancies inbox page", () => {
 
   it("defaults to open items, oldest first, with the open status chip", () => {
     seedTestSession(["discrepancies.read"]);
-    const { container } = renderWithNavigation(<DiscrepanciesPage />, {
-      queryClient: seededClient("", LIST_PAGE),
-      pathname: "/discrepancies",
-    });
+    const { container } = renderWithNavigation(
+      <DiscrepanciesPage lockedModule="finance" />,
+      {
+        queryClient: seededClient("module=finance", LIST_PAGE),
+        pathname: "/finance/discrepancies",
+      },
+    );
 
     assert.ok(
       screen.getAllByText(messages.fa.discrepancyStatusOpen).length > 0,
@@ -101,9 +104,9 @@ describe("discrepancies inbox page", () => {
 
   it("renders the Persian and English empty copy from the catalog", () => {
     seedTestSession(["discrepancies.read"]);
-    renderWithNavigation(<DiscrepanciesPage />, {
-      queryClient: seededClient("", EMPTY_PAGE),
-      pathname: "/discrepancies",
+    renderWithNavigation(<DiscrepanciesPage lockedModule="finance" />, {
+      queryClient: seededClient("module=finance", EMPTY_PAGE),
+      pathname: "/finance/discrepancies",
       locale: "en",
     });
 
@@ -113,9 +116,9 @@ describe("discrepancies inbox page", () => {
 
   it("shows the no-match copy and the reset action when a filter has no rows", () => {
     seedTestSession(["discrepancies.read"]);
-    renderWithNavigation(<DiscrepanciesPage />, {
-      queryClient: seededClient("status=resolved", EMPTY_PAGE),
-      pathname: "/discrepancies",
+    renderWithNavigation(<DiscrepanciesPage lockedModule="finance" />, {
+      queryClient: seededClient("status=resolved&module=finance", EMPTY_PAGE),
+      pathname: "/finance/discrepancies",
       searchParams: "status=resolved",
     });
 
@@ -124,11 +127,23 @@ describe("discrepancies inbox page", () => {
     assert.equal(screen.queryByText(messages.fa.discrepancyEmptyTitle), null);
   });
 
+  it("treats an unfiltered locked module inbox as empty instead of no-match", () => {
+    seedTestSession(["discrepancies.read"]);
+
+    renderWithNavigation(<DiscrepanciesPage lockedModule="finance" />, {
+      queryClient: seededClient("module=finance", EMPTY_PAGE),
+      pathname: "/finance/discrepancies",
+    });
+
+    assert.ok(screen.getByText(messages.fa.discrepancyEmptyTitle));
+    assert.equal(screen.queryByText(messages.fa.discrepancyNoMatch), null);
+  });
+
   it("renders the not-allowed screen without discrepancies.read", () => {
     seedTestSession([]);
     renderWithNavigation(<DiscrepanciesPage />, {
       queryClient: seededClient("", LIST_PAGE),
-      pathname: "/discrepancies",
+      pathname: "/finance/discrepancies",
     });
 
     assert.ok(screen.getByText(messages.fa.noAccess));

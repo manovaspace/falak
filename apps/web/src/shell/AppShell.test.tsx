@@ -118,7 +118,7 @@ describe("AppShell rendered behaviour", () => {
   });
 
   it("opens ModuleLauncher from desktop apps button and AppDrawer from mobile menu button", () => {
-    renderAppShell();
+    renderAppShell({}, { pathname: "/inventory/items" });
 
     const appsBtn = screen.getByRole("button", {
       name: messages.fa.allModules,

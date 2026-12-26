@@ -17,7 +17,11 @@ import {
 import Link from "next/link";
 import type { MessageKey } from "../../../lib/i18n";
 import { minorUnitsToToman } from "../../../lib/payment-rules";
-import { kindLabelKey } from "../../discrepancies";
+import {
+  discrepancyHref,
+  discrepancyModuleForKind,
+  kindLabelKey,
+} from "../../discrepancies";
 
 function itemKey(kind: HandoverItemRef["kind"], id: string) {
   return `${kind}:${id}`;
@@ -166,7 +170,10 @@ export function OffboardingChecklistCards({
                 }
               >
                 <Link
-                  href={`/discrepancies?open=${disc.id}`}
+                  href={discrepancyHref(
+                    discrepancyModuleForKind(disc.kind as DiscrepancyKind),
+                    disc.id,
+                  )}
                   className="text-foreground underline-offset-4 hover:underline"
                 >
                   {kindLabel}

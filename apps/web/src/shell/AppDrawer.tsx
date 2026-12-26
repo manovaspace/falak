@@ -4,12 +4,12 @@ import { Button, DirectionProvider, NavMobileSheet } from "@manovaspace/ui";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import Icon from "../components/Icon";
+import type { NavGroup } from "../lib/access";
 import { useSessionRoles } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
 import { sessionRoleLabels } from "../lib/members/access";
 import type { User } from "../lib/store";
 import type { ModuleManifest, ModuleSection } from "../modules/types";
-import { useCan } from "../shared/capabilities";
 import ActiveSiteSwitcher from "./ActiveSiteSwitcher";
 
 export type AppDrawerProps = {
@@ -18,8 +18,10 @@ export type AppDrawerProps = {
   user: User;
   currentModule: ModuleManifest | null;
   sections: readonly ModuleSection[];
+  modules?: readonly NavGroup[];
+  organization?: NavGroup | null;
   onOpenLauncher: () => void;
-  tenant?: { name: string; logo: ReactNode };
+  tenant?: { name: string; logo?: ReactNode };
   onLogout?: () => void;
 };
 
@@ -29,12 +31,13 @@ export default function AppDrawer({
   user,
   currentModule,
   sections,
+  modules = [],
+  organization = null,
   onOpenLauncher,
   tenant,
   onLogout,
 }: AppDrawerProps) {
   const { t, locale } = useI18n();
-  const can = useCan();
   const sessionRoles = useSessionRoles();
   const roleDisplay = sessionRoleLabels(
     sessionRoles.length > 0 ? sessionRoles : [user.role],
@@ -68,7 +71,7 @@ export default function AppDrawer({
     </>
   );
 
-  const headerTitle = (
+  const headerTitle = manifest ? (
     <Button
       type="button"
       variant="ghost"
@@ -84,6 +87,10 @@ export default function AppDrawer({
       <span className="sr-only">{t("switchModule")}</span>
       <Icon name="switch" className="size-4 text-muted-foreground shrink-0" />
     </Button>
+  ) : (
+    <div className="flex min-w-0 max-w-full items-center gap-2 px-1 py-1.5">
+      {headerIdentity}
+    </div>
   );
 
   return (
@@ -176,17 +183,49 @@ export default function AppDrawer({
               ))}
             </div>
           )}
-          {can("discrepancies.read") && (
-            <div className="mt-1 border-t border-border pt-2">
+          {!currentModule && modules.length > 0 && (
+            <div className="flex flex-col gap-1">
+              {modules.map((group) => {
+                const target =
+                  group.sections[0]?.path ?? group.manifest.basePath;
+                return (
+                  <Link
+                    key={group.manifest.key}
+                    href={target}
+                    onClick={() => onOpenChange(false)}
+                    className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                  >
+                    <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-foreground">
+                      <Icon name={group.manifest.icon} className="size-4" />
+                    </span>
+                    <span className="truncate">
+                      {t(group.manifest.labelKey)}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+          {!currentModule && organization && (
+            <div
+              className={
+                modules.length > 0 ? "mt-1 border-t border-border pt-2" : ""
+              }
+            >
               <Link
-                href="/discrepancies"
+                href={
+                  organization.sections[0]?.path ??
+                  organization.manifest.basePath
+                }
                 onClick={() => onOpenChange(false)}
                 className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
               >
                 <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-foreground">
-                  <Icon name="list" className="size-4" />
+                  <Icon name={organization.manifest.icon} className="size-4" />
                 </span>
-                <span className="truncate">{t("discrepancyNavTitle")}</span>
+                <span className="truncate">
+                  {t(organization.manifest.labelKey)}
+                </span>
               </Link>
             </div>
           )}

@@ -42,3 +42,34 @@ export function kindLabelKey(kind: DiscrepancyKind): DiscrepancyKindLabelKey {
 export function isDiscrepancyKind(value: string): value is DiscrepancyKind {
   return (discrepancyKinds as readonly string[]).includes(value);
 }
+
+/** Product modules that own a discrepancies inbox route (`/<module>/discrepancies`). */
+export type DiscrepancyModule = "finance" | "inventory" | "sales" | "assets";
+
+const KIND_MODULES = {
+  quantity_short: "inventory",
+  quantity_over: "inventory",
+  unbilled_receive: "inventory",
+  price_variance: "finance",
+  settlement_mismatch: "finance",
+  reconciliation_difference: "finance",
+  cheque_bounced: "finance",
+  cash_over_short: "sales",
+  asset_count_difference: "assets",
+} as const satisfies Record<DiscrepancyKind, DiscrepancyModule>;
+
+/** Owning module route for a discrepancy kind (mirrors API DefaultOwnerRole). */
+export function discrepancyModuleForKind(
+  kind: DiscrepancyKind,
+): DiscrepancyModule {
+  return KIND_MODULES[kind];
+}
+
+/** Module-scoped discrepancies route, optionally opening one record sheet. */
+export function discrepancyHref(
+  module: DiscrepancyModule,
+  openId?: string | null,
+): string {
+  const base = `/${module}/discrepancies`;
+  return openId ? `${base}?open=${encodeURIComponent(openId)}` : base;
+}

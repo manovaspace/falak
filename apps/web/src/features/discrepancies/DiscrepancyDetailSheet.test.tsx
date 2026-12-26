@@ -94,7 +94,7 @@ describe("discrepancy detail sheet", () => {
         onOpen={options.onOpen ?? (() => {})}
         onClose={options.onClose ?? (() => {})}
       />,
-      { queryClient, pathname: "/discrepancies" },
+      { queryClient, pathname: "/finance/discrepancies" },
     );
   }
 
@@ -245,7 +245,7 @@ describe("discrepancy detail sheet", () => {
         onOpen={() => {}}
         onClose={() => {}}
       />,
-      { queryClient, pathname: "/discrepancies" },
+      { queryClient, pathname: "/finance/discrepancies" },
     );
 
     assert.ok(await screen.findByText("Reza Karimi"));

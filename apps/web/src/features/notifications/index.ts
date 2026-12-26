@@ -10,6 +10,7 @@ export {
   badgeText,
   badgeTotal,
   kindMessageKey,
+  notificationDiscrepancyId,
   notificationHref,
   titleMessageKey,
 } from "./model/notifications";

@@ -40,7 +40,7 @@ describe("useRefreshFeedOnNavigation", () => {
     const view = render(tree(queryClient, "/inventory", "org-1"));
     assert.equal(invalidated.length, 0);
 
-    view.rerender(tree(queryClient, "/discrepancies", "org-1"));
+    view.rerender(tree(queryClient, "/finance/discrepancies", "org-1"));
     assert.deepEqual(invalidated, [notificationFeedKey("org-1")]);
   });
 

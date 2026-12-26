@@ -32,6 +32,13 @@ const sales: ModuleManifest = {
       permission: "sales.channels.read",
       icon: "settings",
     },
+    {
+      key: "discrepancies",
+      path: "/sales/discrepancies",
+      labelKey: "discrepancyNavTitle",
+      permission: "discrepancies.read",
+      icon: "warning",
+    },
   ],
 };
 

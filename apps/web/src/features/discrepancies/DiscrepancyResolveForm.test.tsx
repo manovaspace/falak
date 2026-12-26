@@ -62,7 +62,7 @@ function renderForm(
       serverError={null}
       onSubmit={onSubmit}
     />,
-    { pathname: "/discrepancies" },
+    { pathname: "/finance/discrepancies" },
   );
 }
 
@@ -168,7 +168,7 @@ describe("discrepancy resolve form", () => {
     seedTestSession(["discrepancies.resolve"]);
     const { container } = renderWithNavigation(
       <DiscrepancyResolutionSummary record={SAVED} />,
-      { pathname: "/discrepancies", locale: "en" },
+      { pathname: "/finance/discrepancies", locale: "en" },
     );
     assert.ok(screen.getByText(messages.en.discrepancyResolutionDismissed));
     assert.ok(screen.getByText("خارج از دسترس"));
@@ -193,7 +193,7 @@ describe("discrepancy resolve form", () => {
         }
         onSubmit={() => {}}
       />,
-      { pathname: "/discrepancies", locale: "en" },
+      { pathname: "/finance/discrepancies", locale: "en" },
     );
     assert.ok(screen.getByText(messages.en.discrepancyResolutionRefused));
   });

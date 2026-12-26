@@ -44,7 +44,6 @@ export function pageLabelKey(pathname: string): MessageKey {
   const path = normalizePath(pathname);
   if (path === "/") return "allModules";
   if (path === "/me") return "me";
-  if (path === "/discrepancies") return "discrepancyNavTitle";
   const { module, section } = locatePage(path);
   if (module && path === module.basePath) return module.labelKey;
   if (section) return section.labelKey;
