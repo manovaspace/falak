@@ -9,15 +9,16 @@ import {
 } from "@manovaspace/ui";
 import { useDelayedLoading } from "@manovaspace/ui/loading";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Icon from "../../../components/Icon";
 import { SKELETON_DELAY_MS } from "../../../components/loading/min-skeleton";
 import NotAllowed from "../../../components/NotAllowed";
 import { AppListPage } from "../../../components/page/AppListPage";
 import { useI18n } from "../../../lib/i18n";
-import { useSheetUrlParam } from "../../../lib/list";
+import { replaceListSearch, useSheetUrlParam } from "../../../lib/list";
 import { useCan } from "../../../shared/capabilities";
 import { useMoneyAccounts } from "../api/money-accounts";
+import { TRANSACTION_SEARCH_DEBOUNCE_MS } from "../model/transaction-list";
 import { useChequeRegister } from "./api/cheques";
 import { ChequeCreateSheet } from "./ChequeCreateSheet";
 import { ChequeDetailSheet } from "./ChequeDetailSheet";
@@ -29,21 +30,102 @@ import { ChequeTransitionDialog } from "./ChequeTransitionDialog";
 import {
   activeFilterCount,
   clearFilters,
-  DEFAULT_FILTERS,
   type RegisterFilters,
+  registerFiltersFromSearch,
+  registerFiltersToSearch,
   switchDirection,
 } from "./model/register-query";
 
-/** The cheque register at `/finance/cheques`: a payable or receivable switch, filters and the sheet. */
+function readWindowOpenParam(): string | null {
+  if (typeof window === "undefined") return null;
+  return (
+    new URLSearchParams(window.location.search).get("open")?.trim() || null
+  );
+}
+
+function pushRegisterSearch(params: URLSearchParams): void {
+  if (typeof window === "undefined") return;
+  try {
+    const url = new URL(window.location.href);
+    url.search = params.toString();
+    const current = window.history.state;
+    const nextState =
+      current && typeof current === "object" && !Array.isArray(current)
+        ? { ...(current as Record<string, unknown>) }
+        : {};
+    delete nextState.__falakSheetParam;
+    window.history.pushState(nextState, "", url);
+  } catch {
+    // Sandboxed iframes and locked-down browsers can reject history writes.
+  }
+}
+
+/** The cheque register at `/finance/cheques`: section nav, URL-synced payable/receivable tab, filters and detail sheet. */
 export default function ChequesRegisterPage() {
-  const { t, locale } = useI18n();
+  const { t, locale, localizeDigits } = useI18n();
   const can = useCan();
   const params = useSearchParams();
-  const [filters, setFilters] = useState<RegisterFilters>(() => ({
-    ...DEFAULT_FILTERS,
-    bookId: params.get("book"),
-    search: params.get("q") ?? "",
-  }));
+  const searchKey = params.toString();
+  const [filters, setFilters] = useState<RegisterFilters>(() =>
+    registerFiltersFromSearch(searchKey),
+  );
+  const [searchInput, setSearchInput] = useState(filters.search);
+  const filtersRef = useRef(filters);
+  const prevSearchKeyRef = useRef(searchKey);
+  filtersRef.current = filters;
+
+  // Keep state aligned with Next.js soft navigation (e.g. reminders or section nav links).
+  useEffect(() => {
+    if (prevSearchKeyRef.current === searchKey) return;
+    prevSearchKeyRef.current = searchKey;
+    const parsed = registerFiltersFromSearch(searchKey);
+    const current = filtersRef.current;
+    if (
+      registerFiltersToSearch(parsed).toString() ===
+      registerFiltersToSearch(current).toString()
+    ) {
+      return;
+    }
+    setFilters(parsed);
+    setSearchInput(parsed.search);
+  }, [searchKey]);
+
+  // Keep tab and filters aligned with browser Back/Forward.
+  useEffect(() => {
+    const onPopState = () => {
+      const parsed = registerFiltersFromSearch(window.location.search);
+      setFilters(parsed);
+      setSearchInput(parsed.search);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  const applyFilters = useCallback((next: RegisterFilters) => {
+    filtersRef.current = next;
+    setFilters(next);
+    replaceListSearch(registerFiltersToSearch(next, readWindowOpenParam()));
+  }, []);
+
+  const switchTab = useCallback((direction: ChequeDirection) => {
+    const next = switchDirection(filtersRef.current, direction);
+    if (next === filtersRef.current) return;
+    filtersRef.current = next;
+    setFilters(next);
+    pushRegisterSearch(registerFiltersToSearch(next, readWindowOpenParam()));
+  }, []);
+
+  // Wait for a pause in typing before updating the URL and querying the server.
+  useEffect(() => {
+    const trimmed = searchInput.trim();
+    const timer = setTimeout(() => {
+      const current = filtersRef.current;
+      if (current.search === trimmed) return;
+      applyFilters({ ...current, search: trimmed });
+    }, TRANSACTION_SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [searchInput, applyFilters]);
+
   const [openId, setOpenId] = useSheetUrlParam("open");
   const [createOpen, setCreateOpen] = useState(false);
   const [replaceTarget, setReplaceTarget] = useState<Cheque | null>(null);
@@ -54,8 +136,10 @@ export default function ChequesRegisterPage() {
   } | null>(null);
   // Queries wait for the page gate, so a reader without access sends no cheque request.
   const allowed = can("finance.cheques.read");
+  const canWrite = can("finance.cheques.write");
+  const canReadAccounts = can("finance.accounts.read");
   const register = useChequeRegister(filters, allowed);
-  const accounts = useMoneyAccounts({ enabled: allowed });
+  const accounts = useMoneyAccounts({ enabled: allowed && canReadAccounts });
 
   const items = register.items;
   const loading = register.query.isPending;
@@ -65,8 +149,24 @@ export default function ChequesRegisterPage() {
   // Every hook runs above this line; the page gate comes after them.
   if (!allowed) return <NotAllowed />;
 
-  const canCreate = filters.direction === "received";
-  const resetFilters = () => setFilters((prev) => clearFilters(prev));
+  const canCreate = canWrite && filters.direction === "received";
+  const resetFilters = () => {
+    setSearchInput("");
+    applyFilters(clearFilters(filtersRef.current));
+  };
+  const handleFilterChange = (next: RegisterFilters) => {
+    if (next.search !== filtersRef.current.search) {
+      setSearchInput(next.search);
+    }
+    applyFilters(next);
+  };
+
+  const searchPlaceholder = loading
+    ? t("chequesSearchPlaceholder")
+    : t("chequesSearchPlaceholderCount").replace(
+        "{count}",
+        localizeDigits(String(register.total)),
+      );
 
   const emptyContent = (
     <EmptyState
@@ -100,28 +200,24 @@ export default function ChequesRegisterPage() {
         aria-label={t("chequesTitle")}
         search={{
           id: "cheques-search",
-          placeholder: t("chequesSearchPlaceholder"),
-          value: filters.search,
-          onValueChange: (search) =>
-            setFilters((prev) => ({ ...prev, search })),
+          placeholder: searchPlaceholder,
+          value: searchInput,
+          onValueChange: setSearchInput,
         }}
         lead={
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-col gap-3">
+            <ChequeSectionNav active="register" />
             <SegmentedControl
-              size="lg"
+              size="md"
+              className="w-full sm:w-auto sm:self-start"
               aria-label={t("chequesTabsLabel")}
               value={filters.direction}
-              onChange={(value) =>
-                setFilters((prev) =>
-                  switchDirection(prev, value as ChequeDirection),
-                )
-              }
+              onChange={(value) => switchTab(value as ChequeDirection)}
               options={[
                 { value: "issued", label: t("chequesTabIssued") },
                 { value: "received", label: t("chequesTabReceived") },
               ]}
             />
-            <ChequeSectionNav active="register" />
           </div>
         }
         addAction={
@@ -135,11 +231,12 @@ export default function ChequesRegisterPage() {
         }
         filters={buildChequeFilters({
           filters,
-          setFilters,
+          setFilters: handleFilterChange,
           accounts: accounts.data ?? [],
+          showAccountFilter: canReadAccounts,
           t,
           locale,
-          resultCount: items.length,
+          resultCount: loading ? undefined : register.total,
         })}
         footer={
           <InfiniteScrollTrigger

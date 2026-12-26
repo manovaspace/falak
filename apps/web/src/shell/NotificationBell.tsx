@@ -34,7 +34,7 @@ export default function NotificationBell({
     >
       <Icon name="bell" />
       {count !== null && count > 0 && (
-        <span className="absolute -top-1 -end-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-xs font-bold text-destructive-foreground shadow-xs">
+        <span className="absolute top-0.5 end-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-xs font-bold text-destructive-foreground shadow-xs">
           {localizeDigits(badgeText(count))}
         </span>
       )}
