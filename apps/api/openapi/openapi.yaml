@@ -2159,6 +2159,10 @@ paths:
           schema:
             type: string
             enum: [due_asc, due_desc, amount_desc, amount_asc, newest, oldest]
+        - name: exclude_blank
+          in: query
+          description: When true, excludes unused cheque-book leaves (drafted, zero amount, and no payee). Defaults to false.
+          schema: { type: boolean }
       responses:
         default: { $ref: "#/components/responses/ApiError" }
         "200":

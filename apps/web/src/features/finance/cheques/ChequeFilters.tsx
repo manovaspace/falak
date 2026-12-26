@@ -11,6 +11,7 @@ import { STATUS_LABEL_KEYS } from "./model/labels";
 import {
   ALL_STATUSES,
   activeFilterCount,
+  blankLeavesToggleApplies,
   CHEQUE_SORT_OPTIONS,
   type ChequeSort,
   clearFilters,
@@ -55,6 +56,7 @@ export function buildChequeFilters({
   resultCount,
 }: ChequeFilterInput): AppListPageFilters {
   const statuses = statusesFor(filters.direction);
+  const canToggleBlank = blankLeavesToggleApplies(filters);
   const account = accounts.find((row) => row.id === filters.moneyAccountId);
   const chips: AppListPageFilters["chips"] = [];
   if (filters.status !== ALL_STATUSES) {
@@ -93,6 +95,13 @@ export function buildChequeFilters({
       id: "sort",
       label: t(SORT_LABEL_KEYS[filters.sort]),
       onRemove: () => setFilters({ ...filters, sort: DEFAULT_CHEQUE_SORT }),
+    });
+  }
+  if (canToggleBlank && filters.showBlankLeaves) {
+    chips.push({
+      id: "show_blank",
+      label: t("chequesShowBlankLeaves"),
+      onRemove: () => setFilters({ ...filters, showBlankLeaves: false }),
     });
   }
 
@@ -145,6 +154,18 @@ export function buildChequeFilters({
           allValue: DEFAULT_CHEQUE_SORT,
           onChange: (sort) => setFilters({ ...filters, sort }),
         }),
+        ...(canToggleBlank
+          ? [
+              {
+                kind: "toggle" as const,
+                id: "show_blank",
+                label: t("chequesShowBlankLeaves"),
+                checked: filters.showBlankLeaves,
+                onCheckedChange: (showBlankLeaves: boolean) =>
+                  setFilters({ ...filters, showBlankLeaves }),
+              },
+            ]
+          : []),
         {
           kind: "page",
           id: "due",

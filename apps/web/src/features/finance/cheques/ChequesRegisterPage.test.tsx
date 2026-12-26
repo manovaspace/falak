@@ -184,4 +184,32 @@ describe("ChequesRegisterPage", () => {
     });
     assert.ok(searchInput);
   });
+
+  it("excludes blank leaves by default on issued and includes them with ?show_blank=1", async () => {
+    seedTestSession(["finance.cheques.read"]);
+    const seenExcludeBlank: Array<boolean | undefined> = [];
+    opsApi.listCheques = async (query) => {
+      seenExcludeBlank.push(query?.exclude_blank);
+      return { items: [], page: 1, page_size: 50, total: 0 };
+    };
+
+    renderWithNavigation(<ChequesRegisterPage />, {
+      pathname: "/finance/cheques",
+    });
+    await waitFor(() => {
+      assert.deepEqual(seenExcludeBlank, [true]);
+    });
+    cleanup();
+
+    seenExcludeBlank.length = 0;
+    window.history.replaceState({}, "", "/finance/cheques?show_blank=1");
+    renderWithNavigation(<ChequesRegisterPage />, {
+      pathname: "/finance/cheques",
+      searchParams: "show_blank=1",
+    });
+    await waitFor(() => {
+      assert.deepEqual(seenExcludeBlank, [undefined]);
+    });
+    assert.ok(screen.getByText(messages.fa.chequesShowBlankLeaves));
+  });
 });

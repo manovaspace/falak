@@ -432,6 +432,14 @@ func parseChequeListFilter(c fiber.Ctx) (ChequeListFilter, pagination.Params, er
 	filter.Sort = sortKey
 	filter.Ranked = filter.Search != nil && rawSort == ""
 
+	if rawExcludeBlank := strings.TrimSpace(c.Query("exclude_blank")); rawExcludeBlank != "" {
+		parsed, err := strconv.ParseBool(rawExcludeBlank)
+		if err != nil {
+			return ChequeListFilter{}, pagination.Params{}, apierr.New(fiber.StatusBadRequest, apierr.InvalidFilter, "exclude_blank must be a boolean")
+		}
+		filter.ExcludeBlank = parsed
+	}
+
 	if rawBook := strings.TrimSpace(c.Query("cheque_book_id")); rawBook != "" {
 		id, err := uuid.Parse(rawBook)
 		if err != nil || id == uuid.Nil {

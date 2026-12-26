@@ -227,6 +227,7 @@ type ChequeListFilter struct {
 	DueTo               *time.Time
 	Sort                string
 	Ranked              bool
+	ExcludeBlank        bool
 	SiteScope           SiteScopeFilter
 	PageSize            int
 	Offset              int
