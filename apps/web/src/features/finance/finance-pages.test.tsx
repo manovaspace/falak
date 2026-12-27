@@ -246,7 +246,7 @@ describe("finance accounts and providers pages, sheets and routes", () => {
     assert.equal(editBtn.disabled, false);
     assert.equal(dialog.textContent?.includes("1234567890"), false);
 
-    // Status opens the status sheet with radio options and deactivation warning.
+    // Status opens the status sheet with current status, warning, and one toggle button.
     fireEvent.click(
       within(dialog).getByRole("button", {
         name: new RegExp(messages.fa.status),
@@ -255,16 +255,12 @@ describe("finance accounts and providers pages, sheets and routes", () => {
     const statusSheet = screen.getByRole("dialog", {
       name: messages.fa.accountStatusTitle,
     });
-    const commitBtn = within(statusSheet).getByRole("button", {
-      name: messages.fa.activateAccount,
-    }) as HTMLButtonElement;
-    assert.equal(commitBtn.disabled, true);
-    fireEvent.click(
-      within(statusSheet).getByRole("radio", {
-        name: new RegExp(messages.fa.inactive),
-      }),
-    );
+    assert.equal(within(statusSheet).queryAllByRole("radio").length, 0);
     assert.ok(within(statusSheet).getByText(messages.fa.deactivateAccountBody));
+    const deactivateBtn = within(statusSheet).getByRole("button", {
+      name: messages.fa.deactivateAccount,
+    }) as HTMLButtonElement;
+    assert.equal(deactivateBtn.disabled, false);
   });
 
   it("enables provider edit pen from permission/view, opens status sheet from status field, and shows skeleton when deep-linked row is missing", async () => {
@@ -337,15 +333,7 @@ describe("finance accounts and providers pages, sheets and routes", () => {
     const statusSheet = screen.getByRole("dialog", {
       name: messages.fa.providerStatusTitle,
     });
-    const commitBtn = within(statusSheet).getByRole("button", {
-      name: messages.fa.deactivateProvider,
-    }) as HTMLButtonElement;
-    assert.equal(commitBtn.disabled, true);
-    fireEvent.click(
-      within(statusSheet).getByRole("radio", {
-        name: new RegExp(`^${messages.fa.active}`),
-      }),
-    );
+    assert.equal(within(statusSheet).queryAllByRole("radio").length, 0);
     const activateBtn = within(statusSheet).getByRole("button", {
       name: messages.fa.activateProvider,
     }) as HTMLButtonElement;

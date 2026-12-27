@@ -17,10 +17,6 @@ export const financeAccounts = {
     deactivateAccountBody:
       "حساب‌های غیرفعال توی انتخاب تراکنش جدید نمیان. تراکنش‌های قبلی دست نمی‌خورن.",
     accountStatusTitle: "وضعیت حساب",
-    accountStatusActiveDesc:
-      "توی انتخاب حساب برای تراکنش‌ها، پرداخت‌ها و انتقال‌های جدید میاد.",
-    accountStatusInactiveDesc:
-      "توی انتخاب تراکنش جدید نمیاد؛ تراکنش‌ها و تاریخچه مغایرت‌گیری قبلی دست نمی‌خورن.",
     accountStatusReactivateHint:
       "بعد از فعال شدن، دوباره توی انتخاب حساب برای تراکنش‌های جدید میاد.",
     accountStatusDeactivatedNotice: "حساب غیرفعال شد.",
@@ -109,10 +105,6 @@ export const financeAccounts = {
     deactivateAccountBody:
       "Inactive accounts do not appear when you pick an account for a new transaction. Earlier transactions are not changed.",
     accountStatusTitle: "Account status",
-    accountStatusActiveDesc:
-      "Shown in pickers for new transactions, payments, and transfers.",
-    accountStatusInactiveDesc:
-      "Hidden from new transaction pickers; earlier transactions and reconciliation history stay intact.",
     accountStatusReactivateHint:
       "Once active again, this account reappears in pickers for new transactions.",
     accountStatusDeactivatedNotice: "Account deactivated.",

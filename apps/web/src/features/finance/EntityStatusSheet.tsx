@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  Alert,
-  AlertDescription,
-  Button,
-  SelectableOptionCard,
-} from "@manovaspace/ui";
+import { Alert, AlertDescription, Button } from "@manovaspace/ui";
 import { ResponsiveSheet } from "@manovaspace/ui/experimental";
 import { type ReactNode, type RefObject, useEffect, useState } from "react";
 import Icon from "../../components/Icon";
@@ -86,19 +81,17 @@ export function EntityStatusField({
 }
 
 /**
- * Shared bottom sheet to activate or deactivate a finance entity (provider,
- * account, party, category). Explains picker effects, keeps commit disabled
- * until selection changes, and maps API errors inline while staying open.
+ * Shared bottom sheet to toggle a finance entity (provider, account, party,
+ * category) between active and inactive. Shows the current status, explains
+ * the effect of the toggle, exposes one enabled action button, and maps API
+ * errors inline while staying open.
  */
 export function EntityStatusSheet({
   open,
-  radioName,
   title,
   entityName,
   isActive,
   pending,
-  activeDescription,
-  inactiveDescription,
   deactivateBody,
   deactivateExtraWarning,
   reactivateHint,
@@ -109,13 +102,10 @@ export function EntityStatusSheet({
   onSubmit,
 }: {
   open: boolean;
-  radioName: string;
   title: string;
   entityName: string;
   isActive: boolean;
   pending: boolean;
-  activeDescription: string;
-  inactiveDescription: string;
   deactivateBody: string;
   deactivateExtraWarning?: ReactNode;
   reactivateHint: string;
@@ -126,19 +116,16 @@ export function EntityStatusSheet({
   onSubmit: (isActive: boolean) => Promise<void>;
 }) {
   const { t } = useI18n();
-  const [draftActive, setDraftActive] = useState(isActive);
   const [errorKey, setErrorKey] = useState<EntityStatusErrorKey | null>(null);
 
   useEffect(() => {
     if (open) {
-      setDraftActive(isActive);
       setErrorKey(null);
     }
-  }, [open, isActive]);
+  }, [open]);
 
-  const changed = draftActive !== isActive;
-  const deactivating = changed && !draftActive;
-  const activating = changed && draftActive;
+  const nextActive = !isActive;
+  const deactivating = isActive;
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen && !pending) {
@@ -147,10 +134,10 @@ export function EntityStatusSheet({
   };
 
   const handleCommit = async () => {
-    if (!changed || pending) return;
+    if (pending) return;
     setErrorKey(null);
     try {
-      await onSubmit(draftActive);
+      await onSubmit(nextActive);
     } catch (err) {
       setErrorKey(statusErrorCopyKey(err));
     }
@@ -183,52 +170,32 @@ export function EntityStatusSheet({
             variant={deactivating ? "destructive" : "default"}
             size="touch"
             className="flex-2"
-            disabled={!changed || pending}
+            disabled={pending}
             onClick={() => void handleCommit()}
           >
-            {draftActive ? activateLabel : deactivateLabel}
+            {deactivating ? deactivateLabel : activateLabel}
           </Button>
         </div>
       }
     >
       <div className="space-y-4">
-        <div role="radiogroup" aria-label={title} className="space-y-2">
-          <SelectableOptionCard
-            name={radioName}
-            value="active"
-            selected={draftActive}
-            disabled={pending}
-            onSelect={() => {
-              setDraftActive(true);
-              setErrorKey(null);
-            }}
-            label={t("active")}
-            description={activeDescription}
-          />
-          <SelectableOptionCard
-            name={radioName}
-            value="inactive"
-            selected={!draftActive}
-            disabled={pending}
-            onSelect={() => {
-              setDraftActive(false);
-              setErrorKey(null);
-            }}
-            label={t("inactive")}
-            description={inactiveDescription}
-          />
+        <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2.5">
+          <span className="text-xs text-muted-foreground">
+            {t("currentStatus")}
+          </span>
+          <ToneBadge tone={isActive ? "success" : "neutral"}>
+            {isActive ? t("active") : t("inactive")}
+          </ToneBadge>
         </div>
 
-        {deactivating && (
+        {deactivating ? (
           <Alert variant="warning">
             <AlertDescription className="space-y-1.5">
               <p className="m-0">{deactivateBody}</p>
               {deactivateExtraWarning}
             </AlertDescription>
           </Alert>
-        )}
-
-        {activating && (
+        ) : (
           <Alert variant="default">
             <AlertDescription>{reactivateHint}</AlertDescription>
           </Alert>

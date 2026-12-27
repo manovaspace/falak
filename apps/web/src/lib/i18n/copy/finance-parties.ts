@@ -17,10 +17,6 @@ export const financeParties = {
     deactivateQuestion: "غیرفعال بشه؟",
     deactivateConfirm: "غیرفعال کن",
     providerStatusTitle: "وضعیت تامین‌کننده",
-    providerStatusActiveDesc:
-      "توی انتخاب تراکنش جدید میاد و می‌شه براش خرید و پرداخت ثبت کرد.",
-    providerStatusInactiveDesc:
-      "توی انتخاب تراکنش جدید نمیاد؛ تراکنش‌ها و پرداخت‌های قبلی دست نمی‌خورن.",
     providerStatusReactivateHint:
       "بعد از فعال شدن، دوباره توی انتخاب تراکنش‌ها و پرداخت‌های جدید میاد.",
     providerStatusOpenBalanceHint:
@@ -53,10 +49,6 @@ export const financeParties = {
     deactivatePartyBody:
       "این شخص در انتخاب‌های جدید نمایش داده نمی‌شود، ولی سوابق مالی و اسناد قبلی سر جایش می‌ماند.",
     partyStatusTitle: "وضعیت شخص",
-    partyStatusActiveDesc:
-      "در انتخاب طرف حساب برای تراکنش‌ها و پرداخت‌های جدید نمایش داده می‌شود.",
-    partyStatusInactiveDesc:
-      "در انتخاب‌های جدید نمایش داده نمی‌شود؛ سوابق مالی و اسناد قبلی سر جایش می‌ماند.",
     partyStatusReactivateHint:
       "بعد از فعال شدن، دوباره در انتخاب طرف حساب برای تراکنش‌های جدید می‌آید.",
     partyStatusDeactivatedNotice: "شخص غیرفعال شد.",
@@ -161,10 +153,6 @@ export const financeParties = {
     deactivateQuestion: "Deactivate?",
     deactivateConfirm: "Deactivate",
     providerStatusTitle: "Provider status",
-    providerStatusActiveDesc:
-      "Shown in pickers for new transactions and payments.",
-    providerStatusInactiveDesc:
-      "Hidden from new transaction pickers; earlier transactions and payments stay intact.",
     providerStatusReactivateHint:
       "Once active again, this provider reappears in pickers for new transactions and payments.",
     providerStatusOpenBalanceHint:
@@ -197,10 +185,6 @@ export const financeParties = {
     deactivatePartyBody:
       "This party will be hidden from new selections, while existing financial records remain intact.",
     partyStatusTitle: "Party status",
-    partyStatusActiveDesc:
-      "Shown in counterparty pickers for new transactions and payments.",
-    partyStatusInactiveDesc:
-      "Hidden from new selections; existing financial records remain intact.",
     partyStatusReactivateHint:
       "Once active again, this party reappears in pickers for new transactions.",
     partyStatusDeactivatedNotice: "Party deactivated.",

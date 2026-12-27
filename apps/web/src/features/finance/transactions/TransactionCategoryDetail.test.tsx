@@ -186,18 +186,14 @@ describe("CategoryForm, TransactionCategoryDetailSheet and TransactionCategoryDe
     const statusSheet = screen.getByRole("dialog", {
       name: messages.fa.categoryStatusTitle,
     });
-    const commitBtn = within(statusSheet).getByRole("button", {
-      name: messages.fa.activateCategory,
-    }) as HTMLButtonElement;
-    assert.equal(commitBtn.disabled, true);
-    fireEvent.click(
-      within(statusSheet).getByRole("radio", {
-        name: new RegExp(messages.fa.inactive),
-      }),
-    );
+    assert.equal(within(statusSheet).queryAllByRole("radio").length, 0);
     assert.ok(
       within(statusSheet).getByText(messages.fa.deactivateCategoryBody),
     );
+    const deactivateBtn = within(statusSheet).getByRole("button", {
+      name: messages.fa.deactivateCategory,
+    }) as HTMLButtonElement;
+    assert.equal(deactivateBtn.disabled, false);
 
     cleanup();
     resetTestSession();

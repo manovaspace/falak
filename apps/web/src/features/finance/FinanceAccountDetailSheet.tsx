@@ -44,7 +44,6 @@ import { useAccountReconcile } from "./use-account-reconcile";
 
 const EDIT_FORM_ID = "money-account-edit-form";
 const RECONCILE_FORM_ID = "money-account-reconcile-form";
-const ACCOUNT_STATUS_RADIO_NAME = "money-account-status";
 
 /**
  * Detail of one typed money account in a full sheet: derived balance, last
@@ -375,13 +374,10 @@ export function FinanceAccountDetailSheet({
           {canEdit && account && (
             <EntityStatusSheet
               open={statusSheetOpen}
-              radioName={ACCOUNT_STATUS_RADIO_NAME}
               title={t("accountStatusTitle")}
               entityName={account.label}
               isActive={account.isActive}
               pending={update.isPending}
-              activeDescription={t("accountStatusActiveDesc")}
-              inactiveDescription={t("accountStatusInactiveDesc")}
               deactivateBody={t("deactivateAccountBody")}
               reactivateHint={t("accountStatusReactivateHint")}
               activateLabel={t("activateAccount")}
