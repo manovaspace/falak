@@ -21,11 +21,11 @@
  * Exit: 0 ok, 1 new failures against the baseline, 2 usage, browser or sign-in
  * error, 3 internal error.
  */
-import { mkdir } from "node:fs/promises";
+import { mkdir, readdir, rm } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs, USAGE, UsageError } from "./args.mjs";
-import { captureRoute } from "./capture.mjs";
+import { captureWidths } from "./capture.mjs";
 import { GalleryError } from "./errors.mjs";
 import {
   CHECK_NAMES,
@@ -121,6 +121,7 @@ async function run(opts) {
     base: opts.base,
     widths: opts.widths,
     shotsDir,
+    settleMs: opts.settleMs,
     warnings: [...plan.warnings],
     routes: [],
   };
@@ -188,7 +189,8 @@ async function run(opts) {
   };
   await writeRunFiles(runDir, metrics);
   await updateLatest(OUT_ROOT, stamp);
-  printSummary({ runDir, metrics, keys, baselinePath, opts });
+  await pruneOldRuns(OUT_ROOT, opts.keep);
+  printSummary({ runDir, metrics, keys, baselinePath, opts, startedAt });
   return opts.noFail || opts.writeBaseline || newFailures.length === 0
     ? EXIT.ok
     : EXIT.newFailures;
@@ -215,22 +217,18 @@ async function captureEntry(
   template,
   storybook = false,
 ) {
-  const captures = [];
-  for (const width of ctx.widths) {
-    captures.push(
-      await captureRoute({
-        page,
-        base: ctx.base,
-        route,
-        width,
-        shotsDir: ctx.shotsDir,
-        warnings: ctx.warnings,
-        axeSource: AXE_SOURCE,
-        isPublic,
-        storybook,
-      }),
-    );
-  }
+  const captures = await captureWidths({
+    page,
+    base: ctx.base,
+    route,
+    widths: ctx.widths,
+    shotsDir: ctx.shotsDir,
+    warnings: ctx.warnings,
+    axeSource: AXE_SOURCE,
+    isPublic,
+    storybook,
+    settleMs: ctx.settleMs,
+  });
   ctx.routes.push({
     template,
     route,
@@ -264,13 +262,9 @@ async function runStorybook(opts) {
   await mkdir(shotsDir, { recursive: true });
 
   const server = await serveStorybookStatic(STORYBOOK_STATIC_DIR);
-  const ctx = {
-    base: server.origin,
-    widths: opts.widths,
-    shotsDir,
-    warnings: [],
-    routes: [],
-  };
+  const concurrency = Math.min(opts.concurrency ?? 4, stories.length);
+  const results = new Array(stories.length);
+  const workerWarnings = Array.from({ length: stories.length }, () => []);
   const session = { mode: "not needed" };
   const browser = await launchBrowser();
   try {
@@ -278,14 +272,50 @@ async function runStorybook(opts) {
       deviceScaleFactor: 1,
       locale: "fa-IR",
     });
-    const page = await context.newPage();
-    for (const story of stories) {
-      await captureEntry(ctx, page, story.route, false, story.template, true);
-    }
+    let nextIndex = 0;
+    const workers = Array.from({ length: concurrency }, async () => {
+      const page = await context.newPage();
+      try {
+        while (true) {
+          const index = nextIndex;
+          nextIndex += 1;
+          if (index >= stories.length) break;
+          const story = stories[index];
+          const captures = await captureWidths({
+            page,
+            base: server.origin,
+            route: story.route,
+            widths: opts.widths,
+            shotsDir,
+            warnings: workerWarnings[index],
+            axeSource: AXE_SOURCE,
+            isPublic: false,
+            storybook: true,
+            settleMs: opts.settleMs,
+          });
+          results[index] = {
+            template: story.template,
+            route: story.route,
+            url: new URL(story.route, server.origin).href,
+            captures,
+          };
+        }
+      } finally {
+        await page.close().catch(() => undefined);
+      }
+    });
+    await Promise.all(workers);
   } finally {
     await browser.close();
     await server.close();
   }
+  const ctx = {
+    base: server.origin,
+    widths: opts.widths,
+    shotsDir,
+    warnings: workerWarnings.flat(),
+    routes: results,
+  };
 
   const failures = ctx.routes.flatMap((entry) =>
     entry.captures.flatMap((capture) => failuresOf(entry.template, capture)),
@@ -312,10 +342,36 @@ async function runStorybook(opts) {
   };
   await writeRunFiles(runDir, metrics);
   await updateLatest(OUT_ROOT, stamp);
-  printSummary({ runDir, metrics, keys, baselinePath, opts });
+  await pruneOldRuns(OUT_ROOT, opts.keep);
+  printSummary({ runDir, metrics, keys, baselinePath, opts, startedAt });
   return opts.noFail || opts.writeBaseline || newFailures.length === 0
     ? EXIT.ok
     : EXIT.newFailures;
+}
+
+const RUN_STAMP_RE = /^\d{8}-\d{6}$/;
+
+async function pruneOldRuns(outRoot, keep) {
+  if (!keep || keep <= 0) return;
+  let entries;
+  try {
+    entries = await readdir(outRoot, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  const stamps = entries
+    .filter((entry) => entry.isDirectory() && RUN_STAMP_RE.test(entry.name))
+    .map((entry) => entry.name)
+    .sort()
+    .reverse();
+  const stale = stamps.slice(keep);
+  await Promise.all(
+    stale.map((name) =>
+      rm(join(outRoot, name), { recursive: true, force: true }).catch(
+        () => undefined,
+      ),
+    ),
+  );
 }
 
 function describeSession(session) {
@@ -334,12 +390,20 @@ function countByCheck(failures) {
   return counts;
 }
 
-function printSummary({ runDir, metrics, keys, baselinePath, opts }) {
+function printSummary({
+  runDir,
+  metrics,
+  keys,
+  baselinePath,
+  opts,
+  startedAt,
+}) {
+  const elapsedSec = ((Date.now() - startedAt.getTime()) / 1000).toFixed(1);
   const lines = [
     `ui-gallery: ${runDir}`,
     `open: ${pathToFileURL(join(runDir, "index.html")).href}`,
     `session: ${sessionText(metrics.session)}`,
-    `routes: ${metrics.routes.length} captured, ${metrics.skipped.length} skipped; widths ${opts.widths.join(",")}`,
+    `routes: ${metrics.routes.length} captured, ${metrics.skipped.length} skipped; widths ${opts.widths.join(",")}; ${elapsedSec}s`,
     `checks: ${CHECK_NAMES.map((name) => `${name} ${metrics.totals.byCheck[name]}`).join(", ")}`,
   ];
   if (opts.writeBaseline) {

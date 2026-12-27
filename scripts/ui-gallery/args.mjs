@@ -28,6 +28,9 @@ Options:
   --baseline <file>     known failure keys (default scripts/ui-gallery/baseline.json if present)
   --write-baseline      write this run's failure keys to the baseline file, exit 0
   --fresh-login         ignore the saved session; sign in once
+  --concurrency <n>     parallel pages (default 4 in --storybook, 1 live; 1-12)
+  --settle <ms>         extra wait after fonts+2rAF (default 0 storybook, 150 live)
+  --keep <n>            keep only the newest <n> run folders (default 10; 0 = all)
   --no-fail             UI failures do not change the exit code
   --help                print this text
 
@@ -46,6 +49,9 @@ const VALUE_FLAGS = new Set([
   "--widths",
   "--baseline",
   "--story-prefix",
+  "--concurrency",
+  "--settle",
+  "--keep",
 ]);
 const SWITCHES = new Set([
   "--demo",
@@ -76,6 +82,18 @@ export function parseArgs(argv) {
     baseline: raw["--baseline"] ?? null,
     writeBaseline: raw["--write-baseline"] === true,
     freshLogin: raw["--fresh-login"] === true,
+    concurrency:
+      raw["--concurrency"] === undefined
+        ? null
+        : parseIntInRange("--concurrency", raw["--concurrency"], 1, 12),
+    settleMs:
+      raw["--settle"] === undefined
+        ? null
+        : parseIntInRange("--settle", raw["--settle"], 0, 5000),
+    keep:
+      raw["--keep"] === undefined
+        ? 10
+        : parseIntInRange("--keep", raw["--keep"], 0, 1000),
     noFail: raw["--no-fail"] === true,
   };
 }
@@ -111,6 +129,17 @@ function normalizeBase(value) {
     throw new UsageError(`--base must be http or https: ${value}`);
   }
   return url.origin;
+}
+
+function parseIntInRange(flag, value, min, max) {
+  if (!/^\d+$/.test(value)) {
+    throw new UsageError(`${flag} must be an integer: ${value}`);
+  }
+  const parsed = Number(value);
+  if (parsed < min || parsed > max) {
+    throw new UsageError(`${flag} out of range ${min}-${max}: ${value}`);
+  }
+  return parsed;
 }
 
 function parseWidths(value) {

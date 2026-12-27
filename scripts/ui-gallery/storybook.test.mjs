@@ -20,6 +20,24 @@ describe("ui-gallery storybook args", () => {
       UsageError,
     );
   });
+
+  it("parses --concurrency, --settle, and --keep with bounds", () => {
+    const opts = parseArgs([
+      "--storybook",
+      "--concurrency",
+      "6",
+      "--settle",
+      "100",
+      "--keep",
+      "5",
+    ]);
+    assert.equal(opts.concurrency, 6);
+    assert.equal(opts.settleMs, 100);
+    assert.equal(opts.keep, 5);
+    assert.throws(() => parseArgs(["--concurrency", "0"]), UsageError);
+    assert.throws(() => parseArgs(["--concurrency", "99"]), UsageError);
+    assert.throws(() => parseArgs(["--settle", "-1"]), UsageError);
+  });
 });
 
 describe("readStorybookStories", () => {

@@ -4,7 +4,9 @@ import { collectDomChecks, runAxeInPage } from "./checks.mjs";
 import { slugOf } from "./routes.mjs";
 
 const NAV_TIMEOUT_MS = 30_000;
-const SETTLE_MS = 800;
+const FONTS_TIMEOUT_MS = 3_000;
+const DEFAULT_LIVE_SETTLE_MS = 150;
+const DEFAULT_STORYBOOK_SETTLE_MS = 0;
 const JPEG_QUALITY = 55;
 const TARGET_WIDTHS = [390, 768];
 const AXE_WIDTHS = [390, 1440];
@@ -46,7 +48,7 @@ export function viewportHeight(width) {
   return 900;
 }
 
-// Returns the capture record used in metrics.json.
+// Returns the capture record used in metrics.json for one route at one width.
 export async function captureRoute({
   page,
   base,
@@ -57,54 +59,142 @@ export async function captureRoute({
   axeSource,
   isPublic = false,
   storybook = false,
+  settleMs = null,
+}) {
+  const [capture] = await captureWidths({
+    page,
+    base,
+    route,
+    widths: [width],
+    shotsDir,
+    warnings,
+    axeSource,
+    isPublic,
+    storybook,
+    settleMs,
+  });
+  return capture;
+}
+
+// Loads a route once, then resizes across every requested width.
+export async function captureWidths({
+  page,
+  base,
+  route,
+  widths,
+  shotsDir,
+  warnings,
+  axeSource,
+  isPublic = false,
+  storybook = false,
+  settleMs = null,
 }) {
   const url = new URL(route, base).href;
-  const label = `${route} ${width}px`;
+  const firstLabel = `${route} ${widths[0]}px`;
   const tap = createTap(new URL(base).origin, isPublic);
+  const waitMs =
+    settleMs ??
+    (storybook ? DEFAULT_STORYBOOK_SETTLE_MS : DEFAULT_LIVE_SETTLE_MS);
+  const captures = [];
   attachTap(page, tap);
   try {
-    await page.setViewportSize({ width, height: viewportHeight(width) });
-    await navigate(page, url, label, warnings);
+    await page.setViewportSize({
+      width: widths[0],
+      height: viewportHeight(widths[0]),
+    });
+    await navigate(page, url, firstLabel, warnings, storybook);
     if (storybook) {
-      await page
-        .waitForFunction(
-          () =>
-            (document.querySelector("#storybook-root")?.childElementCount ??
-              0) > 0,
-          undefined,
-          { timeout: 10_000 },
-        )
-        .catch(() => undefined);
+      await waitForStoryRoot(page);
     }
-    await page.waitForTimeout(SETTLE_MS);
+    await waitForSettled(page, waitMs);
     const finalUrl = page.url();
-    const dom = await readDomChecks(
-      page,
-      TARGET_WIDTHS.includes(width),
-      label,
-      warnings,
-    );
-    const shot = await takeShot(page, shotsDir, route, width, label, warnings);
-    const axe = AXE_WIDTHS.includes(width)
-      ? await runAxe(page, axeSource, label, warnings)
-      : null;
     const redirect = storybook ? null : redirectOf(route, finalUrl);
-    if (redirect) warnings.push(`${label}: redirected to ${redirect.to}`);
-    return {
-      width,
-      shot,
-      finalUrl,
-      overflow: dom.overflow,
-      smallTargets: dom.smallTargets,
-      unnamed: dom.unnamed,
-      console: tap.console,
-      http: tap.http,
-      axe,
-      redirect,
-    };
+    if (redirect) warnings.push(`${firstLabel}: redirected to ${redirect.to}`);
+
+    for (let i = 0; i < widths.length; i += 1) {
+      const width = widths[i];
+      const label = `${route} ${width}px`;
+      if (i > 0) {
+        await page.setViewportSize({ width, height: viewportHeight(width) });
+        await waitForFrames(page);
+      }
+      const dom = await readDomChecks(
+        page,
+        TARGET_WIDTHS.includes(width),
+        label,
+        warnings,
+      );
+      const shot = await takeShot(
+        page,
+        shotsDir,
+        route,
+        width,
+        label,
+        warnings,
+      );
+      const axe = AXE_WIDTHS.includes(width)
+        ? await runAxe(page, axeSource, label, warnings)
+        : null;
+      captures.push({
+        width,
+        shot,
+        finalUrl,
+        overflow: dom.overflow,
+        smallTargets: dom.smallTargets,
+        unnamed: dom.unnamed,
+        console: tap.console.splice(0),
+        http: tap.http.splice(0),
+        axe,
+        redirect: i === 0 ? redirect : null,
+      });
+    }
+    return captures;
   } finally {
     detachTap(page, tap);
   }
+}
+
+async function waitForStoryRoot(page) {
+  await page
+    .waitForFunction(
+      () =>
+        (document.querySelector("#storybook-root")?.childElementCount ?? 0) > 0,
+      undefined,
+      { timeout: 10_000 },
+    )
+    .catch(() => undefined);
+}
+
+async function waitForFrames(page) {
+  await page
+    .evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    )
+    .catch(() => undefined);
+}
+
+async function waitForSettled(page, settleMs) {
+  await page
+    .evaluate(
+      (timeoutMs) =>
+        Promise.race([
+          document.fonts?.ready?.catch(() => undefined) ?? Promise.resolve(),
+          new Promise((resolve) => setTimeout(resolve, timeoutMs)),
+        ]).then(
+          () =>
+            new Promise((resolve) =>
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => resolve()),
+              ),
+            ),
+        ),
+      FONTS_TIMEOUT_MS,
+    )
+    .catch(() => undefined);
+  if (settleMs > 0) await page.waitForTimeout(settleMs);
 }
 
 function createTap(origin, isPublic) {
@@ -147,9 +237,12 @@ function clip(text) {
   return String(text).slice(0, MAX_CONSOLE_TEXT);
 }
 
-async function navigate(page, url, label, warnings) {
+async function navigate(page, url, label, warnings, storybook = false) {
   try {
-    await page.goto(url, { waitUntil: "networkidle", timeout: NAV_TIMEOUT_MS });
+    await page.goto(url, {
+      waitUntil: storybook ? "domcontentloaded" : "networkidle",
+      timeout: NAV_TIMEOUT_MS,
+    });
   } catch (err) {
     const reason =
       err.name === "TimeoutError"
@@ -179,6 +272,7 @@ async function takeShot(page, shotsDir, route, width, label, warnings) {
       path: join(shotsDir, name),
       type: "jpeg",
       quality: JPEG_QUALITY,
+      animations: "disabled",
     });
     return `shots/${name}`;
   } catch (err) {
@@ -189,8 +283,23 @@ async function takeShot(page, shotsDir, route, width, label, warnings) {
 
 async function runAxe(page, axeSource, label, warnings) {
   try {
-    await page.addScriptTag({ path: axeSource });
-    return await page.evaluate(runAxeInPage);
+    const hasAxe = await page.evaluate(() => Boolean(window.axe));
+    if (!hasAxe) await page.addScriptTag({ path: axeSource });
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        return await page.evaluate(runAxeInPage);
+      } catch (err) {
+        if (
+          attempt < 4 &&
+          String(err?.message ?? err).includes("Axe is already running")
+        ) {
+          await page.waitForTimeout(200);
+          continue;
+        }
+        throw err;
+      }
+    }
+    return null;
   } catch (err) {
     warnings.push(`${label}: axe not run: ${firstLine(err)}`);
     return null;

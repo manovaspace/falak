@@ -5,6 +5,7 @@
 @import "../../web/src/app/globals.css";
 @source "../src";
 @source "../../web/src";
+@source "../../console/src";
 
 :root {
   --font-vazirmatn: "Vazirmatn";

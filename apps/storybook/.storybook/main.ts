@@ -7,6 +7,7 @@ import { mergeConfig } from "vite";
 const storybookDir = path.dirname(fileURLToPath(import.meta.url));
 const appDir = path.resolve(storybookDir, "..");
 const webSrcDir = path.resolve(storybookDir, "../../web/src");
+const consoleSrcDir = path.resolve(storybookDir, "../../console/src");
 
 const config: StorybookConfig = {
   stories: ["../src/**/*.stories.@(ts|tsx)", "../src/**/*.mdx"],
@@ -32,6 +33,7 @@ const config: StorybookConfig = {
       resolve: {
         alias: [
           { find: "@falak/web", replacement: webSrcDir },
+          { find: "@falak/console", replacement: consoleSrcDir },
           {
             find: "next/link",
             replacement: path.join(appDir, "src/shims/next-link.tsx"),
