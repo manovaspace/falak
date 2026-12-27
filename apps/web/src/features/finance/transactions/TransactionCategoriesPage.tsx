@@ -266,31 +266,34 @@ function CategoryRow({
 }) {
   const { t } = useI18n();
   const primaryName = locale === "fa" ? category.name_fa : category.name_en;
-  const secondaryName = locale === "fa" ? category.name_en : category.name_fa;
   const parentPath = parentChain
     .map((p) => (locale === "fa" ? p.name_fa : p.name_en))
     .join(" › ");
-  const subline = parentPath
-    ? `${parentPath} · ${secondaryName}`
-    : secondaryName;
 
   return (
     <Row data-row-id={category.id} onPress={onPress}>
-      <div className="flex min-h-11 w-full min-w-0 flex-col gap-1 py-1.5 text-start">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <span className="min-w-0 break-words text-sm font-semibold text-foreground">
-            {primaryName}
-          </span>
-          <Badge variant="outline">
-            {t(CATEGORY_NATURE_LABEL_KEYS[category.nature])}
-          </Badge>
-          <Badge variant={category.is_active ? "default" : "secondary"}>
-            {category.is_active ? t("active") : t("inactive")}
-          </Badge>
+      <div className="flex min-h-11 w-full min-w-0 items-center justify-between gap-3 py-1.5 text-start">
+        <div className="flex min-w-0 flex-col gap-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <span className="min-w-0 break-words text-sm font-semibold text-foreground">
+              {primaryName}
+            </span>
+            <Badge variant="outline">
+              {t(CATEGORY_NATURE_LABEL_KEYS[category.nature])}
+            </Badge>
+          </div>
+          {parentPath ? (
+            <span className="truncate text-xs text-muted-foreground">
+              {parentPath}
+            </span>
+          ) : null}
         </div>
-        <span className="truncate text-xs text-muted-foreground">
-          {subline}
-        </span>
+        <Badge
+          className="shrink-0"
+          variant={category.is_active ? "default" : "secondary"}
+        >
+          {category.is_active ? t("active") : t("inactive")}
+        </Badge>
       </div>
     </Row>
   );

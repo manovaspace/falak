@@ -125,6 +125,19 @@ describe("TransactionCategoriesPage, i18n and manifest", () => {
     const rows = within(list).getAllByRole("listitem");
     assert.equal(rows.length, 2);
 
+    // Rows show only the current-locale name (with parent path when nested) and pin status at the row end.
+    assert.equal(within(rows[0]!).queryByText(/Ingredients/), null);
+    assert.equal(within(rows[1]!).queryByText(/Packaging/), null);
+    assert.ok(within(rows[1]!).getByText("مواد اولیه"));
+    const firstRowLayout = within(rows[0]!).getByRole("button", {
+      name: /مواد اولیه/,
+    }).firstElementChild as HTMLElement;
+    assert.ok(firstRowLayout.classList.contains("justify-between"));
+    assert.equal(
+      firstRowLayout.lastElementChild?.textContent?.trim(),
+      messages.fa.active,
+    );
+
     fireEvent.click(
       within(rows[0]!).getByRole("button", { name: /مواد اولیه/ }),
     );

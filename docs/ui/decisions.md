@@ -780,3 +780,9 @@ None open. The 13 questions of 2026-11-24 were answered; see the entry of that d
 - **Why:** Creating a cheque book pre-inserts all `leaf_count` blank leaves as `drafted` rows with zero amount and the book's receipt date, which flooded the top of `/finance/cheques`.
 - **Where applied:** `apps/api/internal/modules/expenses/{cheques,handler_cheques,store_cheques}.go`, `apps/api/internal/modules/expenses/queries/cheque_lists.sql`, `apps/api/openapi/openapi.yaml`, `packages/core/src/api/generated/`, `apps/web/src/features/finance/cheques/{model/register-query,ChequeFilters}.ts(x)`, `apps/web/src/lib/i18n/copy/cheques.ts`, `docs/flows/finance/cheques-register.md`.
 - **Source:** owner, 2026-12-26.
+
+### 2026-12-27 · Category list rows hide secondary-language name and pin status badge to row end
+- **Decision:** On `/finance/categories`, `CategoryRow` displays only the current-locale name (`name_fa` on `fa`, `name_en` on `en`) and omits the other-language name. Nested categories still show their parent path below the title without a separator. The `active`/`inactive` status `Badge` sits flush at the inline-end edge of the row (left in RTL) via `justify-between`.
+- **Why:** Owner requested removing the English subtitle on Persian rows and moving the status badge to the left side of the row.
+- **Where applied:** `apps/web/src/features/finance/transactions/TransactionCategoriesPage.tsx`, `apps/web/src/features/finance/transactions/TransactionCategoriesPage.test.tsx`, `docs/flows/finance/categories.md`.
+- **Source:** owner, 2026-12-27.
