@@ -5,6 +5,8 @@ import {
   Button,
   Card,
   CardContent,
+  EmptyState,
+  Input,
   SearchInput,
   Skeleton,
 } from "@manovaspace/ui";
@@ -38,15 +40,15 @@ export function AuditTimeline() {
 
   const actionVariant = (action: string) => {
     if (action.includes("override") || action.includes("limits")) {
-      return "secondary";
+      return "warning";
     }
     if (action.includes("enable") || action.includes("approved")) {
-      return "default";
+      return "success";
     }
     if (action.includes("disable") || action.includes("declined")) {
-      return "destructive";
+      return "danger";
     }
-    return "outline";
+    return "neutral";
   };
 
   return (
@@ -62,28 +64,26 @@ export function AuditTimeline() {
       </div>
 
       {/* Filters */}
-      <Card className="border-border">
-        <CardContent className="flex flex-col sm:flex-row gap-3 p-4">
-          <div className="flex-1">
-            <SearchInput
-              placeholder={t("audit_search_placeholder")}
-              value={actionFilter}
-              onChange={(e) => setActionFilter(e.target.value)}
-              onClear={() => setActionFilter("")}
-              className="w-full text-xs"
-            />
-          </div>
-          <div className="w-full sm:w-72">
-            <input
-              type="text"
-              placeholder={t("audit_tenant_filter_placeholder")}
-              value={orgFilter}
-              onChange={(e) => setOrgFilter(e.target.value)}
-              className="h-9 w-full rounded-md border border-input bg-background px-3 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-            />
-          </div>
-        </CardContent>
-      </Card>
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+        <div className="flex-1 sm:max-w-md">
+          <SearchInput
+            placeholder={t("audit_search_placeholder")}
+            value={actionFilter}
+            onChange={(e) => setActionFilter(e.target.value)}
+            onClear={() => setActionFilter("")}
+            className="w-full"
+          />
+        </div>
+        <div className="w-full sm:w-72">
+          <Input
+            type="text"
+            placeholder={t("audit_tenant_filter_placeholder")}
+            value={orgFilter}
+            onChange={(e) => setOrgFilter(e.target.value)}
+            className="h-9"
+          />
+        </div>
+      </div>
 
       {/* Loading */}
       {isLoading && (
@@ -96,11 +96,7 @@ export function AuditTimeline() {
 
       {/* Empty */}
       {!isLoading && items.length === 0 && (
-        <Card className="border-border">
-          <CardContent className="p-12 text-center text-muted-foreground text-sm">
-            {t("empty_audit")}
-          </CardContent>
-        </Card>
+        <EmptyState title={t("empty_audit")} />
       )}
 
       {/* Timeline List */}

@@ -1,6 +1,13 @@
 "use client";
 
-import { Badge, Button, Card, CardContent, Skeleton } from "@manovaspace/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  EmptyState,
+  Skeleton,
+} from "@manovaspace/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { listStaffAudit } from "../../lib/api";
@@ -31,15 +38,15 @@ export function TenantAuditSection({ orgID }: TenantAuditSectionProps) {
 
   const actionVariant = (action: string) => {
     if (action.includes("override") || action.includes("limits")) {
-      return "secondary";
+      return "warning";
     }
     if (action.includes("enable") || action.includes("approved")) {
-      return "default";
+      return "success";
     }
     if (action.includes("disable") || action.includes("declined")) {
-      return "destructive";
+      return "danger";
     }
-    return "outline";
+    return "neutral";
   };
 
   if (isLoading) {
@@ -52,13 +59,7 @@ export function TenantAuditSection({ orgID }: TenantAuditSectionProps) {
   }
 
   if (items.length === 0) {
-    return (
-      <Card className="border-border">
-        <CardContent className="p-10 text-center text-sm text-muted-foreground">
-          {t("empty_audit")}
-        </CardContent>
-      </Card>
-    );
+    return <EmptyState title={t("empty_audit")} />;
   }
 
   return (

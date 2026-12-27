@@ -76,10 +76,7 @@ export function TenantLimitsSection({
                   </span>
                 </div>
                 {isOverridden && (
-                  <Badge
-                    variant="secondary"
-                    className="w-fit text-[10px] py-0 px-1"
-                  >
+                  <Badge variant="warning" className="w-fit">
                     {t("custom_limit_badge")}
                   </Badge>
                 )}
