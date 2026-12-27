@@ -1,3 +1,4 @@
+import { client } from "@falak/core/api/generated/client";
 import { DialogProvider } from "@falak/web/components/Dialog";
 import { resetForTests } from "@falak/web/lib/auth-client";
 import { clearBrandingImages } from "@falak/web/lib/branding/images";
@@ -111,6 +112,7 @@ const preview: Preview = {
       }
 
       resetForTests();
+      client.setConfig({ baseUrl: "" });
       queryClient.clear();
       clearBrandingImages();
       clearCachedBranding();

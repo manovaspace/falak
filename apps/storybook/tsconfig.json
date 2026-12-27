@@ -3,7 +3,8 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "paths": {
-      "@falak/web/*": ["../web/src/*"]
+      "@falak/web/*": ["../web/src/*"],
+      "@falak/console/*": ["../console/src/*"]
     }
   },
   "include": [".storybook", "src"]
