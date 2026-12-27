@@ -6,8 +6,16 @@ import {
   Button,
   Card,
   CardContent,
+  EmptyState,
   SearchInput,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Skeleton,
+  Table,
+  TableBody,
   TableCell,
   TableHead,
   TableHeader,
@@ -22,7 +30,6 @@ import { staffRequestError } from "../../lib/staff-errors";
 
 const PAGE_SIZE = 25;
 const SEARCH_DEBOUNCE_MS = 300;
-const STATUS_FILTERS = ["all", "active", "disabled", "signup_pending"] as const;
 
 type StatusFilter = "active" | "disabled" | "signup_pending";
 
@@ -71,17 +78,24 @@ export function UserDirectory() {
 
   const users: StaffUser[] = data?.pages.flatMap((page) => page.users) ?? [];
   const dateLocale = locale === "fa" ? "fa-IR" : "en-US";
+  const hasFilters = search.trim().length > 0 || statusFilter !== "all";
+
+  const clearFilters = () => {
+    setSearch("");
+    setQuery("");
+    setStatusFilter("all");
+  };
 
   const statusVariant = (status: string) => {
     switch (status) {
       case "active":
-        return "default";
+        return "success";
       case "disabled":
-        return "destructive";
+        return "danger";
       case "signup_pending":
-        return "secondary";
+        return "warning";
       default:
-        return "outline";
+        return "neutral";
     }
   };
 
@@ -119,51 +133,61 @@ export function UserDirectory() {
       : "users_load_failed";
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Title & Count */}
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">{t("nav_users")}</h1>
-        <p className="text-xs text-muted-foreground mt-0.5">
+    <div className="flex flex-col gap-5">
+      {/* Page Header */}
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center gap-2.5">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            {t("nav_users")}
+          </h1>
+          <Badge variant="neutral" className="tabular-nums">
+            {localizeDigits(users.length)}
+          </Badge>
+        </div>
+        <p className="text-xs text-muted-foreground">
           {t("users_description")}
-        </p>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          {t("shown_count")}: {localizeDigits(users.length)}
         </p>
       </div>
 
-      {/* Filter Toolbar */}
-      <Card className="border-border">
-        <CardContent className="flex flex-col gap-4 p-4">
-          <div className="w-full sm:max-w-md">
-            <SearchInput
-              placeholder={t("search_users_placeholder")}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onClear={() => setSearch("")}
-              className="w-full"
-            />
-          </div>
+      {/* Compact Inline Filter Toolbar */}
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="w-full sm:max-w-sm">
+          <SearchInput
+            placeholder={t("search_users_placeholder")}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onClear={() => setSearch("")}
+            className="w-full"
+          />
+        </div>
 
-          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs font-semibold text-muted-foreground me-1">
-                {t("status_label")}:
-              </span>
-              {STATUS_FILTERS.map((s) => (
-                <Button
-                  key={s}
-                  variant={statusFilter === s ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setStatusFilter(s)}
-                  className="h-7 px-2.5 text-xs rounded-full font-medium"
-                >
-                  {s === "all" ? t("status_all") : statusLabel(s)}
-                </Button>
-              ))}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+        <div className="flex flex-wrap items-center gap-2">
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="h-9 w-auto min-w-36" size="sm">
+              <SelectValue placeholder={t("all_statuses")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("all_statuses")}</SelectItem>
+              <SelectItem value="active">{t("status_active")}</SelectItem>
+              <SelectItem value="disabled">{t("status_disabled")}</SelectItem>
+              <SelectItem value="signup_pending">
+                {t("status_signup_pending")}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+
+          {hasFilters && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={clearFilters}
+              className="h-9 px-2.5 text-xs text-muted-foreground"
+            >
+              {t("clear_filters")}
+            </Button>
+          )}
+        </div>
+      </div>
 
       {/* Loading Skeletons */}
       {isPending && (
@@ -176,121 +200,115 @@ export function UserDirectory() {
 
       {/* Error with retry */}
       {isError && (
-        <Card className="border-border">
-          <CardContent className="flex flex-col items-center justify-center gap-3 p-8 text-center">
-            <p className="text-sm font-medium text-destructive">
-              {t(loadErrorKey)}
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => refetch()}
-              className="min-h-11 px-3 text-xs"
-            >
+        <EmptyState
+          title={t(loadErrorKey)}
+          action={
+            <Button variant="outline" size="sm" onClick={() => refetch()}>
               {t("retry")}
             </Button>
-          </CardContent>
-        </Card>
+          }
+        />
       )}
 
       {/* Empty State */}
       {!isPending && !isError && users.length === 0 && (
-        <Card className="border-border">
-          <CardContent className="flex flex-col items-center justify-center p-12 text-center">
-            <p className="text-sm font-medium text-muted-foreground">
-              {t("empty_users")}
-            </p>
-          </CardContent>
-        </Card>
+        <EmptyState
+          title={t("empty_users")}
+          action={
+            hasFilters ? (
+              <Button variant="outline" size="sm" onClick={clearFilters}>
+                {t("clear_filters")}
+              </Button>
+            ) : undefined
+          }
+        />
       )}
 
       {/* Desktop Table (>= md) */}
       {!isPending && !isError && users.length > 0 && (
         <div className="hidden md:block overflow-hidden rounded-lg border border-border bg-card">
-          <table className="w-full text-start text-sm">
-            <TableHeader className="bg-muted/50 border-b border-border">
+          <Table>
+            <TableHeader className="bg-muted/40">
               <TableRow>
-                <TableHead className="py-3 px-4 font-semibold text-foreground">
+                <TableHead className="px-4 font-semibold text-foreground">
                   {t("col_user_name")}
                 </TableHead>
-                <TableHead className="py-3 px-4 font-semibold text-foreground">
+                <TableHead className="px-4 font-semibold text-foreground">
                   {t("col_identifiers")}
                 </TableHead>
-                <TableHead className="py-3 px-4 font-semibold text-foreground">
+                <TableHead className="px-4 font-semibold text-foreground">
                   {t("col_sign_in_methods")}
                 </TableHead>
-                <TableHead className="py-3 px-4 font-semibold text-foreground">
+                <TableHead className="px-4 font-semibold text-foreground">
                   {t("status_label")}
                 </TableHead>
-                <TableHead className="py-3 px-4 font-semibold text-foreground">
+                <TableHead className="px-4 font-semibold text-foreground">
                   {t("col_tenants_count")}
                 </TableHead>
-                <TableHead className="py-3 px-4 font-semibold text-foreground">
+                <TableHead className="px-4 font-semibold text-foreground">
                   {t("col_last_sign_in")}
                 </TableHead>
-                <TableHead className="py-3 px-4 text-end font-semibold text-foreground">
+                <TableHead className="px-4 text-end font-semibold text-foreground">
                   {t("col_actions")}
                 </TableHead>
               </TableRow>
             </TableHeader>
-            <tbody className="divide-y divide-border">
+            <TableBody>
               {users.map((user) => (
-                <TableRow
-                  key={user.id}
-                  className="hover:bg-muted/30 transition-colors"
-                >
-                  <TableCell className="py-3.5 px-4 font-semibold text-foreground">
-                    {displayName(user)}
+                <TableRow key={user.id}>
+                  <TableCell className="px-4 py-3 font-semibold text-foreground">
+                    <Link
+                      href={`/users/${user.id}`}
+                      className="hover:underline"
+                    >
+                      {displayName(user)}
+                    </Link>
                   </TableCell>
-                  <TableCell className="py-3.5 px-4">
-                    <div className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+                  <TableCell className="px-4 py-3">
+                    <div className="flex flex-col items-start gap-0.5 text-xs text-muted-foreground">
                       {user.email && (
-                        <span dir="ltr" className="font-mono">
+                        <span dir="ltr" className="self-start text-start">
                           {user.email}
                         </span>
                       )}
                       {user.mobile && (
-                        <span dir="ltr">{localizeDigits(user.mobile)}</span>
+                        <span
+                          dir="ltr"
+                          className="self-start text-start tabular-nums"
+                        >
+                          {localizeDigits(user.mobile)}
+                        </span>
                       )}
                       {user.username && (
-                        <span dir="ltr" className="font-mono">
+                        <span dir="ltr" className="self-start text-start">
                           {user.username}
                         </span>
                       )}
                     </div>
                   </TableCell>
-                  <TableCell className="py-3.5 px-4 text-xs text-muted-foreground">
+                  <TableCell className="px-4 py-3 text-xs text-muted-foreground">
                     {signInMethods(user).join(t("list_separator")) || "—"}
                   </TableCell>
-                  <TableCell className="py-3.5 px-4">
-                    <Badge
-                      variant={statusVariant(user.status)}
-                      className="text-xs font-semibold"
-                    >
+                  <TableCell className="px-4 py-3">
+                    <Badge variant={statusVariant(user.status)}>
                       {statusLabel(user.status)}
                     </Badge>
                   </TableCell>
-                  <TableCell className="py-3.5 px-4 text-xs text-foreground">
+                  <TableCell className="px-4 py-3 text-xs text-foreground tabular-nums">
                     {localizeDigits(user.membership_count)}
                   </TableCell>
-                  <TableCell className="py-3.5 px-4 text-xs text-muted-foreground">
+                  <TableCell className="px-4 py-3 text-xs text-muted-foreground tabular-nums">
                     {lastSignIn(user)}
                   </TableCell>
-                  <TableCell className="py-3.5 px-4 text-end">
-                    <Link href={`/users/${user.id}`}>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="min-h-11 px-3 text-xs"
-                      >
-                        {t("view_user")}
-                      </Button>
-                    </Link>
+                  <TableCell className="px-4 py-3 text-end">
+                    <Button asChild variant="ghost" size="sm">
+                      <Link href={`/users/${user.id}`}>{t("view_user")}</Link>
+                    </Button>
                   </TableCell>
                 </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
 
@@ -301,54 +319,48 @@ export function UserDirectory() {
             <Card key={user.id} className="border-border">
               <CardContent className="flex flex-col gap-3 p-4">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 flex-col gap-0.5">
-                    <h2 className="font-bold text-foreground break-words">
+                  <div className="flex min-w-0 flex-col items-start gap-0.5">
+                    <h2 className="break-words font-bold text-foreground">
                       {displayName(user)}
                     </h2>
                     {user.email && (
                       <p
                         dir="ltr"
-                        className="font-mono text-xs text-muted-foreground break-all"
+                        className="self-start break-all text-start text-xs text-muted-foreground"
                       >
                         {user.email}
                       </p>
                     )}
                     {user.mobile && (
-                      <p dir="ltr" className="text-xs text-muted-foreground">
+                      <p
+                        dir="ltr"
+                        className="self-start text-start text-xs text-muted-foreground tabular-nums"
+                      >
                         {localizeDigits(user.mobile)}
                       </p>
                     )}
                   </div>
-                  <Badge
-                    variant={statusVariant(user.status)}
-                    className="shrink-0 text-xs font-semibold"
-                  >
+                  <Badge variant={statusVariant(user.status)}>
                     {statusLabel(user.status)}
                   </Badge>
                 </div>
 
-                <div className="flex items-center justify-between gap-3 pt-2 border-t border-border">
+                <div className="flex items-center justify-between gap-3 border-t border-border pt-2.5">
                   <div className="flex flex-col gap-0.5 text-xs text-muted-foreground">
                     <span>
                       {t("col_tenants_count")}:{" "}
-                      <span className="font-semibold text-foreground">
+                      <span className="font-semibold text-foreground tabular-nums">
                         {localizeDigits(user.membership_count)}
                       </span>
                     </span>
-                    <span>
+                    <span className="tabular-nums">
                       {t("col_last_sign_in")}: {lastSignIn(user)}
                     </span>
                   </div>
 
-                  <Link href={`/users/${user.id}`}>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="min-h-11 px-3 text-xs"
-                    >
-                      {t("view_user")}
-                    </Button>
-                  </Link>
+                  <Button asChild variant="ghost" size="sm">
+                    <Link href={`/users/${user.id}`}>{t("view_user")}</Link>
+                  </Button>
                 </div>
               </CardContent>
             </Card>
@@ -364,7 +376,7 @@ export function UserDirectory() {
             size="sm"
             disabled={isFetchingNextPage}
             onClick={() => fetchNextPage()}
-            className="min-h-11 px-4 text-xs"
+            className="min-h-10 px-4 text-xs"
           >
             {isFetchingNextPage ? t("loading_ellipsis") : t("load_more")}
           </Button>

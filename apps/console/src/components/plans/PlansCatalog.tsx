@@ -123,7 +123,7 @@ export function PlansCatalog() {
                     </span>
                   </div>
                   <Badge
-                    variant={p.active ? "default" : "secondary"}
+                    variant={p.active ? "success" : "neutral"}
                     className="text-xs"
                   >
                     {p.active

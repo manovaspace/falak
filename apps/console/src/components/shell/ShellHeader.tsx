@@ -1,10 +1,44 @@
 "use client";
 
-import { Badge, Button, GlobeAltIcon, UserIcon } from "@manovaspace/ui";
+import {
+  ArrowRightOnRectangleIcon,
+  Avatar,
+  AvatarFallback,
+  Badge,
+  Button,
+  GlobeAltIcon,
+  ShellHeader as KitShellHeader,
+  NavMobileSheet,
+} from "@manovaspace/ui";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@manovaspace/ui/experimental";
 import { useStaffSession } from "../../lib/auth";
 import { useI18n } from "../../lib/i18n";
+import { ConsoleNavTree } from "./NavRail";
 
-export function ShellHeader() {
+function getInitials(name?: string | null): string {
+  if (!name) return "S";
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const first = parts[0];
+  const last = parts[parts.length - 1];
+  if (!first) return "S";
+  if (parts.length === 1) return first.slice(0, 2).toUpperCase();
+  return `${first[0] ?? ""}${last?.[0] ?? ""}`.toUpperCase();
+}
+
+export function ShellHeader({
+  menuOpen,
+  onMenuOpenChange,
+}: {
+  menuOpen: boolean;
+  onMenuOpenChange: (open: boolean) => void;
+}) {
   const { locale, setLocale, t } = useI18n();
   const { session, logout } = useStaffSession();
 
@@ -17,66 +51,122 @@ export function ShellHeader() {
     setLocale(locale === "fa" ? "en" : "fa");
   };
 
-  return (
-    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between gap-2 border-b border-border bg-card px-3 sm:px-4 lg:px-6">
-      {/* Brand & Badge */}
-      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-base sm:text-lg font-bold text-foreground">
-            {t("app_title")}
-          </span>
-          <Badge
-            variant="outline"
-            className="hidden sm:inline-flex shrink-0 text-xs font-medium"
-          >
-            {t("app_badge")}
-          </Badge>
-        </div>
+  const displayName = session?.name || session?.subject || t("app_badge");
+  const initials = getInitials(session?.name);
 
-        {/* Environment Indicator */}
-        <Badge
-          variant={env === "prod" ? "default" : "secondary"}
-          className="hidden md:inline-flex shrink-0 text-xs uppercase"
-        >
-          {env}
-        </Badge>
-      </div>
-
-      {/* Utilities: Language + Profile */}
-      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+  const accountMenu = session ? (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
           size="sm"
-          onClick={toggleLocale}
-          className="flex min-h-11 shrink-0 items-center gap-1.5 px-2.5 text-xs font-medium"
-          aria-label={t("lang_switch_label")}
+          className="min-h-10 gap-2 px-2"
+          aria-label={t("account_menu_label")}
         >
-          <GlobeAltIcon className="size-4 shrink-0" />
-          <span className="whitespace-nowrap">{t("lang_switch_label")}</span>
+          <Avatar className="size-7">
+            <AvatarFallback className="text-xs font-medium">
+              {initials}
+            </AvatarFallback>
+          </Avatar>
+          <span className="max-w-36 truncate text-sm font-medium">
+            {displayName}
+          </span>
         </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuLabel className="flex flex-col gap-0.5">
+          <span className="truncate text-sm font-semibold text-foreground">
+            {displayName}
+          </span>
+          <span className="truncate text-xs font-normal text-muted-foreground">
+            {t("app_badge")}
+          </span>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={toggleLocale}>
+          <GlobeAltIcon className="size-4" />
+          <span>{t("lang_switch_label")}</span>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={logout}>
+          <ArrowRightOnRectangleIcon className="size-4" />
+          <span>{t("logout")}</span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  ) : null;
 
-        {session && (
-          <div className="flex shrink-0 items-center gap-2 ps-2 border-s border-border">
-            <div className="hidden sm:flex flex-col text-end">
-              <span className="text-xs font-semibold text-foreground">
-                {session.name || session.subject}
-              </span>
-              <span className="text-[10px] text-muted-foreground">
-                {session.subject}
-              </span>
+  return (
+    <KitShellHeader
+      variant="default"
+      titleAs="span"
+      title={t("app_title")}
+      openMenuLabel={t("open_menu_label")}
+      menuOpen={menuOpen}
+      onMenuOpenChange={onMenuOpenChange}
+      menuSheetId="console-mobile-nav"
+      className="sticky top-0 z-30"
+      headerActions={
+        <div className="hidden items-center gap-2 sm:flex">
+          <Badge variant="neutral">{t("app_badge")}</Badge>
+          <Badge
+            variant={env === "prod" ? "neutral" : "warning"}
+            className="uppercase"
+          >
+            {env}
+          </Badge>
+        </div>
+      }
+      userCard={accountMenu}
+      menuSheet={
+        <NavMobileSheet
+          id="console-mobile-nav"
+          open={menuOpen}
+          onOpenChange={onMenuOpenChange}
+          title={t("app_title")}
+          description={t("app_badge")}
+          userCard={
+            session ? (
+              <div className="flex items-center gap-2.5">
+                <Avatar className="size-8">
+                  <AvatarFallback className="text-xs font-medium">
+                    {initials}
+                  </AvatarFallback>
+                </Avatar>
+                <span className="truncate text-sm font-medium text-foreground">
+                  {displayName}
+                </span>
+              </div>
+            ) : null
+          }
+          footer={
+            <div className="flex flex-col gap-1.5">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={toggleLocale}
+                className="justify-start gap-2"
+              >
+                <GlobeAltIcon className="size-4" />
+                {t("lang_switch_label")}
+              </Button>
+              {session ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={logout}
+                  className="justify-start gap-2"
+                >
+                  <ArrowRightOnRectangleIcon className="size-4" />
+                  {t("logout")}
+                </Button>
+              ) : null}
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={logout}
-              className="min-h-11 shrink-0 px-2.5 sm:px-3 text-xs whitespace-nowrap"
-            >
-              <UserIcon className="size-3.5 me-1.5 shrink-0" />
-              {t("logout")}
-            </Button>
-          </div>
-        )}
-      </div>
-    </header>
+          }
+        >
+          <ConsoleNavTree onNavigate={() => onMenuOpenChange(false)} />
+        </NavMobileSheet>
+      }
+    />
   );
 }

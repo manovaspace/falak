@@ -5,7 +5,15 @@ import {
   Button,
   Card,
   CardContent,
+  EmptyState,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Skeleton,
+  Table,
+  TableBody,
   TableCell,
   TableHead,
   TableHeader,
@@ -49,13 +57,13 @@ export function RequestsInbox() {
   const statusVariant = (status: string) => {
     switch (status.toLowerCase()) {
       case "open":
-        return "secondary";
+        return "warning";
       case "approved":
-        return "default";
+        return "success";
       case "declined":
-        return "destructive";
+        return "danger";
       default:
-        return "outline";
+        return "neutral";
     }
   };
 
@@ -77,41 +85,45 @@ export function RequestsInbox() {
   const moduleIcon = (moduleName: string) => {
     switch (moduleName) {
       case "inventory":
-        return <Icon name="box" className="size-4" />;
+        return <Icon name="box" className="size-3.5" />;
       case "finance":
-        return <Icon name="receipt" className="size-4" />;
+        return <Icon name="receipt" className="size-3.5" />;
       case "people":
-        return <Icon name="users" className="size-4" />;
+        return <Icon name="users" className="size-3.5" />;
       default:
-        return <Icon name="box" className="size-4" />;
+        return <Icon name="box" className="size-3.5" />;
     }
   };
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Title */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          {t("nav_requests")}
-        </h1>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          {t("requests_description")}
-        </p>
-      </div>
+    <div className="flex flex-col gap-5">
+      {/* Header + Filter on one baseline */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            {t("nav_requests")}
+          </h1>
+          <p className="text-xs text-muted-foreground">
+            {t("requests_description")}
+          </p>
+        </div>
 
-      {/* Filter Chips */}
-      <div className="flex flex-wrap items-center gap-2">
-        {(["open", "approved", "declined", "all"] as const).map((s) => (
-          <Button
-            key={s}
-            variant={statusFilter === s ? "default" : "outline"}
-            size="sm"
-            onClick={() => setStatusFilter(s)}
-            className="h-8 px-3 text-xs rounded-full font-medium"
-          >
-            {s === "all" ? t("status_all") : statusLabel(s)}
-          </Button>
-        ))}
+        <Select
+          value={statusFilter}
+          onValueChange={(value) =>
+            setStatusFilter(value as "open" | "approved" | "declined" | "all")
+          }
+        >
+          <SelectTrigger className="h-9 w-auto min-w-36 shrink-0" size="sm">
+            <SelectValue placeholder={t("status_open")} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="open">{t("status_open")}</SelectItem>
+            <SelectItem value="approved">{t("status_approved")}</SelectItem>
+            <SelectItem value="declined">{t("status_declined")}</SelectItem>
+            <SelectItem value="all">{t("all_statuses")}</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Loading */}
@@ -125,96 +137,85 @@ export function RequestsInbox() {
 
       {/* Empty State */}
       {!isLoading && requests.length === 0 && (
-        <Card className="border-border">
-          <CardContent className="flex flex-col items-center justify-center p-12 text-center">
-            <p className="text-sm font-medium text-muted-foreground">
-              {t("empty_requests")}
-            </p>
-          </CardContent>
-        </Card>
+        <EmptyState title={t("empty_requests")} />
       )}
 
       {/* Table (>= md) */}
       {!isLoading && requests.length > 0 && (
         <div className="hidden md:block overflow-hidden rounded-lg border border-border bg-card">
-          <table className="w-full text-start text-sm">
-            <TableHeader className="bg-muted/50 border-b border-border">
+          <Table>
+            <TableHeader className="bg-muted/40">
               <TableRow>
-                <TableHead className="py-3 px-4 font-semibold text-foreground">
+                <TableHead className="px-4 font-semibold text-foreground">
                   {t("col_tenant")}
                 </TableHead>
-                <TableHead className="py-3 px-4 font-semibold text-foreground">
+                <TableHead className="px-4 font-semibold text-foreground">
                   {t("col_requested_module")}
                 </TableHead>
-                <TableHead className="py-3 px-4 font-semibold text-foreground">
+                <TableHead className="px-4 font-semibold text-foreground">
                   {t("col_customer_note")}
                 </TableHead>
-                <TableHead className="py-3 px-4 font-semibold text-foreground">
+                <TableHead className="px-4 font-semibold text-foreground">
                   {t("status_label")}
                 </TableHead>
-                <TableHead className="py-3 px-4 font-semibold text-foreground">
+                <TableHead className="px-4 font-semibold text-foreground">
                   {t("col_submitted_at")}
                 </TableHead>
-                <TableHead className="py-3 px-4 text-end font-semibold text-foreground">
+                <TableHead className="px-4 text-end font-semibold text-foreground">
                   {t("col_actions")}
                 </TableHead>
               </TableRow>
             </TableHeader>
-            <tbody className="divide-y divide-border">
+            <TableBody>
               {requests.map((r) => (
-                <TableRow
-                  key={r.id}
-                  className="hover:bg-muted/30 transition-colors"
-                >
-                  <TableCell className="py-3.5 px-4">
-                    <div className="flex flex-col">
+                <TableRow key={r.id}>
+                  <TableCell className="px-4 py-3">
+                    <div className="flex flex-col items-start gap-0.5">
                       <Link
                         href={`/tenants/${r.org_id}`}
-                        className="font-bold text-foreground hover:underline"
+                        className="font-semibold text-foreground hover:underline"
                       >
                         {r.org_name || r.org_slug}
                       </Link>
-                      <span className="font-mono text-xs text-muted-foreground">
-                        {r.org_slug}
-                      </span>
+                      {r.org_slug && (
+                        <span
+                          dir="ltr"
+                          className="self-start text-start text-xs text-muted-foreground"
+                        >
+                          {r.org_slug}
+                        </span>
+                      )}
                     </div>
                   </TableCell>
-                  <TableCell className="py-3.5 px-4">
-                    <div className="flex items-center gap-2">
-                      <div className="flex size-7 items-center justify-center rounded bg-muted text-foreground">
-                        {moduleIcon(r.module)}
-                      </div>
-                      <span className="font-semibold text-foreground text-xs">
-                        {r.module}
-                      </span>
-                    </div>
+                  <TableCell className="px-4 py-3">
+                    <Badge variant="neutral" className="gap-1">
+                      {moduleIcon(r.module)}
+                      <span>{r.module}</span>
+                    </Badge>
                   </TableCell>
-                  <TableCell className="py-3.5 px-4 text-xs text-muted-foreground max-w-xs truncate">
+                  <TableCell className="max-w-xs truncate px-4 py-3 text-xs text-muted-foreground">
                     {r.note ? `"${r.note}"` : "—"}
                   </TableCell>
-                  <TableCell className="py-3.5 px-4">
-                    <Badge
-                      variant={statusVariant(r.status)}
-                      className="text-xs font-semibold"
-                    >
+                  <TableCell className="px-4 py-3">
+                    <Badge variant={statusVariant(r.status)}>
                       {statusLabel(r.status)}
                     </Badge>
                   </TableCell>
-                  <TableCell className="py-3.5 px-4 text-xs text-muted-foreground">
+                  <TableCell className="px-4 py-3 text-xs text-muted-foreground tabular-nums">
                     {new Date(r.created_at).toLocaleDateString(
                       locale === "fa" ? "fa-IR" : "en-US",
                     )}
                   </TableCell>
-                  <TableCell className="py-3.5 px-4 text-end">
+                  <TableCell className="px-4 py-3 text-end">
                     {r.status === "open" ? (
                       <div className="flex items-center justify-end gap-1.5">
                         <Button
-                          variant="outline"
+                          variant="ghost"
                           size="sm"
                           onClick={() =>
                             setResolveTarget({ request: r, mode: "declined" })
                           }
-                          className="h-8 px-2.5 text-xs text-destructive hover:bg-destructive/10"
+                          className="text-destructive"
                         >
                           {t("decline")}
                         </Button>
@@ -223,21 +224,20 @@ export function RequestsInbox() {
                           onClick={() =>
                             setResolveTarget({ request: r, mode: "approved" })
                           }
-                          className="h-8 px-2.5 text-xs"
                         >
                           {t("approve")}
                         </Button>
                       </div>
                     ) : (
-                      <span className="text-xs text-muted-foreground italic">
+                      <span className="text-xs text-muted-foreground">
                         {t("requests_completed")}
                       </span>
                     )}
                   </TableCell>
                 </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
 
@@ -247,43 +247,43 @@ export function RequestsInbox() {
           {requests.map((r) => (
             <Card key={r.id} className="border-border">
               <CardContent className="flex flex-col gap-3 p-4">
-                <div className="flex items-start justify-between">
-                  <div>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex flex-col items-start gap-0.5">
                     <Link
                       href={`/tenants/${r.org_id}`}
                       className="font-bold text-foreground hover:underline"
                     >
                       {r.org_name || r.org_slug}
                     </Link>
-                    <p className="font-mono text-xs text-muted-foreground">
-                      {r.org_slug}
-                    </p>
+                    {r.org_slug && (
+                      <p
+                        dir="ltr"
+                        className="self-start text-start text-xs text-muted-foreground"
+                      >
+                        {r.org_slug}
+                      </p>
+                    )}
                   </div>
-                  <Badge
-                    variant={statusVariant(r.status)}
-                    className="text-xs font-semibold"
-                  >
+                  <Badge variant={statusVariant(r.status)}>
                     {statusLabel(r.status)}
                   </Badge>
                 </div>
 
-                <div className="flex items-center gap-2 py-1">
-                  <div className="flex size-7 items-center justify-center rounded bg-muted text-foreground">
-                    {moduleIcon(r.module)}
-                  </div>
-                  <span className="font-semibold text-xs text-foreground">
+                <Badge variant="neutral" className="gap-1">
+                  {moduleIcon(r.module)}
+                  <span>
                     {t("module_label")} {r.module}
                   </span>
-                </div>
+                </Badge>
 
                 {r.note && (
-                  <p className="text-xs text-muted-foreground italic bg-muted/30 p-2 rounded">
+                  <p className="rounded bg-muted/40 p-2 text-xs text-muted-foreground">
                     "{r.note}"
                   </p>
                 )}
 
-                <div className="flex items-center justify-between pt-2 border-t border-border">
-                  <span className="text-xs text-muted-foreground">
+                <div className="flex items-center justify-between border-t border-border pt-2.5">
+                  <span className="text-xs text-muted-foreground tabular-nums">
                     {new Date(r.created_at).toLocaleDateString(
                       locale === "fa" ? "fa-IR" : "en-US",
                     )}
@@ -292,12 +292,12 @@ export function RequestsInbox() {
                   {r.status === "open" && (
                     <div className="flex items-center gap-1.5">
                       <Button
-                        variant="outline"
+                        variant="ghost"
                         size="sm"
                         onClick={() =>
                           setResolveTarget({ request: r, mode: "declined" })
                         }
-                        className="h-8 px-2.5 text-xs text-destructive hover:bg-destructive/10"
+                        className="text-destructive"
                       >
                         {t("decline")}
                       </Button>
@@ -306,7 +306,6 @@ export function RequestsInbox() {
                         onClick={() =>
                           setResolveTarget({ request: r, mode: "approved" })
                         }
-                        className="h-8 px-2.5 text-xs"
                       >
                         {t("approve")}
                       </Button>

@@ -1,15 +1,48 @@
 "use client";
 
-import { Badge, cn } from "@manovaspace/ui";
+import {
+  BuildingOffice2Icon,
+  ClipboardDocumentListIcon,
+  Cog6ToothIcon,
+  HistoryIcon,
+  NavRail as KitNavRail,
+  type NavItemConfig,
+  NavTree,
+  UserIcon,
+} from "@manovaspace/ui";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
 import { listStaffModuleRequests } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
-import { Icon, type IconName } from "../Icon";
 
-export function NavRail() {
-  const pathname = usePathname();
+function NextNavLink({
+  href,
+  className,
+  children,
+  onClick,
+  "aria-current": ariaCurrent,
+}: {
+  href: string;
+  className?: string;
+  children: ReactNode;
+  onClick?: () => void;
+  "aria-current"?: "page" | undefined;
+}) {
+  return (
+    <Link
+      href={href}
+      className={className}
+      onClick={onClick}
+      aria-current={ariaCurrent}
+    >
+      {children}
+    </Link>
+  );
+}
+
+export function useConsoleNavItems(): NavItemConfig[] {
   const { t, localizeDigits } = useI18n();
 
   const { data: requestsData } = useQuery({
@@ -25,75 +58,59 @@ export function NavRail() {
 
   const openCount = requestsData?.items?.length ?? 0;
 
-  const navItems: Array<{
-    href: string;
-    label: string;
-    icon: IconName;
-    active: boolean;
-    badge?: string;
-  }> = [
+  return [
     {
+      key: "tenants",
       href: "/tenants",
       label: t("nav_tenants"),
-      icon: "building",
-      active: pathname.startsWith("/tenants"),
+      icon: BuildingOffice2Icon,
     },
     {
+      key: "users",
       href: "/users",
       label: t("nav_users"),
-      icon: "user",
-      active: pathname.startsWith("/users"),
+      icon: UserIcon,
     },
     {
+      key: "requests",
       href: "/requests",
       label: t("nav_requests"),
-      icon: "requests",
-      active: pathname.startsWith("/requests"),
+      icon: ClipboardDocumentListIcon,
       badge: openCount > 0 ? localizeDigits(openCount) : undefined,
     },
     {
+      key: "plans",
       href: "/plans",
       label: t("nav_plans"),
-      icon: "sliders",
-      active: pathname.startsWith("/plans"),
+      icon: Cog6ToothIcon,
     },
     {
+      key: "audit",
       href: "/audit",
       label: t("nav_audit"),
-      icon: "history",
-      active: pathname.startsWith("/audit"),
+      icon: HistoryIcon,
     },
   ];
+}
+
+export function ConsoleNavTree({ onNavigate }: { onNavigate?: () => void }) {
+  const pathname = usePathname();
+  const items = useConsoleNavItems();
 
   return (
-    <aside className="hidden lg:flex w-64 flex-col border-e border-border bg-card p-4">
-      <nav className="flex flex-col gap-1">
-        {navItems.map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className={cn(
-              "flex h-11 items-center justify-between rounded-md px-3 text-sm font-medium transition-colors",
-              item.active
-                ? "bg-primary text-primary-foreground font-semibold"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground",
-            )}
-          >
-            <div className="flex items-center gap-3">
-              <Icon name={item.icon} className="size-5 shrink-0" />
-              <span>{item.label}</span>
-            </div>
-            {item.badge && (
-              <Badge
-                variant={item.active ? "secondary" : "default"}
-                className="px-1.5 py-0.5 text-xs font-bold"
-              >
-                {item.badge}
-              </Badge>
-            )}
-          </Link>
-        ))}
-      </nav>
-    </aside>
+    <NavTree
+      items={items}
+      currentPath={pathname}
+      asLink={NextNavLink}
+      onNavigate={onNavigate}
+    />
+  );
+}
+
+export function NavRail() {
+  return (
+    <KitNavRail className="w-60">
+      <ConsoleNavTree />
+    </KitNavRail>
   );
 }
