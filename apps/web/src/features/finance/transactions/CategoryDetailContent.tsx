@@ -111,13 +111,10 @@ export function CategoryStatusSheet({
   return (
     <EntityStatusSheet
       open={open}
-      radioName="category-status"
       title={t("categoryStatusTitle")}
       entityName={entityName}
       isActive={category.is_active}
       pending={pending}
-      activeDescription={t("categoryStatusActiveDesc")}
-      inactiveDescription={t("categoryStatusInactiveDesc")}
       deactivateBody={t("deactivateCategoryBody")}
       reactivateHint={t("categoryStatusReactivateHint")}
       activateLabel={t("activateCategory")}

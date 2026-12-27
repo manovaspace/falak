@@ -6,8 +6,6 @@ import { formatNumber } from "../../shared/format";
 import { EntityStatusSheet } from "./EntityStatusSheet";
 import type { Provider } from "./model/providers";
 
-const PROVIDER_STATUS_RADIO_NAME = "provider-status";
-
 /**
  * Dedicated sheet to activate or deactivate a provider. Explains what changes
  * in pickers, reassures about open unpaid balances, and maps API conflicts
@@ -38,13 +36,10 @@ export function ProviderStatusSheet({
   return (
     <EntityStatusSheet
       open={open}
-      radioName={PROVIDER_STATUS_RADIO_NAME}
       title={t("providerStatusTitle")}
       entityName={provider.name}
       isActive={provider.isActive}
       pending={pending}
-      activeDescription={t("providerStatusActiveDesc")}
-      inactiveDescription={t("providerStatusInactiveDesc")}
       deactivateBody={t("deactivateProviderBody")}
       deactivateExtraWarning={
         hasOpenBalance ? (

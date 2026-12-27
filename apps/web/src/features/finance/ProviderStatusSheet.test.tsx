@@ -103,7 +103,7 @@ describe("ProviderStatusSheet & ProviderDetailSheet status field (#1438)", () =>
     );
   });
 
-  it("disables commit until selection changes, shows warning and open-balance hint on deactivate, and cancels without mutating", () => {
+  it("shows current status, warning, open-balance hint, and a single enabled deactivate button without radios, and cancels without mutating", () => {
     let submitted: boolean | undefined;
     let closed = false;
 
@@ -126,17 +126,9 @@ describe("ProviderStatusSheet & ProviderDetailSheet status field (#1438)", () =>
     const sheet = screen.getByRole("dialog", {
       name: messages.fa.providerStatusTitle,
     });
-    const commitBtn = within(sheet).getByRole("button", {
-      name: messages.fa.activateProvider,
-    }) as HTMLButtonElement;
-    assert.equal(commitBtn.disabled, true);
-
-    fireEvent.click(
-      within(sheet).getByRole("radio", {
-        name: new RegExp(messages.fa.inactive),
-      }),
-    );
-
+    assert.equal(within(sheet).queryAllByRole("radio").length, 0);
+    assert.ok(within(sheet).getByText(messages.fa.currentStatus));
+    assert.ok(within(sheet).getByText(messages.fa.active));
     assert.ok(within(sheet).getByText(messages.fa.deactivateProviderBody));
     assert.ok(within(sheet).getByText(/۲/));
     assert.ok(within(sheet).getByText(/۱۵۰[٬,]۰۰۰/));
@@ -145,6 +137,12 @@ describe("ProviderStatusSheet & ProviderDetailSheet status field (#1438)", () =>
       name: messages.fa.deactivateProvider,
     }) as HTMLButtonElement;
     assert.equal(deactivateBtn.disabled, false);
+    assert.equal(
+      within(sheet).queryByRole("button", {
+        name: messages.fa.activateProvider,
+      }),
+      null,
+    );
 
     fireEvent.click(
       within(sheet).getByRole("button", { name: messages.fa.cancel }),
@@ -203,11 +201,6 @@ describe("ProviderStatusSheet & ProviderDetailSheet status field (#1438)", () =>
       name: messages.fa.providerStatusTitle,
     });
     fireEvent.click(
-      within(sheet).getByRole("radio", {
-        name: new RegExp(messages.fa.inactive),
-      }),
-    );
-    fireEvent.click(
       within(sheet).getByRole("button", {
         name: messages.fa.deactivateProvider,
       }),
@@ -256,10 +249,9 @@ describe("ProviderStatusSheet & ProviderDetailSheet status field (#1438)", () =>
     const sheet = screen.getByRole("dialog", {
       name: messages.fa.providerStatusTitle,
     });
-    fireEvent.click(
-      within(sheet).getByRole("radio", {
-        name: new RegExp(`^${messages.fa.active}`),
-      }),
+    assert.equal(within(sheet).queryAllByRole("radio").length, 0);
+    assert.ok(
+      within(sheet).getByText(messages.fa.providerStatusReactivateHint),
     );
     fireEvent.click(
       within(sheet).getByRole("button", {

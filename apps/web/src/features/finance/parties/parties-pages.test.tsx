@@ -179,7 +179,7 @@ describe("parties directory and current accounts permission gates", () => {
       }),
       null,
     );
-    // Status opens the status sheet with radio options and deactivation warning.
+    // Status opens the status sheet with current status, warning, and one toggle button.
     fireEvent.click(
       within(dialog).getByRole("button", {
         name: new RegExp(messages.fa.status),
@@ -188,16 +188,12 @@ describe("parties directory and current accounts permission gates", () => {
     const statusSheet = screen.getByRole("dialog", {
       name: messages.fa.partyStatusTitle,
     });
-    const commitBtn = within(statusSheet).getByRole("button", {
-      name: messages.fa.activateParty,
-    }) as HTMLButtonElement;
-    assert.equal(commitBtn.disabled, true);
-    fireEvent.click(
-      within(statusSheet).getByRole("radio", {
-        name: new RegExp(messages.fa.inactive),
-      }),
-    );
+    assert.equal(within(statusSheet).queryAllByRole("radio").length, 0);
     assert.ok(within(statusSheet).getByText(messages.fa.deactivatePartyBody));
+    const deactivateBtn = within(statusSheet).getByRole("button", {
+      name: messages.fa.deactivateParty,
+    }) as HTMLButtonElement;
+    assert.equal(deactivateBtn.disabled, false);
 
     cleanup();
     resetTestSession();

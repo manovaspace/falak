@@ -21,7 +21,6 @@ import { PartyRolesSection } from "./PartyRolesSection";
 import { usePartyDetailSheet } from "./use-party-detail-sheet";
 
 const EDIT_FORM_ID = "party-edit-form";
-const PARTY_STATUS_RADIO_NAME = "party-status";
 
 /**
  * Full detail sheet for a party directory entry: profile & sensitive field
@@ -176,13 +175,10 @@ export function PartyDetailSheet({
                 {canWrite && (
                   <EntityStatusSheet
                     open={statusSheetOpen}
-                    radioName={PARTY_STATUS_RADIO_NAME}
                     title={t("partyStatusTitle")}
                     entityName={party.display_name}
                     isActive={party.is_active}
                     pending={updateParty.isPending}
-                    activeDescription={t("partyStatusActiveDesc")}
-                    inactiveDescription={t("partyStatusInactiveDesc")}
                     deactivateBody={t("deactivatePartyBody")}
                     reactivateHint={t("partyStatusReactivateHint")}
                     activateLabel={t("activateParty")}
