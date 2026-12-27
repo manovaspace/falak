@@ -20,7 +20,7 @@ Keep the transaction categories that the transaction wizard and the transaction 
 - The back button on a category page returns to `/finance/categories`.
 
 ## Steps
-1. `/finance/categories` lists all categories, active and inactive. Each row shows the name in the current language, the other name below it, and an «فعال» or «غیرفعال» badge.
+1. `/finance/categories` lists all categories, active and inactive. Each row shows the name in the current language (with its parent path below when nested), its nature badge, and an «فعال» or «غیرفعال» badge aligned to the end edge of the row (left in RTL). The other-language name is not shown in the list row.
 2. Search («جستجو در {n} دسته‌بندی»). It matches Persian or English names, client-side. The URL does not change.
 3. Filter (sheet «فیلترها»): «وضعیت» (status) with «همه وضعیت‌ها», «فعال» or «غیرفعال», and «ماهیت» (nature). Chips show the choices. The filter is client-side and not in the URL.
 4. Tap «افزودن دسته‌بندی» (Add category) in the header, or the floating button below `lg`. A sheet opens with «نام فارسی», «نام انگلیسی», optional parent category, `nature`, optional `standard_category_code`, and the 6 `field_toggles`. Tap «ذخیره» (Save).
