@@ -31,6 +31,22 @@ export function UserMembershipsSection({
     }
   };
 
+  const statusVariant = (status: string) => {
+    switch (status.toLowerCase()) {
+      case "active":
+        return "success";
+      case "disabled":
+      case "suspended":
+        return "danger";
+      case "pending":
+      case "invited":
+      case "signup_pending":
+        return "warning";
+      default:
+        return "neutral";
+    }
+  };
+
   return (
     <Card className="border-border bg-card">
       <CardContent className="flex flex-col gap-4 p-6">
@@ -57,22 +73,16 @@ export function UserMembershipsSection({
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="outline" className="text-xs">
-                    {roleLabel(membership.role)}
-                  </Badge>
-                  <Badge variant="secondary" className="text-xs">
+                  <Badge variant="outline">{roleLabel(membership.role)}</Badge>
+                  <Badge variant={statusVariant(membership.status)}>
                     {statusLabel(membership.status)}
                   </Badge>
                   {membership.org_slug && (
-                    <Link href={`/tenants/${membership.org_id}`}>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="min-h-11 px-3 text-xs"
-                      >
+                    <Button asChild variant="ghost" size="sm">
+                      <Link href={`/tenants/${membership.org_id}`}>
                         {t("manage")}
-                      </Button>
-                    </Link>
+                      </Link>
+                    </Button>
                   )}
                 </div>
               </div>

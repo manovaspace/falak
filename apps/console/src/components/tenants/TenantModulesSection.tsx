@@ -66,12 +66,11 @@ export function TenantModulesSection({
                   <Badge
                     variant={
                       mod.state === "enabled"
-                        ? "default"
+                        ? "success"
                         : mod.state === "available"
-                          ? "secondary"
+                          ? "neutral"
                           : "outline"
                     }
-                    className="text-[11px]"
                   >
                     {mod.state === "enabled"
                       ? t("state_enabled")

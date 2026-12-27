@@ -1,11 +1,12 @@
 "use client";
 
 import {
-  Button,
   Card,
   CardContent,
   DataValue,
   Skeleton,
+  Table,
+  TableBody,
   TableCell,
   TableHead,
   TableHeader,
@@ -131,22 +132,24 @@ export function TenantUsageSection({ orgID, limits }: TenantUsageSectionProps) {
             <h2 className="text-base font-bold text-foreground">
               {t("usage_history_title")}
             </h2>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-0.5 rounded-lg bg-muted p-0.5">
               {([7, 30, 90] as const).map((r) => (
-                <Button
+                <button
                   key={r}
                   type="button"
-                  size="sm"
-                  variant={days === r ? "default" : "outline"}
                   onClick={() => setDays(r)}
-                  className="min-h-11 px-3 text-xs"
+                  className={`min-h-8 rounded-md px-3 text-xs font-medium transition-colors cursor-pointer ${
+                    days === r
+                      ? "bg-card text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
                 >
                   {r === 7
                     ? t("usage_range_7d")
                     : r === 30
                       ? t("usage_range_30d")
                       : t("usage_range_90d")}
-                </Button>
+                </button>
               ))}
             </div>
           </div>
@@ -162,9 +165,9 @@ export function TenantUsageSection({ orgID, limits }: TenantUsageSectionProps) {
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-start text-xs">
+              <Table className="text-xs">
                 <TableHeader>
-                  <TableRow className="border-b border-border bg-muted/40">
+                  <TableRow className="bg-muted/40">
                     <TableHead className="px-3 py-2 text-start font-semibold text-muted-foreground">
                       {t("usage_date_col")}
                     </TableHead>
@@ -182,10 +185,10 @@ export function TenantUsageSection({ orgID, limits }: TenantUsageSectionProps) {
                     </TableHead>
                   </TableRow>
                 </TableHeader>
-                <tbody className="divide-y divide-border">
+                <TableBody>
                   {series.map((pt) => (
-                    <TableRow key={pt.date} className="hover:bg-muted/20">
-                      <TableCell className="px-3 py-2 font-medium text-foreground">
+                    <TableRow key={pt.date}>
+                      <TableCell className="px-3 py-2 font-medium text-foreground tabular-nums">
                         {new Date(pt.date).toLocaleDateString(dateLocale)}
                       </TableCell>
                       <TableCell className="px-3 py-2 tabular-nums">
@@ -202,8 +205,8 @@ export function TenantUsageSection({ orgID, limits }: TenantUsageSectionProps) {
                       </TableCell>
                     </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           )}
         </CardContent>

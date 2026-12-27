@@ -97,7 +97,7 @@ export function TenantDataSection({ orgID }: TenantDataSectionProps) {
                 {t("tenant_data_env_label")} {status.environment || "dev"}
               </Badge>
               {status.requires_step_up && (
-                <Badge variant={status.has_mfa ? "secondary" : "destructive"}>
+                <Badge variant={status.has_mfa ? "success" : "danger"}>
                   {status.has_mfa
                     ? t("tenant_data_mfa_ok")
                     : t("tenant_data_mfa_required")}
@@ -232,7 +232,7 @@ export function TenantDataSection({ orgID }: TenantDataSectionProps) {
         )}
 
         {lastResult && (
-          <Alert>
+          <Alert variant="success">
             <AlertDescription>
               {t("tenant_data_success")} ({lastResult.action}
               {lastResult.anchor_date

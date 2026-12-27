@@ -100,13 +100,13 @@ export function UserDetail({ userID }: UserDetailProps) {
   const statusVariant = (status: string) => {
     switch (status) {
       case "active":
-        return "default";
+        return "success";
       case "disabled":
-        return "destructive";
+        return "danger";
       case "signup_pending":
-        return "secondary";
+        return "warning";
       default:
-        return "outline";
+        return "neutral";
     }
   };
 
@@ -155,7 +155,10 @@ export function UserDetail({ userID }: UserDetailProps) {
             <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
               <span>
                 {t("tenant_uuid_label")}:{" "}
-                <span dir="ltr" className="font-mono text-foreground break-all">
+                <span
+                  dir="ltr"
+                  className="text-foreground break-all tabular-nums"
+                >
                   {user.id}
                 </span>
               </span>

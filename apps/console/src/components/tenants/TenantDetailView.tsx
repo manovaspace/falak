@@ -84,13 +84,13 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
   const statusVariant = (status: string) => {
     switch (status?.toLowerCase()) {
       case "active":
-        return "default";
+        return "success";
       case "trial":
-        return "secondary";
+        return "warning";
       case "suspended":
-        return "destructive";
+        return "danger";
       default:
-        return "outline";
+        return "neutral";
     }
   };
 
@@ -144,10 +144,7 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
               {tenant.slug && (
                 <span>
                   {t("login_address_label")}:{" "}
-                  <span
-                    className="font-mono font-medium text-primary"
-                    dir="ltr"
-                  >
+                  <span className="font-medium text-primary" dir="ltr">
                     {tenantHost(tenant.slug)}
                   </span>
                 </span>
@@ -158,12 +155,11 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
                   <Badge
                     variant={
                       tenant.domain.status === "registered"
-                        ? "default"
+                        ? "success"
                         : tenant.domain.status === "failed"
-                          ? "destructive"
-                          : "outline"
+                          ? "danger"
+                          : "neutral"
                     }
-                    className="text-[11px]"
                   >
                     {tenant.domain.status === "registered"
                       ? t("domain_status_registered")
@@ -222,7 +218,7 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
       {/* Tabs */}
       <div
         role="tablist"
-        className="flex flex-wrap gap-2 border-b border-border pb-3"
+        className="flex flex-wrap gap-1 border-b border-border"
       >
         {(
           [
@@ -231,20 +227,25 @@ export function TenantDetailView({ orgID }: TenantDetailViewProps) {
             { key: "branding", label: t("tab_branding") },
             { key: "audit", label: t("tab_audit") },
           ] as const
-        ).map((tab) => (
-          <Button
-            key={tab.key}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab.key}
-            variant={activeTab === tab.key ? "default" : "outline"}
-            size="sm"
-            onClick={() => setActiveTab(tab.key)}
-            className="min-h-11 px-4 text-xs"
-          >
-            {tab.label}
-          </Button>
-        ))}
+        ).map((tab) => {
+          const isActive = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setActiveTab(tab.key)}
+              className={`min-h-11 border-b-2 px-4 text-sm font-medium transition-colors cursor-pointer ${
+                isActive
+                  ? "border-primary text-foreground"
+                  : "border-transparent text-muted-foreground hover:border-border hover:text-foreground"
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
       {activeTab === "overview" && (

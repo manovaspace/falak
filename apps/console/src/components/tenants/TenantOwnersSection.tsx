@@ -93,14 +93,13 @@ export function TenantOwnersSection({ orgID }: TenantOwnersSectionProps) {
                   >
                     <span
                       dir="ltr"
-                      className="font-mono text-xs text-foreground"
+                      className="text-xs text-foreground tabular-nums"
                     >
                       {shortSubject(m.subject)}
                     </span>
                     <div className="flex items-center gap-3">
                       <Badge
-                        variant={m.tier === "owner" ? "default" : "outline"}
-                        className="text-xs"
+                        variant={m.tier === "owner" ? "neutral" : "outline"}
                       >
                         {m.tier === "owner" ? t("tier_owner") : t("tier_admin")}
                       </Badge>
@@ -138,7 +137,7 @@ export function TenantOwnersSection({ orgID }: TenantOwnersSectionProps) {
                         </Badge>
                         <span
                           dir="ltr"
-                          className="font-mono text-xs text-foreground"
+                          className="text-xs text-foreground tabular-nums"
                         >
                           {p.contact_masked}
                         </span>
