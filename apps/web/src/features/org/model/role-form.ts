@@ -12,18 +12,23 @@ export type RoleFormFields = {
   name: string;
   key: string;
   permissions: string[];
+  reason: string;
 };
 
 /**
  * Validation schema for the IAM role form. Every issue carries a `MessageKey`.
  * Editing an existing role skips key validation because the key is read-only.
  */
-export function roleFormSchema(isEditing: boolean) {
+export function roleFormSchema(
+  isEditing: boolean,
+  requiresReason: (permissions: readonly string[]) => boolean = () => false,
+) {
   return z
     .object({
       name: z.string(),
       key: z.string(),
       permissions: z.array(z.string()),
+      reason: z.string(),
     })
     .superRefine((values, ctx) => {
       if (!values.name.trim()) {
@@ -38,6 +43,21 @@ export function roleFormSchema(isEditing: boolean) {
           code: "custom",
           path: ["key"],
           message: "iamRoleKeyInvalid" satisfies MessageKey,
+        });
+      }
+      const trimmedReason = values.reason.trim();
+      if (requiresReason(values.permissions) && !trimmedReason) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["reason"],
+          message: "iamRoleReasonRequired" satisfies MessageKey,
+        });
+      }
+      if ([...trimmedReason].length > 500) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["reason"],
+          message: "iamRoleReasonTooLong" satisfies MessageKey,
         });
       }
     });
@@ -58,6 +78,7 @@ export function roleFormDefaults(options: {
       : cloning
         ? [...cloning.permissions]
         : [],
+    reason: "",
   };
 }
 
@@ -66,17 +87,21 @@ export function toRoleInput(
   fields: RoleFormFields,
   fixedKey?: string,
 ): IamRoleInput {
+  const reason = fields.reason.trim();
   return {
     key: fixedKey ?? fields.key.trim(),
     name: fields.name.trim(),
     permissions: [...new Set(fields.permissions)].sort(),
+    ...(reason ? { reason } : {}),
   };
 }
 
 /** Maps validated form values to the API role clone input. */
 export function toCloneRoleInput(fields: RoleFormFields): IamRoleCloneInput {
+  const reason = fields.reason.trim();
   return {
     key: fields.key.trim(),
     name: fields.name.trim(),
+    ...(reason ? { reason } : {}),
   };
 }

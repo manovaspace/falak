@@ -112,6 +112,7 @@ const SYSTEM_ROLE_LABEL_KEYS: ReadonlyMap<string, MessageKey> = new Map([
   ["cashier", "roleCashier"],
   ["supervisor", "supervisor"],
   ["staff", "staff"],
+  ["mcp_user", "roleMcpUser"],
 ]);
 
 /**

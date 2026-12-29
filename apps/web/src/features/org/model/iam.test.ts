@@ -11,6 +11,7 @@ import {
   iamErrorKey,
   permissionModule,
   permissionModuleLabelKey,
+  permissionsRequireAuditReason,
   samePermissions,
   scopeValidationKey,
   visibleTenantRoles,
@@ -113,6 +114,14 @@ describe("permission grouping", () => {
     assert.equal(permissionModuleLabelKey("finance"), "iamModuleTransactions");
     assert.equal(permissionModuleLabelKey("iam"), "iamModuleIam");
     assert.equal(permissionModuleLabelKey("structure"), "iamModuleStructure");
+    assert.equal(permissionModuleLabelKey("assets"), "iamModuleAssets");
+    assert.equal(permissionModuleLabelKey("sales"), "iamModuleSales");
+    assert.equal(permissionModuleLabelKey("parties"), "iamModuleParties");
+    assert.equal(permissionModuleLabelKey("imports"), "iamModuleImports");
+    assert.equal(
+      permissionModuleLabelKey("discrepancies"),
+      "iamModuleDiscrepancies",
+    );
     assert.equal(permissionModuleLabelKey("custom"), null);
   });
 });
@@ -127,6 +136,7 @@ describe("IAM error mapping", () => {
       ["role_exists", 409, "iamErrorRoleExists"],
       ["unknown_permission", 400, "iamErrorUnknownPermission"],
       ["invalid_role", 400, "iamErrorInvalidRole"],
+      ["reason_required", 400, "iamErrorReasonRequired"],
       ["role_not_found", 404, "iamErrorNotFound"],
       ["assignment_not_found", 404, "iamErrorNotFound"],
       ["site_not_found", 404, "iamErrorSite"],
@@ -476,7 +486,7 @@ describe("OpsApiClient IAM operations", () => {
     });
   });
 
-  it("deletes a role with optional move_to query param", async () => {
+  it("deletes a role with optional move_to and reason query params", async () => {
     const calls: Array<{ path: string; init?: RequestInit }> = [];
     const api = new OpsApiClient(async (path, init) => {
       calls.push({ path, init });
@@ -484,13 +494,14 @@ describe("OpsApiClient IAM operations", () => {
     });
 
     await api.deleteIamRole("branch_cashier");
-    await api.deleteIamRole("branch_cashier", "cashier");
+    await api.deleteIamRole("branch_cashier", "cashier", "  retired role  ");
 
     assert.equal(calls[0]?.path, "/iam/roles/branch_cashier");
     assert.equal(calls[0]?.init?.method, "DELETE");
     const url = new URL(`http://api.invalid${calls[1]?.path ?? ""}`);
     assert.equal(url.pathname, "/iam/roles/branch_cashier");
     assert.equal(url.searchParams.get("move_to"), "cashier");
+    assert.equal(url.searchParams.get("reason"), "retired role");
     assert.equal(calls[1]?.init?.method, "DELETE");
   });
 });
@@ -551,5 +562,49 @@ describe("visibleTenantRoles", () => {
       ["owner", "staff"],
     );
     assert.deepEqual(visibleTenantRoles([]), []);
+  });
+});
+
+describe("permissionsRequireAuditReason", () => {
+  const catalog: IamPermission[] = [
+    perm("finance.entries.read", "Read entries"),
+    {
+      ...perm("finance.periods.reopen", "Reopen periods"),
+      risk: "high",
+    },
+    {
+      ...perm("iam.roles.manage", "Manage roles"),
+      risk: "critical",
+    },
+    {
+      ...perm("wrapper.action", "Implies high risk"),
+      implies: ["finance.periods.reopen"],
+    },
+  ];
+
+  it("returns false for low/medium permissions only", () => {
+    assert.equal(
+      permissionsRequireAuditReason(["finance.entries.read"], catalog),
+      false,
+    );
+    assert.equal(permissionsRequireAuditReason([], catalog), false);
+  });
+
+  it("returns true for direct high or critical permissions", () => {
+    assert.equal(
+      permissionsRequireAuditReason(["finance.periods.reopen"], catalog),
+      true,
+    );
+    assert.equal(
+      permissionsRequireAuditReason(["iam.roles.manage"], catalog),
+      true,
+    );
+  });
+
+  it("returns true when an implied permission is high or critical", () => {
+    assert.equal(
+      permissionsRequireAuditReason(["wrapper.action"], catalog),
+      true,
+    );
   });
 });
