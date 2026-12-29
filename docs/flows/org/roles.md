@@ -19,23 +19,23 @@ See the Falak roles and permissions, make custom roles, and give or take roles f
 - «roles» row action on a member, which opens the account access sheet (`/org/members`).
 
 ## Steps
-1. Open `/org/roles`. The list shows the seven tenant system role templates (read-only: owner, admin, site manager, accountant, cashier, supervisor, staff) and custom roles. `developer` is Manova-only and hidden from the tenant editor.
-2. Open or clone any visible role using «کپی نقش» (Clone) to create an editable custom role pre-populated with its permissions.
-3. To make a custom role from scratch, tap the create action. Enter a name and a key. The key must match `^[a-z][a-z0-9_.-]*$`. Choose permissions from the grouped list.
+1. Open `/org/roles`. The list shows the eight tenant system role templates (read-only: owner, admin, site manager, accountant, cashier, supervisor, staff, mcp_user) and custom roles. `developer` is Manova-only and hidden from the tenant editor.
+2. Tap the view action on any system role (or any role when read-only) to inspect its granted permissions grouped by module. Open or clone any visible role using «کپی نقش» (Clone) to create an editable custom role pre-populated with its permissions; if permissions are changed during clone, the editor creates the custom role directly with the edited set.
+3. To make a custom role from scratch, tap the create action. Enter a name and a key. The key must match `^[a-z][a-z0-9_.-]*$`. Choose permissions from the grouped list. When any included or affected permission is `high` or `critical` risk, enter an audit reason (`reason`, max 500 chars); otherwise the API answers `400 reason_required`.
 4. Save. Editing an existing custom role keeps its key; the key is editable only on create or clone.
-5. To delete a custom role, confirm «حذف نقش» (delete role). If the role is still assigned (`role_in_use`), the sheet offers «انتقال دارندگان به نقش» (move holders to another role) so holders are atomically reassigned and the role is deleted in one step.
+5. To delete a custom role, confirm «حذف نقش» (delete role). If the role is still assigned (`role_in_use`), the sheet offers «انتقال دارندگان به نقش» (move holders to another role) so holders are atomically reassigned and the role is deleted in one step. High or critical permissions also require an audit reason (`?reason=`).
 6. To grant a role to a member, open the member's «roles» sheet on `/org/members`. Pick a role and a scope: the whole organization, one site (shown when the organization has more than one site), or one location. Revoke removes a grant.
 7. A member with an admin role cannot be changed by someone without `users.admins.manage`. A developer role cannot be changed from the tenant at all. The locked row says «فقط کارکنان Manova نقش توسعه‌دهنده را تعیین یا حذف می‌کنند؛ مالکان نقش‌های مالک و مدیر را تعیین می‌کنند.» (only Manova staff assign or remove the developer role; owners assign owner and admin roles).
 
 ## States
 - **No permission:** without `iam.roles.read` the page shows `NotAllowed` («به این بخش دسترسی ندارید»).
-- **Read-only:** with `iam.roles.read` but without `iam.roles.manage`, the list shows with no create, clone, edit or delete actions.
+- **Read-only:** with `iam.roles.read` but without `iam.roles.manage`, the list shows with read-only permission viewing and no create, clone, edit or delete actions.
 - **Empty:** no custom roles yet; system roles still show (inferred).
 - **Delete refused / move holders:** a role still granted to someone refuses direct delete (`409 role_in_use`) and offers moving holders via `DELETE /api/v1/iam/roles/{key}?move_to={target}` (`iamRoleInUseMoveHint`). The error is `iamErrorInvalidRole` for a bad name or key («نام یا کلید نقش درست نیست.»).
 - **Locked grant:** admin and owner grants are read-only for a caller without `users.admins.manage`; their revoke action is disabled. Developer grants are read-only for every tenant caller.
 
 ## Rules
-- System roles are read-only templates: `developer` (Manova-only), `owner`, `admin`, `site_manager`, `accountant`, `cashier`, `supervisor`, `staff`.
+- System roles are read-only templates: `developer` (Manova-only), `owner`, `admin`, `site_manager`, `accountant`, `cashier`, `supervisor`, `staff`, `mcp_user`.
 - Custom role keys follow `^[a-z][a-z0-9_.-]*$`. Permission keys are `<module>.<resource>.<action>`, except the closed list of whole-module keys in [IAM design §3.1](../../design/2026-11-27-iam-design.md#31-naming-and-metadata) (`<module>.<action>`).
 - Role API: `GET /api/v1/iam/roles`, `POST /api/v1/iam/roles`, `POST /api/v1/iam/roles/{key}/clone`, `PATCH|DELETE /api/v1/iam/roles/{key}` (with optional `?move_to=` on `DELETE`). Permission list: `GET /api/v1/iam/permissions`.
 - Grant API: `GET /api/v1/iam/assignments`, `POST /api/v1/iam/assignments`, `DELETE /api/v1/iam/assignments/{id}`. Grants need `iam.assignments.manage`.

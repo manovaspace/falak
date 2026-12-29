@@ -12,12 +12,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@manovaspace/ui";
-import { useState } from "react";
+import { Textarea } from "@manovaspace/ui/experimental";
+import { useMemo, useState } from "react";
 import ResponsiveSheet from "../../../components/Sheet";
 import { useI18n } from "../../../lib/i18n";
 import { systemRoleLabelKey } from "../../../lib/members";
-import { useDeleteIamRole } from "../api/iam";
-import { iamErrorKey } from "../model/iam";
+import { useDeleteIamRole, useIamPermissions } from "../api/iam";
+import {
+  groupPermissions,
+  iamErrorKey,
+  permissionsRequireAuditReason,
+} from "../model/iam";
 
 export function DeleteRoleSheet({
   role,
@@ -30,9 +35,29 @@ export function DeleteRoleSheet({
 }) {
   const { t } = useI18n();
   const deleteRole = useDeleteIamRole();
+  const catalog = useIamPermissions();
   const [needsMove, setNeedsMove] = useState(false);
   const [moveTo, setMoveTo] = useState("");
+  const [reason, setReason] = useState("");
+  const [serverRequiresReason, setServerRequiresReason] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const allPermissions = useMemo(
+    () => groupPermissions(catalog.data ?? []).flatMap((g) => g.permissions),
+    [catalog.data],
+  );
+  const moveTarget = useMemo(
+    () => replacementRoles.find((candidate) => candidate.key === moveTo),
+    [replacementRoles, moveTo],
+  );
+  const needsReason =
+    serverRequiresReason ||
+    permissionsRequireAuditReason(role.permissions, allPermissions) ||
+    Boolean(
+      needsMove &&
+        moveTarget &&
+        permissionsRequireAuditReason(moveTarget.permissions, allPermissions),
+    );
 
   const confirmDelete = async () => {
     setError(null);
@@ -40,15 +65,27 @@ export function DeleteRoleSheet({
       setError(t("iamRoleMoveRequired"));
       return;
     }
+    const trimmedReason = reason.trim();
+    if (needsReason && !trimmedReason) {
+      setError(t("iamRoleReasonRequired"));
+      return;
+    }
     try {
       await deleteRole.mutateAsync({
         key: role.key,
         moveTo: needsMove ? moveTo : undefined,
+        reason: trimmedReason || undefined,
       });
       onClose();
     } catch (cause) {
-      if (!needsMove && apiErrorCode(cause) === "role_in_use") {
+      const code = apiErrorCode(cause);
+      if (!needsMove && code === "role_in_use") {
         setNeedsMove(true);
+        return;
+      }
+      if (code === "reason_required") {
+        setServerRequiresReason(true);
+        setError(t("iamRoleReasonRequired"));
         return;
       }
       setError(t(iamErrorKey(cause)));
@@ -117,6 +154,25 @@ export function DeleteRoleSheet({
                 })}
               </SelectContent>
             </Select>
+          </div>
+        )}
+        {needsReason && (
+          <div className="grid gap-1.5">
+            <Label htmlFor="iam-role-delete-reason">{t("iamRoleReason")}</Label>
+            <Textarea
+              id="iam-role-delete-reason"
+              value={reason}
+              maxLength={500}
+              rows={3}
+              placeholder={t("iamRoleReasonPlaceholder")}
+              onChange={(event) => {
+                setReason(event.target.value);
+                setError(null);
+              }}
+            />
+            <p className="m-0 text-xs text-muted-foreground">
+              {t("iamRoleReasonHint")}
+            </p>
           </div>
         )}
         {error && <FieldMessage appearance="callout">{error}</FieldMessage>}

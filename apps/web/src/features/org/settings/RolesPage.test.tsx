@@ -11,7 +11,7 @@ function role(key: string, name: string, system = true): IamRole {
 }
 
 describe("visibleTenantRoles", () => {
-  it("hides developer while keeping all seven tenant templates and custom roles", () => {
+  it("hides developer while keeping all eight tenant templates and custom roles", () => {
     const all: IamRole[] = [
       role("developer", "Developer"),
       role("owner", "Owner"),
@@ -21,6 +21,7 @@ describe("visibleTenantRoles", () => {
       role("cashier", "Cashier"),
       role("supervisor", "Supervisor"),
       role("staff", "Staff"),
+      role("mcp_user", "MCP user"),
       role("branch_lead", "Branch lead", false),
     ];
 
@@ -35,6 +36,7 @@ describe("visibleTenantRoles", () => {
         "cashier",
         "supervisor",
         "staff",
+        "mcp_user",
         "branch_lead",
       ],
     );
@@ -50,6 +52,7 @@ describe("RoleName", () => {
         createElement(RoleName, { role: role("site_manager", "Site manager") }),
         createElement(RoleName, { role: role("accountant", "Accountant") }),
         createElement(RoleName, { role: role("cashier", "Cashier") }),
+        createElement(RoleName, { role: role("mcp_user", "MCP user") }),
         createElement(RoleName, {
           role: role("night_cashier", "صندوقدار شب", false),
         }),
@@ -58,6 +61,7 @@ describe("RoleName", () => {
     assert.match(html, new RegExp(messages.fa.roleSiteManager));
     assert.match(html, new RegExp(messages.fa.roleAccountant));
     assert.match(html, new RegExp(messages.fa.roleCashier));
+    assert.ok(html.includes(messages.fa.roleMcpUser));
     assert.match(html, /صندوقدار شب/);
   });
 

@@ -159,8 +159,16 @@ export function RolesPage() {
                 <Row
                   key={role.key}
                   trailing={
-                    canManage ? (
-                      <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(!canManage || role.system) && (
+                        <IconButton
+                          icon="eye"
+                          label={t("iamRoleView")}
+                          className="max-lg:min-h-11 max-lg:min-w-11"
+                          onClick={() => setEditing({ mode: "view", role })}
+                        />
+                      )}
+                      {canManage && (
                         <Button
                           type="button"
                           variant="outline"
@@ -171,30 +179,30 @@ export function RolesPage() {
                         >
                           {t("iamRoleClone")}
                         </Button>
-                        {!role.system && (
-                          <>
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size="touch"
-                              className="px-2.5"
-                              onClick={() => setEditing({ mode: "edit", role })}
-                            >
-                              <span className="text-xs">{t("edit")}</span>
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="touch"
-                              className="px-2.5 text-destructive"
-                              onClick={() => setDeleting(role)}
-                            >
-                              <span className="text-xs">{t("delete")}</span>
-                            </Button>
-                          </>
-                        )}
-                      </div>
-                    ) : undefined
+                      )}
+                      {canManage && !role.system && (
+                        <>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="touch"
+                            className="px-2.5"
+                            onClick={() => setEditing({ mode: "edit", role })}
+                          >
+                            <span className="text-xs">{t("edit")}</span>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="touch"
+                            className="px-2.5 text-destructive"
+                            onClick={() => setDeleting(role)}
+                          >
+                            <span className="text-xs">{t("delete")}</span>
+                          </Button>
+                        </>
+                      )}
+                    </div>
                   }
                 >
                   <div className="min-w-0 space-y-1.5">
@@ -240,6 +248,14 @@ export function RolesPage() {
                   <ToneBadge tone={role.system ? "neutral" : "success"}>
                     {role.system ? t("iamRoleSystem") : t("iamRoleCustom")}
                   </ToneBadge>
+                  {(!canManage || role.system) && (
+                    <IconButton
+                      icon="eye"
+                      label={t("iamRoleView")}
+                      className="max-lg:min-h-11 max-lg:min-w-11"
+                      onClick={() => setEditing({ mode: "view", role })}
+                    />
+                  )}
                   {canManage && (
                     <Button
                       type="button"

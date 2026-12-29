@@ -53,7 +53,7 @@ function invite(overrides: Partial<MemberInvite> = {}): MemberInvite {
 const OWNER_SUBJECT = "owner-subject";
 
 describe("systemRoleLabelKey", () => {
-  it("maps each of the eight system roles to its label key", () => {
+  it("maps each of the nine system roles to its label key", () => {
     assert.equal(systemRoleLabelKey("owner"), "roleOwner");
     assert.equal(systemRoleLabelKey("admin"), "admin");
     assert.equal(systemRoleLabelKey("developer"), "developer");
@@ -62,6 +62,7 @@ describe("systemRoleLabelKey", () => {
     assert.equal(systemRoleLabelKey("cashier"), "roleCashier");
     assert.equal(systemRoleLabelKey("supervisor"), "supervisor");
     assert.equal(systemRoleLabelKey("staff"), "staff");
+    assert.equal(systemRoleLabelKey("mcp_user"), "roleMcpUser");
   });
 
   it("ignores case and surrounding spaces", () => {

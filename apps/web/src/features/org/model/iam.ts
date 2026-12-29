@@ -70,6 +70,11 @@ const MODULE_LABEL_KEYS: Record<string, MessageKey> = {
   settings: "iamModuleSettings",
   reports: "iamModuleReports",
   people: "iamModulePeople",
+  assets: "iamModuleAssets",
+  sales: "iamModuleSales",
+  parties: "iamModuleParties",
+  imports: "iamModuleImports",
+  discrepancies: "iamModuleDiscrepancies",
 };
 
 /** Copy key for a known module, or null so the caller can show the raw name. */
@@ -124,6 +129,7 @@ const IAM_CODE_KEYS = new Map<string, MessageKey>([
   ["role_exists", "iamErrorRoleExists"],
   ["unknown_permission", "iamErrorUnknownPermission"],
   ["invalid_role", "iamErrorInvalidRole"],
+  ["reason_required", "iamErrorReasonRequired"],
   ["role_not_found", "iamErrorNotFound"],
   ["assignment_not_found", "iamErrorNotFound"],
   ["role_escalation", "iamErrorEscalation"],
@@ -248,4 +254,31 @@ export function samePermissions(
   const a = [...new Set(left)].sort();
   const b = [...new Set(right)].sort();
   return a.length === b.length && a.every((value, index) => value === b[index]);
+}
+
+/**
+ * Matches the API rule: a role change touching any high or critical permission
+ * (directly or through one-level implies) requires a non-empty audit reason.
+ */
+export function permissionsRequireAuditReason(
+  permissions: readonly string[],
+  catalog: readonly IamPermission[],
+): boolean {
+  if (permissions.length === 0 || catalog.length === 0) return false;
+  const byKey = new Map(catalog.map((entry) => [entry.key, entry]));
+  for (const key of permissions) {
+    const spec = byKey.get(key);
+    if (!spec) continue;
+    if (spec.risk === "high" || spec.risk === "critical") return true;
+    for (const implied of spec.implies) {
+      const impliedSpec = byKey.get(implied);
+      if (
+        impliedSpec &&
+        (impliedSpec.risk === "high" || impliedSpec.risk === "critical")
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
 }

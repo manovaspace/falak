@@ -94,6 +94,7 @@ export function useUpdateIamRole() {
       opsApi.updateIamRole(key, {
         name: input.name,
         permissions: input.permissions,
+        ...(input.reason ? { reason: input.reason } : {}),
       }),
     onSuccess: () => invalidateAccess(client),
   });
@@ -102,8 +103,15 @@ export function useUpdateIamRole() {
 export function useDeleteIamRole() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ key, moveTo }: { key: string; moveTo?: string }) =>
-      opsApi.deleteIamRole(key, moveTo),
+    mutationFn: ({
+      key,
+      moveTo,
+      reason,
+    }: {
+      key: string;
+      moveTo?: string;
+      reason?: string;
+    }) => opsApi.deleteIamRole(key, moveTo, reason),
     onSuccess: () => invalidateAccess(client),
   });
 }

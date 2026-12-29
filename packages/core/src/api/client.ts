@@ -1763,12 +1763,16 @@ export class OpsApiClient {
   }
 
   /** Deletes a custom role; optionally moves existing holders to moveTo first. */
-  deleteIamRole(key: string, moveTo?: string): Promise<void> {
+  deleteIamRole(key: string, moveTo?: string, reason?: string): Promise<void> {
+    const query = {
+      ...(moveTo ? { move_to: moveTo } : {}),
+      ...(reason?.trim() ? { reason: reason.trim() } : {}),
+    };
     return this.read(
       deleteIamRole({
         client: this.sdkClient,
         path: { key },
-        query: moveTo ? { move_to: moveTo } : undefined,
+        query: Object.keys(query).length > 0 ? query : undefined,
       }),
     );
   }
