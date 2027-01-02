@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.57.0](https://github.com/manovaspace/falak/compare/v0.56.0...v0.57.0) (2027-01-02)
+
+
+### Features
+
+* **cheques:** hide blank drafted cheque-book leaves by default ([#1515](https://github.com/manovaspace/falak/issues/1515)) ([5190cb7](https://github.com/manovaspace/falak/commit/5190cb78c664ee1a5f6c9deb076f04e7099d94b4))
+* **console:** migrate shell and list pages to @manovaspace/ui 1.26.0 SaaS patterns ([#1518](https://github.com/manovaspace/falak/issues/1518)) ([73576c5](https://github.com/manovaspace/falak/commit/73576c51ef8ceaecb600247145dd82a3e1223573))
+* **finance:** use PaymentMethodSelect dropdown in TransactionWizard ([#1509](https://github.com/manovaspace/falak/issues/1509)) ([21bb0b9](https://github.com/manovaspace/falak/commit/21bb0b9615d57c6213e0af055f89ad57d52593c2))
+* **finance:** use shared Select dropdown for payment methods ([#1508](https://github.com/manovaspace/falak/issues/1508)) ([525726e](https://github.com/manovaspace/falak/commit/525726e527289ea650f54a107d56ebec830ddb2a))
+* **shell:** add home button next to menu bar off root route ([#1501](https://github.com/manovaspace/falak/issues/1501)) ([dccd9ae](https://github.com/manovaspace/falak/commit/dccd9ae82e20c25cb0893100c5b6b2ac56e27d6c))
+* **storybook:** add console page stories and speed up ui:gallery ([ae1bffe](https://github.com/manovaspace/falak/commit/ae1bffefecfa01efb4de5276fc4505472991ed53))
+* **storybook:** add console page stories and speed up ui:gallery ([b917ab5](https://github.com/manovaspace/falak/commit/b917ab5b462605904cddac205ddbf95bcbe8bebe))
+
+
+### Bug Fixes
+
+* **cheques:** align mobile layout, sync URL filters, and label blank leaves ([#1513](https://github.com/manovaspace/falak/issues/1513)) ([7bf5bd0](https://github.com/manovaspace/falak/commit/7bf5bd0d5b502fbd9603e2eef495dd3a0498489e))
+* **finance:** declutter ProviderDetailSheet balance card and remove row chevron ([#1505](https://github.com/manovaspace/falak/issues/1505)) ([670151e](https://github.com/manovaspace/falak/commit/670151e0a60a8605c94636e2d7fbbbb7aa89545d))
+* **finance:** upload queued payment attachments and invalidate caches ([#1500](https://github.com/manovaspace/falak/issues/1500)) ([8e7f7a9](https://github.com/manovaspace/falak/commit/8e7f7a923a86e04bace63ea760ee7f45965584da))
+* **org:** handle audit reason, clone edits, role view, and missing labels ([#1520](https://github.com/manovaspace/falak/issues/1520)) ([eae2e1f](https://github.com/manovaspace/falak/commit/eae2e1f0a4444414a3a7bef3e3f428363070c53b))
+* **shell:** drop mobile module icon badge and shrink title to avoid overlap ([#1503](https://github.com/manovaspace/falak/issues/1503)) ([65ee43b](https://github.com/manovaspace/falak/commit/65ee43b0bfa3edb844d62d016ef9539818a294d3))
+* **tenant-data:** register /api/v1/tenant-data route and surface status load errors ([#1502](https://github.com/manovaspace/falak/issues/1502)) ([090f59f](https://github.com/manovaspace/falak/commit/090f59f83d8df6d392f2d31eb64b47817518fb80))
+* **tenant-data:** remove double /api/v1 prefix in tenant-data-client ([#1504](https://github.com/manovaspace/falak/issues/1504)) ([cdc4978](https://github.com/manovaspace/falak/commit/cdc497817cc4206f57ff6f3d90b412785b88b653))
+* **ui:** restore chevron on interactive detail field buttons and codify rule ([#1506](https://github.com/manovaspace/falak/issues/1506)) ([219670f](https://github.com/manovaspace/falak/commit/219670f170666ac0c654b1ee5cc21d5ec998995b))
+
+
+### Code Refactoring
+
+* **discrepancies:** move inbox into each module and fix root drawer ([#1514](https://github.com/manovaspace/falak/issues/1514)) ([eee1a33](https://github.com/manovaspace/falak/commit/eee1a33393937a704ab4f79ff8c910aeb51d0c81))
+* **finance:** replace status radio cards with single toggle action ([#1519](https://github.com/manovaspace/falak/issues/1519)) ([9d2ef82](https://github.com/manovaspace/falak/commit/9d2ef82f3642e538fc9bbdf44ef08d5bf2b42e4f))
+* **finance:** reuse EntityStatusField in ProviderDetailSheet ([#1507](https://github.com/manovaspace/falak/issues/1507)) ([b5cc7a3](https://github.com/manovaspace/falak/commit/b5cc7a3a6ee428fe58d2c83a6778f7f0a33bb390))
+
 ## [0.56.0](https://github.com/manovaspace/falak/compare/v0.55.0...v0.56.0) (2026-12-23)
 
 
